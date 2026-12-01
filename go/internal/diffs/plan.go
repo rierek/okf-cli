@@ -15,8 +15,9 @@ import (
 // truncated the file; text that is not valid UTF-8 is that str here, and is refused before the
 // file is touched. An existing file is replaced atomically (temp file in the same directory,
 // synced, then renamed over the target), so a crash or full disk never leaves it truncated; its
-// permission bits are kept, and a symbolic link is followed so the link itself stays. A missing
-// file is created.
+// permission bits are kept, and a symbolic link is followed so the link itself stays. The file
+// gets a new inode: hard links split, owner and group become the writer's, and xattrs, ACLs and
+// setuid bits are not kept. A missing file is created.
 func WriteFileVerbatim(path, text string) error {
 	if !utf8.ValidString(text) {
 		return errors.New("write " + path + ": text is not valid UTF-8")
@@ -35,6 +36,12 @@ func WriteFileVerbatim(path, text string) error {
 	if !info.Mode().IsRegular() {
 		return errors.New("write " + path + ": not a regular file")
 	}
+	// The rename below ignores the file's own permissions; refuse what a truncating open would.
+	probe, err := os.OpenFile(target, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	probe.Close()
 	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".tmp-*")
 	if err != nil {
 		return err
@@ -44,11 +51,11 @@ func WriteFileVerbatim(path, text string) error {
 	if err == nil {
 		err = tmp.Sync()
 	}
+	if err == nil {
+		err = tmp.Chmod(info.Mode().Perm())
+	}
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(name, info.Mode().Perm())
 	}
 	if err == nil {
 		err = os.Rename(name, target)

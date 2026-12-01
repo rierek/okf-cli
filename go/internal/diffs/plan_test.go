@@ -145,4 +145,58 @@ func TestWriteFileVerbatim(t *testing.T) {
 		}
 		onlyEntries(t, dir, "a.md")
 	})
+
+	t.Run("read-only file is refused", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root ignores file permissions")
+		}
+		dir := t.TempDir()
+		p := filepath.Join(dir, "a.md")
+		if err := os.WriteFile(p, []byte("old"), 0o444); err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteFileVerbatim(p, "new"); err == nil {
+			t.Fatal("want error")
+		}
+		if got := readString(t, p); got != "old" {
+			t.Fatalf("content = %q", got)
+		}
+		onlyEntries(t, dir, "a.md")
+	})
+
+	t.Run("dangling symlink creates the target", func(t *testing.T) {
+		dir := t.TempDir()
+		target := filepath.Join(dir, "t.md")
+		link := filepath.Join(dir, "link.md")
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteFileVerbatim(link, "made"); err != nil {
+			t.Fatal(err)
+		}
+		if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("link is no longer a symlink: %v %v", fi, err)
+		}
+		if got := readString(t, target); got != "made" {
+			t.Fatalf("target = %q", got)
+		}
+	})
+
+	t.Run("other-case path keeps the on-disk name", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "foo.md"), []byte("old"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		other := filepath.Join(dir, "Foo.md")
+		if _, err := os.Stat(other); err != nil {
+			t.Skip("case-sensitive file system")
+		}
+		if err := WriteFileVerbatim(other, "new"); err != nil {
+			t.Fatal(err)
+		}
+		onlyEntries(t, dir, "foo.md")
+		if got := readString(t, filepath.Join(dir, "foo.md")); got != "new" {
+			t.Fatalf("content = %q", got)
+		}
+	})
 }
