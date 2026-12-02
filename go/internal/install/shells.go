@@ -100,8 +100,8 @@ func wrapperStep(c *ctx, un bool) (*step, bool) {
 	if found := c.which("okf"); found != "" {
 		return newStep("shell", "PATH", "skip", "okf is already on PATH: "+c.short(found), nil), false
 	}
-	if !c.sourceTree() { // pipx/uv put their own console script in a bin directory; that is not ours to touch
-		return newStep("shell", "PATH", "skip", "okf is not on PATH; run `pipx ensurepath` (or add its bin directory to PATH)", nil), false
+	if !c.sourceTree() { // an installed binary sits in a directory that is not ours to touch
+		return newStep("shell", "PATH", "skip", "okf is not on PATH; add its bin directory to PATH", nil), false
 	}
 	return place() // a foreign file in the way comes back BLOCKED
 }

@@ -11,7 +11,7 @@ catalogue := env_var("HOME") + "/Obsidian/Knowledge-Catalogue"
 # {{go_dir}}/{{go_out}} ist der eine Binary-Pfad
 go_dir := "go"
 go_out := "bin/okf"
-# Fixture-Catalogue: Ziel der Go-Smoke-Laeufe und der Completion-Pruefung
+# Fixture-Catalogue: Ziel der Go-Smoke-Laeufe
 fixture_catalogue := "tests/catalogue"
 
 # Alle Rezepte auflisten

@@ -14,7 +14,6 @@ Measured on okf 0.2.5, 2026-10-18.
 ## Open limitations
 
 - [irxe] `okf tags --validate` exits 4, help says 1. Workaround: test for non-zero.
-- [jh7t] zsh completion script comments name argcomplete and `okf-cli.py`; no behaviour change.
 - [71rn] Homebrew formula is head-only and builds from source. Workaround: `brew install --HEAD okf-cli`, or the release binary.
 - [i2ws] No `--version` flag. Workaround: file hash or `brew info`.
 - [dqq5] Release binaries are not run before upload. Workaround: run the downloaded asset.
