@@ -19,9 +19,9 @@
 ││        - Alpha                      ││description -                                            ││
 ││            Beta  inherited          ││aliases     -                                            ││
 ││        + Shared  [ext] reference    ││avoid       -                                            ││
-││    + Hierarchy (all terms)          ││children    Delta                                        ││
-││                                     ││collections Basics, Outer                                ││
-││                                     ││                                                         ││
+││    - Extcol  reference · 1          ││children    Delta                                        ││
+││        Brought  [ext] referenced    ││collections Basics, Outer                                ││
+││    + Hierarchy (all terms)          ││                                                         ││
 ││                                     ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│

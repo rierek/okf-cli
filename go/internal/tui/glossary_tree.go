@@ -7,6 +7,7 @@
 package tui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -162,10 +163,31 @@ func (b *treeBuilder) collection(col *glossary.Record, parentKey string, path []
 	return n
 }
 
-// colRef builds the node of a collection reference. ponytail: the node stands without members
-// until the core resolves collection references.
+// colRef builds the node of a collection reference: the terms its origin collection brings, as
+// Set.Resolve and Set.ShownTerms give them (nested collections and chains of references resolved,
+// no foreign draft), with the own children of those terms below them. They stand as the origin
+// project's terms, none of them as a member of the own register.
 func (b *treeBuilder) colRef(ref *glossary.Record, parentKey string) *gnode {
-	return &gnode{key: parentKey + "/colref:" + ref.ID, kind: nodeColRef, label: ref.Name, rec: ref, reg: b.set.Own}
+	n := &gnode{key: parentKey + "/colref:" + ref.ID, kind: nodeColRef, label: ref.Name, rec: ref, reg: b.set.Own}
+	shown, missing := b.set.ShownTerms(b.set.Resolve(ref))
+	n.count = len(shown)
+	n.children = b.forest(b.keep(shown), n.key, nil)
+	b.viaReference(n)
+	for _, scope := range missing {
+		n.children = append(n.children, &gnode{key: n.key + "/missing:" + scope, kind: nodeNote, label: "(register " + scope + " is not available)"})
+	}
+	return n
+}
+
+// viaReference marks the terms below a collection reference as referenced: the own register points
+// at them through it, where Set.Origin, which looks at the term references, calls them available.
+func (b *treeBuilder) viaReference(n *gnode) {
+	for _, c := range n.children {
+		if c.origin == glossary.OriginAvailable {
+			c.origin = glossary.OriginReferenced
+		}
+		b.viaReference(c)
+	}
 }
 
 // hierarchy builds the node "Hierarchy (all terms)": every own term and every term reference of
@@ -186,7 +208,16 @@ func (b *treeBuilder) hierarchy() *gnode {
 	}
 	n.children = b.forest(b.keep(shown), n.key, direct)
 	if b.f.allRegisters && b.f.show == showAll {
-		n.children = append(n.children, b.available(n.key, direct)...)
+		held := maps.Clone(direct)
+		for i := range b.set.Own.Records { // what a collection reference brings is referenced
+			if ref := &b.set.Own.Records[i]; ref.Kind == glossary.KindColRef {
+				brought, _ := b.set.ShownTerms(b.set.Resolve(ref))
+				for _, t := range brought {
+					held[tkey(t.Register, t.Record)] = true
+				}
+			}
+		}
+		n.children = append(n.children, b.available(n.key, held)...)
 	}
 	return n
 }

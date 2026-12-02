@@ -8,16 +8,16 @@
 ││ All                                         ▾ │ │ all registers                              ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
-││    - Basics  collection · 4         ││Unref                                                    ││
-││      - Alpha                        ││origin      available · project ext                      ││
-││          Beta  inherited            ││write lock  read-only: the term belongs to project ext,  ││
-││      - Shared  [ext] reference      ││            change it there                              ││
-││          Delta  inherited           ││handle      ext.trm.unref#e002                           ││
-││    - Outer  collection · 4          ││status      approved                                     ││
-││      - Basics  collection · 4       ││summary     Nobody references it.                        ││
-││        - Alpha                      ││description -                                            ││
-││            Beta  inherited          ││aliases     -                                            ││
-││        + Shared  [ext] reference    ││avoid       -                                            ││
+││          Beta  inherited            ││Unref                                                    ││
+││      - Shared  [ext] reference      ││origin      available · project ext                      ││
+││          Delta  inherited           ││write lock  read-only: the term belongs to project ext,  ││
+││    - Outer  collection · 4          ││            change it there                              ││
+││      - Basics  collection · 4       ││handle      ext.trm.unref#e002                           ││
+││        - Alpha                      ││status      approved                                     ││
+││            Beta  inherited          ││summary     Nobody references it.                        ││
+││        + Shared  [ext] reference    ││description -                                            ││
+││    - Extcol  reference · 1          ││aliases     -                                            ││
+││        Brought  [ext] referenced    ││avoid       -                                            ││
 ││    - Hierarchy (all terms)          ││children    -                                            ││
 ││      + Alpha                        ││collections -                                            ││
 ││        Gamma  draft                 ││                                                         ││

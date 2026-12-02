@@ -14,10 +14,10 @@
 ││    - Outer  collection · 4          ││                                                         ││
 ││      - Basics  collection · 4       ││                                                         ││
 ││          Shared  [ext] reference    ││                                                         ││
+││    - Extcol  reference · 1          ││                                                         ││
+││        Brought  [ext] referenced    ││                                                         ││
 ││▸   - Hierarchy (all terms)          ││                                                         ││
 ││        Shared  [ext] reference      ││                                                         ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││

@@ -15,7 +15,7 @@ import (
 
 // The own register of the fixture: terms Alpha (parent of Beta), Gamma (a draft, in no collection),
 // Delta (below the term reference Shared), the reference Shared to the term of project ext, the
-// collections Basics (Alpha, Shared) and Outer (holds Basics).
+// collections Basics (Alpha, Shared) and Outer (holds Basics), the collection reference Extcol.
 const ownRegister = `{"id":"a001","kind":"term","name":"Alpha","summary":"First letter.","status":"approved"}
 {"id":"a002","kind":"term","name":"Beta","summary":"Second letter.","status":"approved","parents":["a001"]}
 {"id":"a003","kind":"term","name":"Gamma","summary":"Third letter.","status":"draft"}
@@ -23,13 +23,17 @@ const ownRegister = `{"id":"a001","kind":"term","name":"Alpha","summary":"First 
 {"id":"a005","kind":"termref","target":"ext.trm.shared#e001","reach":"term"}
 {"id":"a006","kind":"collection","name":"Basics","summary":"The basics.","form":"list","members":["a001","a005"]}
 {"id":"a007","kind":"collection","name":"Outer","form":"list","members":["a006"]}
+{"id":"a008","kind":"colref","name":"Extcol","target":"ext.col.extcol#e0c1"}
 `
 
 // The register of the included project ext: Shared (referenced by the own register), Unref (in no
-// reference) and Hidden (a draft).
+// reference), Hidden (a draft) and the collection Extcol, which the own register references: it
+// brings Brought, and Hidden stays out as a draft.
 const extRegister = `{"id":"e001","kind":"term","name":"Shared","summary":"Used by two projects.","status":"approved"}
 {"id":"e002","kind":"term","name":"Unref","summary":"Nobody references it.","status":"approved"}
 {"id":"e003","kind":"term","name":"Hidden","summary":"A foreign draft.","status":"draft"}
+{"id":"e0c1","kind":"collection","name":"Extcol","form":"list","members":["e004","e003"]}
+{"id":"e004","kind":"term","name":"Brought","summary":"Brought by a collection reference.","status":"approved"}
 `
 
 // glossaryFixture writes the own project and the included project ext, points the user config at
@@ -97,6 +101,9 @@ func walkTo(t *testing.T, m model, path ...string) model {
 	return m
 }
 
+// lastChild is the last child of n: "Hierarchy (all terms)" for the root.
+func lastChild(n *gnode) *gnode { return n.children[len(n.children)-1] }
+
 func childLabels(n *gnode) []string {
 	var out []string
 	for _, c := range n.children {
@@ -114,7 +121,7 @@ func detailText(m model) string {
 // collections, then the node "Hierarchy (all terms)" as the last; no node for project ext.
 func TestGlossaryRootAndChildren(t *testing.T) {
 	m := glossaryModel(t)
-	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", " Outer", " Hierarchy (all terms)"}) {
+	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", " Outer", " Extcol", " Hierarchy (all terms)"}) {
 		t.Fatalf("rows = %q", got)
 	}
 	if m.gloss.root.kind != nodeRoot {
@@ -140,7 +147,7 @@ func TestGlossaryRootAndChildren(t *testing.T) {
 func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Basics", "Alpha", "Beta")
-	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", "  Alpha", "   Beta", "  Shared", " Outer", " Hierarchy (all terms)"}) {
+	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", "  Alpha", "   Beta", "  Shared", " Outer", " Extcol", " Hierarchy (all terms)"}) {
 		t.Fatalf("rows = %q", got)
 	}
 	beta := m.gloss.focused()
@@ -183,10 +190,34 @@ func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
 			t.Errorf("hierarchy lacks %q: %q", w, got)
 		}
 	}
-	h := m.gloss.root.children[2]
+	h := lastChild(m.gloss.root)
 	alpha := h.children[0]
 	if alpha.label != "Alpha" || !slices.Equal(childLabels(alpha), []string{"Beta"}) {
 		t.Errorf("Alpha's branch = %q, want Beta below it", childLabels(alpha))
+	}
+}
+
+// A collection reference stands as a child of the root with the terms its origin collection brings,
+// no foreign draft among them; the detail names the origin project and the write lock.
+func TestGlossaryCollectionReference(t *testing.T) {
+	m := glossaryModel(t)
+	m = walkTo(t, m, "Extcol", "Brought")
+	ref := m.gloss.root.children[2]
+	if ref.kind != nodeColRef || ref.label != "Extcol" {
+		t.Fatalf("third child of the root = %+v, want the collection reference Extcol", ref)
+	}
+	if got := childLabels(ref); !slices.Equal(got, []string{"Brought"}) {
+		t.Errorf("Extcol brings %q, want Brought and no draft", got)
+	}
+	if d := detailText(m); !strings.Contains(d, "referenced · project ext") || !strings.Contains(d, "write lock") {
+		t.Errorf("detail of Brought:\n%s", d)
+	}
+	m = walkTo(t, m, "Extcol")
+	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 1") {
+		t.Errorf("detail of Extcol:\n%s", d)
+	}
+	if !strings.Contains(m.View(), "Extcol  reference · 1") {
+		t.Error("the row of Extcol does not say reference with its count")
 	}
 }
 
@@ -248,7 +279,7 @@ func TestGlossaryShowFilter(t *testing.T) {
 // and never a foreign draft.
 func TestGlossaryAllRegisters(t *testing.T) {
 	m := glossaryModel(t)
-	hierarchy := func(m model) []string { return childLabels(m.gloss.root.children[2]) }
+	hierarchy := func(m model) []string { return childLabels(lastChild(m.gloss.root)) }
 	if got := hierarchy(m); slices.Contains(got, "Unref") {
 		t.Fatalf("Unref shows without the filter: %q", got)
 	}
@@ -259,6 +290,9 @@ func TestGlossaryAllRegisters(t *testing.T) {
 	}
 	if slices.Contains(got, "Hidden") {
 		t.Errorf("a foreign draft is listed: %q", got)
+	}
+	if slices.Contains(got, "Brought") {
+		t.Errorf("a term a collection reference brings is listed as available: %q", got)
 	}
 	m = walkTo(t, m, "Hierarchy (all terms)", "Unref")
 	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") {
@@ -275,7 +309,7 @@ func TestGlossaryQuery(t *testing.T) {
 	m := glossaryModel(t)
 	m, _ = press(m, "/")
 	m, _ = press(m, "third", "enter")
-	h := m.gloss.root.children[2]
+	h := lastChild(m.gloss.root)
 	if got := childLabels(h); !slices.Equal(got, []string{"Gamma"}) {
 		t.Errorf("query third lists %q", got)
 	}
@@ -321,7 +355,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 	if cmd != nil || m.toast != nil || m.screen != screenGlossary {
 		t.Fatalf("open: screen %v, toast %+v", m.screen, m.toast)
 	}
-	if got := labels(m); got[0] != "demo" || len(got) != 4 {
+	if got := labels(m); got[0] != "demo" || len(got) != 5 {
 		t.Errorf("rows = %q", got)
 	}
 }
@@ -358,11 +392,11 @@ func TestGlossaryOpensFromPalette(t *testing.T) {
 func TestGlossaryNodeKeys(t *testing.T) {
 	m := glossaryModel(t)
 	m, _ = press(m, "j", "l") // Basics opens
-	if got := labels(m); len(got) != 6 {
+	if got := labels(m); len(got) != 7 {
 		t.Fatalf("rows after open = %q", got)
 	}
 	m, _ = press(m, "h")
-	if got := labels(m); len(got) != 4 {
+	if got := labels(m); len(got) != 5 {
 		t.Fatalf("rows after close = %q", got)
 	}
 	m, _ = press(m, "h")
@@ -370,7 +404,7 @@ func TestGlossaryNodeKeys(t *testing.T) {
 		t.Errorf("cursor = %d, want the parent (root)", m.gloss.cursor)
 	}
 	m, _ = press(m, "j", "enter")
-	if got := labels(m); len(got) != 6 {
+	if got := labels(m); len(got) != 7 {
 		t.Errorf("rows after enter = %q", got)
 	}
 }
@@ -380,6 +414,7 @@ func TestGlossaryNodeKeys(t *testing.T) {
 func TestGlossaryGoldens(t *testing.T) {
 	m := glossaryModel(t)
 	assertGolden(t, "glossary-root", m)
+	assertGolden(t, "glossary-colref", walkTo(t, m, "Extcol", "Brought"))
 
 	tree := walkTo(t, m, "Basics", "Shared", "Delta")
 	tree = walkTo(t, tree, "Outer", "Basics", "Alpha", "Beta")

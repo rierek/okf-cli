@@ -11,9 +11,9 @@
 ││▸ - demo  own project                ││demo                                                     ││
 ││    + Basics  collection · 4         ││project     demo                                         ││
 ││    + Outer  collection · 4          ││register    register.jsonl                               ││
-││    + Hierarchy (all terms)          ││terms       4                                            ││
-││                                     ││collections 2                                            ││
-││                                     ││references  1 term, 0 collection                         ││
+││    + Extcol  reference · 1          ││terms       4                                            ││
+││    + Hierarchy (all terms)          ││collections 2                                            ││
+││                                     ││references  1 term, 1 collection                         ││
 ││                                     ││registers   ext                                          ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││

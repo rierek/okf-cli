@@ -18,9 +18,9 @@
 ││        - Alpha                      ││avoid       -                                            ││
 ││▸           Beta  inherited          ││own parents Alpha                                        ││
 ││        + Shared  [ext] reference    ││collections Basics, Outer                                ││
+││    - Extcol  reference · 1          ││                                                         ││
+││        Brought  [ext] referenced    ││                                                         ││
 ││    + Hierarchy (all terms)          ││                                                         ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│

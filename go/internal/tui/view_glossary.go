@@ -274,7 +274,7 @@ func (n *gnode) tags() string {
 	case nodeCollection:
 		tags = append(tags, fmt.Sprintf("collection · %d", n.count))
 	case nodeColRef:
-		tags = append(tags, "collection reference")
+		tags = append(tags, fmt.Sprintf("reference · %d", n.count))
 	case nodeTerm:
 		switch {
 		case n.reg != nil && n.origin != "":
@@ -328,8 +328,12 @@ func (m model) glossaryDetailRows(w int) []string {
 	case nodeCollection:
 		rows = append(rows, m.collectionRows(n, w)...)
 	case nodeColRef:
+		scope, _, _ := strings.Cut(n.rec.Target, ".")
+		field("origin", "referenced · project "+scope)
+		field("write lock", "read-only: the collection belongs to project "+scope+", change it there")
 		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
 		field("target", orDash(n.rec.Target))
+		field("terms", fmt.Sprint(n.count))
 	case nodeTerm:
 		rows = append(rows, m.termRows(n, w)...)
 	case nodeNote:
