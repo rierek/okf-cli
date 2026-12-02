@@ -138,14 +138,16 @@ func within(root, abs string) (string, bool) {
 }
 
 // IsConcept is the §3.2 concept test of a file: a `.md` name that is not reserved, a frontmatter
-// mapping (nil when the file has none) and a `type` that is a string with text in it. The `type` is
-// stripped on purpose: a blank type is no type here, while spec.Absent (§11.2) keeps "  " as a value.
+// mapping (nil when the file has none) and a `type` that is a string with text in it; an unquoted
+// date is text, as it is for validate.py. The `type` is stripped on purpose: a blank type is no type
+// here, while spec.Absent (§11.2) keeps "  " as a value.
 func IsConcept(name string, fm *yaml.Node) bool {
 	if !strings.HasSuffix(name, ".md") || IsReserved(name) {
 		return false
 	}
 	typ := frontmatter.Lookup(fm, "type")
-	return frontmatter.IsString(typ) && pytext.Strip(frontmatter.ScalarText(typ)) != ""
+	tag := frontmatter.Tag(typ)
+	return (tag == "!!str" || tag == "!!timestamp") && pytext.Strip(frontmatter.ScalarText(typ)) != ""
 }
 
 // leavesBundle reports a symbolic link that points out of the bundle bundlePath or nowhere (§3.2
