@@ -1,6 +1,6 @@
 ---
 title: "Features"
-description: "OKF tooling features by activity: search, context bundles, tags, conformance checks, safe edits, canon blocks and setup."
+description: "OKF tooling features by activity: search, context bundles, tags, conformance checks, safe edits, canon blocks, glossary and setup."
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -51,6 +51,12 @@ Find the task, then the command. Each link opens the reference page of the comma
     <LinkCard title="okf sync-insert" href="/okf-cli/reference/commands/okf-sync-insert/" />
     <LinkCard title="okf sync-status" href="/okf-cli/reference/commands/okf-sync-status/" />
     <LinkCard title="okf sync-update" href="/okf-cli/reference/commands/okf-sync-update/" />
+  </Card>
+  <Card title="Glossary" icon="document">
+    One register of project terms: look up, edit with a plan, keep collections in documents. See [Glossary](/okf-cli/features/glossary/).
+    <LinkCard title="okf glossary" href="/okf-cli/reference/commands/okf-glossary/" />
+    <LinkCard title="okf glossary show" href="/okf-cli/reference/commands/okf-glossary-show/" />
+    <LinkCard title="okf glossary validate" href="/okf-cli/reference/commands/okf-glossary-validate/" />
   </Card>
   <Card title="Terminal UI" icon="laptop">
     A keyboard-first screen: search, filters, session buffer, hand-off to an agent, maintenance tasks. See [Terminal UI](/okf-cli/features/tui/).
