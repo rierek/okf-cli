@@ -51,9 +51,21 @@ func IsDateOnly(n *yaml.Node) bool {
 	return ok && len(frontmatter.Deref(n).Value) == dateOnlyLen
 }
 
+// pinned is the instant PinClock fixed; the zero time means the wall clock.
+var pinned time.Time
+
+// PinClock fixes the clock Utcnow reads to t (`--as-of`); the zero time restores the wall clock.
+// Call it once before the command runs.
+func PinClock(t time.Time) { pinned = t.UTC().Truncate(time.Microsecond) }
+
 // Utcnow is Python utcnow: the instant of a call, in UTC and at microsecond resolution, the one
-// clock of every comparison with `stale_after`.
-func Utcnow() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
+// clock of every comparison with `stale_after`, or the instant of PinClock.
+func Utcnow() time.Time {
+	if !pinned.IsZero() {
+		return pinned
+	}
+	return time.Now().UTC().Truncate(time.Microsecond)
+}
 
 // Isoformat is Python datetime.isoformat() of an aware datetime: `YYYY-MM-DDTHH:MM:SS[.ffffff]`
 // and the offset as `+HH:MM[:SS]`, `+00:00` for UTC (never `Z`, which time.RFC3339 would write).

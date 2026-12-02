@@ -166,7 +166,7 @@ func Reload(root string, h Hit, query string) (Hit, error) {
 	if r == nil {
 		return h, fmt.Errorf("%s no longer exists", h.Abs)
 	}
-	return newHit(root, r, time.Now()), nil
+	return newHit(root, r, spec.Utcnow()), nil
 }
 
 // newHit is the screen form of a ranked hit.
