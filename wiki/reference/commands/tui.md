@@ -213,14 +213,14 @@ The right part of the header shows two labelled dots, one for the lexical (FTS) 
 | green | current | every concept embedded |
 | yellow | stale: the catalogue changed since the build | partial: some concepts have no current embedding |
 | red | absent | absent |
-| grey | not checked yet | unavailable: `VOYAGE_API_KEY` is not set |
+| grey | not checked yet | unavailable: the variable named in `key_env` of `[embedding]` is not set |
 
 A half-filled dot (`◐`) means a check or a refresh of that index is running; it keeps its colour until the result is in. The dots are half filled from the start until the first check returns. Choosing a refresh while the check or another refresh of the same index is running starts nothing and shows a message; press `r` again when the dot is full.
 
 Press `r` outside the query field and choose:
 
 - `l` rebuilds the lexical index at once, as `okf build-index` does. A new index keeps the choice of the current one (with or without topics).
-- `s` embeds the concepts without a current embedding, as `okf build-semantic-index` does. A dialog names the number of concepts first and sends nothing to Voyage AI until you confirm with `enter` or `y`. Without `VOYAGE_API_KEY` the choice shows a message that names the key and nothing runs.
+- `s` embeds the concepts without a current embedding, as `okf build-semantic-index` does. A dialog names the number of concepts first and sends nothing to the embedding endpoint until you confirm with `enter` or `y`. Without the variable named in `key_env` the choice shows a message that names it and nothing runs.
 
 Both refreshes run in the background. A message reports the end and the dot is checked again, so it turns green on success. If a refresh fails, the dot keeps its colour and a red message shows the error; `esc` outside the query field dismisses it.
 

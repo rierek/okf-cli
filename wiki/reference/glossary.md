@@ -54,7 +54,7 @@ The lexical search index `.fts/fts.sqlite` (SQLite FTS5, ranked with bm25: title
 
 ### Semantic arm
 
-The embedding-based half of search. It uses vectors in `.tagvec/tag_vectors.sqlite`, written by [`okf build-semantic-index`](/okf-cli/reference/commands/okf-build-semantic-index/). Models: `voyage-3-large` (Voyage API, needs `VOYAGE_API_KEY`) and `bge-m3` (local server at `http://localhost:11434`). See [Search](/okf-cli/features/search/).
+The embedding-based half of search. It uses vectors in `.tagvec/tag_vectors.sqlite`, written by [`okf build-semantic-index`](/okf-cli/reference/commands/okf-build-semantic-index/). The embedding endpoint and model come from `[embedding]` in the user config; the default is Voyage `voyage-3-large`. See [Search](/okf-cli/features/search/).
 
 ### Dry run
 

@@ -14,9 +14,6 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
-// SemanticModel is the model of the productive semantic arm (Python SEMANTIC_MODEL).
-const SemanticModel = "voyage-3-large"
-
 // Schema creates the tag table `emb` (Python SCHEMA).
 const Schema = "CREATE TABLE IF NOT EXISTS emb(key TEXT PRIMARY KEY, tag TEXT, model TEXT, dim INT, vec BLOB)"
 

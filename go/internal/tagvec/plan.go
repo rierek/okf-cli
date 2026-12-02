@@ -135,16 +135,20 @@ type Coverage struct{ Embedded, Total int }
 // SemanticCoverage is Python semantic_coverage: the coverage of the concepts named in paths
 // (`<bundle>/<concept-id>`, as many entries as the caller lists, duplicates included in Total),
 // or ok false when the catalogue has no tag-vector store file or the store is unusable (an
-// error of SQLite). It plans the concept delta against SemanticModel, the same content-hash
+// error of SQLite). It plans the concept delta against the model of the configured endpoint, the same content-hash
 // comparison the producer acts on, and counts the asked paths the delta does not name. It reads
 // and hashes every concept, so it is not for a hot path. Any other failure, such as an
 // unreadable concept, is returned.
 func SemanticCoverage(root string, paths []string) (cov Coverage, ok bool, err error) {
+	ep, err := LoadEndpoint()
+	if err != nil {
+		return Coverage{}, false, err
+	}
 	db := sqlstore.TagvecPath(root)
 	if !catalogue.RealFS.IsFile(db) {
 		return Coverage{}, false, nil
 	}
-	delta, err := PlanConceptDelta(root, SemanticModel, db, "", 0)
+	delta, err := PlanConceptDelta(root, ep.Model, db, "", 0)
 	if err != nil {
 		if sqlstore.IsDatabaseError(err) {
 			return Coverage{}, false, nil

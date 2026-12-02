@@ -64,6 +64,10 @@ func run(okf, goldenPath, root, out string) (err error) {
 	if err := refuseConfiguredRoot(root); err != nil {
 		return err
 	}
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return err
+	}
 	rows, err := loadGolden(goldenPath)
 	if err != nil {
 		return err
@@ -77,17 +81,13 @@ func run(okf, goldenPath, root, out string) (err error) {
 			err = errors.Join(err, terr)
 		}
 	}()
-	// The lexical arm is index-backed; the semantic build is a note without VOYAGE_API_KEY.
+	// The lexical arm is index-backed; the semantic build is a note without the key of the endpoint.
 	for _, cmd := range []string{"build-index", "build-semantic-index"} {
 		if _, err := runOkf(okf, root, cmd); err != nil {
 			return err
 		}
 	}
-	blob := Blob{
-		CatalogueRev:      catalogueRev(root),
-		EmbeddingModel:    tagvec.SemanticModel,
-		EmbeddingEndpoint: tagvec.Endpoint(tagvec.SemanticModel),
-	}
+	blob := Blob{CatalogueRev: catalogueRev(root), EmbeddingModel: ep.Model, EmbeddingEndpoint: ep.URL}
 	for _, row := range rows {
 		o, err := score(okf, root, row)
 		if err != nil {

@@ -73,7 +73,7 @@ ignore_rules = ["kc/asset/entry-file-description"]
 
 ### `~/.config/okf/config.toml`
 
-The key `root` is an absolute path or a path that starts with `~/`. The table `[tui]` holds the settings of [`okf tui`](/okf-cli/reference/commands/tui/).
+The key `root` is an absolute path or a path that starts with `~/`. The table `[tui]` holds the settings of [`okf tui`](/okf-cli/reference/commands/tui/). The table `[embedding]` holds the embedding service of the semantic arm.
 
 ```toml title="~/.config/okf/config.toml"
 root = "~/knowledge"
@@ -88,17 +88,38 @@ ERROR: /tmp/okf-facts/home/.config/okf/config.toml: root must be an absolute pat
 
 With this file set, a command run from any directory finds the catalogue (step 4 above), and `--global` forces it even inside another catalogue.
 
+#### `[embedding]`
+
+The semantic arm of `okf find`, `okf build-semantic-index`, the coverage in `okf prime` and the semantic refresh of `okf tui` send one OpenAI-compatible `/v1/embeddings` request: `{"model": <model>, "input": [...]}`, answered with `data[].embedding`.
+
+```toml title="~/.config/okf/config.toml"
+[embedding]
+endpoint = "http://localhost:11434/v1/embeddings"
+model = "bge-m3"
+# key_env = "MY_EMBEDDING_KEY"
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `endpoint` | `https://api.voyageai.com/v1/embeddings` | An http or https URL. |
+| `model` | `voyage-3-large` | The model to ask for. Must not be empty. Vectors of another model stay in the store and are not read. |
+| `key_env` | `VOYAGE_API_KEY` | The name of the environment variable that holds the key. okf sends it as `Authorization: Bearer <value>`. Without `key_env` no header is sent. |
+
+Without an `[embedding]` table all three defaults apply, so an existing Voyage setup keeps working. With a table, set `endpoint` and `model`; `key_env` is then empty unless you name it.
+
+A key value never belongs in a file. Another key in the table, such as `api_key`, is exit 2 and the message names the key and says to name an environment variable in `key_env`. An `endpoint` that is not an http or https URL, or an empty `model`, is exit 2. If the variable named in `key_env` is unset or empty, `okf build-semantic-index` writes nothing and notes `semantic index build skipped (<VAR> not set)`, and `okf find` returns lexical results with one note.
+
 ## Environment variables
 
 | Variable | Read by | Effect |
 |---|---|---|
 | `XDG_CONFIG_HOME` | okf | Moves the user config to `$XDG_CONFIG_HOME/okf/config.toml`. A relative value is ignored. Default: `~/.config`. |
-| `VOYAGE_API_KEY` | `okf build-semantic-index` | API key for the Voyage embeddings (`voyage-3-large`). Without it the command exits 0 and writes nothing. A CI job cannot detect a missing key from the exit code. |
+| `VOYAGE_API_KEY` | `okf build-semantic-index`, `okf find`, `okf tui` | The default `key_env` of `[embedding]`: the key for the Voyage embeddings. Without it `okf build-semantic-index` exits 0 and writes nothing. A CI job cannot detect a missing key from the exit code. |
 | `COLUMNS` | `okf --help` and command help | Width for wrapping help text, when it is a positive integer. |
 | `OKF_BIN` | the MCP server | Path of the `okf` binary the server runs. Any non-empty value is used as is. Otherwise the server tries `<package>/bin/okf`, then `<package>/go/bin/okf`, then `okf` on `PATH`. |
 | `OKF_MCP_MAX_CHARS` | the MCP server | Output ceiling, default `120000`. A longer result is an error that asks the caller to narrow the call. |
 
-Embeddings come from two places today: the Voyage API (`voyage-3-large`, needs `VOYAGE_API_KEY`) and a local Ollama server with `bge-m3` at `http://localhost:11434/api/embed` (1024 dimensions). The endpoint, model and key are not configurable.
+The semantic arm reads `[embedding]`. The tag commands (`okf tags --register`, `okf build-tagvec`) still use their own table: Voyage `voyage-3-large` and a local Ollama `bge-m3` at `http://localhost:11434/api/embed` (1024 dimensions). They do not read `[embedding]` yet.
 
 ## Files okf writes
 

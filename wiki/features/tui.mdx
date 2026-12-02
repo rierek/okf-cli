@@ -82,7 +82,7 @@ Found something wrong in a concept? Press `t` on the hit. A text area opens: the
 
 ## Index dots
 
-Two dots in the header show the state of the indexes: green current, yellow stale or partial, red absent, grey not checked yet (lexical) or unavailable without `VOYAGE_API_KEY` (semantic). `r` opens a dialog: `l` rebuilds the lexical index, `s` embeds the missing concepts for the semantic index (it names the number of concepts and asks first).
+Two dots in the header show the state of the indexes: green current, yellow stale or partial, red absent, grey not checked yet (lexical) or unavailable without the variable named in `key_env` of `[embedding]` (semantic, default `VOYAGE_API_KEY`). `r` opens a dialog: `l` rebuilds the lexical index, `s` embeds the missing concepts for the semantic index (it names the number of concepts and asks first).
 
 <TuiMedia name="index" alt="Recording: the TUI starts on a catalogue without index, the dots show it, r opens the refresh dialog, l rebuilds the lexical index, the dot turns green and a search finds hits. Each key shows in a box at the bottom right." caption="Index: see the state, rebuild with r then l." />
 

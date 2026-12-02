@@ -1,0 +1,125 @@
+{
+  "catalogue_rev": null,
+  "embedding_model": "voyage-3-large",
+  "embedding_endpoint": "https://api.voyageai.com/v1/embeddings",
+  "per_row": [
+    {
+      "id": "s1-literal",
+      "verb": "find",
+      "class": "literal",
+      "expect": "hit",
+      "rank": 1,
+      "score_ratio": 1,
+      "correct": true
+    },
+    {
+      "id": "s1-paraphrase",
+      "verb": "find",
+      "class": "paraphrase",
+      "expect": "miss",
+      "rank": 3,
+      "score_ratio": 0.5290571427934,
+      "correct": false
+    },
+    {
+      "id": "s2-literal",
+      "verb": "find",
+      "class": "literal",
+      "expect": "hit",
+      "rank": 1,
+      "score_ratio": 1,
+      "correct": true
+    },
+    {
+      "id": "s2-paraphrase",
+      "verb": "find",
+      "class": "paraphrase",
+      "expect": "miss",
+      "rank": 3,
+      "score_ratio": 0.402727846281563,
+      "correct": false
+    },
+    {
+      "id": "s3-literal",
+      "verb": "find",
+      "class": "literal",
+      "expect": "hit",
+      "rank": 3,
+      "score_ratio": 0.50154725962767,
+      "correct": true
+    },
+    {
+      "id": "s3-paraphrase",
+      "verb": "find",
+      "class": "paraphrase",
+      "expect": "miss",
+      "rank": 3,
+      "score_ratio": 0.5882637440061415,
+      "correct": false
+    },
+    {
+      "id": "s4-literal",
+      "verb": "find",
+      "class": "literal",
+      "expect": "hit",
+      "rank": null,
+      "score_ratio": 0,
+      "correct": false
+    },
+    {
+      "id": "s4-paraphrase",
+      "verb": "find",
+      "class": "paraphrase",
+      "expect": "miss",
+      "rank": null,
+      "score_ratio": 0,
+      "correct": true
+    },
+    {
+      "id": "s4-index-walk",
+      "verb": "index",
+      "class": "index-walk",
+      "expect": "hit",
+      "rank": null,
+      "score_ratio": null,
+      "correct": false
+    },
+    {
+      "id": "s1-list-metadata-hit",
+      "verb": "list",
+      "class": "metadata",
+      "expect": "hit",
+      "rank": 1,
+      "score_ratio": null,
+      "correct": true
+    },
+    {
+      "id": "s4-list-metadata-miss",
+      "verb": "list",
+      "class": "metadata",
+      "expect": "miss",
+      "rank": null,
+      "score_ratio": null,
+      "correct": true
+    },
+    {
+      "id": "s2-list-location-miss",
+      "verb": "list",
+      "class": "location",
+      "expect": "miss",
+      "rank": null,
+      "score_ratio": null,
+      "correct": true
+    }
+  ],
+  "metrics": {
+    "recall_at_1": 0.5,
+    "recall_at_5": 0.75,
+    "mrr": 0.5833333333333334,
+    "zero_hit_rate_literal": 0.25,
+    "zero_hit_rate_paraphrase": 0.25,
+    "mean_score_ratio": 0.6253868149069175,
+    "location_correct_rate": 1,
+    "metadata_hit_rate": 1
+  }
+}

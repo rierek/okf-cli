@@ -73,7 +73,7 @@ func (f *fakeEmbedder) embed(texts []string) ([][]float32, error) {
 	f.texts += len(texts)
 	out := make([][]float32, len(texts))
 	for i := range out {
-		out[i] = make([]float32, tagvec.Dim(tagvec.SemanticModel))
+		out[i] = make([]float32, 4)
 	}
 	return out, nil
 }
@@ -92,6 +92,7 @@ func withFake(t *testing.T, key bool) *fakeEmbedder {
 	old := embedVectors
 	embedVectors = f.embed
 	t.Cleanup(func() { embedVectors = old })
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // the default [embedding]: Voyage, key in VOYAGE_API_KEY
 	if key {
 		t.Setenv("VOYAGE_API_KEY", "dummy")
 	} else {
@@ -307,6 +308,29 @@ func TestLexicalRefreshFailureKeepsTheDot(t *testing.T) {
 }
 
 // Without the API key the semantic dot is grey and the refresh names the key instead of running.
+// The variable the dialog and the toast name is the key_env of the configured endpoint.
+func TestSemanticWithoutConfiguredKey(t *testing.T) {
+	withFake(t, false)
+	writeUserConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"bge-m3\"\nkey_env = \"OKF_TEST_EMBED_KEY\"\n")
+	t.Setenv("OKF_TEST_EMBED_KEY", "")
+	m := leaveField(started(t, fixtureRoot(t)))
+	m, _ = press(m, "r")
+	if v := m.View(); !strings.Contains(v, "OKF_TEST_EMBED_KEY") || strings.Contains(v, "VOYAGE_API_KEY") {
+		t.Errorf("the dialog must name OKF_TEST_EMBED_KEY only:\n%s", v)
+	}
+}
+
+func writeUserConfig(t *testing.T, content string) {
+	t.Helper()
+	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "okf")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSemanticWithoutKey(t *testing.T) {
 	fake := withFake(t, false)
 	m := leaveField(started(t, fixtureRoot(t)))

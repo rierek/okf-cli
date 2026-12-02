@@ -6,7 +6,7 @@ Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format 
 
 - **Agent-ready.** `read` returns one section, or a page together with the pages it links to, in one call; one command registers an MCP server and an agent skill with Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw and Hermes; `prime` onboards a fresh agent session in one call.
 - **Predictable.** Every command answers `--json` with one envelope, and every failure has an exit code that names its class.
-- **Hybrid search.** Local SQLite FTS5/BM25 plus optional semantic arm (Voyage embeddings), narrowed by one `--where` filter language.
+- **Hybrid search.** Local SQLite FTS5/BM25 plus optional semantic arm (embeddings from a configurable OpenAI-compatible endpoint, default Voyage), narrowed by one `--where` filter language.
 - **Safe refactoring.** `rename` and `archive` move a concept and rewrite every inbound and outbound link. Every mutating command previews a unified diff before `--apply` writes it.
 - **Trust and freshness.** OKF v0.2 provenance (`generated`, `sources`, `verified`, `stale_after`) is checked by `check`, recorded by `verify` and queried by `--where`.
 - **Catalogue-aware.** Works across many bundles at once, not only one.

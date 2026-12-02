@@ -20,7 +20,8 @@ const tuiEpilog = "settings ($XDG_CONFIG_HOME/okf/config.toml, default ~/.config
 	"  $XDG_STATE_HOME/okf/tui.json (default ~/.local/state/okf/tui.json)\n" +
 	"\n" +
 	"environment:\n" +
-	"  VOYAGE_API_KEY   marks the semantic index as usable (shown by its dot)\n" +
+	"  the key_env variable of [embedding] in the user config (default VOYAGE_API_KEY)\n" +
+	"                   marks the semantic index as usable (shown by its dot)\n" +
 	"  HERDR_ACTIVE_PANE_ID, HERDR_PANE_ID\n" +
 	"                   pane for the ctrl+s hand-off to an agent (herdr)\n" +
 	"\n" +

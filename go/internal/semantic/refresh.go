@@ -31,7 +31,11 @@ func Coverage(root string) (cov tagvec.Coverage, ok bool, err error) {
 
 // Pending is the number of concepts Refresh would embed now: those without a current vector.
 func Pending(root string) (int, error) {
-	delta, err := tagvec.PlanConceptDelta(root, tagvec.SemanticModel, sqlstore.TagvecPath(root), "", 0)
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return 0, err
+	}
+	delta, err := tagvec.PlanConceptDelta(root, ep.Model, sqlstore.TagvecPath(root), "", 0)
 	return len(delta), err
 }
 
@@ -39,7 +43,11 @@ func Pending(root string) (int, error) {
 // counts planned concepts that stayed unembedded because a batch kept failing. A failure of the
 // store or of the backend is returned with its Python class and message, as the command notes it.
 func Refresh(root string, embed func([]string) ([][]float32, error), progress io.Writer) (written, left int, err error) {
-	written, left, err = fill(root, sqlstore.TagvecPath(root), embed, progress)
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return 0, 0, err
+	}
+	written, left, err = fill(root, sqlstore.TagvecPath(root), ep.Model, embed, progress)
 	if err != nil {
 		err = errors.New(failureText(err))
 	}

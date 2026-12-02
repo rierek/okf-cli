@@ -110,7 +110,7 @@ The v0.2 rules apply in bundles whose root `index.md` declares `okf_version: "0.
 okf writes two optional caches inside the catalogue:
 
 - `.fts/fts.sqlite`: the lexical (BM25) index. `okf build-index` writes it. It holds title, tags and body of each concept.
-- `.tagvec/tag_vectors.sqlite`: tag and concept embeddings for the semantic arm. `okf build-semantic-index` writes it. Embeddings come from Voyage (needs `VOYAGE_API_KEY`) or from Ollama with `bge-m3` on `localhost:11434`.
+- `.tagvec/tag_vectors.sqlite`: tag and concept embeddings for the semantic arm. `okf build-semantic-index` writes it. Embeddings come from the endpoint in `[embedding]` of the user config (default: Voyage `voyage-3-large`); see [Configuration](/okf-cli/reference/configuration/).
 
 Neither file is part of your content. In a git repository both show as untracked. See [Search](/okf-cli/features/search/).
 
