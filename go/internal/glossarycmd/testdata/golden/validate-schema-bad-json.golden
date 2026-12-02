@@ -1,0 +1,5 @@
+$ okf glossary validate schema --json
+exit: 4
+--- stdout
+{"command": "glossary validate", "ok": false, "data": {"findings": [{"check": "schema", "severity": "error", "subject": "b/register.schema.toml", "message": "term.see: pointer fields declare target_kind, a non-empty list of kinds"}, {"check": "schema", "severity": "error", "subject": "b/register.schema.toml", "message": "term.status: redefines a core field; an extension only adds fields, never redefines, renames or removes one"}, {"check": "schema", "severity": "warning", "subject": ".okf.toml", "message": "glossary.sources: obsolete key, no longer read; the register is declared by [register]; remove it"}], "count": {"errors": 2, "warnings": 1}}, "warnings": [], "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+--- stderr

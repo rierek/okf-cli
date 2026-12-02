@@ -1,0 +1,5 @@
+$ okf glossary validate data
+exit: 0
+--- stdout
+validate data: 0 errors, 0 warnings
+--- stderr
