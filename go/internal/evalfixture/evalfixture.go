@@ -5,7 +5,8 @@
 //	S1  token in title, one H2 and body, correct bundle (ceiling, sanity)
 //	S2  same as S1 in the wrong bundle (location sensitivity)
 //	S3  correct bundle, generic title, no tags, token in the body only (field weighting)
-//	S4  correct bundle, type and tags missing (findable only by body or index walk)
+//	S4  correct bundle, wrong type and no tags (findable only by body or index walk; a missing type
+//	    would make it no concept under spec 0.3)
 //
 // The file name prefix marks ownership: Teardown removes every file with it in any real bundle,
 // so it stays idempotent after a partial seed.
@@ -61,7 +62,7 @@ var fixtures = []fixture{
 			"field-weighting and the keyword-vs-semantic gap.\n",
 	},
 	{
-		id: "s4", bundle: CorrectBundle, title: "Zqxeval Metadata-Gap Concept",
+		id: "s4", bundle: CorrectBundle, title: "Zqxeval Metadata-Gap Concept", typ: "Note",
 		body: "## Zqxeval Metadata Gap\n\n" +
 			"zqxeval appears in title and body, but frontmatter type/tag " +
 			"are missing on purpose, so this concept is findable only " +
