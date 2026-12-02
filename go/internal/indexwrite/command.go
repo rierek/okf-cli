@@ -1,7 +1,6 @@
 package indexwrite
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -38,7 +37,7 @@ func Register(app *cli.App) {
 // anything is planned: a published copy is rewritten from its source, an external bundle belongs to
 // its own repository. A target above the bundles (the catalogue root) is no refusal: dropReadOnly
 // leaves their files out of the plan.
-func refuseReadOnly(layout *okflink.Layout, tp, target string) error {
+func refuseReadOnly(layout *okflink.Layout, tp string) error {
 	r, ro := layout.ReadOnly(tp)
 	if !ro {
 		return nil
@@ -46,7 +45,7 @@ func refuseReadOnly(layout *okflink.Layout, tp, target string) error {
 	if r.Source == "" {
 		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: external bundle (.okf.toml external)", r.Bundle)
 	}
-	sub := strings.Trim(strings.TrimPrefix(filepath.ToSlash(filepath.Clean(target)), r.Bundle), "/")
+	sub := layout.RelIn(r, tp)
 	if sub == "" {
 		sub = "."
 	}
@@ -54,8 +53,9 @@ func refuseReadOnly(layout *okflink.Layout, tp, target string) error {
 		r.Bundle, r, r.Source, sub)
 }
 
-// dropReadOnly takes the files of read-only bundles out of a write plan and out of the lists the
-// run reports as written, and counts the plan entries it dropped per bundle.
+// dropReadOnly takes the files of read-only bundles out of a plan and out of the lists the run
+// reports (write run and --check alike: drift there cannot be fixed from this catalogue), and counts
+// the plan entries it dropped per bundle.
 func dropReadOnly(layout *okflink.Layout, root string, plan []diffs.PlanEntry, info ReindexInfo) ([]diffs.PlanEntry, ReindexInfo, []okflink.ReadOnlyCount) {
 	readOnly := func(rel string) bool {
 		_, ro := layout.ReadOnly(catalogue.Join(root, rel))
@@ -89,7 +89,7 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if !check {
-		if err := refuseReadOnly(layout, tp, target); err != nil {
+		if err := refuseReadOnly(layout, tp); err != nil {
 			return nil, err
 		}
 	}
@@ -97,10 +97,7 @@ func runReindex(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var readOnly []okflink.ReadOnlyCount
-	if !check {
-		plan, info, readOnly = dropReadOnly(layout, root, plan, info)
-	}
+	plan, info, readOnly := dropReadOnly(layout, root, plan, info)
 	files := diffs.UnifiedDiffs(plan, nil)
 	if !check {
 		if err := diffs.WritePlan(root, plan); err != nil {
@@ -167,6 +164,10 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		uncovered = slices.DeleteFunc(uncovered, func(rel string) bool {
+			_, ro := layout.ReadOnly(catalogue.Join(root, rel))
+			return ro
+		})
 		result.Set("uncovered", uncovered)
 		if !asJSON {
 			for _, p := range stale {

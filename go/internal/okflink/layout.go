@@ -174,6 +174,36 @@ func (l *Layout) ReadOnly(abs string) (r ReadOnlyReason, ok bool) {
 	return ReadOnlyReason{}, false
 }
 
+// RelIn is abs relative to the root of the bundle that r names, slash separated and `.` for the
+// root itself, read through symbolic links like ReadOnly does; "" when abs lies in no such place.
+func (l *Layout) RelIn(r ReadOnlyReason, abs string) string {
+	abs, err := filepath.Abs(abs)
+	if err != nil {
+		return ""
+	}
+	for i, b := range l.bundles {
+		if b.Name != r.Bundle {
+			continue
+		}
+		if rel, ok := relWithin(l.realRoots[i], realPath(abs)); ok {
+			return rel
+		}
+		if rel, ok := relWithin(b.Root, abs); ok {
+			return rel
+		}
+	}
+	return ""
+}
+
+// relWithin is the slash-separated path of p below dir (`.` for dir itself).
+func relWithin(dir, p string) (string, bool) {
+	if !within(dir, p) {
+		return "", false
+	}
+	rel, err := filepath.Rel(dir, p)
+	return filepath.ToSlash(rel), err == nil
+}
+
 func (l *Layout) readOnlyBundle(b Bundle) (ReadOnlyReason, bool) {
 	if b.External {
 		return ReadOnlyReason{Bundle: b.Name}, true

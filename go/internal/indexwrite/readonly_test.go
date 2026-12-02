@@ -162,11 +162,34 @@ func TestReindexRefusesAbsoluteTargetAndLinks(t *testing.T) {
 		{rel, "own/lnk/sub"},
 		{rel, "pub/sub"},
 	} {
-		if err := reindex(t, tc.root, tc.target); okferr.As(err).Code() != 2 {
+		err := reindex(t, tc.root, tc.target)
+		if okferr.As(err).Code() != 2 || !strings.Contains(err.Error(), "okf --root /src/pub reindex sub`") {
 			t.Errorf("reindex %s %s: %v", tc.root, tc.target, err)
 		}
 	}
 	if stored(t, root, "pub/sub/index.md") != before {
 		t.Error("the published bundle was written")
+	}
+}
+
+// --check leaves read-only bundles out like the write run and counts them.
+func TestReindexCheckLeavesReadOnlyOut(t *testing.T) {
+	root := catalogue(t, guarded)
+	out, err := reindexOut(t, root, "--check", ".")
+	if err == nil {
+		t.Log("nothing stale") // own is stale, so this is an error of class non-conformant
+	}
+	if strings.Contains(out, "pub/") || strings.Contains(out, "ext/") {
+		t.Errorf("a read-only bundle is reported:\n%s", out)
+	}
+	for _, want := range []string{"STALE        own/", "read-only      pub  (published copy of /src/pub", "read-only      ext  (external bundle"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	// a target in a read-only bundle is checked, but everything is left out
+	out, _ = reindexOut(t, root, "--check", "pub")
+	if strings.Contains(out, "STALE") || !strings.Contains(out, "read-only      pub") {
+		t.Errorf("--check pub:\n%s", out)
 	}
 }
