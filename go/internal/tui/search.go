@@ -46,6 +46,32 @@ func newSearchState() searchState {
 	return searchState{spinner: spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(theme.Accent))}
 }
 
+// entryOf snapshots hit h as a buffer entry.
+func entryOf(h find.Hit) bufferEntry {
+	e := previewOf(h)
+	e.id = fileID(h.Abs)
+	return e
+}
+
+// previewOf is entryOf without the identity, which costs a file system call: enough to draw a
+// preview.
+func previewOf(h find.Hit) bufferEntry {
+	return bufferEntry{
+		Abs: h.Abs, Ref: h.Path, Title: h.Title, Type: h.Type, Bundle: h.Bundle,
+		Tags: slices.Clone(h.Tags), Description: h.Description,
+		Snippet: h.Snippet, Provenance: h.Provenance, Tier: h.Tier, Stale: h.Stale,
+	}
+}
+
+// hitIDs are the identities of hits, in order.
+func hitIDs(hits []find.Hit) []string {
+	ids := make([]string, len(hits))
+	for i, h := range hits {
+		ids[i] = fileID(h.Abs)
+	}
+	return ids
+}
+
 // focused is the hit under the cursor, nil without hits.
 func (s searchState) focused() *find.Hit {
 	if s.cursor < 0 || s.cursor >= len(s.hits) {

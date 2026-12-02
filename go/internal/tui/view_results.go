@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -169,13 +168,18 @@ func detailField(label, value string, w int) []string {
 
 // detailRows are the rows of the search preview at text width w.
 func (m model) detailRows(w int) []string {
-	return previewRows(m.search.focused(), m.search.headings, w)
+	h := m.search.focused()
+	if h == nil {
+		return previewRows(nil, m.search.headings, w)
+	}
+	e := previewOf(*h)
+	return previewRows(&e, m.search.headings, w)
 }
 
-// previewRows are the rows of a preview pane at text width w: the metadata of hit h, its absolute
+// previewRows are the rows of a preview pane at text width w: the metadata of entry e, its absolute
 // path, description, snippet and the H2/H3 table of contents.
-func previewRows(h *find.Hit, headings []catalogue.Heading, w int) []string {
-	if h == nil {
+func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
+	if e == nil {
 		return []string{theme.Muted.Render("(no hit selected)")}
 	}
 	or := func(s, none string) string {
@@ -185,19 +189,19 @@ func previewRows(h *find.Hit, headings []catalogue.Heading, w int) []string {
 		return s
 	}
 	stale := "no"
-	if h.Stale {
+	if e.Stale {
 		stale = "yes"
 	}
-	rows := []string{theme.Header.Render(truncate(h.Title, w))}
-	rows = append(rows, detailField("type", or(h.Type, "-"), w)...)
-	rows = append(rows, detailField("bundle", h.Bundle, w)...)
-	rows = append(rows, detailField("tags", or(strings.Join(h.Tags, ", "), "-"), w)...)
-	rows = append(rows, detailField("provenance", h.Provenance, w)...)
-	rows = append(rows, detailField("tier", or(h.Tier, "-"), w)...)
+	rows := []string{theme.Header.Render(truncate(e.Title, w))}
+	rows = append(rows, detailField("type", or(e.Type, "-"), w)...)
+	rows = append(rows, detailField("bundle", e.Bundle, w)...)
+	rows = append(rows, detailField("tags", or(strings.Join(e.Tags, ", "), "-"), w)...)
+	rows = append(rows, detailField("provenance", e.Provenance, w)...)
+	rows = append(rows, detailField("tier", or(e.Tier, "-"), w)...)
 	rows = append(rows, detailField("stale", stale, w)...)
-	rows = append(rows, detailField("path", h.Abs, w)...)
-	rows = append(rows, detailField("description", or(h.Description, "-"), w)...)
-	rows = append(rows, detailField("snippet", or(h.Snippet, "-"), w)...)
+	rows = append(rows, detailField("path", e.Abs, w)...)
+	rows = append(rows, detailField("description", or(e.Description, "-"), w)...)
+	rows = append(rows, detailField("snippet", or(e.Snippet, "-"), w)...)
 	rows = append(rows, "", theme.Muted.Render("Contents"))
 	if len(headings) == 0 {
 		rows = append(rows, theme.Muted.Render("(no H2 or H3 headings)"))
