@@ -104,8 +104,9 @@ func (s *Set) addIncluded(config map[string]any) error {
 	return nil
 }
 
-// add reads the register of a scope; a file that is missing or unreadable skips it with a note.
-// The own scope is no other register.
+// add reads the register of a scope with the extension beside its file (fields of a foreign
+// extension are typed and found by impact, R6); a file that is missing or unreadable skips it with
+// a note. The own scope is no other register.
 func (s *Set) add(scope, path string) {
 	if scope == s.Own.Scope {
 		return
@@ -117,7 +118,9 @@ func (s *Set) add(scope, path string) {
 	}
 	var reg *Register
 	if err == nil {
-		reg, err = Read(scope, data)
+		if reg, err = Read(scope, data); err == nil {
+			reg.Schema, err = LoadSchema(filepath.Dir(path), filepath.Base(path))
+		}
 	}
 	if err != nil {
 		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s: %v", scope, path, err))

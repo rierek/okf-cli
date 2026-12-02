@@ -1,0 +1,62 @@
+`okf glossary impact TARGET` answers "who uses this?" before you change or remove a term or collection. It reads, writes nothing, and lists every use of the entry on this host.
+
+`TARGET` is the handle, `handle#id`, name or ID of a term, collection, term reference or collection reference. It must name exactly one entry over the registers of the host. An ID or name that several registers hold exits 2 and lists every hit as `handle#id`; no hit exits 3. A handle names its register, so `a.trm.alpha` never meets the `Alpha` of another register.
+
+## Options
+
+- `--json`: print the target, the uses and the not-checked list in the envelope.
+
+## Where it looks
+
+- **Registers.** The own register, the registers the root includes, and every register the user config `[registers]` maps, each read as it stands. A register the host maps is read even when the root does not include it: the owner of a term sees its dependents. At a KC root the published registers count and the host mapping does not.
+- **Documents.** The Markdown documents of this root. A block counts when the collection of its marker shows the entry.
+
+## Uses
+
+Each use has a register, a field, the entry that holds it and a kind:
+
+| kind | meaning |
+|------|---------|
+| `parent` | a term whose `parents` holds the entry |
+| `member` | a collection whose `members` holds the entry |
+| `reference` | a term or collection reference whose `target` is the entry |
+| `pointer` | an extension pointer field that holds the entry |
+| `enum` | an enumeration field of a record that holds the entry as value |
+| `enum_from` | an enumeration field of a schema extension that names the entry as its origin; the entry is the extension file |
+| `inherited` | a collection that shows the term without holding it as member |
+| `block` | a document block (`path:line`) that shows the entry |
+
+A pointer that runs through a reference of that register is a use of the term too; the route says which: `through term reference b#1002`.
+
+## Route
+
+An `inherited` use names how the collection comes to show the term:
+
+- `descendant of <term>`: the term sits below a member (assigning a parent brings all its descendants).
+- `through term reference <id> to <term> (reach subtree)`: a term reference brings it.
+- `through collection <handle>`: a nested collection holds it.
+- `member of the origin collection <handle>`: a collection reference shows the members of its origin collection.
+- `own child of <term>, reached by the origin collection <handle>`: an own term below a term the origin collection reaches; the same collection differs per root.
+
+Membership is computed as each register sees it: a term that is a foreign draft is no member where it is invisible.
+
+## Reach is no use
+
+A register that reaches a term only through a `subtree` reference does not use it: the reference names another term, and nothing of that register shows or holds this one. It counts once the register uses the term: an own child, a collection that shows it, a document block, an enumeration value.
+
+## Not checked
+
+The last line, `not checked: …`, names what the command did not look at: a register the root includes that the host does not map or whose file is missing, a register that a held register points at and the host does not give, a block that needs such a register, and always the documents of other roots. Remove a mapping from `okf.config.toml` and its register moves into that line.
+
+## Example
+
+```text
+$ okf glossary impact c.trm.gamma
+c.trm.gamma#c001 is used by 5:
+  reference  a  a#0002  field target
+  member  a  a.col.mine#0003  field members  (through term reference a#0002)
+  reference  b  b#3333  field target
+  parent  b  b.trm.bchild#b0c1  field parents  (through term reference b#3333)
+  block  a  docs/x.md:1  field block  (shown by collection a.col.mine#0003)
+not checked: documents of other roots: only the documents of this root are scanned
+```
