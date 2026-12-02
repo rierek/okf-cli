@@ -448,3 +448,18 @@ func TestAssignListsATermReachedByTwoReferencesOnce(t *testing.T) {
 		t.Errorf("one origin term joins once: %s", out)
 	}
 }
+
+func TestShowListsEachCollectionOnceWhenSeveralReferencesAreHeld(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister+`{"id": "0a01", "kind": "termref", "target": "b#3333", "reach": "term"}
+{"id": "0a02", "kind": "termref", "target": "c.trm.gamma#c001", "reach": "term"}
+{"id": "1c01", "kind": "collection", "name": "Shared", "summary": "S.", "members": ["0a01"], "form": "list"}
+{"id": "1c02", "kind": "collection", "name": "Other", "summary": "O.", "members": ["0a02"], "form": "list"}
+{"id": "1c03", "kind": "collection", "name": "Both", "summary": "B.", "members": ["0a01", "0a02"], "form": "list"}
+`, nil)
+	out := run(t, a, "show", "Gamma")
+	for _, col := range []string{"a.col.shared", "a.col.other", "a.col.both"} {
+		if strings.Count(out, "collection: "+col+"\n") != 1 {
+			t.Errorf("%s is listed exactly once: %s", col, out)
+		}
+	}
+}

@@ -124,8 +124,8 @@ func (res Resolution) has(id string) (*Record, bool) {
 }
 
 // CollectionsOf lists the own collections that hold the entry of a hit. An entry of another
-// register is held through the term reference that the own register keeps to it. Only terms have
-// collections.
+// register is held through every term reference that the own register keeps to it, a direct one or
+// one through a chain. Only terms have collections.
 func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Record.Kind != KindTerm {
 		return nil

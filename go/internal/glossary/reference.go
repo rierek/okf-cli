@@ -99,7 +99,7 @@ func (s *Set) chainChildren(ref *Record) []*Record {
 	return s.referencedChildren(parent)
 }
 
-// Resolve resolves a collection of the own register like Register.Resolve and follows the
+// Resolve resolves a collection of the own register (see resolve) and follows the
 // unbroken chains of referenced terms below a term reference (R44, D58).
 func (s *Set) Resolve(col *Record) Resolution { return s.Own.resolve(col, s.chainChildren) }
 

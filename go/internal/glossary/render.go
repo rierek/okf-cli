@@ -74,9 +74,8 @@ func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 // register the host does not give is not shown and is reported in Missing.
 func (s *Set) Render(col *Record) Rendered {
 	res := s.Resolve(col)
-	var out Rendered
-	var shown []shownTerm
-	shown, out.Missing = s.shownTerms(res)
+	shown, missing := s.shownTerms(res)
+	out := Rendered{Missing: missing}
 	label := func(t shownTerm) string { return nameIn(t.rec, res.NamesLang) }
 	slices.SortStableFunc(shown, func(a, b shownTerm) int {
 		return cmp.Compare(strings.ToLower(label(a)), strings.ToLower(label(b)))
