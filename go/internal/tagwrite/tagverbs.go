@@ -10,8 +10,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/where"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
@@ -220,7 +220,7 @@ func runMergeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable),
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable),
 			"from", sortedKeys(sources), "into", into, "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "merge-tags: %d file(s) %s, %d unparseable \u2014 %s -> %s\n",
@@ -278,7 +278,7 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable),
+		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable),
 			"removed", sortedKeys(targets), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "remove-tags: %d file(s) %s, %d emptied, %d unparseable \u2014 removed %s\n",
@@ -317,7 +317,7 @@ func runNormalizeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "files", diffData(files)), nil
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "normalize-tags: %d file(s) %s, %d unparseable\n", len(files), verbOf(a), len(unparseable))
 	return nil, nil

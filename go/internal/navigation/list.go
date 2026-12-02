@@ -5,8 +5,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/where"
@@ -50,9 +50,9 @@ func runList(root string, a *cli.Args) (any, error) {
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return pytext.Casefold(hits[i].title) < pytext.Casefold(hits[j].title) })
 	if a.JSON {
-		out := make([]envelope.Obj, len(hits))
+		out := make([]pyjson.Obj, len(hits))
 		for i, h := range hits {
-			out[i] = envelope.O("title", h.title, "type", h.typ, "path", h.path, "description", h.desc,
+			out[i] = pyjson.O("title", h.title, "type", h.typ, "path", h.path, "description", h.desc,
 				"tier", h.tier, "stale", h.stale)
 		}
 		return out, nil

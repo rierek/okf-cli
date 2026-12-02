@@ -5,8 +5,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
 func tocArgs() []cli.Arg {
@@ -38,11 +38,11 @@ func runToc(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		items := make([]envelope.Obj, len(heads))
+		items := make([]pyjson.Obj, len(heads))
 		for i, h := range heads {
-			items[i] = envelope.O("level", h.Level, "text", h.Text)
+			items[i] = pyjson.O("level", h.Level, "text", h.Text)
 		}
-		return envelope.O("path", conceptPath(root, ap), "title", title, "type", typ, "headings", items), nil
+		return pyjson.O("path", conceptPath(root, ap), "title", title, "type", typ, "headings", items), nil
 	}
 	w := newOut()
 	defer w.Flush()

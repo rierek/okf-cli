@@ -8,9 +8,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -64,7 +64,7 @@ func runVerify(root string, a *cli.Args) (any, error) {
 	}
 	path := strings.TrimSuffix(filepath.ToSlash(rel), ".md")
 	if a.JSON {
-		return envelope.O("path", path, "entry", envelope.O("by", by, "at", at)), nil
+		return pyjson.O("path", path, "entry", pyjson.O("by", by, "at", at)), nil
 	}
 	stdio.Printf("verified %s by %s at %s\n", path, by, at)
 	return nil, nil

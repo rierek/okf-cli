@@ -8,8 +8,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
@@ -134,13 +134,13 @@ func renderBundleBlock(root, b string, full bool) (string, error) {
 
 // bundleSummaryJSON is Python _bundle_summary_json: compact by default, concept count and
 // directories only with full.
-func bundleSummaryJSON(root, b string, full bool) (envelope.Obj, error) {
+func bundleSummaryJSON(root, b string, full bool) (pyjson.Obj, error) {
 	bp := catalogue.Join(root, b)
 	desc, err := bundleDescription(bp)
 	if err != nil {
 		return nil, err
 	}
-	summary := envelope.O("bundle", b, "description", pytext.Collapse(desc))
+	summary := pyjson.O("bundle", b, "description", pytext.Collapse(desc))
 	if full {
 		dirs, err := bundleTopDirs(bp)
 		if err != nil {
@@ -153,17 +153,17 @@ func bundleSummaryJSON(root, b string, full bool) (envelope.Obj, error) {
 }
 
 // conceptsJSON is Python _concepts_json: every concept under bp, sorted by concept id.
-func conceptsJSON(bp string) ([]envelope.Obj, error) {
+func conceptsJSON(bp string) ([]pyjson.Obj, error) {
 	now := spec.Utcnow()
 	entries := sortedConcepts(bp)
-	concepts := make([]envelope.Obj, 0, len(entries))
+	concepts := make([]pyjson.Obj, 0, len(entries))
 	for _, e := range entries {
 		meta, fm, err := catalogue.MetaAndFm(e.ap, catalogue.RealFS)
 		if err != nil {
 			return nil, err
 		}
 		tier, stale := spec.TrustFields(fm, now)
-		concepts = append(concepts, envelope.O("id", e.cid, "title", meta.Title, "type", meta.Type,
+		concepts = append(concepts, pyjson.O("id", e.cid, "title", meta.Title, "type", meta.Type,
 			"description", meta.Description, "tier", tier, "stale", stale))
 	}
 	return concepts, nil
@@ -187,15 +187,15 @@ func runIndex(root string, a *cli.Args) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			return envelope.O("bundle", bundle, "concepts", concepts), nil
+			return pyjson.O("bundle", bundle, "concepts", concepts), nil
 		}
-		summaries := make([]envelope.Obj, len(bundles))
+		summaries := make([]pyjson.Obj, len(bundles))
 		for i, b := range bundles {
 			if summaries[i], err = bundleSummaryJSON(root, b, full); err != nil {
 				return nil, err
 			}
 		}
-		return envelope.O("bundles", summaries), nil
+		return pyjson.O("bundles", summaries), nil
 	}
 	w := newOut()
 	defer w.Flush()

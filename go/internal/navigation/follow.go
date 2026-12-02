@@ -6,9 +6,9 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -132,14 +132,14 @@ func (b block) reducedText() string {
 }
 
 // obj is the record as the JSON envelope shows it.
-func (b block) obj() envelope.Obj {
-	rec := envelope.O("path", b.path, "depth", b.depth, "reduced", b.reduced)
+func (b block) obj() pyjson.Obj {
+	rec := pyjson.O("path", b.path, "depth", b.depth, "reduced", b.reduced)
 	if b.reduced {
-		rec = append(rec, envelope.Field{Key: "title", Value: b.title}, envelope.Field{Key: "description", Value: b.desc})
+		rec = append(rec, pyjson.Field{Key: "title", Value: b.title}, pyjson.Field{Key: "description", Value: b.desc})
 	} else {
-		rec = append(rec, envelope.Field{Key: "text", Value: b.text})
+		rec = append(rec, pyjson.Field{Key: "text", Value: b.text})
 	}
-	return append(rec, envelope.Field{Key: "tokens", Value: b.tokens})
+	return append(rec, pyjson.Field{Key: "tokens", Value: b.tokens})
 }
 
 // followBlock is Python _follow_block: the root is always full; with --max-tokens the walk stops

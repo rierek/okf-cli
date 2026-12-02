@@ -7,6 +7,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -55,18 +56,18 @@ func runExport(root string, a *cli.Args) (any, error) {
 
 // exportData is the register for the envelope: the scope, the counts and every entry (tombstones
 // excluded) as `show` gives a hit, in the order of the Markdown.
-func exportData(reg *glossary.Register) envelope.Obj {
-	counts := envelope.O("terms", reg.Count(glossary.KindTerm), "collections", reg.Count(glossary.KindCollection),
+func exportData(reg *glossary.Register) pyjson.Obj {
+	counts := pyjson.O("terms", reg.Count(glossary.KindTerm), "collections", reg.Count(glossary.KindCollection),
 		"term_references", reg.Count(glossary.KindTermRef), "collection_references", reg.Count(glossary.KindColRef))
-	entries := []envelope.Obj{}
+	entries := []pyjson.Obj{}
 	for _, kind := range []glossary.Kind{glossary.KindTerm, glossary.KindCollection, glossary.KindTermRef, glossary.KindColRef} {
 		for _, rec := range reg.OfKind(kind) {
-			entry := envelope.O("handle", reg.HandleOf(rec), "id", rec.ID, "kind", string(rec.Kind), "entry", wire(rec.Obj()))
+			entry := pyjson.O("handle", reg.HandleOf(rec), "id", rec.ID, "kind", string(rec.Kind), "entry", rec.Obj())
 			if rec.Kind == glossary.KindTerm {
 				entry.Set("parents", reg.Pointers(rec.Parents))
 			}
 			entries = append(entries, entry)
 		}
 	}
-	return envelope.O("scope", reg.Scope, "counts", counts, "entries", entries)
+	return pyjson.O("scope", reg.Scope, "counts", counts, "entries", entries)
 }

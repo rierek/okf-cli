@@ -11,9 +11,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -30,8 +30,8 @@ type member struct {
 func (m member) required() bool { return m.mode == "pflicht" }
 
 // row is the JSON object of a member, in Python's key order.
-func (m member) row() envelope.Obj {
-	return envelope.O("pos", m.pos, "mode", m.mode, "path", m.path, "abspath", m.abspath,
+func (m member) row() pyjson.Obj {
+	return pyjson.O("pos", m.pos, "mode", m.mode, "path", m.path, "abspath", m.abspath,
 		"title", m.title, "type", m.typ, "description", m.description, "comment", m.comment,
 		"alive", m.alive, "chars", m.chars, "tokens", m.tokens)
 }
@@ -119,8 +119,8 @@ type listRow struct {
 	entries, required int
 }
 
-func (r listRow) obj() envelope.Obj {
-	return envelope.O("slug", r.slug, "description", r.description, "entries", r.entries,
+func (r listRow) obj() pyjson.Obj {
+	return pyjson.O("slug", r.slug, "description", r.description, "entries", r.entries,
 		"required", r.required, "path", ctxRel(r.slug))
 }
 
@@ -173,7 +173,7 @@ func runList(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		objs := make([]envelope.Obj, len(rows))
+		objs := make([]pyjson.Obj, len(rows))
 		for i, r := range rows {
 			objs[i] = r.obj()
 		}
@@ -232,11 +232,11 @@ func runShow(root string, a *cli.Args) (any, error) {
 		tokensRequired += m.tokens
 	}
 	if a.JSON {
-		rows := make([]envelope.Obj, len(ms))
+		rows := make([]pyjson.Obj, len(ms))
 		for i, m := range ms {
 			rows[i] = m.row()
 		}
-		result := envelope.O("slug", slug, "description", c.Description, "path", ctxRel(slug),
+		result := pyjson.O("slug", slug, "description", c.Description, "path", ctxRel(slug),
 			"entries", rows, "dead", dead, "tokens_required", tokensRequired)
 		if dead > 0 {
 			return nil, okferr.WithResult(okferr.NonConformant, deadWarning(slug, dead), result)
@@ -303,7 +303,7 @@ func runRead(root string, a *cli.Args) (any, error) {
 	required, _ := split(ms)
 	refs := len(ms) - len(required)
 	texts := make([]*string, len(required)) // nil for a dead entry
-	rows := make([]envelope.Obj, len(required))
+	rows := make([]pyjson.Obj, len(required))
 	allAlive := true
 	for i, m := range required {
 		if m.alive {
@@ -315,9 +315,9 @@ func runRead(root string, a *cli.Args) (any, error) {
 		} else {
 			allAlive = false
 		}
-		rows[i] = envelope.O("position", i+1, "path", m.path, "abspath", m.abspath, "alive", m.alive, "text", texts[i])
+		rows[i] = pyjson.O("position", i+1, "path", m.path, "abspath", m.abspath, "alive", m.alive, "text", texts[i])
 	}
-	result := envelope.O("slug", slug, "entries", rows, "references_not_printed", refs)
+	result := pyjson.O("slug", slug, "entries", rows, "references_not_printed", refs)
 	if !a.JSON {
 		var sb strings.Builder
 		for i, m := range required {
@@ -375,15 +375,15 @@ func runToc(root string, a *cli.Args) (any, error) {
 		entries[i] = e
 	}
 	if a.JSON {
-		rows := make([]envelope.Obj, len(entries))
+		rows := make([]pyjson.Obj, len(entries))
 		for i, e := range entries {
-			heads := make([]envelope.Obj, len(e.headings))
+			heads := make([]pyjson.Obj, len(e.headings))
 			for j, h := range e.headings {
-				heads[j] = envelope.O("level", h.Level, "text", h.Text)
+				heads[j] = pyjson.O("level", h.Level, "text", h.Text)
 			}
-			rows[i] = envelope.O("path", e.path, "alive", e.alive, "headings", heads)
+			rows[i] = pyjson.O("path", e.path, "alive", e.alive, "headings", heads)
 		}
-		return envelope.O("slug", slug, "entries", rows), nil
+		return pyjson.O("slug", slug, "entries", rows), nil
 	}
 	blocks := make([]string, len(entries))
 	for i, e := range entries {

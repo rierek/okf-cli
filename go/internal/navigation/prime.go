@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
 	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
@@ -143,7 +144,7 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		data := envelope.O("guide", guide, "commands", commands, "find", find, "state", state)
+		data := pyjson.O("guide", guide, "commands", commands, "find", find, "state", state)
 		if language != "" {
 			data.Set("language", strings.TrimSuffix(language, "\n\n"))
 		}

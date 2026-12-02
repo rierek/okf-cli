@@ -7,8 +7,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -57,7 +57,7 @@ func runReindex(root string, a *cli.Args) (any, error) {
 	if check && !init {
 		shownStale = stale
 	}
-	result := envelope.O("applied", !check, "init", nil, "updated", changed, "skipped", skipped,
+	result := pyjson.O("applied", !check, "init", nil, "updated", changed, "skipped", skipped,
 		"stale", shownStale, "uncovered", []string{}, "unreadable", info.Unreadable,
 		"files", diffs.JSONFiles(files))
 	verb, nConv, nSkip := "", 0, 0
@@ -66,7 +66,7 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		if check {
 			verb = "would convert"
 		}
-		converted, skippedInit := []string{}, []envelope.Obj{}
+		converted, skippedInit := []string{}, []pyjson.Obj{}
 		for _, r := range info.Init {
 			switch r.Status {
 			case StatusConverted:
@@ -75,10 +75,10 @@ func runReindex(root string, a *cli.Args) (any, error) {
 			case StatusAlreadyManaged:
 			default:
 				nSkip++
-				skippedInit = append(skippedInit, envelope.O("path", r.Rel, "reason", r.Status))
+				skippedInit = append(skippedInit, pyjson.O("path", r.Rel, "reason", r.Status))
 			}
 		}
-		result.Set("init", envelope.O("converted", converted, "skipped", skippedInit))
+		result.Set("init", pyjson.O("converted", converted, "skipped", skippedInit))
 	}
 	if !asJSON {
 		diffs.PrintFiles(stdio.Writer, files)

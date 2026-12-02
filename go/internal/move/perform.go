@@ -10,20 +10,20 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/check"
 	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
 // Record is the JSON object a move answers with: Python's keys in Python's order. Callers append
 // their own keys (`archive` adds `restore` and `active_inbound_concepts`).
-type Record = envelope.Obj
+type Record = pyjson.Obj
 
 // wikilinkRow is the JSON row of a wikilink the move reports without rewriting it.
-func wikilinkRow(r WikilinkRecord) envelope.Obj {
-	return envelope.O("source", r.Source, "region", r.Region, "raw", r.Raw, "candidates", r.Candidates)
+func wikilinkRow(r WikilinkRecord) pyjson.Obj {
+	return pyjson.O("source", r.Source, "region", r.Region, "raw", r.Raw, "candidates", r.Candidates)
 }
 
 // PerformRename is the validation, planning and application core shared by `rename`, `archive`
@@ -177,31 +177,31 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 			"(use --force to proceed)", len(wlAmbiguous), strings.Join(sources, ", ")))
 	}
 
-	inbound := make([]envelope.Obj, 0, len(plan.Inbound))
+	inbound := make([]pyjson.Obj, 0, len(plan.Inbound))
 	for _, in := range plan.Inbound {
-		inbound = append(inbound, envelope.O("source", in.Source, "old", in.Old, "new", in.New))
+		inbound = append(inbound, pyjson.O("source", in.Source, "old", in.Old, "new", in.New))
 	}
-	outbound := make([]envelope.Obj, 0, len(plan.Outbound))
+	outbound := make([]pyjson.Obj, 0, len(plan.Outbound))
 	for _, o := range plan.Outbound {
-		outbound = append(outbound, envelope.O("old", o.Old, "new", o.New))
+		outbound = append(outbound, pyjson.O("old", o.Old, "new", o.New))
 	}
-	wikilinks := make([]envelope.Obj, 0, len(wlRewrite))
+	wikilinks := make([]pyjson.Obj, 0, len(wlRewrite))
 	for _, r := range wlRewrite {
-		wikilinks = append(wikilinks, envelope.O("source", r.Source, "region", r.Region, "raw", r.Raw, "new_raw", r.NewRaw))
+		wikilinks = append(wikilinks, pyjson.O("source", r.Source, "region", r.Region, "raw", r.Raw, "new_raw", r.NewRaw))
 	}
-	syncSources := make([]envelope.Obj, 0, len(plan.SyncSources))
+	syncSources := make([]pyjson.Obj, 0, len(plan.SyncSources))
 	for _, s := range plan.SyncSources {
-		syncSources = append(syncSources, envelope.O("consumer", s.Consumer, "blocks", s.Blocks))
+		syncSources = append(syncSources, pyjson.O("consumer", s.Consumer, "blocks", s.Blocks))
 	}
-	skipped := make([]envelope.Obj, 0, len(wlSkipped))
+	skipped := make([]pyjson.Obj, 0, len(wlSkipped))
 	for _, r := range wlSkipped {
 		skipped = append(skipped, wikilinkRow(r))
 	}
-	turns := make([]envelope.Obj, 0, len(wlAmbiguous))
+	turns := make([]pyjson.Obj, 0, len(wlAmbiguous))
 	for _, r := range wlAmbiguous {
 		turns = append(turns, wikilinkRow(r))
 	}
-	result := envelope.O(
+	result := pyjson.O(
 		"applied", apply, "old", oldRel, "new", newRel,
 		"inbound", inbound, "outbound", outbound, "wikilinks", wikilinks,
 		"sync_sources", syncSources, "ctx", ctxWhere,
@@ -307,9 +307,9 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	say("reindexed %d index file(s) across: %s", info.reindexed, strings.Join(plan.Bundles, ", "))
 	say("staged for commit — run `okf check` before committing.")
 
-	notRefreshed := make([]envelope.Obj, 0, len(info.ctxNotes))
+	notRefreshed := make([]pyjson.Obj, 0, len(info.ctxNotes))
 	for _, n := range info.ctxNotes {
-		notRefreshed = append(notRefreshed, envelope.O("slug", n.Slug, "problems", n.Problems))
+		notRefreshed = append(notRefreshed, pyjson.O("slug", n.Slug, "problems", n.Problems))
 	}
 	var trackedIn, untrackedReason any
 	if gitRepo != "" {
@@ -325,7 +325,7 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	result.Set("moved_with", movedWith)
 	result.Set("tracked_in", trackedIn)
 	result.Set("untracked_reason", untrackedReason)
-	result.Set("rewritten", envelope.O(
+	result.Set("rewritten", pyjson.O(
 		"inbound_links", len(plan.Inbound), "inbound_files", info.inboundFiles,
 		"outbound_links", len(plan.Outbound), "wikilinks", len(wlRewrite),
 		"wikilink_files", info.wikilinkFiles, "sync_sources", info.syncBlocks,

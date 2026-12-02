@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -78,8 +79,8 @@ func render(command string, data any, notes []string, failure *okferr.Error) (st
 		if message == "" {
 			message = string(failure.Kind)
 		}
-		errObj = O("kind", string(failure.Kind), "code", failure.Code(), "message", message)
+		errObj = pyjson.O("kind", string(failure.Kind), "code", failure.Code(), "message", message)
 	}
-	out, err := Marshal(O("command", command, "ok", failure == nil, "data", data, "warnings", notes, "error", errObj))
+	out, err := pyjson.Marshal(pyjson.O("command", command, "ok", failure == nil, "data", data, "warnings", notes, "error", errObj))
 	return string(out), err
 }

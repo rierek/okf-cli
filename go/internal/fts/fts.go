@@ -15,8 +15,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -51,7 +51,7 @@ func run(root string, a *cli.Args) (any, error) {
 			}
 			if !stale {
 				if a.JSON {
-					return envelope.O("applied", false, "concepts", nil, "path", dbPath), nil
+					return pyjson.O("applied", false, "concepts", nil, "path", dbPath), nil
 				}
 				stdio.Printf("index is current, skipping rebuild -> %s\n", dbPath)
 				return nil, nil
@@ -63,7 +63,7 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "concepts", n, "path", dbPath), nil
+		return pyjson.O("applied", true, "concepts", n, "path", dbPath), nil
 	}
 	stdio.Printf("indexed %d concept(s) -> %s\n", n, dbPath)
 	return nil, nil

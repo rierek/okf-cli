@@ -6,9 +6,9 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -37,11 +37,11 @@ type navLink struct {
 }
 
 // obj is the JSON object of a link, in Python's key order.
-func (l navLink) obj(inbound bool) envelope.Obj {
+func (l navLink) obj(inbound bool) pyjson.Obj {
 	if inbound {
-		return envelope.O("source", l.source, "link", l.raw)
+		return pyjson.O("source", l.source, "link", l.raw)
 	}
-	return envelope.O("target", l.target, "link", l.raw, "exists", l.exists)
+	return pyjson.O("target", l.target, "link", l.raw, "exists", l.exists)
 }
 
 func (l navLink) line(inbound bool) string {
@@ -174,20 +174,20 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 	}
 
 	if a.JSON {
-		rows := make([]envelope.Obj, len(shown))
+		rows := make([]pyjson.Obj, len(shown))
 		for j, i := range shown {
-			objs := make([]envelope.Obj, len(links[i]))
+			objs := make([]pyjson.Obj, len(links[i]))
 			for k, l := range links[i] {
 				objs[k] = l.obj(inbound)
 			}
-			row := envelope.O("path", ms[i].path)
+			row := pyjson.O("path", ms[i].path)
 			if !inbound {
 				row.Set("dead", !ms[i].alive)
 			}
 			row.Set("links", objs)
 			rows[j] = row
 		}
-		return envelope.O("slug", slug, "direction", direction, "include_internal", include, "members", rows), nil
+		return pyjson.O("slug", slug, "direction", direction, "include_internal", include, "members", rows), nil
 	}
 
 	scope := "external targets only"

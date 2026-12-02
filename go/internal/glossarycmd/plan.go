@@ -31,7 +31,7 @@ func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	data := wire(plan.Obj())
+	data := plan.Obj()
 	if plan.Refused() {
 		return nil, okferr.WithResult(okferr.InvalidInput, plan.RefusalText(), data)
 	}

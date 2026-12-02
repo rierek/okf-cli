@@ -7,6 +7,7 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -55,11 +56,11 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		return strings.Compare(a.Path, b.Path)
 	})
 	if asJSON {
-		rows := make([]envelope.Obj, len(ordered))
+		rows := make([]pyjson.Obj, len(ordered))
 		for i, f := range ordered {
-			rows[i] = envelope.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message)
+			rows[i] = pyjson.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message)
 		}
-		result := envelope.O("findings", rows)
+		result := pyjson.O("findings", rows)
 		if counting > 0 {
 			return nil, okferr.WithResult(okferr.NonConformant, "", result)
 		}

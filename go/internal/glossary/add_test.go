@@ -1,12 +1,13 @@
 package glossary
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
 // planned is the fixture register planned with one new term, the ID search starting at start.
@@ -271,9 +272,11 @@ func TestAddRefusesBlankAliasAndAvoidAndTrimsThem(t *testing.T) {
 
 func TestPlanObjIsTheJSONFormWithRefusals(t *testing.T) {
 	p, _, _ := planned(t, 0x3000, NewTerm{Name: "Root", Summary: "S."})
-	var buf bytes.Buffer
-	encode(&buf, p.Obj())
-	got := buf.String()
+	out, err := pyjson.Marshal(p.Obj())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(out)
 	for _, want := range []string{`"verb": "add"`, `"changes": []`, `"refusals": [{"message": "name \"Root\" is taken`, `"term": "demo.trm.root#0a01"`, `"applied": false`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("plan form lacks %s:\n%s", want, got)

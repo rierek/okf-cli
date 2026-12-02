@@ -10,9 +10,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -118,7 +118,7 @@ func runCreate(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", ctxRel(slug), "entries", len(entries)), nil
+		return pyjson.O("applied", true, "slug", slug, "path", ctxRel(slug), "entries", len(entries)), nil
 	}
 	stdio.Printf("created %s (%d entries)\n", ctxRel(slug), len(entries))
 	return nil, nil
@@ -236,7 +236,7 @@ func runAdd(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm, "where", at), nil
+		return pyjson.O("applied", true, "slug", slug, "path", norm, "where", at), nil
 	}
 	stdio.Printf("added %s to %s (%s)\n", norm, slug, at)
 	return nil, nil
@@ -258,7 +258,7 @@ func runDrop(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm), nil
+		return pyjson.O("applied", true, "slug", slug, "path", norm), nil
 	}
 	stdio.Printf("dropped %s from %s\n", norm, slug)
 	return nil, nil
@@ -293,7 +293,7 @@ func runMove(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm, "where", at), nil
+		return pyjson.O("applied", true, "slug", slug, "path", norm, "where", at), nil
 	}
 	stdio.Printf("moved %s in %s to %s\n", norm, slug, at)
 	return nil, nil
