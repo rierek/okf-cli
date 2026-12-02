@@ -1,0 +1,185 @@
+package glossarycmd_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// colHost lays out two roots on one host, `a` and `b`, that include each other. b holds the
+// collection Core with Alpha, the draft Hidden and Delta below Alpha; a holds the register given.
+func colHost(t *testing.T, aRegister, bExtra string, docs map[string]string) (a, b string) {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{
+		"config/okf/config.toml": "[registers]\na = \"../../a/a.jsonl\"\nb = \"../../b/b.jsonl\"\n",
+		"a/.okf.toml":            "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\ninclude = [\"b\"]\n",
+		"b/.okf.toml":            "[register]\nscope = \"b\"\nfile = \"b.jsonl\"\ninclude = [\"a\"]\n",
+		"a/a.jsonl":              aRegister,
+		"b/b.jsonl": `{"id": "1111", "kind": "term", "name": "Alpha", "summary": "First letter.", "status": "approved"}
+{"id": "1112", "kind": "term", "name": "Delta", "summary": "Below Alpha.", "status": "approved", "parents": ["1111"]}
+{"id": "2222", "kind": "term", "name": "Hidden", "summary": "A draft of b.", "status": "draft"}
+{"id": "5001", "kind": "collection", "name": "Core", "summary": "The core.", "members": ["1111", "2222"], "form": "list"}
+` + bExtra,
+	}
+	for name, text := range docs {
+		files["a/"+name] = text
+	}
+	for name, text := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	return filepath.Join(dir, "a"), filepath.Join(dir, "b")
+}
+
+const aOwn = `{"id": "0001", "kind": "term", "name": "Own", "summary": "Mine.", "status": "approved"}` + "\n"
+
+func lineOf(t *testing.T, root, file, needle string) string {
+	t.Helper()
+	for _, l := range strings.Split(readFile(t, root, file), "\n") {
+		if strings.Contains(l, needle) {
+			return l
+		}
+	}
+	return ""
+}
+
+func TestReferenceToACollectionCreatesANamedEntry(t *testing.T) {
+	a, _ := colHost(t, aOwn, "", nil)
+	out := run(t, a, "reference", "b.col.core", "--name", "core-terms")
+	if !ok(out) || !strings.Contains(out, "  colref\n") || !strings.Contains(out, "the reference brings 2 terms\n") {
+		t.Fatalf("first run adds the collection reference and counts: %s", out)
+	}
+	line := lineOf(t, a, "a.jsonl", `"colref"`)
+	for _, want := range []string{`"handle": "a.col.core-terms"`, `"name": "core-terms"`, `"target": "b.col.core#5001"`} {
+		if !strings.Contains(line, want) {
+			t.Errorf("the entry holds %s: %q", want, line)
+		}
+	}
+	if strings.Contains(line, "members") || strings.Contains(line, "summary") {
+		t.Errorf("the entry holds no content of its own: %q", line)
+	}
+	before := readFile(t, a, "a.jsonl")
+	for _, args := range [][]string{{"b.col.core"}, {"b#5001", "--name", "core-terms"}, {"b.col.core", "--name", "Core"}} {
+		if out := run(t, a, append([]string{"reference"}, args...)...); !ok(out) || readFile(t, a, "a.jsonl") != before {
+			t.Errorf("%v: the default or the stored name repeats as one entry, exit 0: %s", args, out)
+		}
+	}
+	if out := run(t, a, "reference", "b.col.core", "--name", "other"); ok(out) || !strings.Contains(out, "the name is fixed") || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("another name for the same target is refused: %s", out)
+	}
+}
+
+func TestReferenceToACollectionTakesTheForeignNameByDefault(t *testing.T) {
+	a, _ := colHost(t, aOwn, "", nil)
+	if out := run(t, a, "reference", "b.col.core"); !ok(out) || !strings.Contains(out, "a.col.core#") {
+		t.Errorf("the handle comes from the foreign name: %s", out)
+	}
+}
+
+func TestReferenceToACollectionRefusesATakenHandle(t *testing.T) {
+	a, _ := colHost(t, aOwn+`{"id": "0c01", "kind": "collection", "name": "Core terms", "summary": "Mine.", "members": [], "form": "list"}`+"\n", "", nil)
+	before := readFile(t, a, "a.jsonl")
+	if out := run(t, a, "reference", "b.col.core", "--name", "core-terms"); ok(out) || !strings.Contains(out, "is taken") || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("a name whose handle another entry holds is refused: %s", out)
+	}
+	if out := run(t, a, "reference", "b.trm.alpha", "--name", "x"); ok(out) || !strings.Contains(out, "is a term") {
+		t.Errorf("--name belongs to a collection reference: %s", out)
+	}
+}
+
+const colDoc = "# Doc\n\n<!-- okf:glossary a.col.core-terms -->\n<!-- /okf:glossary -->\n"
+
+// A collection reference shows the origin members without the origin's drafts and the own
+// children of the terms it reaches, in blocks too; the origin root does not show the own child.
+func TestRenderOfACollectionReferenceAddsOwnChildren(t *testing.T) {
+	a, b := colHost(t, aOwn+`{"id": "0a01", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}
+{"id": "0a02", "kind": "term", "name": "Under", "summary": "Own child of Alpha.", "status": "draft", "parents": ["0a01"]}
+{"id": "0a03", "kind": "colref", "name": "core-terms", "handle": "a.col.core-terms", "target": "b.col.core#5001"}
+`, "", map[string]string{"doc.md": colDoc})
+	out := stdoutOf(run(t, a, "render", "core-terms"))
+	for _, want := range []string{"Alpha", "Delta", "Under"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("render lists %s: %s", want, out)
+		}
+	}
+	if strings.Contains(out, "Hidden") || strings.Contains(out, "Own\n") {
+		t.Errorf("render omits the origin's draft and unrelated own terms: %s", out)
+	}
+	if out := stdoutOf(run(t, b, "render", "Core")); strings.Contains(out, "Under") || !strings.Contains(out, "Delta") {
+		t.Errorf("the origin root does not list the own term of a: %s", out)
+	}
+	if out := run(t, a, "update"); !ok(out) || !strings.Contains(out, "doc.md:3  a.col.core-terms  updated\n") {
+		t.Fatalf("update resolves the colref marker: %s", out)
+	}
+	if got, want := blockContent(t, readFile(t, a, "doc.md")), stdoutOf(run(t, a, "render", "a.col.core-terms")); got != want {
+		t.Errorf("the block holds the render: %q vs %q", got, want)
+	}
+	// a foreign rename changes the target's handle only: the own handle and the marker stay
+	if out := run(t, b, "rename", "Core", "Kernel"); !ok(out) {
+		t.Fatalf("rename in b: %s", out)
+	}
+	if out := run(t, a, "update"); !ok(out) || !strings.Contains(out, "doc.md:3  a.col.core-terms  unchanged\n") {
+		t.Errorf("the marker still resolves after the foreign rename: %s", out)
+	}
+	if out := run(t, a, "validate", "docs"); !ok(out) {
+		t.Errorf("validate docs resolves the marker too: %s", out)
+	}
+}
+
+func TestAssignOfACollectionReferenceCountsItsTerms(t *testing.T) {
+	a, _ := colHost(t, aOwn+`{"id": "0a03", "kind": "colref", "name": "core-terms", "handle": "a.col.core-terms", "target": "b.col.core#5001"}
+{"id": "0c01", "kind": "collection", "name": "Mine", "summary": "Mine.", "members": [], "form": "list"}
+`, "", nil)
+	out := run(t, a, "assign", "Mine", "core-terms", "--dry-run")
+	if !ok(out) || !strings.Contains(out, "joins: b.trm.alpha#1111\n") || !strings.Contains(out, "joins: b.trm.delta#1112\n") || strings.Contains(out, "hidden") {
+		t.Errorf("assign counts the origin members, no draft: %s", out)
+	}
+}
+
+// Two roots that reference each other's collections must not nest each other: the reference is
+// refused when the target reaches an own collection, assign when the member reaches the collection.
+func TestCollectionReferencesAcrossRegistersRefuseACycle(t *testing.T) {
+	const back = `{"id": "5002", "kind": "colref", "name": "mine", "handle": "b.col.mine", "target": "a.col.mine#0c01"}
+{"id": "5003", "kind": "collection", "name": "Outer", "summary": "O.", "members": ["5002"], "form": "list"}
+`
+	aReg := aOwn + `{"id": "0c01", "kind": "collection", "name": "Mine", "summary": "Mine.", "members": [], "form": "list"}` + "\n"
+	a, _ := colHost(t, aReg, back, nil)
+	before := readFile(t, a, "a.jsonl")
+	if out := run(t, a, "reference", "b.col.outer"); ok(out) || !strings.Contains(out, "cycle") || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("a collection that holds a reference back to an own collection is refused: %s", out)
+	}
+	// the other order: a nests the reference first, then b wants to hold the way back
+	a, b := colHost(t, aReg+`{"id": "0a03", "kind": "colref", "name": "core", "handle": "a.col.core", "target": "b.col.core#5001"}
+`, `{"id": "5002", "kind": "colref", "name": "mine", "handle": "b.col.mine", "target": "a.col.mine#0c01"}
+`, nil)
+	if out := run(t, a, "assign", "Mine", "core"); !ok(out) {
+		t.Fatalf("a may nest the reference of b.col.core: %s", out)
+	}
+	before = readFile(t, b, "b.jsonl")
+	if out := run(t, b, "assign", "Core", "b.col.mine"); ok(out) || !strings.Contains(out, "cycle") || readFile(t, b, "b.jsonl") != before {
+		t.Errorf("assign refuses the member that closes the cycle across registers: %s", out)
+	}
+}
+
+// A bare ID that several available registers hold is ambiguous for assign and unassign.
+func TestAssignRefusesABareIDOfSeveralRegisters(t *testing.T) {
+	a, _ := colHost(t, `{"id": "1111", "kind": "term", "name": "Own", "summary": "Mine.", "status": "approved"}
+{"id": "0c01", "kind": "collection", "name": "Mine", "summary": "Mine.", "members": ["1111"], "form": "list"}
+`, "", nil)
+	for _, verb := range []string{"assign", "unassign"} {
+		out := run(t, a, verb, "Mine", "1111")
+		if ok(out) || !strings.Contains(out, "a.trm.own#1111") || !strings.Contains(out, "b.trm.alpha#1111") {
+			t.Errorf("%s lists every hit of the ID: %s", verb, out)
+		}
+	}
+	if out := run(t, a, "unassign", "Mine", "a.trm.own"); !ok(out) {
+		t.Errorf("the handle names the own entry: %s", out)
+	}
+}

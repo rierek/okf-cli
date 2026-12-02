@@ -1,11 +1,20 @@
 `okf glossary reference TARGET` lets the own register use a term of another register without copying it. It writes one entry of its own, a **term reference**: its own ID, the handle and ID of the target, the reach `term`, and nothing else; there is no `summary` field. `show`, `render` and `update` resolve the entry to the current term of the origin each time, so a change in the origin shows in the referencing root and `git diff` of its register stays empty. A term reference allows no local override: `okf glossary set` refuses it and names the origin register.
 
-`TARGET` is the handle, `handle#id`, name, alias or ID of a term of an available register: the registers the root includes and the host maps. A term that its register has not approved cannot be found, so it cannot be referenced (a foreign draft is invisible, see `show`).
+`TARGET` is the handle, `handle#id`, name, alias or ID of a term or collection of an available register: the registers the root includes and the host maps. A term that its register has not approved cannot be found, so it cannot be referenced (a foreign draft is invisible, see `show`). A collection of another register gets a collection reference, see `--name`.
 
 ## Options
 
 - `--dry-run`: print the plan and the diff of the register file; write nothing.
+- `--name NAME`: the name of a collection reference, see below. Not valid for a term.
 - `--json`: print the plan in the envelope.
+
+## `--name`
+
+`okf glossary reference b.col.core --name core-terms` lets the own register use a collection of another register. It writes a **collection reference**: an entry with its own ID, its own `name` and the handle `<scope>.col.<slug of the name>`, pointing at the foreign collection by ID, and nothing else. The own handle is an address like the ID, not a copy of the foreign name: markers (`<!-- okf:glossary a.col.core-terms -->`), `assign` and `render` use it. A marker or `render` of the reference shows the members of the origin collection, nested collections resolved, without the drafts of the origin, plus the own children of every term that way reached (an own term below the term reference of a foreign member). The same collection can therefore differ per root: the origin root does not list the own children of another root.
+
+Without `--name` the name of the foreign collection is the name. The name is fixed at creation: a foreign `rename` changes only the handle of the target, and markers keep resolving by the own handle. The verb run again for the same target accepts the default name or the stored one, writes nothing and exits 0; another name exits non-zero. A name whose handle another collection or collection reference of the own register already holds is refused.
+
+A collection reference is a member that `okf glossary assign` accepts like a collection. A collection that holds, through collection references, a collection of the own register is refused as a cycle, and so is an `assign` that would close the cycle across registers.
 
 ## Reach
 
@@ -13,7 +22,7 @@ Reach `term` brings the term itself. A child of the term counts only when the ow
 
 ## Repeat and refusals
 
-A target that the register already references, compared by ID, stays one entry: the verb exits 0, writes nothing and prints the count again. `reference` exits non-zero and writes nothing when the target is none, when an ID or name is held by several registers (every hit is listed as `handle#id`), when it names an entry of the own register, or when it is no term.
+A target that the register already references, compared by ID, stays one entry: the verb exits 0, writes nothing and prints the count again. `reference` exits non-zero and writes nothing when the target is none, when an ID or name is held by several registers (every hit is listed as `handle#id`), when it names an entry of the own register, or when it is neither a term nor a collection.
 
 ## Example
 

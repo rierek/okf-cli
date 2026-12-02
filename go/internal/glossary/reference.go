@@ -14,6 +14,12 @@ const ReachTerm = "term"
 // when the chain breaks: missing is then the scope of the register the set does not hold, empty
 // when the register has no such term or the chain loops.
 func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing string) {
+	return s.origin(ref, KindTerm, KindTermRef)
+}
+
+// origin follows a reference of kind via through the registers of the set to the entry of kind
+// plain it finally names (D61: a collection reference works like a term reference).
+func (s *Set) origin(ref *Record, plain, via Kind) (rec *Record, reg *Register, missing string) {
 	seen := map[*Record]bool{}
 	for cur := ref; !seen[cur]; {
 		seen[cur] = true
@@ -28,7 +34,7 @@ func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing strin
 		reg = s.Others[i]
 		var next *Record
 		for _, r := range reg.ByID(m[2]) {
-			if r.Kind == KindTerm || r.Kind == KindTermRef {
+			if r.Kind == plain || r.Kind == via {
 				next = r
 				break
 			}
@@ -36,7 +42,7 @@ func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing strin
 		switch {
 		case next == nil:
 			return nil, nil, ""
-		case next.Kind == KindTerm:
+		case next.Kind == plain:
 			return next, reg, ""
 		}
 		cur = next
@@ -99,9 +105,16 @@ func (s *Set) chainChildren(ref *Record) []*Record {
 	return s.referencedChildren(parent)
 }
 
-// Resolve resolves a collection of the own register (see resolve) and follows the
-// unbroken chains of referenced terms below a term reference (R44, D58).
-func (s *Set) Resolve(col *Record) Resolution { return s.Own.resolve(col, s.chainChildren) }
+// Resolve resolves a collection of the own register (see resolve), follows the unbroken chains of
+// referenced terms below a term reference (R44, D58) and adds what its collection references
+// bring (R21, D70). col may be a collection reference itself.
+func (s *Set) Resolve(col *Record) Resolution {
+	res := s.Own.resolve(col, s.chainChildren)
+	if len(res.colrefs) > 0 {
+		s.addColRefs(col, &res)
+	}
+	return res
+}
 
 // brought are the handles of the terms a reference to the term brings: the term and the referenced
 // descendants in an unbroken chain, the term first.
@@ -133,13 +146,14 @@ func hitNames(hits []Hit) []string {
 	return names
 }
 
-// PlanReference plans `reference` (R15): the own register gets a term reference to the term of
-// another register that the query names, with reach `term`: an entry of its own ID, the target
+// PlanReference plans `reference` (R15, R20): the own register gets a term reference to the term
+// of another register that the query names, with reach `term`: an entry of its own ID, the target
 // `handle#id` and nothing else. The query reaches every available register (an ID or handle
-// anywhere, a name in any included one) and must name exactly one entry, a term of another
-// register; several hits are listed. A target the register already references, compared by ID,
-// leaves the register unchanged. The plan's Terms are the terms the reference brings.
-func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
+// anywhere, a name in any included one) and must name exactly one entry, a term or collection of
+// another register; several hits are listed. A collection gets a collection reference named
+// `name` (see planColRef). A target the register already references, compared by ID, leaves the
+// register unchanged. The plan's Terms are the terms the reference brings.
+func (s *Set) PlanReference(query, name string, check DependentCheck) *Plan {
 	p := s.Own.newPlan("reference")
 	p.Terms = []string{}
 	if len(p.Refusals) > 0 {
@@ -161,8 +175,12 @@ func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
 	switch {
 	case h.Origin == OriginOwn:
 		p.refuse(fmt.Sprintf("%s is an entry of the own register: reference a term of another register", hitNames(res.Hits)[0]), "")
+	case h.Record.Kind == KindCollection:
+		return s.planColRef(p, h, name, check)
 	case h.Record.Kind != KindTerm:
-		p.refuse(fmt.Sprintf("%s is a %s, not a term", hitNames(res.Hits)[0], kindWords([]Kind{h.Record.Kind})), "")
+		p.refuse(fmt.Sprintf("%s is a %s, not a term or collection", hitNames(res.Hits)[0], kindWords([]Kind{h.Record.Kind})), "")
+	case name != "":
+		p.refuse(fmt.Sprintf("--name %q: only a collection reference has a name, %s is a term", name, hitNames(res.Hits)[0]), "")
 	}
 	if len(p.Refusals) > 0 {
 		return p

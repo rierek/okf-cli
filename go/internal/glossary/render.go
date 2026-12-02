@@ -26,10 +26,10 @@ type shownTerm struct {
 	reg *Register
 }
 
-// Collection finds the one collection of the register that a query names: name, alias, handle or
-// ID. A query that finds none or several is invalid input.
+// Collection finds the one collection or collection reference of the register that a query names:
+// name, alias, handle or ID. A query that finds none or several is invalid input.
 func (r *Register) Collection(query string) (*Record, error) {
-	col, problem := r.pick("collection", query, []Kind{KindCollection})
+	col, problem := r.pick("collection", query, []Kind{KindCollection, KindColRef})
 	if problem != "" {
 		return nil, okferr.New(okferr.InvalidInput, problem)
 	}
@@ -40,29 +40,54 @@ type shownKey struct{ scope, id string }
 
 // shownTerms are the terms a resolution shows, in the order of the resolution: an own term in any
 // status, a term reference as the term it points at, once by origin and only when foreignOrigin
-// lets it into view (never a foreign draft, R5, D62). missing lists, sorted, the scopes of the
-// registers a term reference needs and the set does not hold. Render and the membership plans
-// both count through it, so they agree.
+// lets it into view (never a foreign draft, R5, D62); then the terms of other registers that its
+// collection references bring. missing lists, sorted, the scopes of the registers a reference
+// needs and the set does not hold. Render and the membership plans both count through it, so they
+// agree.
 func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
-	seen := map[shownKey]bool{} // two term references may point at one term
-	for _, rec := range res.Terms {
-		if rec.Kind != KindTermRef {
-			shown = append(shown, shownTerm{rec, s.Own})
-			continue
+	seen := map[shownKey]bool{} // two references may point at one term
+	shown, missing = s.shownIn(s.Own, res.Terms, seen)
+	for _, t := range res.foreign {
+		if key := (shownKey{t.reg.Scope, t.rec.ID}); !seen[key] {
+			seen[key] = true
+			shown = append(shown, t)
 		}
-		target, reg, gone := s.termOrigin(rec)
-		if gone != "" && !slices.Contains(missing, gone) {
-			missing = append(missing, gone)
+	}
+	for _, scope := range res.missing {
+		if !slices.Contains(missing, scope) {
+			missing = append(missing, scope)
+		}
+	}
+	slices.Sort(missing)
+	return shown, missing
+}
+
+// shownIn shows the terms and term references that a collection of register reg reaches. A term of
+// the own register shows in any status; one of another register, or the origin of a term
+// reference, only when foreignOrigin lets it into view and not twice (seen). missing lists the
+// scopes of the registers a term reference needs and the set does not hold.
+func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (shown []shownTerm, missing []string) {
+	for _, rec := range recs {
+		target, treg := rec, reg
+		if rec.Kind == KindTermRef {
+			var gone string
+			target, treg, gone = s.termOrigin(rec)
+			if gone != "" && !slices.Contains(missing, gone) {
+				missing = append(missing, gone)
+			}
+		} else if reg == s.Own {
+			shown = append(shown, shownTerm{rec, reg})
+			continue
 		}
 		if target == nil {
 			continue
 		}
-		if _, ok := s.foreignOrigin(target, true); ok && !seen[shownKey{reg.Scope, target.ID}] {
-			seen[shownKey{reg.Scope, target.ID}] = true
-			shown = append(shown, shownTerm{target, reg})
+		key := shownKey{treg.Scope, target.ID}
+		if _, ok := s.foreignOrigin(target, true); ok && !seen[key] {
+			seen[key] = true
+			shown = append(shown, shownTerm{target, treg})
 		}
 	}
-	slices.Sort(missing)
 	return shown, missing
 }
 

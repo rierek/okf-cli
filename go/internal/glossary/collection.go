@@ -24,22 +24,29 @@ type NewCollection struct {
 }
 
 // Resolution is a collection with its nested collections resolved (R18): the presentation of the
-// outermost collection and every term or term reference it reaches once, in ID order.
+// outermost collection and every term or term reference it reaches once, in ID order. The
+// collection references it reaches wait in colrefs; Set.Resolve fills foreign (the terms of
+// other registers they show) and missing (the registers they need and the host lacks).
 type Resolution struct {
 	Form      string
 	NamesLang string
 	Terms     []*Record
+
+	colrefs []*Record
+	foreign []shownTerm
+	missing []string
 }
 
 // resolve resolves a collection of the register. A member term brings all its descendants (D26);
 // a nested collection brings its members the same way; a term reached twice appears once, by ID;
 // the presentation of a nested collection plays no part (D5). A member that points at no entry,
-// and a collection reference (another register), bring nothing. A term reference brings its own
+// and a collection reference (another register), bring nothing here: they come back in colrefs
+// for Set.Resolve. A term reference brings its own
 // children only; more(ref) lists the children it brings besides (the referenced children of the
 // origin, see Set.Resolve), nil when there are none.
 func (r *Register) resolve(col *Record, more func(ref *Record) []*Record) Resolution {
-	_, terms := r.reach(col, more)
-	res := Resolution{Form: col.Form, NamesLang: col.NamesLang, Terms: make([]*Record, 0, len(terms))}
+	terms, colrefs := r.reach(col, more)
+	res := Resolution{Form: col.Form, NamesLang: col.NamesLang, Terms: make([]*Record, 0, len(terms)), colrefs: colrefs}
 	if res.Form == "" {
 		res.Form = FormList
 	}
@@ -50,11 +57,11 @@ func (r *Register) resolve(col *Record, more func(ref *Record) []*Record) Resolu
 	return res
 }
 
-// reach walks the members of col: the IDs of the collections it holds, itself included, and the
-// terms it holds with their descendants, by ID. Each collection is walked once, so a cycle that
+// reach walks the members of col: the terms it holds with their descendants, by ID, and the
+// collection references it holds. Each collection is walked once, so a cycle that
 // was written by hand ends the walk.
-func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (collections map[string]bool, terms map[string]*Record) {
-	collections, terms = map[string]bool{}, map[string]*Record{}
+func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (terms map[string]*Record, colrefs []*Record) {
+	collections, terms := map[string]bool{}, map[string]*Record{}
 	children := map[string][]*Record{}
 	for i := range r.Records {
 		if rec := &r.Records[i]; rec.Kind == KindTerm {
@@ -83,10 +90,14 @@ func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (collect
 			return
 		}
 		collections[c.ID] = true
+		if c.Kind == KindColRef {
+			colrefs = append(colrefs, c)
+			return
+		}
 		for _, id := range c.Members {
 			for _, m := range r.ByID(id) {
 				switch m.Kind {
-				case KindCollection:
+				case KindCollection, KindColRef:
 					walk(m)
 				case KindTerm, KindTermRef:
 					take(m)
@@ -95,7 +106,7 @@ func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (collect
 		}
 	}
 	walk(col)
-	return collections, terms
+	return terms, colrefs
 }
 
 // collectionsOf lists the collections of the register that hold the record, in ID order. Nothing
@@ -269,6 +280,16 @@ func (s *Set) PlanUnassign(collection, member string, check DependentCheck) *Pla
 	return s.planMembership("unassign", collection, member, check)
 }
 
+// pickOwn is pick for the own register, except that a bare ID that an entry of another available
+// register answers to as well is ambiguous: every hit is listed (R40). A name or handle names the
+// own entry, as a foreign one is reached only through its reference.
+func (s *Set) pickOwn(role, q string, of []Kind) (*Record, string) {
+	if hits := s.Lookup(q, false).Hits; idPattern.MatchString(q) && len(hits) > 1 && slices.ContainsFunc(hits, func(h Hit) bool { return h.Register != s.Own }) {
+		return nil, fmt.Sprintf("%s %q is ambiguous: %s", role, q, strings.Join(hitNames(hits), ", "))
+	}
+	return s.Own.pick(role, q, of)
+}
+
 func (s *Set) planMembership(verb, collection, member string, check DependentCheck) *Plan {
 	r := s.Own
 	p := r.newPlan(verb)
@@ -276,11 +297,11 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	col, problem := r.pick("collection", collection, []Kind{KindCollection})
+	col, problem := s.pickOwn("collection", collection, []Kind{KindCollection})
 	if problem != "" {
 		p.refuse(problem, "")
 	}
-	m, problem := r.pick("member", member, memberKinds)
+	m, problem := s.pickOwn("member", member, memberKinds)
 	if problem != "" {
 		p.refuse(problem, "")
 	}
@@ -293,8 +314,8 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 		p.refuse(fmt.Sprintf("%s is already a member of %s", r.Pointers([]string{m.ID})[0], r.HandleOf(col)), "")
 	case verb == "unassign" && !held:
 		p.refuse(fmt.Sprintf("%s is no direct member of %s", r.Pointers([]string{m.ID})[0], r.HandleOf(col)), "")
-	case verb == "assign" && m.Kind == KindCollection:
-		if nested, _ := r.reach(m, nil); nested[col.ID] {
+	case verb == "assign" && (m.Kind == KindCollection || m.Kind == KindColRef):
+		if s.reachedCollections(r, m)[shownKey{r.Scope, col.ID}] {
 			p.refuse(fmt.Sprintf("%s would hold %s, which holds it: a cycle of collections", r.HandleOf(col), r.HandleOf(m)), "")
 		}
 	}
