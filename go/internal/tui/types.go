@@ -34,6 +34,7 @@ const (
 	overlayRoot       // root menu
 	overlayAgents     // agent picker of the hand-off
 	overlayPalette    // command center
+	overlayTermForm   // edit form of an own glossary term
 	overlayGlossary   // rename and remove dialogs of the glossary view
 )
 
@@ -80,6 +81,8 @@ type model struct {
 	cat     catalogueView  // data and cursor of screenTypes and screenTags
 	gloss   glossaryView   // data and cursor of screenGlossary
 	gdlg    glossaryDialog // state of overlayGlossary
+
+	termForm termForm // state of overlayTermForm
 
 	lexical, semantic indexDot // the two index dots of the header
 

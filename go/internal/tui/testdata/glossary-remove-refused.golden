@@ -22,9 +22,9 @@
 ││         [0m[;m│[0m esc: close                                                                 [;m│[0m[0m         ││
 ││         [0m[;m╰────────────────────────────────────────────────────────────────────────────╯[0m[0m         ││
 ││                                     ││                                                         ││
-││                                     ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · R rename entry · D remove register entry · / query field · b/esc back to search │
+│a all registers · e edit term · R rename entry · D remove register entry · / query field ·        │
+│b/esc back to search                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
