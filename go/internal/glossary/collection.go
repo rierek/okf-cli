@@ -170,9 +170,7 @@ func (s *Set) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
 		p.refuse(fmt.Sprintf("form %q: list or table", rec.Form), "")
 	}
 	for _, q := range in.Members {
-		if m, problem := s.pickDirect("member", q, memberKinds); problem != "" {
-			p.refuse(problem, "")
-		} else if !slices.Contains(rec.Members, m.ID) {
+		if m := s.pickEntry(p, "member", q, memberKinds); m != nil && !slices.Contains(rec.Members, m.ID) {
 			rec.Members = append(rec.Members, m.ID)
 		}
 	}
@@ -252,19 +250,60 @@ func (s *Set) PlanUnassign(collection, member string, check DependentCheck) *Pla
 	return s.planMembership("unassign", collection, member, check)
 }
 
-// pickOwn is pick for the own register behind the one ambiguity rule of the write verbs
-// (ambiguousHits): a query of any form that finds several entries of the kinds, own or foreign,
-// refuses the plan and lists every hit (R1, R40). Otherwise the own register decides; a foreign
-// entry alone is no member or collection of it. nil when the plan is refused.
-func (s *Set) pickOwn(p *Plan, role, q string, of []Kind) *Record {
-	if _, ambiguous := s.ambiguousHits(p, q, of...); ambiguous {
+// refKinds maps the kind of a foreign entry to the own reference that stands for it.
+var refKinds = map[Kind]Kind{KindTerm: KindTermRef, KindCollection: KindColRef}
+
+// pickEntry is the one resolver of the own entry that a write verb's query names (R1, R40, R44):
+// parent, member or collection, for `add --parent`, `add --collection --member`, `assign` and
+// `unassign`. A query of any form that finds several entries of the kinds, own or foreign, refuses
+// the plan and lists every hit (ambiguousHits; a reference and its target are one hit). One hit
+// that is an own entry is used itself; a foreign term or collection stands for the own reference
+// that points straight at it, and is refused with the way to reference it when there is none. No
+// hit gives the text of Register.pick, with that hint when the available registers hold the entry.
+// nil when the plan is refused.
+func (s *Set) pickEntry(p *Plan, role, q string, of []Kind) *Record {
+	hits, ambiguous := s.ambiguousHits(p, role, q, of...)
+	if ambiguous {
 		return nil
 	}
-	rec, problem := s.pickDirect(role, q, of)
-	if problem != "" {
-		p.refuse(problem, "")
+	_, problem := s.Own.pick(role, q, of)
+	if len(hits) == 1 && hits[0].Register == s.Own {
+		return hits[0].Record
 	}
-	return rec
+	if len(hits) == 0 && len(s.Own.Lookup(q).Hits) == 0 {
+		hits = s.availableForeign(q, of) // never counts toward ambiguity: it only words the refusal
+	}
+	if len(hits) == 1 && hits[0].Register != s.Own && slices.Contains(of, refKinds[hits[0].Record.Kind]) {
+		if direct := s.directReference(hits[0].Record); direct != nil {
+			return direct
+		}
+		problem = s.referenceFirst(role, q, hits[0])
+	}
+	p.refuse(problem, "")
+	return nil
+}
+
+// availableForeign are the entries of other registers that a query finds over every available
+// register (the unreferenced ones too) and that the own register could reference as one of the kinds.
+func (s *Set) availableForeign(q string, of []Kind) []Hit {
+	var out []Hit
+	for _, h := range s.Lookup(q, true).Hits {
+		if h.Origin != OriginOwn && slices.Contains(of, refKinds[h.Record.Kind]) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// referenceFirst words the refusal of a foreign entry that the own register does not reference
+// directly: it reaches it only through a subtree, or not at all.
+func (s *Set) referenceFirst(role, q string, h Hit) string {
+	how := "does not reference it"
+	if via, _ := s.referenceTo(h.Record); via != nil {
+		how = fmt.Sprintf("reaches it only through the subtree of reference %s", via.ID)
+	}
+	return fmt.Sprintf("%s %q is the %s %s#%s of register %s and the own register %s: reference it first (okf glossary reference %s)",
+		role, q, kindWords([]Kind{h.Record.Kind}), h.Handle, h.Record.ID, h.Scope, how, h.Handle)
 }
 
 func (s *Set) planMembership(verb, collection, member string, check DependentCheck) *Plan {
@@ -274,8 +313,8 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	col := s.pickOwn(p, "collection", collection, []Kind{KindCollection})
-	m := s.pickOwn(p, "member", member, memberKinds)
+	col := s.pickEntry(p, "collection", collection, []Kind{KindCollection})
+	m := s.pickEntry(p, "member", member, memberKinds)
 	if col == nil || m == nil {
 		return p
 	}

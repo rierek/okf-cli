@@ -200,7 +200,7 @@ func (s *Set) PlanReference(query, name, reach string, check DependentCheck) *Pl
 		return p
 	}
 	res := s.Lookup(query, true)
-	res.Hits = s.mergeColRefPairs(res.Hits, false)
+	res.Hits = s.mergeReferencePairs(res.Hits, false)
 	switch {
 	case len(res.Hits) == 0 && len(res.Removed) > 0:
 		p.refuse(fmt.Sprintf("term %q is a removed entry", query), "")
@@ -280,7 +280,7 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	terms, ambiguous := s.ambiguousHits(p, term, KindTerm, KindTermRef)
+	terms, ambiguous := s.ambiguousHits(p, "term", term, KindTerm, KindTermRef)
 	if ambiguous {
 		return p
 	}

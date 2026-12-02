@@ -73,10 +73,9 @@ func (p *Plan) normReferences(in []string) []Reference {
 func (p *Plan) normParents(in []string, status, self string) []string {
 	var out []string
 	for _, q := range in {
-		m, problem := p.set.pickDirect("parent", q, []Kind{KindTerm, KindTermRef})
+		m := p.set.pickEntry(p, "parent", q, []Kind{KindTerm, KindTermRef})
 		switch {
-		case problem != "":
-			p.refuse(problem, "")
+		case m == nil:
 		case status == StatusApproved && m.Kind == KindTerm && m.Status != StatusApproved:
 			p.refuse(fmt.Sprintf("parent %q: %s is draft; an approved term needs an approved parent", q, p.reg.HandleOf(m)), "")
 		case self != "" && m.ID == self:

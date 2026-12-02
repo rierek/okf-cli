@@ -170,37 +170,35 @@ func ApplyUpdate(root string, heal *Plan, edits []*DocEdit) error {
 // ambiguousHits is the entries of the given kinds that the query finds over the registers of the
 // set (an ID, a handle or a name, as Lookup reaches them), own and foreign. Several hits refuse
 // the plan and list every hit (R1); ambiguous is then true.
-func (s *Set) ambiguousHits(p *Plan, query string, kinds ...Kind) (hits []Hit, ambiguous bool) {
+func (s *Set) ambiguousHits(p *Plan, role, query string, kinds ...Kind) (hits []Hit, ambiguous bool) {
 	for _, h := range s.Lookup(query, false).Hits {
 		if slices.Contains(kinds, h.Record.Kind) {
 			hits = append(hits, h)
 		}
 	}
-	hits = s.mergeColRefPairs(hits, true)
+	hits = s.mergeReferencePairs(hits, true)
 	if len(hits) > 1 {
-		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", query, strings.Join(hitNames(hits), ", ")), "")
+		p.refuse(fmt.Sprintf("%s %q is ambiguous: %s", role, query, strings.Join(hitNames(hits), ", ")), "")
 		return hits, true
 	}
 	return hits, false
 }
 
-// mergeColRefPairs merges the two hits of one entry: an own collection reference and the foreign
-// collection it points at, both found by a query that fits the name they share. A write that
-// needs an own entry keeps the collection reference (keepOwn); `reference` keeps the target.
-func (s *Set) mergeColRefPairs(hits []Hit, keepOwn bool) []Hit {
+// mergeReferencePairs merges the two hits of one entry: an own term or collection reference and
+// the foreign entry it points at straight, both found by a query that fits what they share (an ID,
+// the name of a collection reference). A write that needs an own entry keeps the reference
+// (keepOwn); `reference` keeps the target.
+func (s *Set) mergeReferencePairs(hits []Hit, keepOwn bool) []Hit {
 	found := slices.Clone(hits)
+	pair := func(foreign, ref Hit) bool {
+		return foreign.Register != s.Own && ref.Register == s.Own && s.directReference(foreign.Record) == ref.Record
+	}
 	return slices.DeleteFunc(hits, func(h Hit) bool {
-		pair := func(foreign, ref *Record) bool {
-			return foreign.Kind == KindCollection && ref != nil && s.directReference(foreign) == ref
-		}
-		for _, o := range found {
-			switch {
-			case keepOwn && h.Register != s.Own && o.Register == s.Own && pair(h.Record, o.Record):
-				return true
-			case !keepOwn && h.Register == s.Own && h.Record.Kind == KindColRef && o.Register != s.Own && pair(o.Record, h.Record):
-				return true
+		return slices.ContainsFunc(found, func(o Hit) bool {
+			if keepOwn {
+				return pair(h, o)
 			}
-		}
-		return false
+			return pair(o, h)
+		})
 	})
 }

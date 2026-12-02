@@ -1,10 +1,6 @@
 package glossary
 
-import (
-	"fmt"
-	"slices"
-	"strings"
-)
+import "slices"
 
 // ReachSubtree is the reach of a term reference that brings its term and every descendant in the
 // current state of the origin register (D56, R44).
@@ -109,41 +105,6 @@ func (s *Set) refsTo(reg *Register, term *Record) []*Record {
 		}
 	}
 	return out
-}
-
-// pickDirect is Register.pick for a role the own register fills with its own entries. Where term
-// references are allowed, a foreign term stands in for its direct term reference (R44): the query
-// that names the term of another register finds the own entry that points straight at it. A term
-// that the own register reaches only through a subtree, or not at all, is refused with the way to
-// reference it.
-func (s *Set) pickDirect(role, q string, of []Kind) (*Record, string) {
-	rec, problem := s.Own.pick(role, q, of)
-	if problem == "" || !slices.Contains(of, KindTermRef) || len(s.Own.Lookup(q).Hits) > 0 {
-		return rec, problem
-	}
-	var hits []Hit
-	for _, h := range s.Lookup(q, true).Hits {
-		if h.Origin != OriginOwn && h.Record.Kind == KindTerm {
-			hits = append(hits, h)
-		}
-	}
-	switch len(hits) {
-	case 0:
-		return nil, problem
-	case 1:
-	default:
-		return nil, fmt.Sprintf("%s %q is ambiguous: %s", role, q, strings.Join(hitNames(hits), ", "))
-	}
-	h := hits[0]
-	if direct := s.directReference(h.Record); direct != nil {
-		return direct, ""
-	}
-	how := "does not reference it"
-	if via, _ := s.referenceTo(h.Record); via != nil {
-		how = fmt.Sprintf("reaches it only through the subtree of reference %s", via.ID)
-	}
-	return nil, fmt.Sprintf("%s %q is the term %s#%s of register %s and the own register %s: reference it first (okf glossary reference %s)",
-		role, q, h.Handle, h.Record.ID, h.Scope, how, h.Handle)
 }
 
 // Pointers shows the in-register pointers of reg as Register.Pointers does and leaves out a term of

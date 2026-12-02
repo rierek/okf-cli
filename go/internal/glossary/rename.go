@@ -36,7 +36,7 @@ func (s *Set) PlanRename(root, query, name string, check DependentCheck) (*Renam
 	if len(p.Refusals) > 0 {
 		return rp, nil
 	}
-	if _, ambiguous := s.ambiguousHits(p, query, KindTerm, KindCollection); ambiguous {
+	if _, ambiguous := s.ambiguousHits(p, "term", query, KindTerm, KindCollection); ambiguous {
 		return rp, nil
 	}
 	old, problem := r.pick("term", query, []Kind{KindTerm, KindCollection})
