@@ -1,5 +1,5 @@
 $ okf glossary show Größe --json
 exit: 0
 --- stdout
-{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "demo.trm.groesse", "id": "6a07", "kind": "term", "scope": "demo", "origin": "own", "match": "name", "entry": {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}, "parents": []}], "removed": []}, "warnings": [], "error": null}
+{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "demo.trm.groesse", "id": "6a07", "kind": "term", "scope": "demo", "origin": "own", "match": "name", "entry": {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}, "parents": [], "collections": []}], "removed": []}, "warnings": [], "error": null}
 --- stderr

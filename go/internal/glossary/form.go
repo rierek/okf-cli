@@ -43,7 +43,7 @@ func (rec *Record) Obj() pyjson.Obj {
 		"parents":          {rec.Parents, len(rec.Parents) > 0},
 		"avoid":            {rec.Avoid, len(rec.Avoid) > 0},
 		"references":       {references, len(references) > 0},
-		"members":          {rec.Members, len(rec.Members) > 0},
+		"members":          {rec.Members, rec.Members != nil}, // a held `[]` is kept: an empty collection must not lose the required key
 		"form":             {rec.Form, rec.Form != ""},
 		"names_lang":       {rec.NamesLang, rec.NamesLang != ""},
 		"target":           {rec.Target, rec.Target != ""},

@@ -83,12 +83,14 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 		}
 	}
 	for _, q := range in.Parents {
-		id, problem := r.parent(q, rec.Status)
+		m, problem := r.pick("parent", q, []Kind{KindTerm, KindTermRef})
 		switch {
+		case problem == "" && rec.Status == StatusApproved && m.Kind == KindTerm && m.Status != StatusApproved:
+			p.refuse(fmt.Sprintf("parent %q: %s is draft; an approved term needs an approved parent", q, r.HandleOf(m)), "")
 		case problem != "":
 			p.refuse(problem, "")
-		case !slices.Contains(rec.Parents, id):
-			rec.Parents = append(rec.Parents, id)
+		case !slices.Contains(rec.Parents, m.ID):
+			rec.Parents = append(rec.Parents, m.ID)
 		}
 	}
 	p.wordRefusals(&rec)
@@ -125,31 +127,6 @@ func ParseReference(s string) (ref Reference, problem string) {
 		return ref, fmt.Sprintf("reference %q: type %q is none of %s", s, typ, strings.Join(ReferenceTypes, ", "))
 	}
 	return Reference{Type: typ, Target: target}, ""
-}
-
-// parent finds the ID of the one term or term reference that q names. A term may not be approved
-// under a draft parent (R11).
-func (r *Register) parent(q, status string) (id, problem string) {
-	var hits []Hit
-	for _, h := range r.Lookup(q).Hits {
-		if h.Record.Kind == KindTerm || h.Record.Kind == KindTermRef {
-			hits = append(hits, h)
-		}
-	}
-	switch len(hits) {
-	case 0:
-		return "", fmt.Sprintf("parent %q: no term in this register (a foreign term is reached through its term reference)", q)
-	case 1:
-		if status == StatusApproved && hits[0].Record.Kind == KindTerm && hits[0].Record.Status != StatusApproved {
-			return "", fmt.Sprintf("parent %q: %s is draft; an approved term needs an approved parent", q, hits[0].Handle)
-		}
-		return hits[0].Record.ID, ""
-	}
-	var shown []string
-	for _, h := range hits {
-		shown = append(shown, h.Handle+"#"+h.Record.ID)
-	}
-	return "", fmt.Sprintf("parent %q is ambiguous: %s", q, strings.Join(shown, ", "))
 }
 
 // word is one name, alias or avoid entry of a term.

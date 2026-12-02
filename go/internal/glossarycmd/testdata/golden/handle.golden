@@ -6,4 +6,5 @@ demo.trm.okf-toml#3d04  term  [own]
   status: draft
   parent: demo.trm.root
   parent: other.trm.capability#9dc1
+  collection: demo.col.configuration
 --- stderr

@@ -183,20 +183,25 @@ func (s *Set) Lookup(query string, available bool) Result {
 }
 
 // references reports whether the own register holds a term or collection reference to the record.
-func (s *Set) references(rec *Record) bool {
+func (s *Set) references(rec *Record) bool { return s.referenceTo(rec) != nil }
+
+// referenceTo is the term or collection reference of the own register that points at the record,
+// nil when there is none.
+func (s *Set) referenceTo(rec *Record) *Record {
 	kind := KindTermRef
 	if rec.Kind == KindCollection {
 		kind = KindColRef
 	}
-	for _, own := range s.Own.Records {
+	for i := range s.Own.Records {
+		own := &s.Own.Records[i]
 		if own.Kind != kind {
 			continue
 		}
 		if m := pointer.FindStringSubmatch(own.Target); m != nil && m[1] == rec.Scope && m[2] == rec.ID {
-			return true
+			return own
 		}
 	}
-	return false
+	return nil
 }
 
 // foreignOrigin decides whether a term or collection of another register is in view, and with which
