@@ -95,15 +95,15 @@ Show the user one table with every file and the proposed verdict. Move nothing b
 
 `rename` moves only `.md` files that already sit in a directory under the catalogue root, and rewrites links only inside that root. Files elsewhere in the repository therefore move with `git mv` (the one exception to hard rule 4), and references from outside `docs/` are fixed with `rewrite-path`. One procedure covers both cases, so use it for every adopted file.
 
-**Scripted run (preferred).** `scripts/adopt-files.py` in the skill directory performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then `fix-crosslinks` and `check`. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
+**Scripted run (preferred).** `okf adopt` performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then the checks of `okf check <bundle>`. It writes every link relative to the file that holds it, inside the bundle and across bundles; no link gets the catalogue-absolute `/<bundle>/...` form. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
 
 ```bash
-python3 <skill directory>/scripts/adopt-files.py --repo <repo> --root <repo>/docs --bundle <bundle> --by <your agent/model id> \
+okf --root <repo>/docs adopt --bundle <bundle> --by <your agent/model id> \
     --move <old> <new> <Type> [--move <old> <new> <Type> ...]
-python3 <skill directory>/scripts/adopt-files.py ... --apply
+okf --root <repo>/docs adopt ... --apply
 ```
 
-Review the generated `title` and `description` of every moved file, and fix each "leftover mention" the script lists. The manual steps below are the same procedure and the fallback when the script is not available.
+`<old>` and `<new>` are paths relative to the git repository. A missing source, an existing target or a target directory without `index.md` ends the run with exit 2 before any change. Review the generated `title` and `description` of every moved file, and fix each "leftover mention" the run lists. The manual steps below are the same procedure.
 
 For every `bundle` file: `<old>` = its path relative to `<repo>`, `<old-from-docs>` = the same file relative to `<repo>/docs` (a root-level file is `../<name>.md`), `<new>` = `docs/<bundle>/<subdir>/<slug>.md`.
 
@@ -126,12 +126,7 @@ For every `bundle` file: `<old>` = its path relative to `<repo>`, `<old-from-doc
 
 Move all adopted files first, then fix references in this order:
 
-3. Inside the bundle, rewrite to the catalogue-root-absolute form:
-
-   ```bash
-   okf --root <repo>/docs rewrite-path <old> /<bundle>/<subdir>/<slug>.md --scan-root <repo>/docs/<bundle> --check
-   okf --root <repo>/docs rewrite-path <old> /<bundle>/<subdir>/<slug>.md --scan-root <repo>/docs/<bundle>
-   ```
+3. Inside the bundle, rewrite each link to the moved file by hand, relative to the file that holds it (`shop/operations/restart-worker.md` from a file in `docs/`, `../shop/operations/restart-worker.md` from a file in another bundle). Never write the `/<bundle>/...` form. Plain mentions of the path in prose and code are handled by `rewrite-path` (step 4).
 
 4. Everywhere else, rewrite to the repository-relative path:
 
@@ -142,14 +137,13 @@ Move all adopted files first, then fix references in this order:
 
    The repository-relative form is correct for files at the repository root and for plain mentions in code. A file in a subdirectory that linked with `../<old>` is not matched: fix it by hand.
 
-5. Normalise links inside the bundle:
+5. Check the links of the bundle:
 
    ```bash
-   okf --root <repo>/docs fix-crosslinks <bundle> --check
-   okf --root <repo>/docs fix-crosslinks <bundle>
+   okf --root <repo>/docs check <bundle>
    ```
 
-   Every `unresolved` line is a relative link the move broke. Fix it by hand to `/<bundle>/<subdir>/<slug>.md`, or to a full URL for targets outside the docs root. Rerun step 5.5 until it reports `0 unresolved link(s)`.
+   Every `kc/link/...` finding is a link the move broke. Fix it by hand to the relative path from the file that holds it, or to a full URL for targets outside the docs root. Rerun the check until it reports `0 violations`.
 
 Delete source directories that are now empty (`rmdir`). An empty directory under `docs/` still counts as a bundle: an unscoped `check` warns `kc/asset/entry-file-description` for it.
 

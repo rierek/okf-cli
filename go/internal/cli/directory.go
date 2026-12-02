@@ -7,6 +7,7 @@ package cli
 // NewApp sorts the entries. Hidden keeps a command callable but out of the overview, the
 // usage line, the command list and the invalid-choice message.
 var directory = []Entry{
+	{Name: "adopt", Group: "maintenance", Summary: "move project Markdown files into a bundle with git, frontmatter and relative links"},
 	{Name: "archive", Group: "maintenance", Summary: "move a concept into _archive/<bundle>/, or back with --restore (dry-run default)"},
 	{Name: "build-index", Group: "search", Summary: "(re)build the FTS5 lexical search index at <root>/.fts/fts.sqlite (local only, no network)"},
 	{Name: "build-semantic-index", Group: "search", Summary: "fill <root>/.tagvec/tag_vectors.sqlite's concept_emb table for every concept still missing an embedding of the configured model (NETWORK; endpoint, model and key_env from [embedding] in the user config, default Voyage voyage-3-large with VOYAGE_API_KEY)"},

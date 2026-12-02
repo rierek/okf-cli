@@ -3,6 +3,7 @@
 package commands
 
 import (
+	"nas/volume1/data/git/okf-tools/go/internal/adopt"
 	"nas/volume1/data/git/okf-tools/go/internal/buildtagvec"
 	"nas/volume1/data/git/okf-tools/go/internal/check"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
@@ -27,6 +28,7 @@ import (
 // package is not listed answers with a "not yet ported" error. A new command package adds ONE entry
 // here, the mirror of Python's COMMAND_MODULES; there is no discovery.
 var commands = []func(*cli.App){
+	adopt.Register,
 	check.Register,
 	check.RegisterRule,
 	ctx.Register,

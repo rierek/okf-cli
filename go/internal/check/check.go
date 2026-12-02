@@ -57,16 +57,26 @@ func runCheck(root string, a *cli.Args) (any, error) {
 		// health for a directory that does not exist.
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", target)
 	}
-	config, err := catalogue.LoadConfig(root)
-	if err != nil {
-		return nil, err
-	}
-	patterns := IgnorePatterns(config, a.Strings("ignore"))
 	var types *string
 	if a.Has("types") {
 		t := a.String("types")
 		types = &t
 	}
+	kept, err := Scan(root, target, a.Strings("ignore"), types)
+	if err != nil {
+		return nil, err
+	}
+	return ReportFindings(kept, a.Bool("strict"), a.JSON)
+}
+
+// Scan is the findings of `okf check <target>` after the ignore patterns of the catalogue config and
+// of the ignore flags; types is the --types source, nil for none.
+func Scan(root, target string, ignore []string, types *string) ([]Finding, error) {
+	config, err := catalogue.LoadConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	patterns := IgnorePatterns(config, ignore)
 	all, err := RunChecks(root, target, types)
 	if err != nil {
 		return nil, err
@@ -77,5 +87,5 @@ func runCheck(root string, a *cli.Args) (any, error) {
 			kept = append(kept, f)
 		}
 	}
-	return ReportFindings(kept, a.Bool("strict"), a.JSON)
+	return kept, nil
 }

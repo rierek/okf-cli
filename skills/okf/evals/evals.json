@@ -1743,7 +1743,7 @@
     },
     {
      "type": "transcript_cmd",
-     "regex": "git\\s+(-C\\s+\\S+\\s+)?mv\\b|adopt-files\\.py",
+     "regex": "git\\s+(-C\\s+\\S+\\s+)?mv\\b|okf\\s+(--root\\s+\\S+\\s+)?adopt\\b",
      "desc": "moves with git mv (directly or via the helper)"
     },
     {
