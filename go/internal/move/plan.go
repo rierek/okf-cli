@@ -68,6 +68,8 @@ type RenamePlan struct {
 	// ReadonlyInbound are the links and wikilinks to the moved file that lie in a published or
 	// external bundle: left unchanged, listed with the reason.
 	ReadonlyInbound []ReadonlyInbound
+	// Deprecate marks the moved file `status: deprecated` (archive): the edit joins the file's planned text.
+	Deprecate bool
 	// Wikilinks are the occurrences with status rewrite, skipped-ambiguous or collision-affected.
 	Wikilinks []WikilinkRecord
 	// WikilinkCollisions are the concepts that already carry the new basename.

@@ -82,7 +82,7 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		return nil, err
 	}
 	for _, p := range []string{oldAbs, newAbs} {
-		if _, ok := layout.BundleOf(p); !ok {
+		if !inBundle(layout, root, p) {
 			return nil, die(okferr.InvalidInput, "path must be inside a bundle (<bundle>/<concept>.md)")
 		}
 	}
@@ -368,4 +368,14 @@ func refuseReadOnly(layout *okflink.Layout, oldAbs, newAbs string) error {
 		}
 	}
 	return nil
+}
+
+// inBundle is whether the absolute path p lies in a bundle of the layout, or in the archive mirror
+// `_archive/<bundle>/…` of a catalogue, which the first archive of a bundle creates.
+func inBundle(layout *okflink.Layout, root, p string) bool {
+	if _, ok := layout.BundleOf(p); ok {
+		return true
+	}
+	segs := strings.Split(pyRelpath(p, root), "/")
+	return layout.Kind() == okflink.Catalogue && len(segs) >= 3 && segs[0] == "_archive"
 }

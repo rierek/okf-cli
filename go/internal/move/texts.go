@@ -13,6 +13,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
+	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
 
 // syncSourceText is text with every `source=oldSource` sync marker repointed at newSource, and the
@@ -304,6 +305,15 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 	if len(plan.Outbound) > 0 {
 		if err := edit(newRel, func(t string) string { return linkRewriteText(t, plan.Outbound) }); err != nil {
 			return nil, nil, info, err
+		}
+	}
+	if plan.Deprecate {
+		if t := ts.cur[newRel]; t != nil && frontmatter.Text(frontmatter.Read(*t).Data(), "status", "") != "deprecated" {
+			patched, err := yamlpatch.Apply(*t, yamlpatch.SetValue("status", yamlpatch.Str("deprecated")))
+			if err != nil {
+				return nil, nil, info, err
+			}
+			ts.set(newRel, &patched)
 		}
 	}
 	var srcOrder []string

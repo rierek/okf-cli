@@ -6,6 +6,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -73,6 +75,10 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	const verb = "archive"
 	die := func(kind okferr.Kind, msg string) error { return okferr.New(kind, verb+": "+msg) }
 	restore := a.Bool("restore")
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 
 	ref := strings.TrimSuffix(a.String("path"), ".md")
 	srcAbs := pyAbspath(catalogue.Join(root, ref+".md"))
@@ -84,7 +90,8 @@ func runArchive(root string, a *cli.Args) (any, error) {
 		if segs[0] != "_archive" {
 			return nil, die(okferr.InvalidInput, "--restore source must lie under _archive/, not: "+srcRel)
 		}
-		if len(segs) < 3 {
+		// A catalogue keeps `_archive/<bundle>/…`; a root that is one bundle keeps `_archive/…`.
+		if len(segs) < 3 && (layout.Kind() == okflink.Catalogue || len(segs) < 2) {
 			return nil, die(okferr.InvalidInput, "archive path carries no bundle segment — destination is not "+
 				"derivable from: "+srcRel)
 		}
@@ -115,10 +122,6 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	// file to plan a move for.
 	var plan *RenamePlan
 	var nConcepts any
-	layout, err := okflink.Open(root)
-	if err != nil {
-		return nil, err
-	}
 	if err := refuseReadOnly(layout, srcAbs, destAbs); err != nil {
 		return nil, err
 	}
@@ -126,6 +129,7 @@ func runArchive(root string, a *cli.Args) (any, error) {
 		if plan, err = PlanRename(root, srcAbs, destAbs); err != nil {
 			return nil, err
 		}
+		plan.Deprecate = !restore
 		sources := map[string]bool{}
 		for _, in := range plan.Inbound {
 			sources[in.Source] = true
@@ -140,6 +144,9 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if restore {
+		noteRestoredStatus(srcAbs, destAbs)
+	}
 	result.Set("restore", restore)
 	result.Set("active_inbound_concepts", nConcepts)
 
@@ -153,4 +160,21 @@ func runArchive(root string, a *cli.Args) (any, error) {
 		return nil, nil
 	}
 	return result, nil
+}
+
+// noteRestoredStatus says which status a restored concept keeps: archive wrote `deprecated`, restore
+// leaves it to the author to say the concept is live again. The file is at destAbs once moved, else
+// (dry-run) still at srcAbs.
+func noteRestoredStatus(srcAbs, destAbs string) {
+	path := destAbs
+	if !catalogue.RealFS.IsFile(path) {
+		path = srcAbs
+	}
+	text, err := catalogue.ReadFile(path)
+	if err != nil {
+		return
+	}
+	if status := frontmatter.Text(frontmatter.Read(text).Data(), "status", ""); status != "" {
+		envelope.Note("restored concept keeps `status: " + status + "` — change it when the concept is live again")
+	}
 }
