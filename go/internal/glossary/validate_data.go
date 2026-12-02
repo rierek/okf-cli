@@ -45,6 +45,9 @@ func checkData(e *Env) ([]Finding, error) {
 			return nil, err
 		}
 	}
+	if err := d.enums(); err != nil {
+		return nil, err
+	}
 	d.identity()
 	d.hierarchy()
 	d.words()
@@ -117,7 +120,7 @@ func (d *dataCheck) record(rec *Record) error {
 }
 
 var typeNames = map[string]string{
-	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string",
+	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string", "enum": "a string",
 	"bool": "true or false", "strings": "a list of strings", "pointers": "a list of strings",
 }
 
@@ -138,7 +141,7 @@ func (d *dataCheck) value(rec *Record, f Field, v any) {
 	_, isBool := v.(bool)
 	ok := true
 	switch f.Type {
-	case "id", "handle", "string", "text", "choice", "pointer":
+	case "id", "handle", "string", "text", "choice", "pointer", "enum":
 		ok = isString
 	case "bool":
 		ok = isBool

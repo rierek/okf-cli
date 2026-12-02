@@ -238,5 +238,5 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 			return p
 		}
 	}
-	return s.Own.PlanSet(term, assignments, check)
+	return s.Own.planSet(s, term, assignments, check)
 }
