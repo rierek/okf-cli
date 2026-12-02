@@ -7,7 +7,7 @@
 
 A removed entry (tombstone) is not listed. The export is the register only: it takes no other Markdown glossary into account. There is no other export format.
 
-`--out FILE` writes the Markdown to FILE and prints one line `wrote FILE`. A root without a register, or a register file that does not exist yet, exports an empty register and says so in a note.
+`--out FILE` writes the Markdown to FILE and prints one line `wrote FILE`. A root whose `.okf.toml` declares no `[register]` table is an error: nothing on stdout, the message on stderr, exit 3. A declared register whose file does not exist yet exports an empty register and says so in a note.
 
 ## Example
 

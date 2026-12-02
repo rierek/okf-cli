@@ -6,6 +6,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -24,11 +25,14 @@ func exportVerb() cli.Verb {
 }
 
 // runExport is `glossary export`: the core renders, this prints or writes. Notes of the core go out
-// before the answer, as in `show`.
+// before the answer, as in `show`. A root that declares no register is an error, not an empty page.
 func runExport(root string, a *cli.Args) (any, error) {
 	reg, err := glossary.Open(root)
 	if err != nil {
 		return nil, err
+	}
+	if reg.Scope == "" {
+		return nil, okferr.Newf(okferr.NotFound, "%s", reg.Notes[0])
 	}
 	for _, note := range reg.Notes {
 		envelope.Note(note)

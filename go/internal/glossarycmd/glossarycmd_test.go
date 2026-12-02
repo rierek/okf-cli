@@ -153,6 +153,8 @@ func TestExportGoldens(t *testing.T) {
 		{"export", "root", []string{"export"}},
 		{"export-json", "root", []string{"export", "--json"}},
 		{"export-no-register-file", "root-bare", []string{"export"}},
+		{"export-no-declaration", "root-undeclared", []string{"export"}},
+		{"export-no-declaration-json", "root-undeclared", []string{"export", "--json"}},
 		{"export-format", "root", []string{"export", "--format", "oag"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
