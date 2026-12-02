@@ -54,6 +54,12 @@ type keyMap struct {
 	Open        keybind.Binding // enter: open the menu of the focused filter field, take a menu row
 	Toggle      keybind.Binding // space, x: flip a menu value
 	FilterClear keybind.Binding // X: clear every filter but the root
+
+	NodeToggle   keybind.Binding // enter, space: open or close the glossary node under the cursor
+	NodeOpen     keybind.Binding // right, l: open the glossary node
+	NodeClose    keybind.Binding // left, h: close the glossary node, or go to its parent
+	GlossaryShow keybind.Binding // f: step the glossary filter All, Own only, Referenced only
+	GlossaryAll  keybind.Binding // a: set or unset the search filter "all registers"
 }
 
 func newKeyMap() keyMap {
@@ -100,6 +106,12 @@ func newKeyMap() keyMap {
 		Open:        keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "open menu")),
 		Toggle:      keybind.NewBinding(keybind.WithKeys(" ", "x"), keybind.WithHelp("space/x", "toggle value")),
 		FilterClear: keybind.NewBinding(keybind.WithKeys("X"), keybind.WithHelp("X", "clear filters")),
+
+		NodeToggle:   keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "open or close node")),
+		NodeOpen:     keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "open node")),
+		NodeClose:    keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
+		GlossaryShow: keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
+		GlossaryAll:  keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
 	}
 }
 
@@ -123,6 +135,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Global", []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Index", []keybind.Binding{k.Refresh}},
 		{"Filters", []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
+		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll}},
 	}
 }
 

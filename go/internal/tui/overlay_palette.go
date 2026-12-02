@@ -60,6 +60,7 @@ func paletteCommands() []command {
 		{"view: buffer", k.Buffer, func(m model) (tea.Model, tea.Cmd) { return m.openBuffer(), nil }},
 		{"view: types", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTypes() }},
 		{"view: tags", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTags() }},
+		{"view: glossary", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openGlossary() }},
 		{"remove: entry", k.BufferDrop, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("remove: entry", k.BufferDrop) }},
 		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},
 		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }},
@@ -99,6 +100,10 @@ func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
 
 // toSearch leaves the buffer, types and tags views for the search screen.
 func (m model) toSearch() model {
+	if m.screen == screenGlossary { // the field of the view loses the focus with the view
+		m.focus = focusList
+		m.gloss.input.Blur()
+	}
 	m.screen = screenSearch
 	return m
 }
