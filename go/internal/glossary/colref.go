@@ -10,8 +10,8 @@ import (
 // own entry with its own ID, its own name (default the foreign name) and the handle of that name,
 // pointing at the foreign collection. The name is fixed once it is written: the verb run again
 // for the target accepts no name, the stored one or the foreign one, and refuses another. The
-// name must not repeat a handle of the own register. A target that reaches an own collection
-// through collection references is refused: the pair would nest each other across registers (R18).
+// name must not repeat a handle of the own register, compared by slug. A reference closes no
+// cycle by itself: the write that makes the own collection hold it (assign) is the one refused (R18).
 func (s *Set) planColRef(p *Plan, h Hit, name string, check DependentCheck) *Plan {
 	target := hitNames([]Hit{h})[0]
 	if own := s.directReference(h.Record); own != nil {
@@ -20,11 +20,6 @@ func (s *Set) planColRef(p *Plan, h Hit, name string, check DependentCheck) *Pla
 			return p
 		}
 		p.Terms = s.colrefBrings(own)
-		return p
-	}
-	if back := s.ownReached(h); back != nil {
-		p.refuse(fmt.Sprintf("%s reaches %s of the own register: its reference would close a cycle of collections across registers",
-			target, s.Own.HandleOf(back)), "")
 		return p
 	}
 	if name == "" {
@@ -71,13 +66,7 @@ func (s *Set) reachedCollections(reg *Register, start *Record) map[shownKey]bool
 		}
 		seen[key] = true
 		if c.Kind == KindColRef {
-			if m := pointer.FindStringSubmatch(c.Target); m != nil && m[1] == s.Own.Scope { // back into the own register
-				for _, t := range s.Own.ByID(m[2]) {
-					if t.Kind == KindCollection {
-						walk(s.Own, t)
-					}
-				}
-			} else if t, treg, _ := s.origin(c, KindCollection, KindColRef); t != nil {
+			if t, treg, _ := s.origin(c, KindCollection, KindColRef); t != nil {
 				walk(treg, t)
 			}
 			return
@@ -94,27 +83,11 @@ func (s *Set) reachedCollections(reg *Register, start *Record) map[shownKey]bool
 	return seen
 }
 
-// ownReached is the own collection (lowest ID) that the foreign collection of the hit holds
-// through collection references, nil when there is none.
-func (s *Set) ownReached(h Hit) *Record {
-	var back *Record
-	for key := range s.reachedCollections(h.Register, h.Record) {
-		if key.scope != s.Own.Scope {
-			continue
-		}
-		for _, rec := range s.Own.ByID(key.id) {
-			if rec.Kind == KindCollection && (back == nil || strings.Compare(rec.ID, back.ID) < 0) {
-				back = rec
-			}
-		}
-	}
-	return back
-}
-
 // addColRefs adds to a resolution what its collection references bring (R21, D70): the members of
 // each origin collection, nested collections and chains of references resolved, without the
 // drafts of the origin (shownIn); then the own children of every term that way reached, found
-// through the term references of the own register that point at it. A collection that is itself
+// through the term references of the own register that point at it (and the own descendants of an
+// own term that a foreign collection holds through a reference back). A collection that is itself
 // a collection reference takes the presentation of its origin.
 func (s *Set) addColRefs(col *Record, res *Resolution) {
 	walked := map[shownKey]bool{}
@@ -122,14 +95,16 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 	for queue := res.colrefs; len(queue) > 0; queue = queue[1:] {
 		ref := queue[0]
 		target, reg, gone := s.origin(ref, KindCollection, KindColRef)
-		if gone != "" && gone != s.Own.Scope && !slices.Contains(res.missing, gone) {
+		if gone != "" && !slices.Contains(res.missing, gone) {
 			res.missing = append(res.missing, gone)
 		}
 		if target == nil || walked[shownKey{reg.Scope, target.ID}] {
 			continue
 		}
-		if _, ok := s.foreignOrigin(target, true); !ok {
-			continue
+		if reg != s.Own {
+			if _, ok := s.foreignOrigin(target, true); !ok {
+				continue
+			}
 		}
 		walked[shownKey{reg.Scope, target.ID}] = true
 		if ref == col {
@@ -138,7 +113,11 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 				res.Form = FormList
 			}
 		}
-		sub := reg.resolve(target, nil)
+		var more func(*Record) []*Record // the own register walks its term references on
+		if reg == s.Own {
+			more = s.chainChildren
+		}
+		sub := reg.resolve(target, more)
 		shown, missing := s.shownIn(reg, sub.Terms, reached)
 		res.foreign = append(res.foreign, shown...)
 		for _, scope := range missing {
@@ -148,7 +127,12 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 		}
 		queue = append(queue, sub.colrefs...)
 	}
-	var via []string
+	var via []string // own entries whose terms the foreign collections reach, with their own descendants
+	for key := range reached {
+		if key.scope == s.Own.Scope {
+			via = append(via, key.id)
+		}
+	}
 	for i := range s.Own.Records {
 		own := &s.Own.Records[i]
 		if own.Kind != KindTermRef {

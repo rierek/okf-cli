@@ -61,12 +61,13 @@ func TestResolveEndsOnACycleWrittenByHand(t *testing.T) {
 
 func TestCollectionsOfIsComputedFromMembersAndInheritance(t *testing.T) {
 	reg := zooRegister(t, zoo)
+	set := &Set{Own: reg}
 	for id, want := range map[string][]string{
 		"0001": {"00a2"},         // member of Wild only
 		"0003": {"00a1", "00a2"}, // descendant of Dog, a member of Land; Wild holds Land and Animal
 		"0004": {"00a2"},
 	} {
-		if got := ids(reg.collectionsOf(id, nil)); !slices.Equal(got, want) {
+		if got := ids(set.CollectionsOf(Hit{Record: reg.ByID(id)[0], Register: reg})); !slices.Equal(got, want) {
 			t.Errorf("collections of %s: %v, want %v", id, got, want)
 		}
 	}

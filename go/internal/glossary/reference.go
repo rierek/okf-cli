@@ -17,6 +17,18 @@ func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing strin
 	return s.origin(ref, KindTerm, KindTermRef)
 }
 
+// register is the register of the set with this scope, the own one included (a register may
+// point back into the own register); nil when the set does not hold it.
+func (s *Set) register(scope string) *Register {
+	if scope == s.Own.Scope {
+		return s.Own
+	}
+	if i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == scope }); i >= 0 {
+		return s.Others[i]
+	}
+	return nil
+}
+
 // origin follows a reference of kind via through the registers of the set to the entry of kind
 // plain it finally names (D61: a collection reference works like a term reference).
 func (s *Set) origin(ref *Record, plain, via Kind) (rec *Record, reg *Register, missing string) {
@@ -27,11 +39,10 @@ func (s *Set) origin(ref *Record, plain, via Kind) (rec *Record, reg *Register, 
 		if m == nil {
 			return nil, nil, ""
 		}
-		i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == m[1] })
-		if i < 0 {
+		reg = s.register(m[1])
+		if reg == nil {
 			return nil, nil, m[1]
 		}
-		reg = s.Others[i]
 		var next *Record
 		for _, r := range reg.ByID(m[2]) {
 			if r.Kind == plain || r.Kind == via {

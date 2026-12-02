@@ -109,58 +109,27 @@ func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (terms m
 	return terms, colrefs
 }
 
-// collectionsOf lists the collections of the register that hold the record, in ID order. Nothing
-// is stored at the term: the answer is computed from the members of the collections (D19), so a
-// collection holds a term that is a member, a descendant of a member, or reached by a nested
-// collection; more adds the children a term reference brings (see resolve).
-func (r *Register) collectionsOf(id string, more func(ref *Record) []*Record) []*Record {
-	var out []*Record
-	for i := range r.Records {
-		if col := &r.Records[i]; col.Kind == KindCollection {
-			if _, held := r.resolve(col, more).has(id); held {
-				out = append(out, col)
-			}
-		}
-	}
-	return out
-}
-
-func (res Resolution) has(id string) (*Record, bool) {
-	for _, rec := range res.Terms {
-		if rec.ID == id {
-			return rec, true
-		}
-	}
-	return nil, false
-}
-
-// CollectionsOf lists the own collections that hold the entry of a hit. An entry of another
-// register is held through every term reference that the own register keeps to it, a direct one or
-// one through a chain. Only terms have collections.
+// CollectionsOf lists the own collections and collection references that hold the entry of a hit,
+// in ID order. Only terms have collections. Nothing is stored at the term: the answer is computed
+// from the members (D19) and counted as render shows them (Resolve, shownTerms), so a collection
+// holds a term that is a member, a descendant of a member, reached by a nested collection, brought
+// by a term reference, or shown by a collection reference. An entry of another register counts by
+// origin, whichever reference reaches it.
 func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Record.Kind != KindTerm {
 		return nil
 	}
-	if h.Register == s.Own {
-		return s.Own.collectionsOf(h.Record.ID, s.chainChildren)
-	}
-	// every own reference to the term counts: two may reach it, one direct and one through a chain
 	var out []*Record
 	for i := range s.Own.Records {
-		ref := &s.Own.Records[i]
-		if ref.Kind != KindTermRef {
+		col := &s.Own.Records[i]
+		if col.Kind != KindCollection && col.Kind != KindColRef {
 			continue
 		}
-		if origin, _, _ := s.termOrigin(ref); origin != h.Record {
-			continue
-		}
-		for _, col := range s.Own.collectionsOf(ref.ID, s.chainChildren) {
-			if !slices.Contains(out, col) {
-				out = append(out, col)
-			}
+		shown, _ := s.shownTerms(s.Resolve(col))
+		if slices.ContainsFunc(shown, func(t shownTerm) bool { return t.reg == h.Register && t.rec == h.Record }) {
+			out = append(out, col)
 		}
 	}
-	slices.SortFunc(out, func(a, b *Record) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 

@@ -19,8 +19,7 @@ func referenceVerb() cli.Verb {
 			"unbroken chain. A foreign draft cannot be referenced. A collection of another register gets a " +
 			"collection reference instead: an own entry with its own ID and its own name, so its handle is " +
 			"`<scope>.col.<slug of the name>`; --name chooses the name (default: the name of the collection), " +
-			"which stays fixed afterwards. A collection that holds a reference back to a collection of the " +
-			"own register is refused (cycle). --dry-run prints the plan and writes " +
+			"which stays fixed afterwards (names compare by slug). --dry-run prints the plan and writes " +
 			"nothing; --json prints the plan, refusals included.",
 		Args: []cli.Arg{
 			{Dest: "target", Metavar: []string{"TARGET"}, Help: "handle, `handle#id`, name, alias or ID of the foreign term or collection"},

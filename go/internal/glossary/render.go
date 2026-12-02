@@ -63,9 +63,9 @@ func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 }
 
 // shownIn shows the terms and term references that a collection of register reg reaches. A term of
-// the own register shows in any status; one of another register, or the origin of a term
-// reference, only when foreignOrigin lets it into view and not twice (seen). missing lists the
-// scopes of the registers a term reference needs and the set does not hold.
+// the own register shows in any status, also when a term reference of another register points back
+// at it; one of another register only when foreignOrigin lets it into view. A term shows once
+// (seen). missing lists the scopes of the registers a term reference needs and the set does not hold.
 func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (shown []shownTerm, missing []string) {
 	for _, rec := range recs {
 		target, treg := rec, reg
@@ -75,18 +75,21 @@ func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (sh
 			if gone != "" && !slices.Contains(missing, gone) {
 				missing = append(missing, gone)
 			}
-		} else if reg == s.Own {
-			shown = append(shown, shownTerm{rec, reg})
-			continue
 		}
 		if target == nil {
 			continue
 		}
 		key := shownKey{treg.Scope, target.ID}
-		if _, ok := s.foreignOrigin(target, true); ok && !seen[key] {
-			seen[key] = true
-			shown = append(shown, shownTerm{target, treg})
+		if seen[key] {
+			continue
 		}
+		if treg != s.Own {
+			if _, ok := s.foreignOrigin(target, true); !ok {
+				continue
+			}
+		}
+		seen[key] = true
+		shown = append(shown, shownTerm{target, treg})
 	}
 	return shown, missing
 }
