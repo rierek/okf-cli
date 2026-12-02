@@ -11,8 +11,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -186,11 +186,11 @@ func runFixCrosslinks(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		rows := make([]envelope.Obj, len(unresolved))
+		rows := make([]pyjson.Obj, len(unresolved))
 		for i, u := range unresolved {
-			rows[i] = envelope.O("path", u.rel, "target", u.target)
+			rows[i] = pyjson.O("path", u.rel, "target", u.target)
 		}
-		return envelope.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "unresolved", rows), nil
+		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "unresolved", rows), nil
 	}
 	verb := "rewrote"
 	if dry {

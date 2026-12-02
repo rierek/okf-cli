@@ -9,6 +9,7 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
 // The operations of a change.
@@ -182,25 +183,25 @@ func (p *Plan) Apply(root string) error {
 }
 
 // Obj is the JSON form of the plan.
-func (p *Plan) Obj() Obj {
-	changes := make([]Obj, len(p.Changes))
+func (p *Plan) Obj() pyjson.Obj {
+	changes := make([]pyjson.Obj, len(p.Changes))
 	for i, c := range p.Changes {
-		changes[i] = Obj{{"op", c.Op}, {"id", c.ID}}
+		changes[i] = pyjson.O("op", c.Op, "id", c.ID)
 		if c.Entry != nil {
-			changes[i] = append(changes[i], ObjField{"entry", c.Entry.Obj()})
+			changes[i].Set("entry", c.Entry.Obj())
 		}
 	}
-	refusals := make([]Obj, len(p.Refusals))
+	refusals := make([]pyjson.Obj, len(p.Refusals))
 	for i, r := range p.Refusals {
-		refusals[i] = Obj{{"message", r.Message}}
+		refusals[i] = pyjson.O("message", r.Message)
 		if r.Term != "" {
-			refusals[i] = append(refusals[i], ObjField{"term", r.Term})
+			refusals[i].Set("term", r.Term)
 		}
 	}
-	findings := make([]Obj, len(p.Findings))
+	findings := make([]pyjson.Obj, len(p.Findings))
 	for i, f := range p.Findings {
-		findings[i] = Obj{{"message", f.Message}, {"handle", f.Handle}, {"blocks", f.Blocks}}
+		findings[i] = pyjson.O("message", f.Message, "handle", f.Handle, "blocks", f.Blocks)
 	}
-	return Obj{{"verb", p.Verb}, {"scope", p.Scope}, {"file", p.File}, {"changes", changes},
-		{"refusals", refusals}, {"findings", findings}, {"applied", p.Applied}}
+	return pyjson.O("verb", p.Verb, "scope", p.Scope, "file", p.File, "changes", changes,
+		"refusals", refusals, "findings", findings, "applied", p.Applied)
 }

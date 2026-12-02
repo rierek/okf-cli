@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -42,11 +43,11 @@ func runValidate(root string, a *cli.Args) (any, error) {
 	nerr, nwarn := report.Count(glossary.SeverityError), report.Count(glossary.SeverityWarning)
 	var result any
 	if a.JSON {
-		rows := make([]envelope.Obj, len(report.Findings))
+		rows := make([]pyjson.Obj, len(report.Findings))
 		for i, f := range report.Findings {
-			rows[i] = envelope.O("check", f.Check, "severity", string(f.Severity), "subject", f.Subject, "message", f.Message)
+			rows[i] = pyjson.O("check", f.Check, "severity", string(f.Severity), "subject", f.Subject, "message", f.Message)
 		}
-		result = envelope.O("findings", rows, "count", envelope.O("errors", nerr, "warnings", nwarn))
+		result = pyjson.O("findings", rows, "count", pyjson.O("errors", nerr, "warnings", nwarn))
 	} else {
 		var sb strings.Builder
 		for _, f := range report.Findings {

@@ -10,8 +10,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -273,7 +273,7 @@ func runRegistry(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		return envelope.O("file", file, "to", to, "applied", apply, "converted", n, "files", diffData(files)), nil
+		return pyjson.O("file", file, "to", to, "applied", apply, "converted", n, "files", diffData(files)), nil
 	}
 	w := newOut()
 	defer w.Flush()

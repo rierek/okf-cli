@@ -8,8 +8,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -86,7 +86,7 @@ func runSyncExport(root string, a *cli.Args) (any, error) {
 	}
 	payload = strings.Trim(payload, "\n")
 	if a.JSON {
-		return envelope.O("payload", payload), nil
+		return pyjson.O("payload", payload), nil
 	}
 	// Payload only, nothing else, so the output pipes.
 	stdio.Print(payload + "\n")
@@ -103,22 +103,22 @@ func runSyncStatus(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	totals := map[string]int{}
-	rows := make([]envelope.Obj, 0, len(found))
+	rows := make([]pyjson.Obj, 0, len(found))
 	drift := false
 	for _, h := range found {
 		totals[h.Status]++
 		drift = drift || h.Status != "synced"
-		rows = append(rows, envelope.O("consumer", h.Rel,
+		rows = append(rows, pyjson.O("consumer", h.Rel,
 			"id", strOrNil(h.Block.ID, h.Block.MarkerParsed),
 			"source", strOrNil(h.Block.Source, h.Block.MarkerParsed),
 			"status", h.Status))
 	}
 	if a.JSON {
-		totalsObj := envelope.Obj{}
+		totalsObj := pyjson.Obj{}
 		for _, s := range Statuses {
 			totalsObj.Set(s, totals[s])
 		}
-		result := envelope.O("blocks", rows, "totals", totalsObj)
+		result := pyjson.O("blocks", rows, "totals", totalsObj)
 		if drift {
 			return nil, okferr.WithResult(okferr.Drift, "", result)
 		}
@@ -224,20 +224,20 @@ func runWikilinks(root string, a *cli.Args) (any, error) {
 // wikilinksData is the envelope data of `wikilinks --json`. by_bundle counts what `links` carries,
 // so the two never contradict each other; totals is always the unfiltered census and filtered says
 // which of the two a consumer looks at.
-func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) envelope.Obj {
+func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) pyjson.Obj {
 	statuses := []string{"resolved", "ambiguous", "unresolved"}
-	counts := func(m map[string]int) envelope.Obj {
-		o := envelope.Obj{}
+	counts := func(m map[string]int) pyjson.Obj {
+		o := pyjson.Obj{}
 		for _, s := range statuses {
 			o.Set(s, m[s])
 		}
 		return o
 	}
-	links := make([]envelope.Obj, len(shown))
+	links := make([]pyjson.Obj, len(shown))
 	perBundle := map[string]map[string]int{}
 	var order []string
 	for i, l := range shown {
-		links[i] = envelope.O("source", l.Source, "region", l.Region, "raw", l.Raw, "page", l.Page,
+		links[i] = pyjson.O("source", l.Source, "region", l.Region, "raw", l.Raw, "page", l.Page,
 			"alias", l.Alias, "suffix", l.Suffix, "embed", l.Embed,
 			"span", []int{l.SpanStart, l.SpanEnd}, "status", l.Status, "candidates", l.Candidates)
 		b, _, _ := strings.Cut(l.Source, "/")
@@ -247,9 +247,9 @@ func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) envel
 		}
 		perBundle[b][l.Status]++
 	}
-	byBundle := envelope.Obj{}
+	byBundle := pyjson.Obj{}
 	for _, b := range order {
 		byBundle.Set(b, counts(perBundle[b]))
 	}
-	return envelope.O("links", links, "by_bundle", byBundle, "totals", counts(totals), "filtered", filtered)
+	return pyjson.O("links", links, "by_bundle", byBundle, "totals", counts(totals), "filtered", filtered)
 }

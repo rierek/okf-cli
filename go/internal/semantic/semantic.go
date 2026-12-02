@@ -18,6 +18,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/rank"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -266,7 +267,7 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 // a failed batch or any error of the build is a note, and the lexical arm is unaffected.
 func build(root string, a *cli.Args) (any, error) {
 	dbPath := sqlstore.TagvecPath(root)
-	result := envelope.O("applied", false, "embedded", 0, "path", dbPath)
+	result := pyjson.O("applied", false, "embedded", 0, "path", dbPath)
 	if a.Bool("if_stale") {
 		cov, ok, err := Coverage(root)
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/rank"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -59,7 +60,7 @@ func run(root string, a *cli.Args) (any, error) {
 	}
 	if result.Empty {
 		if a.JSON {
-			return envelope.O("hits", []any{}, "nearest_tags", []any{}), nil
+			return pyjson.O("hits", []any{}, "nearest_tags", []any{}), nil
 		}
 		stdio.Println("(empty query)")
 		return nil, nil
@@ -67,7 +68,7 @@ func run(root string, a *cli.Args) (any, error) {
 	breakdown := a.Bool("breakdown")
 	shown := result.ranked
 	if a.JSON {
-		records := make([]envelope.Obj, len(shown))
+		records := make([]pyjson.Obj, len(shown))
 		for i, h := range shown {
 			records[i] = hitRecord(i+1, h, breakdown, result.maxScore, result.now)
 		}
@@ -77,7 +78,7 @@ func run(root string, a *cli.Args) (any, error) {
 				return nil, err
 			}
 		}
-		return envelope.O("hits", records, "nearest_tags", nearest), nil
+		return pyjson.O("hits", records, "nearest_tags", nearest), nil
 	}
 	if result.matched == 0 {
 		stdio.Printf("(no matches for: %s)\n", query)
@@ -174,8 +175,8 @@ func formatContrib(c *rank.Contrib) string {
 
 // hitRecord is Python _hit_record: one hit as the envelope carries it, with its trust tier and
 // staleness at now, and under --breakdown the values of the arm that produced it.
-func hitRecord(n int, h *rank.Hit, breakdown bool, maxScore int, now time.Time) envelope.Obj {
-	record := envelope.O("rank", n, "title", h.Title, "type", h.Type)
+func hitRecord(n int, h *rank.Hit, breakdown bool, maxScore int, now time.Time) pyjson.Obj {
+	record := pyjson.O("rank", n, "title", h.Title, "type", h.Type)
 	if h.SupersededBy != "" {
 		record.Set("superseded_by", h.SupersededBy)
 	}
@@ -188,13 +189,13 @@ func hitRecord(n int, h *rank.Hit, breakdown bool, maxScore int, now time.Time) 
 	record.Set("stale", stale)
 	if breakdown {
 		if h.Provenance == "semantic" {
-			record.Set("breakdown", envelope.O("cosine", h.Cosine))
+			record.Set("breakdown", pyjson.O("cosine", h.Cosine))
 		} else {
 			var contrib any
 			if h.Contrib != nil {
-				contrib = envelope.O("title", h.Contrib.Title, "tags", h.Contrib.Tags, "body", h.Contrib.Body)
+				contrib = pyjson.O("title", h.Contrib.Title, "tags", h.Contrib.Tags, "body", h.Contrib.Body)
 			}
-			record.Set("breakdown", envelope.O("score", h.Score, "max_score", maxScore, "contrib", contrib))
+			record.Set("breakdown", pyjson.O("score", h.Score, "max_score", maxScore, "contrib", contrib))
 		}
 	}
 	return record
