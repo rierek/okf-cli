@@ -77,10 +77,10 @@ func TestReadReportsDuplicateKey(t *testing.T) {
 }
 
 func TestTagTypesYAML11BooleansLikePyYAML(t *testing.T) {
-	root := Read("---\na: yes\nb: No\nc: ON\nd: off\ne: 'yes'\nf: y\ng: n\nh: !!str on\ni: true\nj: yesterday\n---\n").Data()
+	root := Read("---\na: yes\nb: No\nc: ON\nd: off\ne: 'yes'\nf: y\ng: n\nh: !!str on\ni: true\nj: yesterday\nk: yEs\nl: oFF\nm: Yes\n---\n").Data()
 	for key, want := range map[string]string{
 		"a": "!!bool", "b": "!!bool", "c": "!!bool", "d": "!!bool", "e": "!!str", "f": "!!str", "g": "!!str",
-		"h": "!!str", "i": "!!bool", "j": "!!str",
+		"h": "!!str", "i": "!!bool", "j": "!!str", "k": "!!str", "l": "!!str", "m": "!!bool",
 	} {
 		if got := Tag(Lookup(root, key)); got != want {
 			t.Errorf("Tag(%s) = %s, want %s", key, got, want)

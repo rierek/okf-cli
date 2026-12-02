@@ -189,7 +189,12 @@ func infoOf(root string, layout *okflink.Layout, sc catalogue.Scope) (string, bu
 	if !ok {
 		return root, bundleInfo{LocalProfile: local}
 	}
-	return b.Root, bundleInfo{b.Version, b.Declared, b.Legacy, local && !b.External, true}
+	return b.Root, bundleInfoOf(layout, b)
+}
+
+// bundleInfoOf is the context of the bundle b of the layout.
+func bundleInfoOf(layout *okflink.Layout, b okflink.Bundle) bundleInfo {
+	return bundleInfo{b.Version, b.Declared, b.Legacy, layout.Kind() == okflink.Catalogue && !b.External, true}
 }
 
 // isStaged reports a file below a `_`-prefixed directory or an `assets` directory of its bundle: the
@@ -224,12 +229,18 @@ func runScopes(root string, layout *okflink.Layout, scopes []catalogue.Scope, ru
 			if err != nil {
 				return nil, err
 			}
-			c.info = info
-			c.bundleRoot = bundleRoot
+			fileInfo, fileRoot := info, bundleRoot
+			if !info.Known { // a scope above the bundles (`_archive`): each file belongs to the bundle that holds it
+				if b, ok := layout.BundleOf(ap); ok {
+					fileInfo, fileRoot = bundleInfoOf(layout, b), b.Root
+				}
+			}
+			c.info = fileInfo
+			c.bundleRoot = fileRoot
 			staged := isStaged(bundleRoot, ap)
 			for i := range rules {
 				r := &rules[i]
-				if r.Scope != ScopeFile || !r.runs(info) || (staged && strings.HasPrefix(r.ID, "kc/")) ||
+				if r.Scope != ScopeFile || !r.runs(fileInfo) || (staged && strings.HasPrefix(r.ID, "kc/")) ||
 					(r.conceptOnly && !c.isConcept) {
 					continue
 				}

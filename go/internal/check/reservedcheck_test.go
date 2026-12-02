@@ -78,18 +78,23 @@ func TestRootIndexFindings(t *testing.T) {
 // never an index below the root, and no root-index rule judges it.
 func TestArchiveScopeKeepsItsRootIndexes(t *testing.T) {
 	root := tree(t, map[string]string{
-		".okf.toml":                 "",
-		"live/index.md":             index3 + "# L\n\nIntro.\n",
-		"live/a.md":                 concept(""),
-		"_archive/one/index.md":     index3 + "# One\n\nIntro.\n",
-		"_archive/one/a.md":         concept(""),
-		"_archive/two/index.md":     index3 + "# Two\n\nIntro.\n",
-		"_archive/two/sub/b.md":     concept(""),
-		"_archive/two/sub/index.md": "# Sub\n",
+		".okf.toml":                  "",
+		"live/index.md":              index3 + "# L\n\nIntro.\n",
+		"live/a.md":                  concept(""),
+		"_archive/one/index.md":      index3 + "# One\n\nIntro.\n",
+		"_archive/one/a.md":          concept(""),
+		"_archive/two/index.md":      index3 + "# Two\n\nIntro.\n",
+		"_archive/two/sub/b.md":      concept(""),
+		"_archive/two/sub/index.md":  "# Sub\n",
+		"_archive/two/deep/index.md": "---\ntitle: Deep\n---\n\n# Deep\n",
+		"_archive/two/deep/c.md":     concept(""),
 	})
 	out, _ := run(t, root, "_archive")
+	if !has(findings(out), "ERROR okf/reserved/index-frontmatter _archive/two/deep/index.md") {
+		t.Errorf("a sub-index with frontmatter is not reported under the archive scope\n%s", out)
+	}
 	for _, g := range findings(out) {
-		if strings.Contains(g, "okf/reserved/index-frontmatter") || strings.Contains(g, "okf/bundle/root-index") ||
+		if strings.Contains(g, "okf/reserved/index-frontmatter") && !strings.Contains(g, "deep/index.md") || strings.Contains(g, "okf/bundle/root-index") ||
 			strings.Contains(g, "okf/frontmatter/") {
 			t.Errorf("unexpected finding %q\n%s", g, out)
 		}
