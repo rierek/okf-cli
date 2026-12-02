@@ -125,8 +125,18 @@ func TestRenderOfACollectionReferenceAddsOwnChildren(t *testing.T) {
 	if out := run(t, b, "rename", "Core", "Kernel"); !ok(out) {
 		t.Fatalf("rename in b: %s", out)
 	}
+	if line := lineOf(t, a, "a.jsonl", `"colref"`); !strings.Contains(line, `"target": "b.col.core#5001"`) {
+		t.Fatalf("the stored target is stale before update: %q", line)
+	}
+	if out := run(t, a, "validate"); !strings.Contains(out, "stale handle b.col.core") {
+		t.Errorf("validate warns about the stale colref target: %s", out)
+	}
 	if out := run(t, a, "update"); !ok(out) || !strings.Contains(out, "doc.md:3  a.col.core-terms  unchanged\n") {
 		t.Errorf("the marker still resolves after the foreign rename: %s", out)
+	}
+	line := lineOf(t, a, "a.jsonl", `"colref"`)
+	if !strings.Contains(line, `"target": "b.col.kernel#5001"`) || !strings.Contains(line, `"handle": "a.col.core-terms"`) {
+		t.Errorf("update heals the target and keeps the own handle: %q", line)
 	}
 	if out := run(t, a, "validate", "docs"); !ok(out) {
 		t.Errorf("validate docs resolves the marker too: %s", out)
@@ -269,5 +279,20 @@ func TestShowNamesTheCollectionReferenceThatShowsTheTerm(t *testing.T) {
 	}
 	if out := run(t, a, "show", "b.trm.delta"); !strings.Contains(out, "a.col.core-terms") {
 		t.Errorf("show of a foreign term brought by the reference names it: %s", out)
+	}
+}
+
+// Every query form meets the one ambiguity rule: a name that an own term and a referenced foreign
+// term share lists both, and the plan writes nothing. A collection reference named like its
+// target is that target, not a second hit.
+func TestAssignRefusesANameOfSeveralEntries(t *testing.T) {
+	a, _ := colHost(t, `{"id": "0001", "kind": "term", "name": "Alpha", "summary": "Own alpha.", "status": "approved"}
+{"id": "0a01", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}
+{"id": "0c01", "kind": "collection", "name": "Mine", "summary": "Mine.", "members": [], "form": "list"}
+`, "", nil)
+	before := readFile(t, a, "a.jsonl")
+	out := run(t, a, "assign", "Mine", "alpha")
+	if ok(out) || !strings.Contains(out, "a.trm.alpha#0001") || !strings.Contains(out, "b.trm.alpha#1111") || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("assign lists every hit of the name: %s", out)
 	}
 }

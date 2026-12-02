@@ -249,14 +249,19 @@ func (s *Set) PlanUnassign(collection, member string, check DependentCheck) *Pla
 	return s.planMembership("unassign", collection, member, check)
 }
 
-// pickOwn is pick for the own register, except that a bare ID that an entry of another available
-// register answers to as well is ambiguous: every hit is listed (R40). A name or handle names the
-// own entry, as a foreign one is reached only through its reference.
-func (s *Set) pickOwn(role, q string, of []Kind) (*Record, string) {
-	if hits := s.Lookup(q, false).Hits; idPattern.MatchString(q) && len(hits) > 1 && slices.ContainsFunc(hits, func(h Hit) bool { return h.Register != s.Own }) {
-		return nil, fmt.Sprintf("%s %q is ambiguous: %s", role, q, strings.Join(hitNames(hits), ", "))
+// pickOwn is pick for the own register behind the one ambiguity rule of the write verbs
+// (ambiguousHits): a query of any form that finds several entries of the kinds, own or foreign,
+// refuses the plan and lists every hit (R1, R40). Otherwise the own register decides; a foreign
+// entry alone is no member or collection of it. nil when the plan is refused.
+func (s *Set) pickOwn(p *Plan, role, q string, of []Kind) *Record {
+	if _, ambiguous := s.ambiguousHits(p, q, of...); ambiguous {
+		return nil
 	}
-	return s.Own.pick(role, q, of)
+	rec, problem := s.Own.pick(role, q, of)
+	if problem != "" {
+		p.refuse(problem, "")
+	}
+	return rec
 }
 
 func (s *Set) planMembership(verb, collection, member string, check DependentCheck) *Plan {
@@ -266,14 +271,8 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	col, problem := s.pickOwn("collection", collection, []Kind{KindCollection})
-	if problem != "" {
-		p.refuse(problem, "")
-	}
-	m, problem := s.pickOwn("member", member, memberKinds)
-	if problem != "" {
-		p.refuse(problem, "")
-	}
+	col := s.pickOwn(p, "collection", collection, []Kind{KindCollection})
+	m := s.pickOwn(p, "member", member, memberKinds)
 	if col == nil || m == nil {
 		return p
 	}

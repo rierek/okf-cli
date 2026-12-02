@@ -176,6 +176,12 @@ func (s *Set) ambiguousHits(p *Plan, query string, kinds ...Kind) (hits []Hit, a
 			hits = append(hits, h)
 		}
 	}
+	// a collection that an own collection reference of the same query points at is that entry, not another
+	found := slices.Clone(hits)
+	hits = slices.DeleteFunc(hits, func(h Hit) bool {
+		ref := s.directReference(h.Record)
+		return h.Register != s.Own && h.Record.Kind == KindCollection && ref != nil && slices.ContainsFunc(found, func(o Hit) bool { return o.Record == ref })
+	})
 	if len(hits) > 1 {
 		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", query, strings.Join(hitNames(hits), ", ")), "")
 		return hits, true
