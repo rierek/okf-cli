@@ -46,32 +46,36 @@ func TestArgv(t *testing.T) {
 		args map[string]any
 		want []string
 	}{
-		{"okf_find", map[string]any{"query": "alpha"}, []string{"find", "alpha", "--limit", "10", "--json"}},
+		{"okf_find", map[string]any{"query": "alpha"}, []string{"find", "--limit=10", "--json", "--", "alpha"}},
 		{"okf_find", map[string]any{"query": "a", "where": "type = Runbook", "limit": 0.0},
-			[]string{"find", "a", "--where", "type = Runbook", "--limit", "0", "--json"}},
-		{"okf_tags", map[string]any{}, []string{"tags", "--limit", "8", "--json"}},
+			[]string{"find", "--where=type = Runbook", "--limit=0", "--json", "--", "a"}},
+		{"okf_tags", map[string]any{}, []string{"tags", "--limit=8", "--json"}},
 		{"okf_list", map[string]any{"root": "", "use_global": false}, []string{"list", "--json"}},
 		{"okf_list", map[string]any{"root": "/r", "use_global": true, "where": "tag = x"},
-			[]string{"--root", "/r", "--global", "list", "--where", "tag = x", "--json"}},
-		{"okf_read", map[string]any{"path": "b/one"}, []string{"read", "b/one", "--json"}},
+			[]string{"--root=/r", "--global", "list", "--where=tag = x", "--json"}},
+		{"okf_read", map[string]any{"path": "b/one"}, []string{"read", "--json", "--", "b/one"}},
 		{"okf_read", map[string]any{"path": "b/one", "section": "A > B", "follow": 0.0, "max_tokens": 50.0, "inbound": true, "body_only": true},
-			[]string{"read", "b/one", "--section", "A > B", "--follow", "0", "--max-tokens", "50", "--body-only", "--inbound", "--json"}},
-		{"okf_read", map[string]any{"path": "p", "follow": nil, "max_tokens": nil}, []string{"read", "p", "--json"}},
-		{"okf_index", map[string]any{"bundle": "b", "full": true}, []string{"index", "b", "--full", "--json"}},
+			[]string{"read", "--section=A > B", "--follow=0", "--max-tokens=50", "--body-only", "--inbound", "--json", "--", "b/one"}},
+		{"okf_read", map[string]any{"path": "p", "follow": nil, "max_tokens": nil}, []string{"read", "--json", "--", "p"}},
+		{"okf_index", map[string]any{"bundle": "b", "full": true}, []string{"index", "--full", "--json", "--", "b"}},
 		{"okf_prime", map[string]any{}, []string{"prime", "--compact", "--json"}},
-		{"okf_wikilinks", map[string]any{"target": "b", "unresolved": true}, []string{"wikilinks", "b", "--unresolved", "--json"}},
+		{"okf_wikilinks", map[string]any{"target": "b", "unresolved": true}, []string{"wikilinks", "--unresolved", "--json", "--", "b"}},
 		{"okf_rename", map[string]any{"old": "a", "new": "b", "apply": true, "force": true},
-			[]string{"rename", "a", "b", "--apply", "--force", "--json"}},
-		{"okf_ctx_list", map[string]any{"for_path": "b/one.md"}, []string{"ctx", "list", "--for", "b/one.md", "--json"}},
-		{"okf_ctx_show", map[string]any{"slug": "s"}, []string{"ctx", "show", "s", "--json"}},
-		{"okf_refs", map[string]any{"path": "p", "scan_root": "/s"}, []string{"refs", "p", "--scan-root", "/s", "--json"}},
-		{"okf_sync_export", map[string]any{"concept": "c", "block_id": "k"}, []string{"sync-export", "c", "k", "--json"}},
+			[]string{"rename", "--apply", "--force", "--json", "--", "a", "b"}},
+		{"okf_ctx_list", map[string]any{"for_path": "b/one.md"}, []string{"ctx", "list", "--for=b/one.md", "--json"}},
+		{"okf_ctx_show", map[string]any{"slug": "s"}, []string{"ctx", "show", "--json", "--", "s"}},
+		{"okf_refs", map[string]any{"path": "p", "scan_root": "/s"}, []string{"refs", "--scan-root=/s", "--json", "--", "p"}},
+		{"okf_sync_export", map[string]any{"concept": "c", "block_id": "k"}, []string{"sync-export", "--json", "--", "c", "k"}},
 		{"okf_sync_insert", map[string]any{"consumer": "x", "concept": "c", "block_id": "k", "apply": true},
-			[]string{"sync-insert", "x", "c", "k", "--apply", "--json"}},
+			[]string{"sync-insert", "--apply", "--json", "--", "x", "c", "k"}},
 		{"okf_sync_status", map[string]any{"target": "t", "source": "s", "block": "k"},
-			[]string{"sync-status", "t", "--source", "s", "--block", "k", "--json"}},
+			[]string{"sync-status", "--source=s", "--block=k", "--json", "--", "t"}},
 		{"okf_sync_update", map[string]any{"apply": true, "force": true}, []string{"sync-update", "--apply", "--force", "--json"}},
 		{"okf_build_semantic_index", map[string]any{}, []string{"build-semantic-index", "--json"}},
+		// a value that looks like an option stays a value
+		{"okf_sync_update", map[string]any{"target": "--apply"}, []string{"sync-update", "--json", "--", "--apply"}},
+		{"okf_find", map[string]any{"query": "--limit=1", "where": "--x"}, []string{"find", "--where=--x", "--limit=10", "--json", "--", "--limit=1"}},
+		{"okf_list", map[string]any{"root": "-r"}, []string{"--root=-r", "list", "--json"}},
 	}
 	for _, c := range cases {
 		if got := toolNamed(t, c.tool).argv(c.args); !reflect.DeepEqual(got, c.want) {
@@ -94,44 +98,90 @@ func connect(t *testing.T, server *mcp.Server) *mcp.ClientSession {
 	return cs
 }
 
+// surface is the fixed expectation of every tool's input schema: `name:type` is an optional
+// parameter with the default `=value`, `name!:type` a required one. Every tool also takes root
+// (string, "") and use_global (boolean, false).
+var surface = map[string][]string{
+	"okf_find":                 {"query!:string", "limit:integer=10", "where:string="},
+	"okf_read":                 {"path!:string", "section:string=", "frontmatter_only:boolean=false", "body_only:boolean=false", "follow:integer|null=null", "inbound:boolean=false", "max_tokens:integer|null=null"},
+	"okf_toc":                  {"path!:string"},
+	"okf_index":                {"bundle:string=", "full:boolean=false"},
+	"okf_list":                 {"where:string="},
+	"okf_check":                {"target:string="},
+	"okf_reindex":              {"target!:string"},
+	"okf_refs":                 {"path!:string", "scan_root:string="},
+	"okf_rename":               {"old!:string", "new!:string", "apply:boolean=false", "force:boolean=false"},
+	"okf_ctx_list":             {"for_path:string="},
+	"okf_ctx_show":             {"slug!:string"},
+	"okf_wikilinks":            {"target:string=", "unresolved:boolean=false"},
+	"okf_tags":                 {"query:string=", "limit:integer=8"},
+	"okf_build_index":          {},
+	"okf_build_semantic_index": {},
+	"okf_prime":                {},
+	"okf_info":                 {},
+	"okf_sync_export":          {"concept!:string", "block_id!:string"},
+	"okf_sync_insert":          {"consumer!:string", "concept!:string", "block_id!:string", "apply:boolean=false"},
+	"okf_sync_status":          {"target:string=", "source:string=", "block:string="},
+	"okf_sync_update":          {"target:string=", "source:string=", "block:string=", "apply:boolean=false", "force:boolean=false"},
+}
+
 func TestToolSurface(t *testing.T) {
 	res, err := connect(t, New("okf", defaultMaxChars)).ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 21 {
-		t.Fatalf("%d tools, want 21", len(res.Tools))
+	if len(res.Tools) != len(surface) {
+		t.Fatalf("%d tools, want %d", len(res.Tools), len(surface))
 	}
-	byName := map[string]*mcp.Tool{}
 	for _, tl := range res.Tools {
-		byName[tl.Name] = tl
+		want, ok := surface[tl.Name]
+		if !ok {
+			t.Errorf("unexpected tool %s", tl.Name)
+			continue
+		}
 		if strings.TrimSpace(tl.Description) == "" {
 			t.Errorf("%s has no description", tl.Name)
 		}
-	}
-	required := map[string][]string{
-		"okf_find": {"query"}, "okf_read": {"path"}, "okf_toc": {"path"}, "okf_reindex": {"target"},
-		"okf_rename": {"old", "new"}, "okf_ctx_show": {"slug"}, "okf_sync_insert": {"consumer", "concept", "block_id"},
-		"okf_list": nil, "okf_prime": nil, "okf_index": nil, "okf_tags": nil,
-	}
-	for name, want := range required {
 		var s struct {
 			Required   []string
-			Properties map[string]struct{ Default any }
+			Properties map[string]struct {
+				Type    any
+				AnyOf   []struct{ Type string }
+				Default any `json:"default"`
+			}
 		}
-		raw, _ := json.Marshal(byName[name].InputSchema)
+		raw, _ := json.Marshal(tl.InputSchema)
 		json.Unmarshal(raw, &s)
-		if !slices.Equal(s.Required, want) {
-			t.Errorf("%s required %v, want %v", name, s.Required, want)
+		got, wantRequired := map[string]string{}, []string{}
+		for name, p := range s.Properties {
+			typ := fmt.Sprint(p.Type)
+			if len(p.AnyOf) == 2 {
+				typ = p.AnyOf[0].Type + "|" + p.AnyOf[1].Type
+			}
+			got[name] = typ
+			if p.Default != nil || typ == "integer|null" {
+				got[name] += "=" + fmt.Sprint(p.Default)
+				if p.Default == nil {
+					got[name] = typ + "=null"
+				}
+			}
 		}
-		if _, ok := s.Properties["root"]; !ok {
-			t.Errorf("%s has no root", name)
+		expect := map[string]string{"root": "string=", "use_global": "boolean=false"}
+		for _, e := range want {
+			name, rest, _ := strings.Cut(e, ":")
+			if strings.HasSuffix(name, "!") {
+				name = strings.TrimSuffix(name, "!")
+				wantRequired = append(wantRequired, name)
+			}
+			expect[name] = rest
 		}
-	}
-	for name, want := range map[string]string{"okf_find": `where="type = Runbook`, "okf_list": `where="type = Runbook`,
-		"okf_rename": "dry-run", "okf_sync_update": "dry-run"} {
-		if !strings.Contains(byName[name].Description, want) {
-			t.Errorf("%s description lacks %q", name, want)
+		if !reflect.DeepEqual(got, expect) {
+			t.Errorf("%s properties\n got %v\nwant %v", tl.Name, got, expect)
+		}
+		slices.Sort(s.Required)
+		slices.Sort(wantRequired)
+		if !slices.Equal(s.Required, wantRequired) && !(len(s.Required) == 0 && len(wantRequired) == 0) {
+			t.Errorf("%s required %v, want %v", tl.Name, s.Required, wantRequired)
 		}
 	}
 }
@@ -176,7 +226,7 @@ func TestEnvelopeSuccessReturnsDataAndWarningsOnly(t *testing.T) {
 		t.Fatalf("got %v", res)
 	}
 	argv, _ := os.ReadFile(argvFile)
-	if string(argv) != "--root\n/r\nlist\n--where\nx\n--json" {
+	if string(argv) != "--root=/r\nlist\n--where=x\n--json" {
 		t.Errorf("argv %q", argv)
 	}
 }
@@ -228,6 +278,38 @@ func TestResultOverTheCeilingIsAnErrorNamingTheRemedy(t *testing.T) {
 	}
 }
 
+func TestCaptureIsCappedAndStderrClipped(t *testing.T) {
+	out := `{"command":"list","ok":true,"data":"` + strings.Repeat("x", 500) + `","warnings":[],"error":null}`
+	cs, _ := fake(t, out, "", "", 10)
+	if msg := textOf(call(t, cs, "okf_list", nil)); !strings.Contains(msg, "produced more than 10 characters") {
+		t.Errorf("got %q", msg)
+	}
+	cs, _ = fake(t, "not json", strings.Repeat("e", 5000), "3", 100000)
+	if msg := textOf(call(t, cs, "okf_info", nil)); len(msg) > 1200 || !strings.Contains(msg, "eee…") {
+		t.Errorf("stderr not clipped: %d bytes", len(msg))
+	}
+	var c capped
+	c.max = 5
+	if n, err := c.Write([]byte("abcdefgh")); n != 8 || err != nil || c.buf.String() != "abcde" || !c.cut {
+		t.Errorf("capped write: %d %v %q", n, err, c.buf.String())
+	}
+}
+
+// A client that cancels a call must not kill a write half way; it still ends a read.
+func TestCancelledCallKillsReadsNotWrites(t *testing.T) {
+	exe, _ := os.Executable()
+	t.Setenv("FAKE_OKF_STDOUT", `{"command":"x","ok":true,"data":1,"warnings":[],"error":null}`)
+	t.Setenv("FAKE_OKF_ARGV", filepath.Join(t.TempDir(), "argv"))
+	cx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := run(cx, exe, 1000, toolNamed(t, "okf_rename"), map[string]any{"old": "a", "new": "b"}); err != nil {
+		t.Errorf("write tool cancelled: %v", err)
+	}
+	if _, err := run(cx, exe, 1000, toolNamed(t, "okf_list"), nil); err == nil {
+		t.Error("read tool survived a cancelled context")
+	}
+}
+
 var (
 	buildOnce sync.Once
 	okfBin    string
@@ -270,12 +352,25 @@ func miniCatalogue(t *testing.T) string {
 	return root
 }
 
+// everyTool is one valid call per tool, against miniCatalogue.
+var everyTool = map[string]map[string]any{
+	"okf_find": {"query": "one"}, "okf_read": {"path": "b/one"}, "okf_toc": {"path": "b/one"},
+	"okf_index": {"bundle": "b"}, "okf_list": {"where": "type = Runbook"}, "okf_check": {},
+	"okf_reindex": {"target": "b"}, "okf_refs": {"path": "b/one.md"},
+	"okf_rename": {"old": "b/one.md", "new": "b/uno.md"}, "okf_ctx_list": {}, "okf_ctx_show": {"slug": "none"},
+	"okf_wikilinks": {}, "okf_tags": {"query": "alp"}, "okf_build_index": {}, "okf_build_semantic_index": {},
+	"okf_prime": {}, "okf_info": {}, "okf_sync_export": {"concept": "b/one.md", "block_id": "blk"},
+	"okf_sync_insert": {"consumer": "b/two.md", "concept": "b/one.md", "block_id": "blk"},
+	"okf_sync_status": {}, "okf_sync_update": {},
+}
+
 // TestStdioHandshakeAndBoundaryCalls starts `okf mcp` as a client does: a child process on stdio,
 // working directory inside a catalogue, no root given.
 func TestStdioHandshakeAndBoundaryCalls(t *testing.T) {
 	bin, root := realOkf(t), miniCatalogue(t)
 	t.Setenv("HOME", t.TempDir()) // no user config: the catalogue is found by the marker alone
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("VOYAGE_API_KEY", "") // okf_build_semantic_index must not reach a network
 	cmd := exec.Command(bin, "mcp")
 	cmd.Dir = root
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(context.Background(), &mcp.CommandTransport{Command: cmd}, nil)
@@ -289,6 +384,22 @@ func TestStdioHandshakeAndBoundaryCalls(t *testing.T) {
 	if tl, err := cs.ListTools(context.Background(), nil); err != nil || len(tl.Tools) != 21 {
 		t.Fatalf("tools/list: %v %v", tl, err)
 	}
+	// every tool once: the CLI parser must accept the argv, whatever the command answers
+	if len(everyTool) != len(tools) {
+		t.Fatalf("everyTool has %d entries for %d tools", len(everyTool), len(tools))
+	}
+	for name, args := range everyTool {
+		res := call(t, cs, name, args)
+		msg := textOf(res) // an error text, or the data of a result: only the former can be a parser answer
+		if !res.IsError {
+			msg = fmt.Sprint(structured(t, res)["error"])
+		}
+		for _, bad := range []string{"usage:", "invalid_input", "did not print one JSON envelope", "could not run"} {
+			if strings.Contains(msg, bad) {
+				t.Errorf("%s: %q in %s", name, bad, msg)
+			}
+		}
+	}
 	if res := call(t, cs, "okf_prime", nil); res.IsError || structured(t, res)["data"] == nil {
 		t.Fatalf("okf_prime: %v", textOf(res))
 	}
@@ -300,8 +411,18 @@ func TestStdioHandshakeAndBoundaryCalls(t *testing.T) {
 	if !res.IsError || !strings.Contains(textOf(res), "okf toc failed: not_found") {
 		t.Fatalf("okf_toc: %v", textOf(res))
 	}
+	// follow 1 returns the page and its neighbours as data.nodes; follow 0 the plain page
+	res = call(t, cs, "okf_read", map[string]any{"path": "b/index", "follow": 1})
+	if res.IsError || !strings.Contains(textOf(res), `"nodes"`) || !strings.Contains(textOf(res), `"path":"b/one"`) {
+		t.Fatalf("okf_read follow 1: %v", textOf(res))
+	}
 	res = call(t, cs, "okf_read", map[string]any{"path": "b/one", "follow": 0})
-	if res.IsError || !strings.Contains(textOf(res), "type: Runbook") {
-		t.Fatalf("okf_read: %v", textOf(res))
+	if res.IsError || strings.Contains(textOf(res), `"nodes"`) || !strings.Contains(textOf(res), "type: Runbook") {
+		t.Fatalf("okf_read follow 0: %v", textOf(res))
+	}
+	// a target that looks like an option is a path, never `--apply`
+	res = call(t, cs, "okf_sync_update", map[string]any{"target": "--apply"})
+	if strings.Contains(textOf(res), `"applied":true`) {
+		t.Fatalf("okf_sync_update target=--apply wrote: %v", textOf(res))
 	}
 }

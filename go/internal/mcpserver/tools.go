@@ -37,9 +37,12 @@ type param struct {
 }
 
 // tool maps one MCP tool to a command. Verb is a fixed leading positional (ctx list, ctx show);
-// Flags are fixed boolean options (prime asks for the compact form).
+// Flags are fixed boolean options (prime asks for the compact form). Writes marks a command that
+// changes files: its child runs to its end even when the client cancels the call, never killed
+// half way through a write.
 type tool struct {
 	Name, Command, Verb string
+	Writes              bool
 	Flags               []string
 	Params              []param
 }
@@ -62,9 +65,9 @@ var tools = []tool{
 	{Name: "okf_index", Command: "index", Params: []param{optPos("bundle"), toggle("full", "--full")}},
 	{Name: "okf_list", Command: "list", Params: []param{opt("where", "--where")}},
 	{Name: "okf_check", Command: "check", Params: []param{optPos("target")}},
-	{Name: "okf_reindex", Command: "reindex", Params: []param{pos("target")}},
+	{Name: "okf_reindex", Command: "reindex", Writes: true, Params: []param{pos("target")}},
 	{Name: "okf_refs", Command: "refs", Params: []param{pos("path"), opt("scan_root", "--scan-root")}},
-	{Name: "okf_rename", Command: "rename", Params: []param{pos("old"), pos("new"),
+	{Name: "okf_rename", Command: "rename", Writes: true, Params: []param{pos("old"), pos("new"),
 		toggle("apply", "--apply"), toggle("force", "--force")}},
 	{Name: "okf_ctx_list", Command: "ctx", Verb: "list", Params: []param{opt("for_path", "--for")}},
 	{Name: "okf_ctx_show", Command: "ctx", Verb: "show", Params: []param{pos("slug")}},
@@ -75,11 +78,11 @@ var tools = []tool{
 	{Name: "okf_prime", Command: "prime", Flags: []string{"--compact"}},
 	{Name: "okf_info", Command: "info"},
 	{Name: "okf_sync_export", Command: "sync-export", Params: []param{pos("concept"), pos("block_id")}},
-	{Name: "okf_sync_insert", Command: "sync-insert", Params: []param{pos("consumer"), pos("concept"), pos("block_id"),
+	{Name: "okf_sync_insert", Command: "sync-insert", Writes: true, Params: []param{pos("consumer"), pos("concept"), pos("block_id"),
 		toggle("apply", "--apply")}},
 	{Name: "okf_sync_status", Command: "sync-status", Params: []param{optPos("target"), opt("source", "--source"),
 		opt("block", "--block")}},
-	{Name: "okf_sync_update", Command: "sync-update", Params: []param{optPos("target"), opt("source", "--source"),
+	{Name: "okf_sync_update", Command: "sync-update", Writes: true, Params: []param{optPos("target"), opt("source", "--source"),
 		opt("block", "--block"), toggle("apply", "--apply"), toggle("force", "--force")}},
 }
 
@@ -122,13 +125,14 @@ func (t tool) schema() map[string]any {
 	return s
 }
 
-// argv is the command line of one call: the global options, the command, its positionals, its
-// value options, its boolean options, then --json. args holds the decoded tool arguments; an
-// absent parameter takes its default.
+// argv is the command line of one call: `[--root=<r>] [--global] <command> [<verb>] <value options>
+// <boolean options> <fixed flags> --json [-- <positionals>]`. Value options use the `--opt=value`
+// form and positionals follow `--`, so a value that starts with `-` stays a value and never
+// becomes an option. args holds the decoded tool arguments; an absent parameter takes its default.
 func (t tool) argv(args map[string]any) []string {
 	var argv []string
 	if root, _ := args["root"].(string); root != "" {
-		argv = append(argv, "--root", root)
+		argv = append(argv, "--root="+root)
 	}
 	if g, _ := args["use_global"].(bool); g {
 		argv = append(argv, "--global")
@@ -138,23 +142,18 @@ func (t tool) argv(args map[string]any) []string {
 		argv = append(argv, t.Verb)
 	}
 	for _, p := range t.Params {
-		if s, _ := args[p.Name].(string); p.Kind == text && p.Option == "" && s != "" {
-			argv = append(argv, s)
-		}
-	}
-	for _, p := range t.Params {
 		switch s, _ := args[p.Name].(string); {
 		case p.Kind == text && p.Option != "" && s != "":
-			argv = append(argv, p.Option, s)
+			argv = append(argv, p.Option+"="+s)
 		case p.Kind == count:
 			n, ok := integer(args[p.Name])
 			if !ok {
 				n = p.Default
 			}
-			argv = append(argv, p.Option, strconv.Itoa(n))
+			argv = append(argv, p.Option+"="+strconv.Itoa(n))
 		case p.Kind == maybeN:
 			if n, ok := integer(args[p.Name]); ok {
-				argv = append(argv, p.Option, strconv.Itoa(n))
+				argv = append(argv, p.Option+"="+strconv.Itoa(n))
 			}
 		}
 	}
@@ -163,7 +162,17 @@ func (t tool) argv(args map[string]any) []string {
 			argv = append(argv, p.Option)
 		}
 	}
-	return append(append(argv, t.Flags...), "--json")
+	argv = append(append(argv, t.Flags...), "--json")
+	var positionals []string
+	for _, p := range t.Params {
+		if s, _ := args[p.Name].(string); p.Kind == text && p.Option == "" && s != "" {
+			positionals = append(positionals, s)
+		}
+	}
+	if positionals != nil {
+		argv = append(append(argv, "--"), positionals...)
+	}
+	return argv
 }
 
 // integer reads a JSON number argument as an int; false for an absent or null value.

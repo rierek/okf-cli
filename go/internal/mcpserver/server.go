@@ -85,18 +85,27 @@ func New(bin string, maxChars int) *mcp.Server {
 // one envelope, is an error. Nothing is read from stderr except to explain a stdout that is no
 // envelope.
 func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]any) (map[string]any, error) {
+	if t.Writes {
+		ctx = context.WithoutCancel(ctx) // a started write is never killed half way
+	}
 	cmd := exec.CommandContext(ctx, bin, t.argv(args)...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// A UTF-8 character takes at most 4 bytes: a capture of 4*maxChars+1 bytes holds more than
+	// maxChars characters exactly when the output is over the budget.
+	stdout, stderr := &capped{max: 4*maxChars + 1}, &capped{max: 4*maxChars + 1}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
 		if _, exited := err.(*exec.ExitError); !exited {
 			return nil, fmt.Errorf("okf %s could not run: %v", t.Command, err)
 		}
 	}
-	if n := utf8.RuneCount(stdout.Bytes()); n > maxChars {
-		return nil, fmt.Errorf("okf %s produced %d characters, over the %d character budget. "+
+	if n := utf8.RuneCount(stdout.buf.Bytes()); n > maxChars {
+		size := fmt.Sprint(n)
+		if stdout.cut { // the capture ends at the cap: the true size is unknown
+			size = "more than " + fmt.Sprint(maxChars)
+		}
+		return nil, fmt.Errorf("okf %s produced %s characters, over the %d character budget. "+
 			"Narrow the call -- pass a bundle, filter with where (for example "+
-			"where=\"type = Runbook\"), or use find for a ranked subset.", t.Command, n, maxChars)
+			"where=\"type = Runbook\"), or use find for a ranked subset.", t.Command, size, maxChars)
 	}
 	var env struct {
 		OK       *bool           `json:"ok"`
@@ -104,10 +113,10 @@ func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]
 		Warnings json.RawMessage `json:"warnings"`
 		Error    json.RawMessage `json:"error"`
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil || env.OK == nil || env.Data == nil ||
+	if err := json.Unmarshal(stdout.buf.Bytes(), &env); err != nil || env.OK == nil || env.Data == nil ||
 		env.Warnings == nil || env.Error == nil {
 		return nil, fmt.Errorf("okf %s did not print one JSON envelope (exit %d): %s",
-			t.Command, cmd.ProcessState.ExitCode(), strings.TrimSpace(stderr.String()))
+			t.Command, cmd.ProcessState.ExitCode(), clip(strings.TrimSpace(stderr.buf.String()), maxStderrChars))
 	}
 	if *env.OK {
 		return map[string]any{"data": env.Data, "warnings": env.Warnings}, nil
@@ -118,4 +127,33 @@ func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]
 		return nil, fmt.Errorf("okf %s failed: %s: %s", t.Command, e.Kind, e.Message)
 	}
 	return map[string]any{"data": env.Data, "warnings": env.Warnings, "error": env.Error}, nil
+}
+
+// capped keeps the first max bytes written to it and drops the rest, so a child that prints
+// without end never grows the server; Write still succeeds, which keeps the child from blocking.
+type capped struct {
+	buf bytes.Buffer
+	max int
+	cut bool
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := max(c.max-c.buf.Len(), 0); len(p) > room {
+		c.cut = true
+		p = p[:room]
+	}
+	c.buf.Write(p)
+	return n, nil
+}
+
+// maxStderrChars bounds the stderr text that an error message carries.
+const maxStderrChars = 1000
+
+// clip shortens s to n characters, marking the cut.
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }

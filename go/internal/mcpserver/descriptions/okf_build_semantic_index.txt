@@ -1,8 +1,10 @@
 Fill <root>/.tagvec/tag_vectors.sqlite's concept_emb table for
-every concept still missing a voyage-3-large embedding. NETWORK —
-calls the Voyage AI embedding API and requires VOYAGE_API_KEY in
-the CLI process's environment; without it (or on a failed call)
-this degrades to an entry in `warnings` (D01) instead of raising. The CLI's own --if-stale
+every concept still missing an embedding of the configured model. NETWORK —
+calls the embedding endpoint of [embedding] in the user config (default:
+Voyage voyage-3-large, key in VOYAGE_API_KEY) and needs the variable named
+in key_env in the CLI process's environment, if one is named; without it
+(or on a failed call) this degrades to an entry in `warnings` (D01) instead
+of raising. The CLI's own --if-stale
 flag is not exposed here (mirrors okf_build_index, which does not
 expose FTS's --if-stale either) — every call here is an
 unconditional delta fill; run this when okf_prime or okf_find
