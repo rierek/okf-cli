@@ -102,6 +102,11 @@ func TestValidatePyParity(t *testing.T) {
 	n := 0
 	for _, c := range cases {
 		if !c.IsDir() {
+			if name, ok := strings.CutSuffix(c.Name(), ".json"); ok {
+				if info, err := os.Stat(filepath.Join("testdata/parity", name)); err != nil || !info.IsDir() {
+					t.Errorf("%s has no fixture directory %s/", c.Name(), name)
+				}
+			}
 			continue
 		}
 		n++
