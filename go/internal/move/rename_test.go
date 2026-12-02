@@ -12,7 +12,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/commands"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -22,10 +24,10 @@ var testApp = sync.OnceValue(func() *cli.App {
 	return app
 })
 
-// rename is `okf rename <args>` against the root: what it printed.
-func rename(t *testing.T, root string, args ...string) string {
+// run is `okf <args>` against the root: what it printed, the data of a --json run, the error.
+func run(t *testing.T, root string, args ...string) (string, string, error) {
 	t.Helper()
-	parsed, err := testApp().Parse(append([]string{"rename"}, args...))
+	parsed, err := testApp().Parse(args)
 	if err != nil {
 		t.Fatalf("parse %v: %v", args, err)
 	}
@@ -33,10 +35,24 @@ func rename(t *testing.T, root string, args ...string) string {
 	saved := stdio.Writer
 	stdio.Writer = &out
 	defer func() { stdio.Writer = saved }()
-	if _, err := parsed.Handler(root, parsed.Args); err != nil {
-		t.Fatalf("rename %v: %v\n%s", args, err, out.String())
+	data, err := parsed.Handler(root, parsed.Args)
+	var raw []byte
+	if err == nil && parsed.Args.JSON {
+		if raw, err = pyjson.Marshal(data); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return out.String()
+	return out.String(), string(raw), err
+}
+
+// rename is `okf rename <args>` against the root: what it printed.
+func rename(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	out, _, err := run(t, root, append([]string{"rename"}, args...)...)
+	if err != nil {
+		t.Fatalf("rename %v: %v\n%s", args, err, out)
+	}
+	return out
 }
 
 func tree(t *testing.T, marker bool, files map[string]string) string {
@@ -202,5 +218,92 @@ func TestRenameTopLevelInSingleBundle(t *testing.T) {
 	if own := read(t, root, "metrics/top.md"); !strings.Contains(own, "[m](m.md)") || !strings.Contains(own, "[self](top.md)") ||
 		!strings.Contains(own, "[i](../index.md)") {
 		t.Errorf("moved file:\n%s", own)
+	}
+}
+
+func guardedCatalogue(t *testing.T) string {
+	root := tree(t, false, map[string]string{
+		".okf.toml":    "external = [\"ext\"]\n[published]\npub = \"/src/pub\"\n",
+		"cur/index.md": v03,
+		"cur/a.md":     fm + "x\n",
+		"cur/n.md":     fm + "[a](a.md) [[a]]\n",
+		"pub/index.md": v03,
+		"pub/p.md":     fm + "x\n",
+		"pub/n.md":     fm + "[a](../cur/a.md) [[a]]\n",
+		"ext/index.md": v03,
+		"ext/e.md":     fm + "x\n",
+		"ext/n.md":     fm + "[a](../cur/a.md) [[a]]\n",
+	})
+	return root
+}
+
+// Source or destination in a published or external bundle: exit 2 naming the bundle, nothing written.
+func TestMoveRefusesReadOnlyBundles(t *testing.T) {
+	root := guardedCatalogue(t)
+	for _, c := range [][]string{
+		{"rename", "pub/p.md", "cur/p.md", "--apply"},
+		{"rename", "cur/a.md", "pub/a.md", "--apply"},
+		{"rename", "ext/e.md", "cur/e.md", "--apply"},
+		{"rename", "cur/a.md", "ext/a.md"},
+		{"archive", "pub/p", "--apply"},
+		{"archive", "ext/e", "--apply"},
+	} {
+		_, _, err := run(t, root, c...)
+		if f := okferr.As(err); err == nil || f.Code() != 2 || !strings.Contains(f.Message, "refusing to write into") {
+			t.Errorf("%v: %v", c, err)
+		}
+	}
+	for _, rel := range []string{"pub/p.md", "ext/e.md", "cur/a.md"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("%s was moved: %v", rel, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "_archive")); err == nil {
+		t.Error("archive created _archive/")
+	}
+}
+
+// Inbound links and wikilinks in read-only bundles stay byte-identical and are listed with the reason in the
+// dry-run, the apply output and the JSON.
+func TestRenameListsReadOnlyInbound(t *testing.T) {
+	root := guardedCatalogue(t)
+	before := map[string]string{"pub/n.md": read(t, root, "pub/n.md"), "ext/n.md": read(t, root, "ext/n.md")}
+	for _, mode := range []string{"--force", "--apply"} { // --force alone is still a dry run
+		out := rename(t, root, "cur/a.md", "cur/b.md", mode)
+		for _, want := range []string{"readonly-inbound  pub/n.md  link  ../cur/a.md  (pub: published copy of /src/pub",
+			"readonly-inbound  pub/n.md  wikilink  [[a]]", "readonly-inbound  ext/n.md  wikilink  [[a]]  (ext: external bundle"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%q lacks %q", out, want)
+			}
+		}
+		if mode == "--apply" {
+			break
+		}
+	}
+	for rel, text := range before {
+		if got := read(t, root, rel); got != text {
+			t.Errorf("%s changed:\n%s", rel, got)
+		}
+	}
+	if got := read(t, root, "cur/n.md"); got != fm+"[a](b.md) [[b]]\n" {
+		t.Errorf("cur/n.md:\n%s", got)
+	}
+}
+
+func TestRenameReadOnlyInboundJSON(t *testing.T) {
+	root := guardedCatalogue(t)
+	_, raw, err := run(t, root, "rename", "cur/a.md", "cur/b.md", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"readonly_inbound"`, `"source": "pub/n.md"`, `"kind": "wikilink"`, `"reason": "ext: external bundle"`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("JSON lacks %s:\n%s", want, raw)
+		}
+	}
+	// no read-only bundle: the key is absent
+	plain := matrix(t)
+	if _, raw, err = run(t, plain, "rename", "old/a.md", "old/sub/a.md", "--json"); err != nil || strings.Contains(raw, "readonly_inbound") {
+		t.Errorf("without read-only bundles: %v\n%s", err, raw)
 	}
 }

@@ -19,8 +19,10 @@ import (
 // The statuses of a WikilinkRecord. A `rewrite` is spliced into its file; the other two are only
 // reported.
 const (
-	StatusRewrite           = "rewrite"
-	StatusSkippedAmbiguous  = "skipped-ambiguous"
+	StatusRewrite          = "rewrite"
+	StatusSkippedAmbiguous = "skipped-ambiguous"
+	// StatusReadOnly marks an occurrence the move would rewrite in a read-only bundle: left as it is.
+	StatusReadOnly          = "readonly"
 	StatusCollisionAffected = "collision-affected"
 )
 
@@ -51,6 +53,10 @@ type WikilinkRecord struct {
 	TurnsAmbiguous bool
 }
 
+// ReadonlyInbound is one reference the move does not rewrite because its file is read-only: Kind is
+// `link` or `wikilink`, Old the reference as written, New what it would become.
+type ReadonlyInbound struct{ Source, Kind, Old, New, Reason string }
+
 // RenamePlan is the reference rewrites a move requires, computed without touching the disk (Python
 // plan_rename).
 type RenamePlan struct {
@@ -59,6 +65,9 @@ type RenamePlan struct {
 	// Outbound are the moved file's own links that resolve to another path from the new location
 	// (and a link to itself), each rewritten so that it keeps its target.
 	Outbound []LinkRewrite
+	// ReadonlyInbound are the links and wikilinks to the moved file that lie in a published or
+	// external bundle: left unchanged, listed with the reason.
+	ReadonlyInbound []ReadonlyInbound
 	// Wikilinks are the occurrences with status rewrite, skipped-ambiguous or collision-affected.
 	Wikilinks []WikilinkRecord
 	// WikilinkCollisions are the concepts that already carry the new basename.
@@ -368,11 +377,35 @@ func PlanRename(root, oldAbs, newAbs string) (*RenamePlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	plan.dropReadOnly(layout)
 	plan.SyncSources, err = findSyncSourceRefs(root, "/"+pyRelpath(oldAbs, root))
 	if err != nil {
 		return nil, err
 	}
 	return plan, nil
+}
+
+// dropReadOnly moves every inbound link and rewritable wikilink whose file is read-only (published
+// copy or external bundle) from the edits to ReadonlyInbound: such a file is never written.
+func (p *RenamePlan) dropReadOnly(layout *okflink.Layout) {
+	why := func(source string) (string, bool) {
+		r, ro := layout.ReadOnly(catalogue.Join(layout.Root(), source))
+		return r.Bundle + ": " + r.String(), ro
+	}
+	p.Inbound = slices.DeleteFunc(p.Inbound, func(in InboundRewrite) bool {
+		reason, ro := why(in.Source)
+		if ro {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{in.Source, "link", in.Old, in.New, reason})
+		}
+		return ro
+	})
+	for i := range p.Wikilinks {
+		r := &p.Wikilinks[i]
+		if reason, ro := why(r.Source); ro && r.Status == StatusRewrite {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{r.Source, "wikilink", r.Raw, r.NewRaw, reason})
+			r.Status = StatusReadOnly
+		}
+	}
 }
 
 // ownLinkAfterMove is the text of the link raw of the moved file after the move: raw itself when it

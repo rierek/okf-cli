@@ -7,6 +7,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -114,8 +115,14 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	// file to plan a move for.
 	var plan *RenamePlan
 	var nConcepts any
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseReadOnly(layout, srcAbs, destAbs); err != nil {
+		return nil, err
+	}
 	if catalogue.RealFS.IsFile(srcAbs) {
-		var err error
 		if plan, err = PlanRename(root, srcAbs, destAbs); err != nil {
 			return nil, err
 		}

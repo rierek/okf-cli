@@ -86,6 +86,9 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 			return nil, die(okferr.InvalidInput, "path must be inside a bundle (<bundle>/<concept>.md)")
 		}
 	}
+	if err := refuseReadOnly(layout, oldAbs, newAbs); err != nil {
+		return nil, err
+	}
 	if bad := check.ForbiddenFilenameChars(pyBasename(newAbs)); bad != "" {
 		return nil, die(okferr.InvalidInput, "forbidden char(s) in new filename: "+bad)
 	}
@@ -154,6 +157,9 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	collisions := plan.WikilinkCollisions
 
 	printSkipped := func() {
+		for _, r := range plan.ReadonlyInbound {
+			say("  readonly-inbound  %s  %s  %s  (%s, left unchanged)", r.Source, r.Kind, r.Old, r.Reason)
+		}
 		for _, r := range wlSkipped {
 			say("  skipped-ambiguous  %s [%s]  %s  candidates: %s", r.Source, r.Region, r.Raw,
 				strings.Join(r.Candidates, ", "))
@@ -206,6 +212,10 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	for _, r := range wlAmbiguous {
 		turns = append(turns, wikilinkRow(r))
 	}
+	readonly := make([]pyjson.Obj, 0, len(plan.ReadonlyInbound))
+	for _, r := range plan.ReadonlyInbound {
+		readonly = append(readonly, pyjson.O("source", r.Source, "kind", r.Kind, "old", r.Old, "new", r.New, "reason", r.Reason))
+	}
 	result := pyjson.O(
 		"applied", apply, "old", oldRel, "new", newRel,
 		"inbound", inbound, "outbound", outbound, "wikilinks", wikilinks,
@@ -213,6 +223,10 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		"skipped_ambiguous", skipped, "wikilink_collisions", collisions,
 		"turns_ambiguous", turns, "reindex_bundles", plan.Bundles,
 	)
+
+	if len(readonly) > 0 {
+		result.Set("readonly_inbound", readonly)
+	}
 
 	entries, moves, info, err := planMoveTexts(root, oldAbs, newAbs, plan, wlRewrite, ctxHits)
 	if err != nil {
@@ -342,4 +356,16 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	result.Set("ctx_not_refreshed", notRefreshed)
 	result.Set("reindexed", info.reindexed)
 	return result, nil
+}
+
+// refuseReadOnly is the refusal of a move whose source or destination lies in a published or external
+// bundle: such a bundle is rewritten from its source or belongs to another repository, so neither
+// the move nor a rewrite may touch it.
+func refuseReadOnly(layout *okflink.Layout, oldAbs, newAbs string) error {
+	for _, p := range []string{oldAbs, newAbs} {
+		if err := layout.RefuseWrite(p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
