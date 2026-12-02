@@ -1,6 +1,9 @@
 package frontmatter
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestReadDelimiterLines(t *testing.T) {
 	for _, c := range []struct {
@@ -22,6 +25,30 @@ func TestReadDelimiterLines(t *testing.T) {
 			d := Read(c.text)
 			if d.Block != c.block || d.Body != c.body || d.Unclosed != c.unclosed || d.Head+d.Body != c.text {
 				t.Errorf("Read(%q) = block %q body %q unclosed %v head %q", c.text, d.Block, d.Body, d.Unclosed, d.Head)
+			}
+		})
+	}
+}
+
+func TestTags(t *testing.T) {
+	for _, c := range []struct {
+		name, fm string
+		want     []string
+	}{
+		{"scalar is one tag", "tags: a, b\n", []string{"a, b"}},
+		{"scalar is stripped", "tags: '  a  '\n", []string{"a"}},
+		{"flow list", "tags: [a, b]\n", []string{"a", "b"}},
+		{"block list", "tags:\n  - a\n  - b\n", []string{"a", "b"}},
+		{"list drops empty items", "tags: [a, '', ' ']\n", []string{"a"}},
+		{"absent", "type: X\n", []string{}},
+		{"null", "tags:\n", []string{}},
+		{"explicit null", "tags: null\n", []string{}},
+		{"empty string", "tags: ''\n", []string{}},
+		{"empty list", "tags: []\n", []string{}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Tags(Read("---\n" + c.fm + "---\n").Data()); !slices.Equal(got, c.want) {
+				t.Errorf("Tags = %q, want %q", got, c.want)
 			}
 		})
 	}

@@ -53,3 +53,33 @@ func TestListShowsReadmeOnlyWithType(t *testing.T) {
 		}
 	}
 }
+
+// §11.2: a scalar `tags` value is one tag, never split at commas; a list is item-wise.
+func TestListReadsScalarTagsAsOneTag(t *testing.T) {
+	root := t.TempDir()
+	for rel, text := range map[string]string{
+		"b/index.md":  "---\ndescription: d\n---\n",
+		"b/scalar.md": "---\ntype: Note\ntags: a, b\n---\n",
+		"b/flow.md":   "---\ntype: Note\ntags: [a, b]\n---\n",
+		"b/block.md":  "---\ntype: Note\ntags:\n  - a\n  - b\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for where, want := range map[string]map[string]bool{
+		"tag = 'a, b'": {"b/scalar": true, "b/flow": false, "b/block": false},
+		"tag = a":      {"b/scalar": false, "b/flow": true, "b/block": true},
+	} {
+		got := list(t, root, where)
+		for path, listed := range want {
+			if has := bytes.Contains([]byte(got), []byte("path: "+path+"\n")); has != listed {
+				t.Errorf("--where %q: %s listed = %v, want %v\n%s", where, path, has, listed, got)
+			}
+		}
+	}
+}

@@ -187,22 +187,17 @@ func Text(data *yaml.Node, key, def string) string {
 	return def
 }
 
-// Tags is Python tags_of: the tags of a frontmatter mapping, in order. A list gives its items; a
-// lone scalar, which reads as a list as before the switch (`tags: a, b`), is split at its commas.
-// Every tag is stripped; empty ones are dropped.
+// Tags is the tags of a frontmatter mapping, in order (§11.2). A list gives its items; a scalar is
+// one tag. Every tag is stripped; empty ones are dropped, so absent, null and `""` give none.
 func Tags(data *yaml.Node) []string {
 	tags := Lookup(data, "tags")
-	var items []string
+	items := []*yaml.Node{tags}
 	if IsSeq(tags) {
-		for _, item := range Elems(tags) {
-			items = append(items, ScalarText(item))
-		}
-	} else {
-		items = strings.Split(ScalarText(tags), ",")
+		items = Elems(tags)
 	}
 	out := []string{}
 	for _, item := range items {
-		if s := pytext.Strip(item); s != "" {
+		if s := pytext.Strip(ScalarText(item)); s != "" {
 			out = append(out, s)
 		}
 	}
