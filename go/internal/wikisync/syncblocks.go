@@ -44,10 +44,8 @@ func SyncHash(payload string) string {
 }
 
 // PayloadHash is the sync hash of a payload as it reads in the file fileAbs: each link that resolves
-// is first replaced by its catalogue-absolute target (linkscan.Normalize), so a payload rebased for
-// another file keeps its hash and a marker written over a payload with catalogue-absolute links
-// stays current. A link written catalogue-absolute in a non-canonical spelling (a raw space, lower-case
-// hex) normalizes to the canonical one and reads as a change of an older marker.
+// is first replaced by its absolute target (linkscan.Normalize), so a payload rebased for another
+// file keeps its hash. A link that misses stays as written.
 func PayloadHash(layout *okflink.Layout, fileAbs, payload string) string {
 	return SyncHash(linkscan.Normalize(layout, payload, fileAbs))
 }
@@ -194,7 +192,9 @@ func BuildCanonIndex(root string) (CanonIndex, error) {
 // consumer-modified and both-changed outrank source-changed: a local edit to a materialised copy
 // is the failure this whole mechanism exists to catch, and re-materialising over it would destroy
 // the only copy of that edit. The owner payload and the consumer payload are each hashed as read in
-// their own file (PayloadHash), so link form alone is no difference.
+// their own file (PayloadHash), so link form alone is no difference. A side is current too when its
+// payload hashed as written equals the marker: a marker from before link normalization stays
+// current whatever its links resolve to, and a hand edit changes both hashes.
 func Classify(layout *okflink.Layout, consumerAbs string, b SyncBlock, idx CanonIndex) string {
 	if b.Malformed || !strings.HasPrefix(b.Source, "/") {
 		return "malformed"
@@ -204,8 +204,11 @@ func Classify(layout *okflink.Layout, consumerAbs string, b SyncBlock, idx Canon
 		return "source-missing"
 	}
 	ownerAbs := catalogue.Join(layout.Root(), strings.TrimLeft(b.Source, "/"))
-	srcMatches := PayloadHash(layout, ownerAbs, payload) == b.Hash
-	localMatches := PayloadHash(layout, consumerAbs, b.Payload) == b.Hash
+	current := func(fileAbs, text string) bool {
+		return PayloadHash(layout, fileAbs, text) == b.Hash || SyncHash(text) == b.Hash
+	}
+	srcMatches := current(ownerAbs, payload)
+	localMatches := current(consumerAbs, b.Payload)
 	switch {
 	case srcMatches && localMatches:
 		return "synced"

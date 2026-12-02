@@ -245,7 +245,7 @@ func swapPrefix(p, from, to string) string {
 	return filepath.Join(to, rel)
 }
 
-// unescape is the percent-decoding of a path: a valid %XX becomes its byte, an invalid escape stays
+// UnescapePath is the percent-decoding of a path: a valid %XX becomes its byte, an invalid escape stays
 // literal, `+` stays a plus.
 func UnescapePath(s string) string {
 	if !strings.Contains(s, "%") {

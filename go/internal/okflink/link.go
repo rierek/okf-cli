@@ -33,8 +33,9 @@ func (l *Layout) Link(srcAbs, dstAbs string, rooted bool) string {
 	return EncodePath(filepath.ToSlash(rel))
 }
 
-// EncodePath is the D80 encoding of a slash-separated path: p in NFC with every ASCII byte outside the unreserved set and `/`, and the four
-// Unicode whitespace and line-break characters, percent-encoded.
+// EncodePath is the D80 encoding of a slash-separated path: p in NFC with every ASCII byte outside
+// the unreserved set and `/`, and the four Unicode whitespace and line-break characters,
+// percent-encoded.
 func EncodePath(p string) string {
 	p = norm.NFC.String(p)
 	const hex = "0123456789ABCDEF"

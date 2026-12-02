@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
 
 // sync-insert rebases every link of the payload from the owner to the consumer.
@@ -80,5 +81,46 @@ func TestSyncUpdateKeepsHandEdits(t *testing.T) {
 	_, err = runErr(t, root, "sync-update", "--apply")
 	if okferr.As(err).Code() != 5 || read1(t, root, "cons/sub/c.md") != edited {
 		t.Errorf("sync-update: %v; file changed: %v", err, read1(t, root, "cons/sub/c.md") != edited)
+	}
+}
+
+// A marker from before link normalization hashes the payload as written: it stays current whatever
+// the links resolve to (a dangling one, a file named like a link title), and sync-update keeps the
+// dangling link as written.
+func TestSyncUpdateLegacyMarkerStaysCurrent(t *testing.T) {
+	payload := "See [g](/own/gone.md) and [p](/own/a(1).md)."
+	root := syncCatalogue(t, payload)
+	writeAll(t, root, map[string]string{
+		"own/a(1).md": fm,
+		"cons/sub/c.md": fm + "\nBody.\n\n<!-- okf:sync id=blk source=/own/owner.md hash=" + wikisync.SyncHash(payload) +
+			" -->\n> [!quote] Synchronisiert aus `/own/owner.md` — Canon-Owner, hier nicht bearbeiten.\n<!-- okf:sync-body -->\n" +
+			payload + "\n<!-- /okf:sync -->\n",
+	})
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
+		t.Fatalf("legacy marker is not current: %v\n%s", err, out)
+	}
+	if out, err := runErr(t, root, "sync-update", "--apply"); err != nil {
+		t.Fatalf("sync-update: %v\n%s", err, out)
+	}
+	got := read1(t, root, "cons/sub/c.md")
+	if !strings.Contains(got, "[g](/own/gone.md)") || !strings.Contains(got, "[p](../../own/a%281%29.md)") {
+		t.Errorf("payload after sync-update:\n%s", got)
+	}
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
+		t.Errorf("not synced after sync-update: %v\n%s", err, out)
+	}
+}
+
+// A relative link whose target lies outside every bundle is re-relativised for the consumer's depth.
+func TestSyncInsertRebasesLinkLeavingTheCatalogueBundles(t *testing.T) {
+	root := syncCatalogue(t, "See [d](../docs/x.md).")
+	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "See [d](../../docs/x.md).") {
+		t.Errorf("link leaving the bundle not rebased:\n%s", got)
+	}
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
+		t.Errorf("sync-status: %v\n%s", err, out)
 	}
 }
