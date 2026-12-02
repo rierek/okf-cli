@@ -1,0 +1,62 @@
+`okf glossary import FILE` takes the entries of a Markdown glossary over into the own register, once and on purpose. It is the only way a Markdown glossary enters the register: `show`, `list`, `add`, `validate` and every other verb read the register file and never a Markdown glossary, and nothing runs `import` by itself.
+
+Each entry becomes a term in status `draft`, planned like `okf glossary add` (same generated ID, handle `<scope>.trm.<slug>` and word rules), and all terms are written in one step: the register file gains one line per term at its place in the ID order, and every other line stays byte for byte as it was. The verb finds the shape of the file itself: it reads the file in each shape and keeps the one that yields most entries. An entry that another shape finds is skipped with a note (`entry of shape table; file read as bullets`).
+
+## Shapes
+
+A term cell or bold text is the whole name. A parenthesis stays part of it (`Widget (blue)` and `Widget (red)` are two terms). The definition gives the summary (its first sentence) and, when it is longer, the description.
+
+- `bullets`: `- ` lines under the sections `## Begriffe` and `## Abgrenzungen`. Parts after the bold name are optional, the definition is not.
+
+  ```text
+  - **Briefing (BRF)** `brief` (gehört zu Pane) · *gilt*: Overview of one element. Vermeide: Kurzfassung.
+  ```
+
+  A parenthesis after the name, a backtick key and `(kurz X)` are aliases, `gehört zu X` is the parent (the parent may come later in the file; a parent that no term of the register or the file holds, that is ambiguous, or that would make a loop is left out with a note), and `Vermeide:` lists the `avoid` entries. References such as `(A-568)` stay in the definition text.
+
+- `table`: every table whose header has a term column (`term` or `begriff`) and a definition column (`definition` or `bedeutung`); other tables are no entries.
+
+  ```text
+  | Term | Definition |
+  |------|------------|
+  | Heron | A tall wading bird. It fishes at dawn. |
+  ```
+
+- `linked`: every `- ` line after the frontmatter, with an optional link at the end that becomes a `documentation` reference.
+
+  ```text
+  - **Gizmo** — A small device that does things. → [Gizmo page](/pages/gizmo.md)
+  ```
+
+## Skip notes
+
+The report has one line per entry and per skipped line, in the order of the file. Nothing is dropped silently.
+
+- `imported NAME as draft`: the term is in the plan. A note in parentheses tells what the import left out (a parent that is missing, ambiguous or would make a loop).
+- `skipped line N: NAME: …`: the entry is skipped. Its name, an alias or an `avoid` entry equals the name, an alias or an `avoid` entry of another term (case-blind, by slug), and the note names that term as `handle#id`. The other term may be one of the register or an earlier entry of the same file. A missing name or definition is a reason too. The first entry of the file wins over a later one with the same words.
+- `skipped line N: unreadable line: …`: a line in the zone matches no pattern of the shape: a bullet that is no entry, a table row with a missing cell, an indented continuation line.
+
+A second run on the same file imports nothing: every entry is skipped with a note that names the term from the first run. A file without any entry (it is no glossary of a known shape) is refused; the refusal lists its unreadable lines.
+
+## Options
+
+- `--dry-run`: print the same report, then `dry run: the register file stays unchanged`; write nothing.
+
+## Example
+
+```text
+$ okf glossary import birds.md
+imported Heron (grey) as draft
+imported Swift as draft
+skipped line 13: unreadable line: | broken row |
+imported Feder as draft
+$ okf glossary import birds.md
+skipped line 9: Heron (grey): name "Heron (grey)" is taken: name "Heron (grey)" of demo.trm.heron-grey#254a
+skipped line 10: Swift: name "Swift" is taken: name "Swift" of demo.trm.swift#3b4d
+skipped line 13: unreadable line: | broken row |
+skipped line 27: Feder: name "Feder" is taken: name "Feder" of demo.trm.feder#602b
+```
+
+## JSON output
+
+`--json` prints the plan of the verb as `okf glossary add` does (`verb`, `scope`, `file`, `changes[]`, `refusals[]`, `findings[]`, `applied`) and adds `source` (the file), `shape`, `imported[]` (`line`, `name`, `id`, `handle`, and `note` when the import left something out) and `skipped[]` (`line`, `reason`, and for an entry `name` and `term`, the `handle#id` of the term in the way). `--dry-run --json` has `applied: false`.
