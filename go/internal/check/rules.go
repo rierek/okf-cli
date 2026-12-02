@@ -242,7 +242,7 @@ func syncRecords(c *fileCtx) ([]syncRecord, error) {
 			return nil, err
 		}
 		for _, b := range wikisync.ParseSyncBlocks(c.body) {
-			c.sync = append(c.sync, syncRecord{b, wikisync.Classify(b, idx)})
+			c.sync = append(c.sync, syncRecord{b, wikisync.Classify(c.run.layout, c.ap, b, idx)})
 		}
 		c.syncLoaded = true
 	}

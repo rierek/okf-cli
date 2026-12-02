@@ -225,6 +225,13 @@ func within(dir, p string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// CataloguePath is abs as a slash-separated path below the catalogue root; in a mount view the mounted
+// directory counts as `<catalogue>/<name>`.
+func (l *Layout) CataloguePath(abs string) string {
+	rel, _ := filepath.Rel(l.root, l.toVirtual(abs))
+	return filepath.ToSlash(rel)
+}
+
 // toVirtual and fromVirtual map between a mounted bundle's directory and the place `<catalogue>/<name>`
 // it resolves from; both are identity for a layout without mount.
 func (l *Layout) toVirtual(p string) string   { return swapPrefix(p, l.mountDir, l.mountVirtual) }

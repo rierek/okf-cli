@@ -22,7 +22,9 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -39,6 +41,15 @@ var syncOpenAnchored = regexp.MustCompile(`\A(?:` + catalogue.SyncOpenRE.String(
 func SyncHash(payload string) string {
 	sum := sha1.Sum([]byte(pytext.Strip(strings.ReplaceAll(payload, "\r\n", "\n"))))
 	return hex.EncodeToString(sum[:])[:12]
+}
+
+// PayloadHash is the sync hash of a payload as it reads in the file fileAbs: each link that resolves
+// is first replaced by its catalogue-absolute target (linkscan.Normalize), so a payload rebased for
+// another file keeps its hash and a marker written over a payload with catalogue-absolute links
+// stays current. A link written catalogue-absolute in a non-canonical spelling (a raw space, lower-case
+// hex) normalizes to the canonical one and reads as a change of an older marker.
+func PayloadHash(layout *okflink.Layout, fileAbs, payload string) string {
+	return SyncHash(linkscan.Normalize(layout, payload, fileAbs))
 }
 
 // CanonBlock is one `okf:canon` block declared in a concept body.
@@ -182,8 +193,9 @@ func BuildCanonIndex(root string) (CanonIndex, error) {
 //
 // consumer-modified and both-changed outrank source-changed: a local edit to a materialised copy
 // is the failure this whole mechanism exists to catch, and re-materialising over it would destroy
-// the only copy of that edit.
-func Classify(b SyncBlock, idx CanonIndex) string {
+// the only copy of that edit. The owner payload and the consumer payload are each hashed as read in
+// their own file (PayloadHash), so link form alone is no difference.
+func Classify(layout *okflink.Layout, consumerAbs string, b SyncBlock, idx CanonIndex) string {
 	if b.Malformed || !strings.HasPrefix(b.Source, "/") {
 		return "malformed"
 	}
@@ -191,8 +203,9 @@ func Classify(b SyncBlock, idx CanonIndex) string {
 	if !ok {
 		return "source-missing"
 	}
-	srcMatches := SyncHash(payload) == b.Hash
-	localMatches := SyncHash(b.Payload) == b.Hash
+	ownerAbs := catalogue.Join(layout.Root(), strings.TrimLeft(b.Source, "/"))
+	srcMatches := PayloadHash(layout, ownerAbs, payload) == b.Hash
+	localMatches := PayloadHash(layout, consumerAbs, b.Payload) == b.Hash
 	switch {
 	case srcMatches && localMatches:
 		return "synced"
@@ -220,6 +233,11 @@ type SyncHit struct {
 // The scope is the one `check` scans, deliberately: the two surfaces must agree on which files
 // carry a sync block, or a block `check` errors on is one `sync-update` cannot reach.
 func ScanSyncBlocks(root, target string, source, blockID *string) (CanonIndex, []SyncHit, error) {
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	root = layout.Root() // absolute, like the paths the layout classifies
 	canon, err := BuildCanonIndex(root)
 	if err != nil {
 		return nil, nil, err
@@ -247,7 +265,7 @@ func ScanSyncBlocks(root, target string, source, blockID *string) (CanonIndex, [
 				if blockID != nil && (!b.MarkerParsed || b.ID != *blockID) {
 					continue
 				}
-				out = append(out, SyncHit{Rel: rel, Path: ap, Block: b, Status: Classify(b, canon)})
+				out = append(out, SyncHit{Rel: rel, Path: ap, Block: b, Status: Classify(layout, ap, b, canon)})
 			}
 		}
 	}

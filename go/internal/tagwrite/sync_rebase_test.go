@@ -1,0 +1,84 @@
+package tagwrite_test
+
+import (
+	"strings"
+	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+)
+
+// sync-insert rebases every link of the payload from the owner to the consumer.
+func TestSyncInsertRebasesLinks(t *testing.T) {
+	root := syncCatalogue(t, relPayload)
+	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	got := read1(t, root, "cons/sub/c.md")
+	want := "See [t](../../own/target.md) and [u](../../own/other.md) and [s](../../own/target.md#sec) and [x](https://x.org/a)."
+	if !strings.Contains(got, want) {
+		t.Errorf("payload not rebased:\n%s", got)
+	}
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "synced") {
+		t.Errorf("sync-status: %v\n%s", err, out)
+	}
+}
+
+// A block materialised before the change (catalogue-absolute links, hash over those bytes) is
+// current; so is its relative-form twin; sync-update reformats it and counts it.
+func TestSyncUpdateReformatsLinkFormOnly(t *testing.T) {
+	root := syncCatalogue(t, legacyPayload)
+	// the old byte copy: catalogue-absolute links, marker hash over the payload as it stands
+	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	legacyCopy := fm + "\nBody.\n\n" + oldBlock(t, root, legacyPayload) + "\n"
+	writeAll(t, root, map[string]string{"cons/sub/c.md": legacyCopy})
+	out, err := runErr(t, root, "sync-status")
+	if err != nil || !strings.Contains(out, "synced") {
+		t.Fatalf("the old marker is not current: %v\n%s", err, out)
+	}
+	// the owner now writes relative links: same files, same hash
+	writeAll(t, root, map[string]string{"own/owner.md": fm + "\n<!-- okf:canon id=blk -->\n" + relPayload + "\n<!-- /okf:canon -->\n"})
+	if out, err = runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "synced") {
+		t.Fatalf("link form made the block drift: %v\n%s", err, out)
+	}
+	out, err = runErr(t, root, "sync-update", "--apply")
+	if err != nil || !strings.Contains(out, "0 updated, 1 reformatted") {
+		t.Fatalf("sync-update: %v\n%s", err, out)
+	}
+	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "[t](../../own/target.md)") || strings.Contains(got, "](/own/") {
+		t.Errorf("consumer not reformatted:\n%s", got)
+	}
+	if out, err = runErr(t, root, "sync-update"); err != nil || strings.Contains(out, "reformat") {
+		t.Errorf("a second sync-update has work: %v\n%s", err, out)
+	}
+}
+
+// oldBlock is the block as the code before the rebase wrote it: the payload bytes, hashed as they are.
+func oldBlock(t *testing.T, root, payload string) string {
+	t.Helper()
+	cur := read1(t, root, "cons/sub/c.md")
+	i := strings.Index(cur, "<!-- okf:sync ")
+	j := strings.Index(cur[i:], " hash=")
+	hash := cur[i+j+len(" hash=") : i+j+len(" hash=")+12]
+	return "<!-- okf:sync id=blk source=/own/owner.md hash=" + hash + " -->\n> [!quote] Synchronisiert aus `/own/owner.md` — Canon-Owner, hier nicht bearbeiten.\n" +
+		"<!-- okf:sync-body -->\n" + payload + "\n<!-- /okf:sync -->"
+}
+
+// A hand edit is still reported and never overwritten.
+func TestSyncUpdateKeepsHandEdits(t *testing.T) {
+	root := syncCatalogue(t, relPayload)
+	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(read1(t, root, "cons/sub/c.md"), "See [t]", "I changed [t]", 1)
+	writeAll(t, root, map[string]string{"cons/sub/c.md": edited})
+	out, err := runErr(t, root, "sync-status")
+	if !strings.Contains(out, "consumer-modified") {
+		t.Errorf("hand edit not reported: %v\n%s", err, out)
+	}
+	_, err = runErr(t, root, "sync-update", "--apply")
+	if okferr.As(err).Code() != 5 || read1(t, root, "cons/sub/c.md") != edited {
+		t.Errorf("sync-update: %v; file changed: %v", err, read1(t, root, "cons/sub/c.md") != edited)
+	}
+}

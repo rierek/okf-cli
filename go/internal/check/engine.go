@@ -26,6 +26,7 @@ type runState struct {
 	wlIndex           wikisync.BasenameIndex
 	canonIndex        func() (wikisync.CanonIndex, error)
 	now               time.Time
+	layout            *okflink.Layout
 	history           *history.History
 }
 
@@ -111,7 +112,7 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 	} else if s, ok := config["types_source"].(string); ok {
 		source = s
 	}
-	run := &runState{now: spec.Utcnow()}
+	run := &runState{now: spec.Utcnow(), layout: layout}
 	if run.typesSet, err = catalogue.LoadTypes(root, source); err != nil {
 		return nil, err
 	}

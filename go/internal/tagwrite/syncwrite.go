@@ -10,6 +10,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
@@ -54,9 +55,10 @@ func registerSync(app *cli.App) {
 
 // renderSyncBlock is Python render_sync_block, the one place the sync notation is authored. The
 // visible callout sits between the opening marker and the body marker, so the hash covers the
-// payload alone.
-func renderSyncBlock(blockID, source, payload string) string {
-	return catalogue.SyncOpenLit + "id=" + blockID + " source=" + source + " hash=" + wikisync.SyncHash(payload) + " -->\n" +
+// payload alone. hash is the fingerprint of the owner's payload (wikisync.PayloadHash); payload is
+// the text written, rebased for the consumer.
+func renderSyncBlock(blockID, source, payload, hash string) string {
+	return catalogue.SyncOpenLit + "id=" + blockID + " source=" + source + " hash=" + hash + " -->\n" +
 		"> [!quote] Synchronisiert aus `" + source + "` — Canon-Owner, hier nicht bearbeiten.\n" +
 		catalogue.SyncBody + "\n" + strings.Trim(payload, "\n") + "\n" + catalogue.SyncEnd
 }
@@ -153,7 +155,17 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 			"%s already carries a block `%s` from %s — the id would be ambiguous in this concept",
 			consumerRel, blockID, syncOrQuestion(b.Source))
 	}
-	next := doc.Head + strings.TrimRight(doc.Body, "\n") + "\n\n" + renderSyncBlock(blockID, source, payload) + "\n"
+	ownerAbs, err := catalogue.Abspath(ownerPath)
+	if err != nil {
+		return nil, err
+	}
+	consumerAbs, err := catalogue.Abspath(consumerPath)
+	if err != nil {
+		return nil, err
+	}
+	block := renderSyncBlock(blockID, source, linkscan.Rebase(layout, payload, ownerAbs, consumerAbs),
+		wikisync.PayloadHash(layout, ownerAbs, payload))
+	next := doc.Head + strings.TrimRight(doc.Body, "\n") + "\n\n" + block + "\n"
 	files := diffs.UnifiedDiffs([]diffs.PlanEntry{planEntry(consumerRel, stored, next)}, nil)
 
 	w := newOut()
@@ -209,19 +221,23 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 	var refused, unresolvable []wikisync.SyncHit
 	var readOnly []okflink.ReadOnlyCount // consumers in published or external bundles: left as they are
 	skippedPath := map[string]bool{}
+	reformat := map[syncKey]bool{} // blocks that are current and differ from the rebased owner only in link form
 	for _, h := range found {
-		// A consumer in a published or external bundle is never written, whatever its status.
-		if h.Status != "synced" {
-			if r, ro := layout.ReadOnly(h.Path); ro {
-				if !skippedPath[h.Path] {
-					skippedPath[h.Path] = true
-					readOnly = okflink.CountReadOnly(readOnly, r)
-				}
+		if h.Status == "synced" {
+			if !linkFormDiffers(layout, h, canon) {
 				continue
 			}
+			reformat[syncKey{h.Path, h.Block.Start}] = true
+		}
+		// A consumer in a published or external bundle is never written, whatever its status.
+		if r, ro := layout.ReadOnly(h.Path); ro {
+			if !skippedPath[h.Path] {
+				skippedPath[h.Path] = true
+				readOnly = okflink.CountReadOnly(readOnly, r)
+			}
+			continue
 		}
 		switch {
-		case h.Status == "synced":
 		case h.Status == "source-missing" || h.Status == "malformed":
 			// Repairing or deleting a block whose owner is gone, or whose markers a human broke,
 			// is a human decision, not a rewrite.
@@ -236,7 +252,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		}
 	}
 
-	var updated []wikisync.SyncHit
+	var updated, reformatted []wikisync.SyncHit
 	var plan []diffs.PlanEntry
 	for _, ap := range consumers {
 		hits := byConsumer[ap]
@@ -248,12 +264,18 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 			envelope.Note("skipping " + ap + " — not valid UTF-8")
 			continue
 		}
-		next, ok := spliceSyncBlocks(stored, hits, canon)
+		next, ok := spliceSyncBlocks(layout, ap, stored, hits, canon)
 		if !ok {
 			envelope.Note("skipping " + ap + " — its sync blocks differ between the scan and the stored bytes")
 			continue
 		}
-		updated = append(updated, hits...)
+		for _, h := range hits {
+			if reformat[syncKey{h.Path, h.Block.Start}] {
+				reformatted = append(reformatted, h)
+			} else {
+				updated = append(updated, h)
+			}
+		}
 		plan = append(plan, planEntry(hits[0].Rel, stored, next))
 	}
 	files := diffs.UnifiedDiffs(plan, nil)
@@ -263,7 +285,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		}
 	}
 	result := pyjson.O("applied", apply, "files", diffData(files), "updated", syncRows(updated, false),
-		"refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true),
+		"reformatted", syncRows(reformatted, false), "refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true),
 		"read_only", okflink.ReadOnlyData(readOnly))
 
 	if !a.JSON {
@@ -272,6 +294,9 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		printDiffs(w, files)
 		for _, h := range updated {
 			fmt.Fprintf(w, "%-14s %s   %s\n", verb, h.Rel, syncAddr(h.Block))
+		}
+		for _, h := range reformatted {
+			fmt.Fprintf(w, "%-14s %s   %s  (link form only)\n", map[bool]string{false: "would reformat", true: "reformatted"}[apply], h.Rel, syncAddr(h.Block))
 		}
 		for _, h := range refused {
 			fmt.Fprintf(w, "refused        %s   %s  (consumer copy modified — reconcile into the canon owner first, or --force to discard)\n",
@@ -287,7 +312,11 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		for _, c := range readOnly {
 			fmt.Fprintln(w, c.Text())
 		}
-		fmt.Fprintf(w, "sync-update: %d %s, %d refused, %d unresolvable.%s\n", len(updated), verb, len(refused), len(unresolvable), rerun)
+		reformattedNote := ""
+		if len(reformatted) > 0 {
+			reformattedNote = fmt.Sprintf(", %d reformatted", len(reformatted))
+		}
+		fmt.Fprintf(w, "sync-update: %d %s%s, %d refused, %d unresolvable.%s\n", len(updated), verb, reformattedNote, len(refused), len(unresolvable), rerun)
 	}
 	if len(refused) > 0 || len(unresolvable) > 0 {
 		return nil, okferr.WithResult(okferr.Drift, "", result)
@@ -298,6 +327,24 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
+// syncKey addresses one block of one consumer: its absolute path and the offset of the block.
+type syncKey struct {
+	path  string
+	start int
+}
+
+// linkFormDiffers reports a current block whose payload is not the owner's payload rebased for the
+// consumer: the two read the same (they hash alike) and differ in link form only.
+func linkFormDiffers(layout *okflink.Layout, h wikisync.SyncHit, canon wikisync.CanonIndex) bool {
+	rel := strings.TrimLeft(h.Block.Source, "/")
+	payload, ok := canon[wikisync.CanonKey{Rel: rel, ID: h.Block.ID}]
+	if !ok {
+		return false
+	}
+	rebased := linkscan.Rebase(layout, payload, catalogue.Join(layout.Root(), rel), h.Path)
+	return strings.Trim(rebased, "\n") != strings.Trim(h.Block.Payload, "\n")
+}
+
 // spliceSyncBlocks is stored with the blocks of hits re-rendered from the canon index, false when
 // the stored bytes do not carry the blocks the scan saw.
 //
@@ -305,7 +352,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 // into the verbatim text: in a CRLF file every offset behind the first line ending is off and the
 // splice corrupts the file. Here the spans come from the stored text itself; the scan's reading of
 // it only pairs each hit with its stored block.
-func spliceSyncBlocks(stored string, hits []wikisync.SyncHit, canon wikisync.CanonIndex) (string, bool) {
+func spliceSyncBlocks(layout *okflink.Layout, consumerAbs, stored string, hits []wikisync.SyncHit, canon wikisync.CanonIndex) (string, bool) {
 	doc := frontmatter.Read(stored)
 	blocks := wikisync.ParseSyncBlocks(doc.Body)
 	scanned := wikisync.ParseSyncBlocks(frontmatter.Read(catalogue.DecodeText([]byte(stored))).Body)
@@ -326,9 +373,12 @@ func spliceSyncBlocks(stored string, hits []wikisync.SyncHit, canon wikisync.Can
 		if !want[s.Start] {
 			continue
 		}
-		payload := canon[wikisync.CanonKey{Rel: strings.TrimLeft(s.Source, "/"), ID: s.ID}]
+		rel := strings.TrimLeft(s.Source, "/")
+		ownerAbs := catalogue.Join(layout.Root(), rel)
+		payload := canon[wikisync.CanonKey{Rel: rel, ID: s.ID}]
 		out.WriteString(doc.Body[last:b.Start])
-		out.WriteString(renderSyncBlock(s.ID, s.Source, payload))
+		out.WriteString(renderSyncBlock(s.ID, s.Source, linkscan.Rebase(layout, payload, ownerAbs, consumerAbs),
+			wikisync.PayloadHash(layout, ownerAbs, payload)))
 		last = b.End
 		done++
 	}
