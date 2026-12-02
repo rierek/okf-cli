@@ -1,0 +1,3 @@
+§9 conformance scan (config-aware TYPES). Returns {findings}: a list of
+{rule, severity, path, message}, rule an okf/ or kc/ ID, severity error or
+warning; rules matched by the catalogue's .okf.toml ignore_rules are left out.

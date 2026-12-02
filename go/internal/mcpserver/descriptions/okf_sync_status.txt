@@ -1,0 +1,6 @@
+Drift report for every materialised canon block: returns
+{blocks, totals}, each block naming its consumer, id, source and one
+of synced / source-changed / consumer-modified / both-changed /
+source-missing / malformed. `source` (e.g. /kc-governance/ownership.md)
+lists the consumers of one canonical concept; `block` narrows to one
+id. Derived by a live catalogue walk — there is no index to rebuild.

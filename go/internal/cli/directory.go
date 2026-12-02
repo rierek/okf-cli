@@ -20,6 +20,7 @@ var directory = []Entry{
 	{Name: "info", Group: "navigation", Summary: "print catalogue schema docs (TYPES.md + PROPERTIES.md)"},
 	{Name: "install", Group: "maintenance", Summary: "register okf, its agent skill, MCP server and shell completion with this machine's agents and shells (dry-run default; needs no catalogue)", CatalogueFree: true},
 	{Name: "list", Group: "navigation", Summary: "list the complete, unranked set of concepts a required --where expression selects"},
+	{Name: "mcp", Group: "maintenance", Summary: "serve the okf verbs as MCP tools over stdio (started by an MCP client; needs no catalogue)", CatalogueFree: true},
 	{Name: "merge-tags", Group: "tags", Summary: "merge/rename one or more tags into a target tag across concept frontmatter"},
 	{Name: "migrate", Group: "maintenance", Summary: "migrate frontmatter to OKF 0.2: `timestamp` to `generated` (git), `status` per D37 (dry-run default)"},
 	{Name: "normalize-tags", Group: "tags", Summary: "convert inline `tags: [...]` fields to YAML block-list form (local convention)"},

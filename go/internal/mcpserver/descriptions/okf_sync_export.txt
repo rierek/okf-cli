@@ -1,0 +1,4 @@
+Print one canonical block's payload, as declared between
+`<!-- okf:canon id=<block_id> -->` and `<!-- /okf:canon -->` in
+`concept`. Read-only. Use it to see what a consumer would receive;
+use okf_sync_insert to actually materialise it.

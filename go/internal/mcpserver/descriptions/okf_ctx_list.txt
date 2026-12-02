@@ -1,0 +1,2 @@
+Curated ctx bundles (_ctx/<slug>.md): slug, description, entry counts.
+for_path limits the result to bundles that list that file.

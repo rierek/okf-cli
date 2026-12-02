@@ -13,6 +13,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/info"
 	"nas/volume1/data/git/okf-tools/go/internal/install"
+	"nas/volume1/data/git/okf-tools/go/internal/mcpserver"
 	"nas/volume1/data/git/okf-tools/go/internal/move"
 	"nas/volume1/data/git/okf-tools/go/internal/navigation"
 	"nas/volume1/data/git/okf-tools/go/internal/rewrite"
@@ -35,6 +36,7 @@ var commands = []func(*cli.App){
 	indexwrite.Register,
 	info.Register,
 	install.Register,
+	mcpserver.Register,
 	move.Register,
 	rewrite.Register,
 	semantic.Register,
