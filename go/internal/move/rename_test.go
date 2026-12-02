@@ -321,3 +321,33 @@ func TestRenameIgnoresPathFieldRows(t *testing.T) {
 		t.Errorf("cur/a.md:\n%s", got)
 	}
 }
+
+// A sync consumer in a read-only bundle keeps its `source=`: left byte-identical, listed as `sync`.
+func TestRenameListsReadOnlySyncConsumers(t *testing.T) {
+	root := guardedCatalogue(t)
+	block := fm + "\n<!-- okf:sync id=blk source=/cur/a.md hash=0123456789ab -->\n> [!quote] copy\n<!-- okf:sync-body -->\ntext\n<!-- /okf:sync -->\n"
+	for _, rel := range []string{"cur/s.md", "pub/s.md", "ext/s.md"} {
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(block), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, raw, err := run(t, root, "rename", "cur/a.md", "cur/b.md", "--json")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{`"source": "pub/s.md", "kind": "sync", "old": "source=/cur/a.md", "new": "source=/cur/b.md"`,
+		`"source": "ext/s.md", "kind": "sync"`, `"sync_sources": [{"consumer": "cur/s.md", "blocks": 1}]`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("JSON lacks %s:\n%s", want, raw)
+		}
+	}
+	rename(t, root, "cur/a.md", "cur/b.md", "--apply")
+	for _, rel := range []string{"pub/s.md", "ext/s.md"} {
+		if got := read(t, root, rel); got != block {
+			t.Errorf("%s changed:\n%s", rel, got)
+		}
+	}
+	if got := read(t, root, "cur/s.md"); !strings.Contains(got, "source=/cur/b.md") {
+		t.Errorf("writable consumer not repointed:\n%s", got)
+	}
+}

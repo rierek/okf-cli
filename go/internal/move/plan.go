@@ -54,7 +54,7 @@ type WikilinkRecord struct {
 }
 
 // ReadonlyInbound is one reference the move does not rewrite because its file is read-only: Kind is
-// `link` or `wikilink`, Old the reference as written, New what it would become.
+// `link`, `wikilink` or `sync`, Old the reference as written, New what it would become.
 type ReadonlyInbound struct{ Source, Kind, Old, New, Reason string }
 
 // RenamePlan is the reference rewrites a move requires, computed without touching the disk (Python
@@ -379,17 +379,19 @@ func PlanRename(root, oldAbs, newAbs string) (*RenamePlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan.dropReadOnly(layout)
-	plan.SyncSources, err = findSyncSourceRefs(root, "/"+pyRelpath(oldAbs, root))
+	oldSource := "/" + pyRelpath(oldAbs, root)
+	plan.SyncSources, err = findSyncSourceRefs(root, oldSource)
 	if err != nil {
 		return nil, err
 	}
+	plan.dropReadOnly(layout, oldSource, "/"+pyRelpath(newAbs, root))
 	return plan, nil
 }
 
-// dropReadOnly moves every inbound link and rewritable wikilink whose file is read-only (published
-// copy or external bundle) from the edits to ReadonlyInbound: such a file is never written.
-func (p *RenamePlan) dropReadOnly(layout *okflink.Layout) {
+// dropReadOnly moves every inbound link, rewritable wikilink and sync consumer (its `source=` oldSource
+// would become newSource) whose file is read-only (published copy or external bundle) from the edits
+// to ReadonlyInbound: such a file is never written.
+func (p *RenamePlan) dropReadOnly(layout *okflink.Layout, oldSource, newSource string) {
 	why := func(source string) (string, bool) {
 		r, ro := layout.ReadOnly(catalogue.Join(layout.Root(), source))
 		return r.Bundle + ": " + r.String(), ro
@@ -398,6 +400,13 @@ func (p *RenamePlan) dropReadOnly(layout *okflink.Layout) {
 		reason, ro := why(in.Source)
 		if ro {
 			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{in.Source, "link", in.Old, in.New, reason})
+		}
+		return ro
+	})
+	p.SyncSources = slices.DeleteFunc(p.SyncSources, func(s SyncSource) bool {
+		reason, ro := why(s.Consumer)
+		if ro {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{s.Consumer, "sync", "source=" + oldSource, "source=" + newSource, reason})
 		}
 		return ro
 	})

@@ -20,7 +20,7 @@ func (l *Layout) RefuseWriteVia(abs string, command func(source, sub string) str
 		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: external bundle (.okf.toml external)", r.Bundle)
 	}
 	if command == nil {
-		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: %s; make the change in %s there", r.Bundle, r, r.Source)
+		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: %s; make the change at the source, %s", r.Bundle, r, r.Source)
 	}
 	sub := l.RelIn(r, abs)
 	if sub == "" {
