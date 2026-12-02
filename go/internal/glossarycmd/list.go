@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -51,26 +52,26 @@ func runList(root string, a *cli.Args) (any, error) {
 }
 
 // listData is the index for the envelope: the compact fields of each term, none of the long ones.
-func listData(index []glossary.IndexEntry) envelope.Obj {
-	terms := make([]envelope.Obj, 0, len(index))
+func listData(index []glossary.IndexEntry) pyjson.Obj {
+	terms := make([]pyjson.Obj, 0, len(index))
 	for _, e := range index {
 		rec := e.Record
 		avoid := rec.Avoid
 		if avoid == nil {
 			avoid = []string{}
 		}
-		terms = append(terms, envelope.O("handle", e.Handle, "id", rec.ID, "name", rec.Name,
+		terms = append(terms, pyjson.O("handle", e.Handle, "id", rec.ID, "name", rec.Name,
 			"aliases", aliasObjs(rec), "avoid", avoid, "summary", rec.Summary, "status", rec.Status,
 			"scope", e.Scope, "origin", e.Origin))
 	}
-	return envelope.O("terms", terms)
+	return pyjson.O("terms", terms)
 }
 
 // aliasObjs are the aliases of a record as the envelope shows them: name, and language when set.
-func aliasObjs(rec *glossary.Record) []envelope.Obj {
-	aliases := make([]envelope.Obj, len(rec.Aliases))
+func aliasObjs(rec *glossary.Record) []pyjson.Obj {
+	aliases := make([]pyjson.Obj, len(rec.Aliases))
 	for i, a := range rec.Aliases {
-		aliases[i] = envelope.O("name", a.Name)
+		aliases[i] = pyjson.O("name", a.Name)
 		if a.Lang != "" {
 			aliases[i].Set("lang", a.Lang)
 		}

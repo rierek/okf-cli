@@ -176,6 +176,9 @@ func encodeObj(buf *bytes.Buffer, o Obj) error {
 // digits at any size, anything else goes through float64 and its repr (1e-07, 1e+16, 3.0).
 func encodeNumber(buf *bytes.Buffer, lit string) error {
 	if !strings.ContainsAny(lit, ".eE") {
+		if lit == "-0" {
+			lit = "0" // Python reads -0 as the int 0
+		}
 		buf.WriteString(lit)
 		return nil
 	}

@@ -1,5 +1,5 @@
 // Package envelope is the one output path of every command that answers `--json`: the ordered
-// JSON object, the Python-compatible encoder, the one-envelope runner and the call note. A
+// JSON object (pyjson), the one-envelope runner and the call note. A
 // command answers with exactly one envelope {command, ok, data, warnings, error} on stdout; its
 // handler returns `data` and prints nothing in that mode, and a classified failure is an
 // *okferr.Error whose optional result becomes `data`.
