@@ -220,10 +220,13 @@ The two views `view: types` and `view: tags` open only from the command center. 
 | `enter`, `space` | Open or close the node under the cursor. |
 | `→`/`l`, `←`/`h` | Open the node. Close it, or go to its parent when it is closed. |
 | `f` | Step the filter `Show`: All, Own only, Referenced only. |
-| `a` | Set or unset the search filter `all registers`: terms of included projects that the own project does not reference, listed as `available` under `Hierarchy (all terms)` and only with `Show: All`. A foreign draft never shows. |
-| `/` | Focus the query field of the view (the search screen keeps its own text). `enter` applies it: the tree keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` drops text that was not applied; `tab` leaves the field. |
+| `a` | Set or unset the search filter `all registers` (only with `Show: All`). |
+| `/` | Focus the query field of the view; `enter` applies it, `esc` drops it, `tab` leaves it. |
 | `ctrl+d`, `ctrl+u` | Scroll the detail pane. |
 | `b`, `esc` | Back to the search. |
+
+- `all registers` lists the terms of included projects that the own project does not reference, as `available` under `Hierarchy (all terms)`. A foreign draft never shows.
+- The query field of the glossary view is its own; the search screen keeps its text. Applied, the query keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` drops text that was not applied.
 
 ## Index dots and refresh
 

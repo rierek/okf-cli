@@ -381,7 +381,7 @@ func (m model) colRefOriginRows(n *gnode, w int) []string {
 	case missing != "":
 		field("origin", "register "+missing+" is not available")
 	case target == nil:
-		field("origin", "no such collection")
+		field("origin", "no such collection, or the chain loops")
 	case reg == set.Own:
 		field("origin", "own")
 	default:
@@ -446,7 +446,7 @@ func (m model) termRows(n *gnode, w int) []string {
 			field("via", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
 		}
 		if n.via != "" {
-			field("via", "collection reference "+n.via)
+			rows = append(rows, wrapText(theme.Muted.Render("stands under")+" collection reference "+n.via, w)) // the label fills its column
 		}
 	} else {
 		field("origin", "own")

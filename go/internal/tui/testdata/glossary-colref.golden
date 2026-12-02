@@ -12,7 +12,7 @@
 ││    + Basics  collection · 4         ││origin      available · project ext                      ││
 ││    + Outer  collection · 4          ││write lock  read-only: the term belongs to project ext,  ││
 ││    - Extcol  reference · 2          ││            change it there                              ││
-││▸     + Brought  [ext] available ·…  ││via         collection reference Extcol                  ││
+││▸     + Brought  [ext] available ·…  ││stands under collection reference Extcol                 ││
 ││    + Hierarchy (all terms)          ││handle      ext.trm.brought#e004                         ││
 ││                                     ││status      approved                                     ││
 ││                                     ││summary     Brought by a collection reference.           ││

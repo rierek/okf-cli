@@ -162,7 +162,7 @@ func (m model) queryBox(outerW int) string {
 	}
 	m.query.Width = max(inner-lipgloss.Width(m.query.Prompt)-1, 1)
 	row := m.query.View()
-	if m.search.running {
+	if m.search.running && m.screen != screenGlossary {
 		indicator := m.search.spinner.View() + " searching"
 		m.query.Width = max(m.query.Width-lipgloss.Width(indicator)-1, 1)
 		row = m.query.View() + " " + indicator

@@ -239,7 +239,10 @@ func TestGlossaryCollectionReference(t *testing.T) {
 		t.Error("Brought is a member of the origin collection, Offspring is inherited")
 	}
 	// the origin word is the one the core gives: a term that only a collection reference brings is available
-	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "via collection reference Extcol") {
+	if d := detailText(m); strings.Contains(d, "via collection") {
+		t.Errorf("an available term has no via line:\n%s", d)
+	}
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "stands under collection reference Extcol") {
 		t.Errorf("detail of Brought:\n%s", d)
 	}
 	m = walkTo(t, m, "Extcol")
