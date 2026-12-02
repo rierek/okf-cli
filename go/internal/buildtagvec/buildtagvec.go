@@ -10,6 +10,7 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
@@ -20,8 +21,6 @@ func Register(app *cli.App) {
 	app.Attach("build-tagvec", cli.Spec{Args: []cli.Arg{
 		{Flags: []string{"--output"},
 			Help: "output sqlite path (default: <root>/.tagvec/tag_vectors.sqlite)"},
-		{Flags: []string{"--model"}, Dest: "models", Choices: tagvec.ModelNames(), Action: cli.Append,
-			Help: "model to (re)embed with; repeatable. Default: both models."},
 		{Flags: []string{"--target"}, Choices: []string{"tags", "concepts", "both"}, Default: "tags",
 			Help: "what to embed: tags only (default, unchanged behavior), " +
 				"concept titles+bodies only (P8/8c), or both."},
@@ -38,23 +37,20 @@ func Register(app *cli.App) {
 	}, Handler: run})
 }
 
-// embedder is the embed call of each model.
-var embedder = map[string]func([]string) ([][]float32, error){
-	"bge-m3":         tagvec.EmbedBGEM3,
-	"voyage-3-large": tagvec.EmbedVoyage,
-}
-
 // run is Python main().
 func run(root string, a *cli.Args) (any, error) {
 	output := a.String("output")
 	if output == "" {
 		output = sqlstore.TagvecPath(root)
 	}
-	models := a.Strings("models")
-	if len(models) == 0 {
-		models = tagvec.ModelNames()
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return nil, err
 	}
 	produce := a.Bool("produce")
+	if v := ep.MissingKey(); produce && v != "" {
+		return nil, okferr.Newf(okferr.InvalidInput, "%s is not set: the configured embedding endpoint needs its key (key_env); nothing was embedded", v)
+	}
 	target := a.String("target")
 	doTags := target == "tags" || target == "both"
 	doConcepts := target == "concepts" || target == "both"
@@ -70,7 +66,7 @@ func run(root string, a *cli.Args) (any, error) {
 		}
 	}
 	totalDelta := 0
-	for _, model := range models {
+	for _, model := range []string{ep.Model} {
 		if doTags {
 			delta, err := tagvec.PlanDelta(tags, model, output)
 			if err != nil {
@@ -79,10 +75,10 @@ func run(root string, a *cli.Args) (any, error) {
 			totalDelta += len(delta)
 			stdio.Printf("%s: %d tag(s) need embedding, %d already cached\n", model, len(delta), len(tags)-len(delta))
 			if produce && len(delta) > 0 {
-				err := embedAll(model, "tag", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
+				err := embedAll(ep, "tag", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
 					rows := make([]tagvec.TagRow, len(batch))
 					for i, t := range batch {
-						rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: tagvec.Dim(model),
+						rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: len(vectors[i]),
 							Vec: tagvec.PackVec(vectors[i])}
 					}
 					return tagvec.WriteTagRows(output, rows)
@@ -100,10 +96,10 @@ func run(root string, a *cli.Args) (any, error) {
 			totalDelta += len(delta)
 			stdio.Printf("%s: %d concept(s) need title+body embedding\n", model, len(delta))
 			if produce && len(delta) > 0 {
-				err := embedAll(model, "concept", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
+				err := embedAll(ep, "concept", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
 					rows := make([]tagvec.ConceptRow, len(batch))
 					for i, t := range batch {
-						rows[i] = tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: model, Dim: tagvec.Dim(model),
+						rows[i] = tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: model, Dim: len(vectors[i]),
 							Vec: tagvec.PackVec(vectors[i])}
 					}
 					return tagvec.WriteConceptRows(output, rows)
@@ -120,20 +116,21 @@ func run(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
-// embedAll is the produce loop of one model and one kind of row (noun is "tag" or "concept"): it
+// embedAll is the produce loop of the configured endpoint and one kind of row (noun is "tag" or "concept"): it
 // embeds delta batch by batch and hands each embedded batch to write at once, so a later failure
 // keeps what is done. A batch that cannot be embedded is skipped; a response that Python fails to
 // pack (a null element) ends the run, as the exception ends build_tagvec.py.
-func embedAll(model, noun string, delta []tagvec.Triple, write func(batch []tagvec.Triple, vectors [][]float32) error) error {
-	maxItems, maxChars := tagvec.BatchLimits(model)
+func embedAll(ep tagvec.Endpoint, noun string, delta []tagvec.Triple, write func(batch []tagvec.Triple, vectors [][]float32) error) error {
+	model := ep.Model
+	embed := func(texts []string) ([][]float32, error) { return tagvec.Embed(ep, texts) }
 	written := 0
-	for _, batch := range tagvec.Batches(delta, maxItems, maxChars) {
+	for _, batch := range tagvec.Batches(delta, tagvec.ConceptBatchItems, tagvec.ConceptBatchChars) {
 		texts := make([]string, len(batch))
 		for i, t := range batch {
 			texts[i] = t.Text
 		}
 		label := fmt.Sprintf("%s %ss %s..", model, noun, batch[0].Item)
-		vectors, err := tagvec.EmbedResilient(embedder[model], texts, label, stdio.Writer)
+		vectors, err := tagvec.EmbedResilient(embed, texts, label, stdio.Writer)
 		if err != nil {
 			return err
 		}

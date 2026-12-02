@@ -33,8 +33,8 @@ func TestLoadEndpointDefaultAndConfigured(t *testing.T) {
 	if ep, err := LoadEndpoint(); err != nil || ep != DefaultEndpoint {
 		t.Fatalf("no [embedding]: %+v, %v; want the Voyage default", ep, err)
 	}
-	userConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"bge-m3\"\n")
-	want := Endpoint{URL: "http://localhost:11434/v1/embeddings", Model: "bge-m3"}
+	userConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"test-model\"\n")
+	want := Endpoint{URL: "http://localhost:11434/v1/embeddings", Model: "test-model"}
 	if ep, err := LoadEndpoint(); err != nil || ep != want {
 		t.Fatalf("configured: %+v, %v; want %+v (no key_env)", ep, err, want)
 	}

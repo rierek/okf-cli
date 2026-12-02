@@ -311,7 +311,7 @@ func TestLexicalRefreshFailureKeepsTheDot(t *testing.T) {
 // The variable the dialog and the toast name is the key_env of the configured endpoint.
 func TestSemanticWithoutConfiguredKey(t *testing.T) {
 	withFake(t, false)
-	writeUserConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"bge-m3\"\nkey_env = \"OKF_TEST_EMBED_KEY\"\n")
+	writeUserConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"test-model\"\nkey_env = \"OKF_TEST_EMBED_KEY\"\n")
 	t.Setenv("OKF_TEST_EMBED_KEY", "")
 	m := leaveField(started(t, fixtureRoot(t)))
 	m, _ = press(m, "r")

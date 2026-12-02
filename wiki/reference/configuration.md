@@ -119,7 +119,7 @@ A key value never belongs in a file. Another key in the table, such as `api_key`
 | `OKF_BIN` | the MCP server | Path of the `okf` binary the server runs. Any non-empty value is used as is. Otherwise the server tries `<package>/bin/okf`, then `<package>/go/bin/okf`, then `okf` on `PATH`. |
 | `OKF_MCP_MAX_CHARS` | the MCP server | Output ceiling, default `120000`. A longer result is an error that asks the caller to narrow the call. |
 
-The semantic arm reads `[embedding]`. The tag commands (`okf tags --register`, `okf build-tagvec`) still use their own table: Voyage `voyage-3-large` and a local Ollama `bge-m3` at `http://localhost:11434/api/embed` (1024 dimensions). They do not read `[embedding]` yet.
+One embedding endpoint serves concepts and tags: the semantic arm, `okf build-semantic-index`, `okf tags --register` and `okf build-tagvec` all read `[embedding]`. Stored vectors keep the model that made them; a model change embeds again.
 
 ## Files okf writes
 
