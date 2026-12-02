@@ -48,3 +48,18 @@ func TestFieldOrderCoversEveryTypedField(t *testing.T) {
 		t.Errorf("Record fields %v, fieldOrder %v", a, b)
 	}
 }
+
+// The order of the core file (core-schema.toml, embedded for validate) decides: the fields of every
+// kind appear in fieldOrder in the sequence the schema lists them.
+func TestFieldOrderFollowsTheEmbeddedCoreSchema(t *testing.T) {
+	for kind, fields := range CoreSchema().Kinds {
+		last := -1
+		for _, f := range fields {
+			i := slices.Index(fieldOrder, f.Name)
+			if i < 0 || i < last {
+				t.Errorf("kind %s: field %s is missing from fieldOrder or out of the schema's order", kind, f.Name)
+			}
+			last = i
+		}
+	}
+}

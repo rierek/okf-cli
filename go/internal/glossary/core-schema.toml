@@ -1,0 +1,71 @@
+# Core schema of the glossary register: shipped and versioned with the okf-cli (embedded in the
+# binary), with fixed core field names. A project extension lies beside the register as
+# <register>.schema.toml and only adds fields; see `okf glossary validate`.
+#
+# Field attributes
+#   type          id handle string text bool choice enum pointer pointers aliases strings references
+#   required      the record must hold the field
+#   system        the CLI maintains the field; `set` refuses it
+#   values        choice and references: the allowed values
+#   target_kind   pointer and pointers: the kinds of record the pointer may target
+#   scope         pointer and pointers: `register` (an ID of this register) or `foreign` (`<handle>#<id>`)
+#   max_sentences text: a longer text gives a warning
+#   enum_from, enum_depth, enum_status   enum, extensions only
+#
+# The collections of a term are no field: membership is defined in the collection.
+
+version = 1
+
+[kinds.term]
+prefix = "trm"
+
+[kinds.term.fields]
+id               = { type = "id", required = true, system = true }
+handle           = { type = "handle", required = true, system = true }
+kind             = { type = "string", required = true, system = true }
+name             = { type = "string", required = true }
+aliases          = { type = "aliases" }
+language_neutral = { type = "bool" }
+summary          = { type = "text", required = true, max_sentences = 3 }
+description      = { type = "text" }
+status           = { type = "choice", required = true, values = ["draft", "approved"] }
+parents          = { type = "pointers", scope = "register", target_kind = ["term", "termref"] }
+avoid            = { type = "strings" }
+references       = { type = "references", values = ["documentation", "architecture", "code"] }
+
+[kinds.collection]
+prefix = "col"
+
+[kinds.collection.fields]
+id          = { type = "id", required = true, system = true }
+handle      = { type = "handle", required = true, system = true }
+kind        = { type = "string", required = true, system = true }
+name        = { type = "string", required = true }
+summary     = { type = "text", required = true, max_sentences = 3 }
+description = { type = "text" }
+members     = { type = "pointers", required = true, scope = "register", target_kind = ["term", "termref", "collection", "colref"] }
+form        = { type = "choice", required = true, values = ["list", "table"] }
+names_lang  = { type = "string" }
+
+# A term of another register is used through a term reference.
+[kinds.termref.fields]
+id     = { type = "id", required = true, system = true }
+kind   = { type = "string", required = true, system = true }
+target = { type = "pointer", required = true, scope = "foreign", target_kind = ["term"] }
+reach  = { type = "choice", values = ["term", "subtree"] }
+
+# A collection of another register is used through an own entry with own ID and own handle.
+[kinds.colref]
+prefix = "col"
+
+[kinds.colref.fields]
+id     = { type = "id", required = true, system = true }
+handle = { type = "handle", required = true, system = true }
+kind   = { type = "string", required = true, system = true }
+name   = { type = "string", required = true }
+target = { type = "pointer", required = true, scope = "foreign", target_kind = ["collection"] }
+
+# Remove leaves a tombstone: the ID stays taken, nothing else is kept.
+[kinds.removed.fields]
+id   = { type = "id", required = true, system = true }
+kind = { type = "string", required = true, system = true }

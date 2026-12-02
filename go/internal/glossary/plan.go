@@ -34,8 +34,8 @@ type Refusal struct {
 	Term    string
 }
 
-// Finding is what the dependent check reports about a plan: a warning, or with Blocks a refusal.
-type Finding struct {
+// ImpactFinding is what the dependent check reports about a plan: a warning, or with Blocks a refusal.
+type ImpactFinding struct {
 	Message string
 	Handle  string
 	Blocks  bool
@@ -44,7 +44,7 @@ type Finding struct {
 // DependentCheck looks at a plan that would change the register and reports what it does to the
 // projects that depend on it. The core calls it while it builds a plan and stores the findings in
 // the plan; nil means no check.
-type DependentCheck func(p *Plan) []Finding
+type DependentCheck func(p *Plan) []ImpactFinding
 
 // Plan is the outcome of a write verb before anything is written: the changes, the refusals and
 // the findings of the dependent check. It is data: Obj is its JSON form, which is the `--json`
@@ -55,7 +55,7 @@ type Plan struct {
 	File     string
 	Changes  []Change
 	Refusals []Refusal
-	Findings []Finding
+	Findings []ImpactFinding
 	Applied  bool
 
 	reg *Register
@@ -80,7 +80,7 @@ func (p *Plan) check(c DependentCheck) {
 
 // Refused reports whether the plan cannot be applied: a refusal, or a blocking finding.
 func (p *Plan) Refused() bool {
-	return len(p.Refusals) > 0 || slices.ContainsFunc(p.Findings, func(f Finding) bool { return f.Blocks })
+	return len(p.Refusals) > 0 || slices.ContainsFunc(p.Findings, func(f ImpactFinding) bool { return f.Blocks })
 }
 
 // RefusalText is every reason of a refused plan, one per line.
@@ -187,14 +187,14 @@ func (p *Plan) Obj() Obj {
 	for i, c := range p.Changes {
 		changes[i] = Obj{{"op", c.Op}, {"id", c.ID}}
 		if c.Entry != nil {
-			changes[i] = append(changes[i], Field{"entry", c.Entry.Obj()})
+			changes[i] = append(changes[i], ObjField{"entry", c.Entry.Obj()})
 		}
 	}
 	refusals := make([]Obj, len(p.Refusals))
 	for i, r := range p.Refusals {
 		refusals[i] = Obj{{"message", r.Message}}
 		if r.Term != "" {
-			refusals[i] = append(refusals[i], Field{"term", r.Term})
+			refusals[i] = append(refusals[i], ObjField{"term", r.Term})
 		}
 	}
 	findings := make([]Obj, len(p.Findings))

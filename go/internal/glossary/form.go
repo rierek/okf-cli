@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// Field is one key and value of an Obj.
-type Field struct {
+// ObjField is one key and value of an Obj.
+type ObjField struct {
 	Key   string
 	Value any
 }
@@ -17,11 +17,11 @@ type Field struct {
 // Obj is an ordered JSON object, the form every core value takes toward an adapter: the register
 // line, the `entry` that show prints and the plan of a write all come out of it. A value is a
 // string, bool, []string, Obj, []Obj, or plain decoded JSON (the fields of a schema extension).
-type Obj []Field
+type Obj []ObjField
 
 func (o *Obj) put(key string, value any, present bool) {
 	if present {
-		*o = append(*o, Field{key, value})
+		*o = append(*o, ObjField{key, value})
 	}
 }
 
@@ -38,7 +38,7 @@ func (rec *Record) Obj() Obj {
 	for i, a := range rec.Aliases {
 		aliases[i] = Obj{{"name", a.Name}}
 		if a.Lang != "" {
-			aliases[i] = append(aliases[i], Field{"lang", a.Lang})
+			aliases[i] = append(aliases[i], ObjField{"lang", a.Lang})
 		}
 	}
 	references := make([]Obj, len(rec.References))
@@ -108,7 +108,7 @@ func encode(buf *bytes.Buffer, v any) {
 	case map[string]any:
 		o := make(Obj, 0, len(x))
 		for _, k := range slices.Sorted(maps.Keys(x)) {
-			o = append(o, Field{k, x[k]})
+			o = append(o, ObjField{k, x[k]})
 		}
 		encode(buf, o)
 	default:

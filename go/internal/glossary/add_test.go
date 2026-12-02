@@ -113,21 +113,21 @@ func TestDependentCheckRunsOnThePlanAndItsFindingsJoinIt(t *testing.T) {
 	reg, _ := fixture(t)
 	reg.File = "b/register.jsonl"
 	var seen *Plan
-	warn := func(p *Plan) []Finding {
+	warn := func(p *Plan) []ImpactFinding {
 		seen = p
-		return []Finding{{Message: "other.trm.x uses it", Handle: "other.trm.x"}}
+		return []ImpactFinding{{Message: "other.trm.x uses it", Handle: "other.trm.x"}}
 	}
 	p := reg.PlanAdd(term, warn)
 	if seen != p || len(seen.Changes) != 1 || len(p.Findings) != 1 || p.Refused() {
 		t.Fatalf("a warning finding joins the plan and leaves it applicable: %+v", p)
 	}
-	block := func(*Plan) []Finding { return []Finding{{Message: "broken pointer", Blocks: true}} }
+	block := func(*Plan) []ImpactFinding { return []ImpactFinding{{Message: "broken pointer", Blocks: true}} }
 	p = reg.PlanAdd(term, block)
 	if !p.Refused() || p.RefusalText() != "broken pointer" || p.Apply(t.TempDir()) == nil {
 		t.Errorf("a blocking finding must refuse the plan and its apply: %+v", p)
 	}
 	called := false
-	reg.PlanAdd(NewTerm{Name: "Root", Summary: "S."}, func(*Plan) []Finding { called = true; return nil })
+	reg.PlanAdd(NewTerm{Name: "Root", Summary: "S."}, func(*Plan) []ImpactFinding { called = true; return nil })
 	if called {
 		t.Error("the check must not run on a refused plan")
 	}

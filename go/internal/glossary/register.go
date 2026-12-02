@@ -63,6 +63,8 @@ func declaration(config map[string]any) (scope, file string, ok bool, err error)
 	return scope, file, true, nil
 }
 
+const noRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+
 // Open reads the own register of the root, as declared (see Declaration). No table, or no file
 // yet, gives an empty register and a note; a malformed table or record is an error.
 func Open(root string) (*Register, error) {
@@ -80,7 +82,7 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 		return nil, err
 	}
 	if !ok {
-		return &Register{Notes: []string{"no register declared: the .okf.toml of the root has no [register] table"}}, nil
+		return &Register{Notes: []string{noRegisterNote}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {

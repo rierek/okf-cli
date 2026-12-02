@@ -1,0 +1,7 @@
+$ okf glossary validate
+exit: 0
+--- stdout
+warning: schema: .okf.toml: glossary.sources: obsolete key, no longer read; the register is declared by [register]; remove it
+warning: schema: .okf.toml: glossary.global: obsolete key, no longer read; the register is declared by [register]; remove it
+validate: 0 errors, 2 warnings
+--- stderr
