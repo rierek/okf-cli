@@ -88,6 +88,17 @@ func (p *Plan) Refused() bool {
 	return len(p.Refusals) > 0 || slices.ContainsFunc(p.Findings, func(f ImpactFinding) bool { return f.Blocks })
 }
 
+// Warnings are the messages of the findings that do not block.
+func (p *Plan) Warnings() []string {
+	var out []string
+	for _, f := range p.Findings {
+		if !f.Blocks {
+			out = append(out, f.Message)
+		}
+	}
+	return out
+}
+
 // RefusalText is every reason of a refused plan, one per line.
 func (p *Plan) RefusalText() string {
 	var lines []string
@@ -172,6 +183,18 @@ func (p *Plan) Apply(root string) error {
 	if len(p.Changes) == 0 {
 		return nil
 	}
+	if err := p.drift(root); err != nil {
+		return err
+	}
+	if err := diffs.WritePlan(root, []diffs.PlanEntry{p.Entry()}); err != nil {
+		return err
+	}
+	p.Applied = true
+	return nil
+}
+
+// drift refuses when the register file is no longer the one the plan was made from.
+func (p *Plan) drift(root string) error {
 	now, err := os.ReadFile(filepath.Join(root, p.File))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -179,10 +202,6 @@ func (p *Plan) Apply(root string) error {
 	if !bytes.Equal(now, p.reg.Data) {
 		return okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", p.File)
 	}
-	if err := diffs.WritePlan(root, []diffs.PlanEntry{p.Entry()}); err != nil {
-		return err
-	}
-	p.Applied = true
 	return nil
 }
 

@@ -56,6 +56,21 @@ func TestRenderTableShowsTheNamesInTheLanguageOfTheCollection(t *testing.T) {
 	}
 }
 
+func TestRenderFallbackListsShownTermsWithoutAnAliasInTheLanguageOfTheCollection(t *testing.T) {
+	s := shelfSet(t)
+	// Parts shows Gate (alias de), bolt, Door and Latch: the other three fall back
+	if got := render(t, s, "1c03").Fallback; !slices.Equal(got, []string{"bolt", "Door", "Latch"}) {
+		t.Errorf("fallback %v", got)
+	}
+	s.Own.ByID("0a02")[0].LanguageNeutral = true
+	if got := render(t, s, "1c03").Fallback; !slices.Equal(got, []string{"bolt", "Latch"}) {
+		t.Errorf("a language-neutral term is left out: %v", got)
+	}
+	if got := render(t, s, "1c02").Fallback; got != nil {
+		t.Errorf("a collection without names_lang has no fallback: %v", got)
+	}
+}
+
 func TestRenderEmptyCollection(t *testing.T) {
 	if got := render(t, shelfSet(t), "1c04").Text; got != "" {
 		t.Errorf("an empty list renders nothing, got %q", got)

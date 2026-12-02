@@ -20,6 +20,8 @@ func TestValidateGoldens(t *testing.T) {
 		{"validate-data-hand-edited", "root-validate-data", []string{"validate", "data"}},
 		{"validate-data-hand-edited-json", "root-validate-data", []string{"validate", "data", "--json"}},
 		{"validate-schema-hand-edited", "root-validate-data", []string{"validate", "schema"}},
+		{"validate-docs", "root-validate-docs", []string{"validate", "docs"}},
+		{"validate-docs-json", "root-validate-docs", []string{"validate", "docs", "--json"}},
 		{"validate-warnings-only", "root-validate-warn", []string{"validate"}},
 		{"validate-warnings-only-json", "root-validate-warn", []string{"validate", "--json"}},
 	} {

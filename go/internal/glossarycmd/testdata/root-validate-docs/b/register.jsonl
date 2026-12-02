@@ -1,0 +1,11 @@
+{"id": "0a01", "kind": "term", "name": "Gate", "aliases": [{"name": "Tor", "lang": "de"}, {"name": "Portal", "lang": "fr"}], "summary": "A checkpoint.", "status": "approved"}
+{"id": "0a02", "kind": "term", "name": "Door", "summary": "An opening.", "status": "draft", "parents": ["0a01"]}
+{"id": "0a03", "kind": "term", "name": "Latch", "summary": "A fastener | closes.", "status": "approved", "parents": ["0a02"]}
+{"id": "0a04", "kind": "term", "name": "bolt", "summary": "A pin.\nTwo lines.", "status": "approved"}
+{"id": "0a05", "kind": "term", "name": "Plain", "status": "approved"}
+{"id": "1c01", "kind": "collection", "name": "Entrances", "summary": "E.", "members": ["0a01"], "form": "list"}
+{"id": "1c02", "kind": "collection", "name": "Everything", "summary": "E.", "members": ["1c01", "0a03", "0a04", "0a05"], "form": "list"}
+{"id": "1c03", "kind": "collection", "name": "Parts", "summary": "P.", "members": ["0a01", "0a04"], "form": "table", "names_lang": "de"}
+{"id": "1c04", "kind": "collection", "name": "Nothing", "summary": "N.", "members": [], "form": "list"}
+{"id": "2e01", "kind": "termref", "target": "gone.trm.shared#9d01", "reach": "term"}
+{"id": "1c05", "kind": "collection", "name": "Far", "summary": "F.", "members": ["2e01", "0a04"], "form": "list"}

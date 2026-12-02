@@ -142,6 +142,21 @@ func (s *Set) CollectionsOf(h Hit) []*Record {
 	return nil
 }
 
+// refuseCollectionSlug refuses a collection name whose slug another collection or collection
+// reference holds, as the handle would repeat. selfID is the entry that is renamed, none for a new one.
+func (p *Plan) refuseCollectionSlug(name, selfID string) {
+	if Slug(name) == "" {
+		return
+	}
+	for i := range p.reg.Records {
+		other := &p.reg.Records[i]
+		if (other.Kind == KindCollection || other.Kind == KindColRef) && other.ID != selfID && Slug(other.Name) == Slug(name) {
+			term := p.reg.HandleOf(other) + "#" + other.ID
+			p.refuse(fmt.Sprintf("name %q is taken: collection %q of %s", name, other.Name, term), term)
+		}
+	}
+}
+
 // PlanAddCollection plans a new collection (R16): a generated ID, the handle `<scope>.col.<slug>`,
 // form list unless asked. The plan lists every refusal at once: a missing field, a name that
 // another collection already holds (by slug, as its handle would repeat), a form that is none of
@@ -167,13 +182,7 @@ func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Pl
 			rec.Members = append(rec.Members, m.ID)
 		}
 	}
-	for i := range r.Records {
-		other := &r.Records[i]
-		if (other.Kind == KindCollection || other.Kind == KindColRef) && Slug(rec.Name) != "" && Slug(other.Name) == Slug(rec.Name) {
-			term := r.HandleOf(other) + "#" + other.ID
-			p.refuse(fmt.Sprintf("name %q is taken: collection %q of %s", rec.Name, other.Name, term), term)
-		}
-	}
+	p.refuseCollectionSlug(rec.Name, "")
 	id, ok := p.freeID()
 	if !ok {
 		p.refuse("the register has no free ID left", "")

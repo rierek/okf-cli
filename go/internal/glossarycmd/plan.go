@@ -35,11 +35,21 @@ func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
+// writePlan is what settle needs of a plan: the register plan of the core, or a plan that writes
+// more files with it (rename).
+type writePlan interface {
+	Apply(root string) error
+	Refused() bool
+	RefusalText() string
+	Warnings() []string
+	Obj() pyjson.Obj
+}
+
 // settle is the part of a write verb that every answer shares: the core has planned; unless the
 // plan is refused or the run is dry the plan is applied. A refused plan exits invalid_input with
 // the refusals as message and, in --json, the plan as data. Findings of the dependent check that
 // do not block go out through the call-note path. It returns the plan as data.
-func settle(root string, plan *glossary.Plan, a *cli.Args) (pyjson.Obj, error) {
+func settle(root string, plan writePlan, a *cli.Args) (pyjson.Obj, error) {
 	dry := a.Bool("dry_run")
 	if !plan.Refused() && !dry {
 		if err := plan.Apply(root); err != nil {
@@ -50,8 +60,8 @@ func settle(root string, plan *glossary.Plan, a *cli.Args) (pyjson.Obj, error) {
 	if plan.Refused() {
 		return nil, okferr.WithResult(okferr.InvalidInput, plan.RefusalText(), data)
 	}
-	for _, f := range plan.Findings {
-		envelope.Note(f.Message)
+	for _, w := range plan.Warnings() {
+		envelope.Note(w)
 	}
 	return data, nil
 }

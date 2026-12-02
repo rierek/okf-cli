@@ -60,9 +60,9 @@ func (e *DocEdit) Diff() string {
 	return out.String()
 }
 
-// ApplyDocs writes the changed documents through the write plan of the diffs package. It refuses
-// to write anything when one of them is no longer the text the edit was planned from.
-func ApplyDocs(root string, edits []*DocEdit) error {
+// docEntries is the write plan of the changed edits, each checked against the document as it lies
+// on disk: one that is no longer the text the edit was planned from is drift.
+func docEntries(root string, edits []*DocEdit) ([]diffs.PlanEntry, error) {
 	var plan []diffs.PlanEntry
 	for _, e := range edits {
 		if !e.Changed() {
@@ -70,12 +70,22 @@ func ApplyDocs(root string, edits []*DocEdit) error {
 		}
 		now, err := os.ReadFile(catalogue.Join(root, e.Path))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if string(now) != e.Old {
-			return okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", e.Path)
+			return nil, okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", e.Path)
 		}
 		plan = append(plan, e.Entry())
+	}
+	return plan, nil
+}
+
+// ApplyDocs writes the changed documents through the write plan of the diffs package. It refuses
+// to write anything when one of them is no longer the text the edit was planned from.
+func ApplyDocs(root string, edits []*DocEdit) error {
+	plan, err := docEntries(root, edits)
+	if err != nil {
+		return err
 	}
 	return diffs.WritePlan(root, plan)
 }
@@ -141,33 +151,51 @@ func (s *Set) updateText(text string) (string, []BlockReport) {
 	var out strings.Builder
 	pos := 0
 	for _, b := range blocks {
-		report := BlockReport{Line: b.Line, Handle: b.Handle}
-		col, problem := s.Own.markerCollection(b.Handle)
-		if problem != "" {
-			report.Status, report.Message = BlockError, problem
-			reports = append(reports, report)
-			continue
-		}
-		rendered := s.Render(col)
-		if len(rendered.Missing) > 0 {
-			report.Status = BlockSkipped
-			report.Message = "needs " + registers(rendered.Missing) + ", not available on this host"
-			reports = append(reports, report)
-			continue
-		}
-		body := strings.ReplaceAll(rendered.Text, "\n", b.EOL)
-		report.Status = BlockUnchanged
-		if body != b.Content(text) {
-			report.Status = BlockUpdated
+		ev := s.evalBlock(text, b)
+		reports = append(reports, ev.BlockReport)
+		if ev.Status == BlockUpdated {
 			out.WriteString(text[pos:b.Body])
-			out.WriteString(body)
+			out.WriteString(ev.Body)
 			pos = b.Close
 		}
-		reports = append(reports, report)
 	}
 	out.WriteString(text[pos:])
 	slices.SortStableFunc(reports, func(a, b BlockReport) int { return a.Line - b.Line })
 	return out.String(), reports
+}
+
+// blockEval is what a block of a text is against the register: Status is error (no usable
+// collection), skipped (the host lacks a register), updated (the content differs from the current
+// render) or unchanged. Col, Rendered and Body (the render in the line ending of the block) are set
+// for the last two.
+type blockEval struct {
+	BlockReport
+	Col      *Record
+	Rendered Rendered
+	Body     string
+}
+
+// evalBlock is the one judgement of a block that `update` and `validate docs` share.
+func (s *Set) evalBlock(text string, b Block) blockEval {
+	ev := blockEval{BlockReport: BlockReport{Line: b.Line, Handle: b.Handle}}
+	col, problem := s.Own.markerCollection(b.Handle)
+	if problem != "" {
+		ev.Status, ev.Message = BlockError, problem
+		return ev
+	}
+	ev.Rendered = s.Render(col)
+	if len(ev.Rendered.Missing) > 0 {
+		ev.Status = BlockSkipped
+		ev.Message = "needs " + registers(ev.Rendered.Missing) + ", not available on this host"
+		return ev
+	}
+	ev.Col = col
+	ev.Body = strings.ReplaceAll(ev.Rendered.Text, "\n", b.EOL)
+	ev.Status = BlockUnchanged
+	if ev.Body != b.Content(text) {
+		ev.Status = BlockUpdated
+	}
+	return ev
 }
 
 // markerCollection is the collection a marker handle stands for: a collection of this register
