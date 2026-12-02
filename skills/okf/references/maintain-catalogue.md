@@ -76,7 +76,7 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/provenance/sources-shape`, `okf/provenance/source-resource`, `okf/provenance/usage-window` | error | `sources` is not a list of mappings, an entry lacks a non-empty `resource`, or a `usage_window` is not a mapping with `from` and `to`; declaring bundles only | Fix the field |
 | `okf/trust/generated`, `okf/trust/verified` | error | `generated` is not a mapping with a non-empty `by`; `verified` is not a mapping or list of mappings each with non-empty `by` and `at`; declaring bundles only | Fix the field |
 | `okf/lifecycle/status` | error | `status` is not `draft`, `stable` or `deprecated`; declaring bundles only | Use one of the three |
-| `okf/format/actor`, `okf/format/timestamp` | error | `generated.by` or `verified[].by` is not `<producer>/<version>`, `human:<id>` or `process:<id>`; a timestamp key is not an ISO 8601 datetime with an explicit UTC offset; declaring bundles only | Fix the value |
+| `okf/format/actor`, `okf/format/timestamp` | error | `generated.by` or `verified[].by` is not `<producer>/<version>` or `<scheme>:<id>`; a timestamp key is not an RFC 3339 date-time with an offset or a date; declaring bundles only | Fix the value |
 | `okf/computation/runtime` | error | Type `Attested Computation` without a non-empty `runtime`; declaring bundles only | Add `runtime` |
 | `kc/supersede/resolves` | error | `superseded_by` target missing | Fix the path |
 | `kc/sync/block` | error | Consumer copy edited, orphaned or malformed | `sync-status` names the state. Edited: move the change into the canon owner, then `sync-update --apply --force`. Owner gone or markers broken: delete the whole consumer copy, then `sync-insert` again |

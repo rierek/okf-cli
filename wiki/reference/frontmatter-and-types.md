@@ -79,9 +79,11 @@ okf derives a **trust tier** from `verified` only:
 
 | Tier | Meaning |
 |---|---|
-| `unverified` | No entry names a `by`. |
-| `human-reviewed` | At least one entry has a `human:<id>` actor. |
-| `machine-confirmed` | Any other verified entry. |
+| `unverified` | No current event. |
+| `human-reviewed` | At least one current event has a `human:<id>` actor. |
+| `machine-confirmed` | Any other current event. |
+
+An event is current when it has a valid `by` and a parseable `at`, and `at` is not before `generated.at` (without a parseable `generated.at`, every such event is current).
 
 `--json` output of `list`, `find`, `read` and `recent` shows the tier as `tier` and the stale state as `staleness` (`fresh`, `stale` or `malformed`).
 

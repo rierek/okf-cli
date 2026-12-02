@@ -94,8 +94,8 @@ The full field list with the check rule of each field is in [Frontmatter and typ
 OKF v0.2 adds four provenance fields: `generated`, `sources`, `verified` and `stale_after`.
 
 - `okf check` reports problems. A `stale_after` in the past is a warning: `okf/lifecycle/stale-after`. A `generated` without `by` is an error: `okf/trust/generated`.
-- `okf verify` records a review in `verified`. The reviewer is `human:<id>`, `process:<id>` or `<producer>/<version>`.
-- The trust tier follows from `verified` only: `unverified` (no entry with a `by`), `human-reviewed` (at least one `human:<id>`), otherwise `machine-confirmed`. The `--json` output of `list`, `find`, `read` and `recent` shows `tier` and `staleness` (`fresh`, `stale` or `malformed`).
+- `okf verify` records a review in `verified`. The reviewer is `<producer>/<version>` or `<scheme>:<id>`, for example `human:<id>`, `process:<id>` or `team:<id>`.
+- The trust tier follows from the current `verified` events: an event counts when it has a valid `by` and a parseable `at` that is not before `generated.at`. `unverified` (no such event), `human-reviewed` (at least one counted `human:<id>`), otherwise `machine-confirmed`. The `--json` output of `list`, `find`, `read` and `recent` shows `tier` and `staleness` (`fresh`, `stale` or `malformed`).
 
 The v0.2 rules apply in bundles whose root `index.md` declares `okf_version: "0.2"`. Without that key the v0.2 rule `okf/trust/generated` does not fire; see [Conformance checks](/okf-cli/features/conformance-checks/).
 
