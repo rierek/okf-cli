@@ -1,0 +1,6 @@
+$ okf glossary show Zork
+exit: 3
+--- stdout
+--- stderr
+note: register file b/register.jsonl does not exist yet
+no hit for "Zork" in the own register
