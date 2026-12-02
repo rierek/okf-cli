@@ -128,8 +128,8 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	language, err := renderProjectLanguage(root)
-	if err != nil {
-		return nil, err
+	if err != nil { // onboarding must work on a broken register declaration: warn, print no part
+		envelope.Note("no part Project language: " + err.Error())
 	}
 	if language != "" {
 		language += "\n\n"

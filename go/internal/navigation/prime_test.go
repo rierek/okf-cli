@@ -126,3 +126,52 @@ func TestPrimeTakesNoTopic(t *testing.T) {
 		t.Error("prime glossary parsed; a topic argument must be an unknown argument")
 	}
 }
+
+// A malformed [register] table must not stop the onboarding: no part, a warning, exit 0.
+func TestPrimeWarnsOnMalformedRegister(t *testing.T) {
+	root := primeRoot(t, "[register]\nscope = \"Bad Scope\"\nfile = \"b/register.jsonl\"\n")
+	for _, jsonMode := range []bool{false, true} {
+		args := []string{"prime"}
+		if jsonMode {
+			args = append(args, "--json")
+		}
+		parsed, err := testApp().Parse(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		saved := stdio.Writer
+		stdio.Writer = &out
+		errFile, err := os.CreateTemp(t.TempDir(), "stderr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		stderr := os.Stderr
+		os.Stderr = errFile
+		call := func() (any, error) { return parsed.Handler(root, parsed.Args) }
+		code := 0
+		if jsonMode {
+			code = envelope.Run("prime", call)
+		} else if _, err = call(); err != nil {
+			code = 1
+		}
+		os.Stderr = stderr
+		stdio.Writer = saved
+		errText, _ := os.ReadFile(errFile.Name())
+		errFile.Close()
+
+		if code != 0 {
+			t.Errorf("json=%v: exit %d, want 0", jsonMode, code)
+		}
+		if _, ok := part(out.String()); ok || strings.Contains(out.String(), `"language"`) {
+			t.Errorf("json=%v: part Project language printed for a malformed register", jsonMode)
+		}
+		warned := out.String() // the envelope's warnings
+		if !jsonMode {
+			warned = string(errText)
+		}
+		if !strings.Contains(warned, "no part Project language") || !strings.Contains(warned, "[register] scope") {
+			t.Errorf("json=%v: no warning about the register; got %q", jsonMode, warned)
+		}
+	}
+}

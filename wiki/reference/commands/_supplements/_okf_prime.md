@@ -13,3 +13,5 @@ Look a term up before you use or coin one: `okf glossary show <name>`
 ```
 
 With `--json` the part is the string `data.language`, next to `data.guide`, `data.commands`, `data.find`, `data.state` and `data.bundles`. A root without a register has no `language` key. The part appears with `--compact` and `--full` too.
+
+A malformed `[register]` table does not stop `prime`: it prints no part, reports the problem as a note on stderr (a `warnings` entry with `--json`) and exits 0.
