@@ -24,9 +24,13 @@ var (
 )
 
 // Register is the own register of a root: its records sorted by ID. Notes tell what the read
-// found worth saying (no register declared, file missing); the core prints none.
+// found worth saying (no register declared, file missing); the core prints none. File is the
+// register file relative to the root (empty when none is declared) and Data its bytes as read
+// (nil when the file does not exist yet): a write plan edits these lines and no others.
 type Register struct {
 	Scope   string
+	File    string
+	Data    []byte
 	Records []Record
 	Notes   []string
 }
@@ -53,7 +57,7 @@ func Open(root string) (*Register, error) {
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Register{Scope: scope, Notes: []string{"register file " + file + " does not exist yet"}}, nil
+		return &Register{Scope: scope, File: file, Notes: []string{"register file " + file + " does not exist yet"}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -62,6 +66,7 @@ func Open(root string) (*Register, error) {
 	if err != nil {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s: %v", file, err)
 	}
+	reg.File = file
 	return reg, nil
 }
 
@@ -69,7 +74,7 @@ func Open(root string) (*Register, error) {
 // by ID, equal IDs in file order. A repeated ID is no error here, so that validation can report
 // it; a line that is no record of a known kind is.
 func Read(scope string, data []byte) (*Register, error) {
-	reg := &Register{Scope: scope}
+	reg := &Register{Scope: scope, Data: data}
 	for n, line := range bytes.Split(data, []byte("\n")) {
 		if line = bytes.TrimSpace(line); len(line) == 0 {
 			continue

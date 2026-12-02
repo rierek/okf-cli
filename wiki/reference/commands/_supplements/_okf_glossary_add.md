@@ -1,0 +1,41 @@
+`okf glossary add --name NAME --summary TEXT` adds a term to the own register. The term gets status `draft`, a generated ID of four hex digits and the handle `<scope>.trm.<slug>`. The register file gains one line at its place in the ID order; every other line stays byte for byte as it was. The ID is unique in the register and never the ID of a removed entry.
+
+The slug turns `ä`, `ö`, `ü`, `ß` into `ae`, `oe`, `ue`, `ss` and reduces every other character to ASCII (`--name Fähigkeit` gives `<scope>.trm.faehigkeit`).
+
+## Options
+
+- `--description TEXT`: a longer explanation.
+- `--alias NAME[@LANG]`: another name; the text after the last `@` is the language when it looks like a language tag (`Funktion@de`). Repeatable.
+- `--avoid WORD`: a discouraged name that finds this term. Repeatable.
+- `--parent TERM`: the parent, by name, alias, handle or ID; it must be a term or term reference of this register. Repeatable.
+- `--ref TYPE=TARGET`: a typed reference; the type is `documentation`, `architecture` or `code`. Repeatable.
+- `--status approved`: create the term as approved. An approved term needs approved parents.
+- `--language-neutral`: the name is valid in all languages.
+- `--dry-run`: print the plan and the diff of the register file; write nothing.
+
+## Refusals
+
+Every word of the register, compared case-blind and by slug, occurs once over the names, aliases and `avoid` entries of all its terms. `add` exits non-zero and names the term that holds the word when a name, alias or `avoid` entry repeats one. It refuses the same way when the term lists a word twice: an `avoid` entry that equals its name, an alias that equals its name, or one alias in two languages. The language does not matter. A missing name or summary, an unknown status, an unknown reference type and a parent that is none or several are refused too. A refused run writes nothing.
+
+## Example
+
+```text
+$ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
+would add demo.trm.facet#e33b  term  draft
+dry run: the register file stays unchanged
+--- a/b/register.jsonl
++++ b/b/register.jsonl
+@@ -7,4 +7,5 @@
+ {"id": "7b08", ...}
+ {"id": "8d09", ...}
++{"id": "e33b", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
+ {"id": "fd1c", ...}
+```
+
+## JSON output
+
+`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`: the plan is what the TUI shows for the same edit. `data` holds `verb`, `scope`, `file`, `changes[]` (`op`, `id` and the new `entry` as the register stores it), `refusals[]` (`message`, and `term` as `handle#id` when an existing term is in the way), `findings[]` of the check for dependent projects and `applied`. A refused plan has `ok: false`, the refusals in `error.message` and exit code 2; `data` is the plan still. `--dry-run --json` has `applied: false`.
+
+```json
+{"command": "glossary add", "ok": true, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [{"op": "add", "id": "ae94", "entry": {"id": "ae94", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "summary": "A named function area.", "status": "draft"}}], "refusals": [], "findings": [], "applied": true}, "warnings": [], "error": null}
+```

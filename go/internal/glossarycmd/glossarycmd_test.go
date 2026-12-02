@@ -67,6 +67,26 @@ func run(t *testing.T, root string, args ...string) string {
 	return fmt.Sprintf("$ okf glossary %s\nexit: %d\n--- stdout\n%s--- stderr\n%s", strings.Join(args, " "), code, out.String(), errText)
 }
 
+// rootCopy is a writable copy of the fixture root testdata/<name>. The root named "root" gets the
+// register of the core's fixture, the one register file both packages test against.
+func rootCopy(t *testing.T, name string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(filepath.Join("testdata", name))); err != nil {
+		t.Fatal(err)
+	}
+	if name == "root" {
+		data, err := os.ReadFile(filepath.Join("..", "glossary", "testdata", "register.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "b", "register.jsonl"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
 func golden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden", name+".golden")
@@ -113,26 +133,14 @@ func TestShowGoldens(t *testing.T) {
 		{"no-register-file-json", "root-bare", []string{"show", "Zork", "--json"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			golden(t, c.name, run(t, filepath.Join("testdata", c.root), c.args...))
+			golden(t, c.name, run(t, rootCopy(t, c.root), c.args...))
 		})
 	}
 }
 
 // The register alone decides: another Markdown glossary text changes no answer.
 func TestShowIgnoresMarkdownChanges(t *testing.T) {
-	root := t.TempDir()
-	for _, rel := range []string{".okf.toml", "b/register.jsonl", "b/glossary.md"} {
-		data, err := os.ReadFile(filepath.Join("testdata", "root", rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, rel)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, rel), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	root := rootCopy(t, "root")
 	before := run(t, root, "show", "Root", "--json") + run(t, root, "show", "Zork")
 	changed := "- **Root** — rewritten.\n- **Zork** — rewritten.\n- **Fresh** — new.\n"
 	if err := os.WriteFile(filepath.Join(root, "b", "glossary.md"), []byte(changed), 0o644); err != nil {

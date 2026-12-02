@@ -10,4 +10,4 @@ file = "registers/okfcli.jsonl"   # path inside the root
 
 Every entry has a short generated ID (`3d04`) and a handle `<scope>.<trm|col>.<slug>` (`okfcli.trm.okf-toml`). The scope is the register name of the root.
 
-Verb: `show`.
+Verbs: `show`, `add`.

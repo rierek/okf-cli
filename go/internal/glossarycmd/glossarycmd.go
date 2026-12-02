@@ -5,6 +5,7 @@ package glossarycmd
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow}
+var handlers = map[string]cli.Handler{"show": runShow, "add": runAdd}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -35,7 +36,7 @@ func verbs() []cli.Verb {
 			"hits are all listed; a removed ID is reported as removed; no hit exits 3. The register " +
 			"is the file named by [register] in the .okf.toml of the root.",
 		Args: []cli.Arg{{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"}, cli.JSON()},
-	}}
+	}, addVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -64,7 +65,7 @@ func showData(reg *glossary.Register, res glossary.Result) envelope.Obj {
 	hits := make([]envelope.Obj, 0, len(res.Hits))
 	for _, h := range res.Hits {
 		hit := envelope.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
-			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", entryObj(h.Record))
+			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", wire(h.Record.Obj()))
 		if h.Record.Kind == glossary.KindTerm {
 			hit.Set("parents", pointers(reg, h.Record.Parents))
 		}
@@ -90,56 +91,23 @@ func pointers(reg *glossary.Register, ids []string) []string {
 	return out
 }
 
-// entryObj is the record as the register holds it: core fields in schema order, then the fields of
-// the project extension by name; empty fields are absent.
-func entryObj(rec *glossary.Record) envelope.Obj {
-	var o envelope.Obj
-	put := func(key string, value any, present bool) {
-		if present {
-			o.Set(key, value)
+// wire converts an ordered form of the core to the ordered object of the envelope.
+func wire(v any) any {
+	switch x := v.(type) {
+	case glossary.Obj:
+		o := make(envelope.Obj, len(x))
+		for i, f := range x {
+			o[i] = envelope.Field{Key: f.Key, Value: wire(f.Value)}
 		}
-	}
-	put("id", rec.ID, true)
-	put("handle", rec.Handle, rec.Handle != "")
-	put("kind", string(rec.Kind), true)
-	put("name", rec.Name, rec.Name != "")
-	aliases := make([]envelope.Obj, len(rec.Aliases))
-	for i, a := range rec.Aliases {
-		aliases[i] = envelope.O("name", a.Name)
-		if a.Lang != "" {
-			aliases[i].Set("lang", a.Lang)
+		return o
+	case []glossary.Obj:
+		list := make([]any, len(x))
+		for i, o := range x {
+			list[i] = wire(o)
 		}
+		return list
 	}
-	put("aliases", aliases, len(aliases) > 0)
-	put("summary", rec.Summary, rec.Summary != "")
-	put("description", rec.Description, rec.Description != "")
-	put("status", rec.Status, rec.Status != "")
-	put("parents", rec.Parents, len(rec.Parents) > 0)
-	put("avoid", rec.Avoid, len(rec.Avoid) > 0)
-	put("language_neutral", true, rec.LanguageNeutral)
-	references := make([]envelope.Obj, len(rec.References))
-	for i, r := range rec.References {
-		references[i] = envelope.O("type", r.Type, "target", r.Target)
-	}
-	put("references", references, len(references) > 0)
-	put("form", rec.Form, rec.Form != "")
-	put("names_lang", rec.NamesLang, rec.NamesLang != "")
-	put("members", rec.Members, len(rec.Members) > 0)
-	put("target", rec.Target, rec.Target != "")
-	put("reach", rec.Reach, rec.Reach != "")
-	for _, key := range sortedKeys(rec.Extra) {
-		o.Set(key, rec.Extra[key])
-	}
-	return o
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
+	return v
 }
 
 // showText is the text answer: one block per hit, or the removed IDs.
@@ -213,7 +181,7 @@ func hitText(reg *glossary.Register, h glossary.Hit) string {
 		for _, p := range pointers(reg, rec.Parents) {
 			add("  parent: %s", p)
 		}
-		for _, key := range sortedKeys(rec.Extra) {
+		for _, key := range slices.Sorted(maps.Keys(rec.Extra)) {
 			add("  %s: %s", key, extraText(rec.Extra[key]))
 		}
 	}
