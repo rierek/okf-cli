@@ -45,6 +45,8 @@ type Layout struct {
 	bundles []Bundle       // sorted by name
 	byRoot  map[string]int // bundle root to index in bundles
 
+	published map[string]string // bundle name to the source path it is published from
+
 	// A mount view: the bundle called mountName lies at mountDir but resolves as if it lay at
 	// mountVirtual, `<catalogue>/<name>`. All three are empty for a layout without mount.
 	mountDir, mountVirtual string
@@ -92,7 +94,9 @@ func Open(root string) (*Layout, error) {
 			return nil, err
 		}
 	}
-	return newLayout(root, Catalogue, bundles), nil
+	l := newLayout(root, Catalogue, bundles)
+	l.published = publishedOf(config)
+	return l, nil
 }
 
 // OpenMounted is Open(catalogueRoot) with the root of the bundle called name replaced by bundleDir:
@@ -119,6 +123,7 @@ func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
 		bundles = append(bundles, mounted)
 	}
 	mountedLayout := newLayout(l.root, l.kind, bundles)
+	mountedLayout.published = l.published
 	mountedLayout.mountDir, mountedLayout.mountVirtual = bundleDir, filepath.Join(l.root, filepath.FromSlash(name))
 	return mountedLayout, nil
 }
@@ -130,6 +135,52 @@ func newLayout(root string, kind LayoutKind, bundles []Bundle) *Layout {
 		byRoot[b.Root] = i
 	}
 	return &Layout{root: root, kind: kind, bundles: bundles, byRoot: byRoot}
+}
+
+// ReadOnly is the write guard of a path: the reason a writer must not change abs, or ok false when
+// it may. A file of an external bundle (`.okf.toml` `external`) and a file of a bundle that
+// `.okf.toml` `[published]` maps to a source path are read-only. A root that is a single bundle is
+// never read-only, and neither is a catalogue without `[published]` entries for its own bundles.
+func (l *Layout) ReadOnly(abs string) (r ReadOnlyReason, ok bool) {
+	if l.kind != Catalogue {
+		return ReadOnlyReason{}, false
+	}
+	b, found := l.BundleOf(abs)
+	if !found {
+		return ReadOnlyReason{}, false
+	}
+	if b.External {
+		return ReadOnlyReason{Bundle: b.Name}, true
+	}
+	if source := l.published[b.Name]; source != "" {
+		return ReadOnlyReason{Bundle: b.Name, Source: source}, true
+	}
+	return ReadOnlyReason{}, false
+}
+
+// ReadOnlyReason says why a bundle is read-only: Source is the path a published bundle is copied
+// from, empty for an external bundle.
+type ReadOnlyReason struct{ Bundle, Source string }
+
+// String is the reason as one phrase.
+func (r ReadOnlyReason) String() string {
+	if r.Source == "" {
+		return "external bundle"
+	}
+	return "published copy of " + r.Source
+}
+
+// publishedOf is the `[published]` table of a config: bundle name to source path. Entries whose
+// value is no string are ignored.
+func publishedOf(config map[string]any) map[string]string {
+	table, _ := config["published"].(map[string]any)
+	out := map[string]string{}
+	for name, v := range table {
+		if source, ok := v.(string); ok && source != "" {
+			out[name] = source
+		}
+	}
+	return out
 }
 
 // Root is the directory Open was given.

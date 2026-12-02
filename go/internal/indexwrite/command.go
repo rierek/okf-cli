@@ -1,6 +1,7 @@
 package indexwrite
 
 import (
+	"path/filepath"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -8,6 +9,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -31,6 +33,29 @@ func Register(app *cli.App) {
 	complete.Attach([]string{"reindex"}, "target", complete.Scopes)
 }
 
+// refuseReadOnly refuses a write run whose target lies in a published or external bundle, before
+// anything is planned: a published copy is rewritten from its source, an external bundle belongs to
+// its own repository.
+func refuseReadOnly(root, tp, target string) error {
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return err
+	}
+	r, ro := layout.ReadOnly(tp)
+	if !ro {
+		return nil
+	}
+	if r.Source == "" {
+		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: external bundle (.okf.toml external)", r.Bundle)
+	}
+	sub := strings.Trim(strings.TrimPrefix(filepath.ToSlash(filepath.Clean(target)), r.Bundle), "/")
+	if sub == "" {
+		sub = "."
+	}
+	return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: %s; run `okf --root %s reindex %s` there",
+		r.Bundle, r, r.Source, sub)
+}
+
 // runReindex is Python cmd_reindex.
 func runReindex(root string, a *cli.Args) (any, error) {
 	target := strings.TrimRight(a.String("target"), "/")
@@ -39,6 +64,11 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", target)
 	}
 	init, check, asJSON := a.Bool("init"), a.Bool("check"), a.JSON
+	if !check {
+		if err := refuseReadOnly(root, tp, target); err != nil {
+			return nil, err
+		}
+	}
 	plan, info, err := PlanReindex(root, tp, init, a.Bool("force"), catalogue.RealFS)
 	if err != nil {
 		return nil, err

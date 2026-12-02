@@ -11,6 +11,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/where"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
@@ -58,7 +59,10 @@ type concept struct {
 // selectedConcepts is Python _selected_concepts: every concept the --where expression selects, every
 // concept without one. Staging directories are not pruned: the write verbs must reach staging
 // content too, or a tag change silently leaves the old tag behind there.
-func selectedConcepts(root string, a *cli.Args) ([]concept, error) {
+//
+// A concept in a read-only bundle (published copy or external, okflink.Layout.ReadOnly) is left out of
+// the selection and counted in the second result, per bundle.
+func selectedConcepts(root string, a *cli.Args) ([]concept, []readOnlySkip, error) {
 	var text *string
 	if a.Has("where") {
 		expr := a.String("where")
@@ -66,31 +70,65 @@ func selectedConcepts(root string, a *cli.Args) ([]concept, error) {
 	}
 	filters, err := where.CompileWhere(text, false, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	scopes, err := catalogue.ResolveScopes(root, "", filters.IncludeArchive(), false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, nil, err
 	}
 	var out []concept
+	var readOnly []readOnlySkip
 	for _, scope := range scopes {
 		for _, ap := range catalogue.IterConcepts(scope.Path, false) {
 			decoded, err := catalogue.ReadFile(ap)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			stored, ok, err := catalogue.ReadFileVerbatim(ap)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			c := concept{rel: relPath(root, ap), doc: frontmatter.Read(decoded), stored: stored, ok: ok}
 			if filters.HasExpression() && !filters.MatchesLoaded(strings.TrimSuffix(c.rel, ".md"), c.doc.Data()) {
 				continue
 			}
+			if r, ro := layout.ReadOnly(ap); ro {
+				readOnly = addReadOnly(readOnly, r)
+				continue
+			}
 			out = append(out, c)
 		}
 	}
-	return out, nil
+	return out, readOnly, nil
+}
+
+// readOnlySkip counts the selected files of one read-only bundle that a verb leaves alone.
+type readOnlySkip struct {
+	reason okflink.ReadOnlyReason
+	n      int
+}
+
+func addReadOnly(skips []readOnlySkip, r okflink.ReadOnlyReason) []readOnlySkip {
+	for i := range skips {
+		if skips[i].reason == r {
+			skips[i].n++
+			return skips
+		}
+	}
+	return append(skips, readOnlySkip{r, 1})
+}
+
+// readOnlyData is the `read_only` value of a JSON result: one row per read-only bundle.
+func readOnlyData(skips []readOnlySkip) []pyjson.Obj {
+	rows := make([]pyjson.Obj, len(skips))
+	for i, s := range skips {
+		rows[i] = pyjson.O("bundle", s.reason.Bundle, "skipped", s.n, "reason", s.reason.String())
+	}
+	return rows
 }
 
 // unparseableReason is Python _unparseable_reason: why a write verb leaves the file alone when its
@@ -137,7 +175,7 @@ func hasAny(tags []string, wanted map[string]bool) bool {
 // writeResult is Python _write_result: the unified diffs of the plan, the new texts written on
 // --apply and, in text mode, the diffs and the skipped files. The plan holds only finished texts, so
 // a refusal of the frontmatter writer has ended the run before this writes anything.
-func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, unparseable []skipped) ([]diffs.FileDiff, error) {
+func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, unparseable []skipped, readOnly []readOnlySkip) ([]diffs.FileDiff, error) {
 	files := diffs.UnifiedDiffs(plan, nil)
 	if a.Bool("apply") {
 		if err := diffs.WritePlan(root, plan); err != nil {
@@ -148,6 +186,9 @@ func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, 
 		printDiffs(w, files)
 		for _, u := range unparseable {
 			fmt.Fprintf(w, "unparseable    %s  (%s \u2014 skipped)\n", u.rel, u.reason)
+		}
+		for _, s := range readOnly {
+			fmt.Fprintf(w, "read-only      %s  (%s \u2014 %d file(s) skipped)\n", s.reason.Bundle, s.reason, s.n)
 		}
 	}
 	return files, nil
@@ -170,7 +211,7 @@ func runMergeTags(root string, a *cli.Args) (any, error) {
 		sources[t] = true
 	}
 	into := a.String("into")
-	concepts, err := selectedConcepts(root, a)
+	concepts, readOnly, err := selectedConcepts(root, a)
 	if err != nil {
 		return nil, err
 	}
@@ -215,12 +256,12 @@ func runMergeTags(root string, a *cli.Args) (any, error) {
 	}
 	w := newOut()
 	defer w.Flush()
-	files, err := writeResult(w, root, a, plan, unparseable)
+	files, err := writeResult(w, root, a, plan, unparseable, readOnly)
 	if err != nil {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable),
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly),
 			"from", sortedKeys(sources), "into", into, "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "merge-tags: %d file(s) %s, %d unparseable \u2014 %s -> %s\n",
@@ -235,7 +276,7 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 	for _, t := range a.Strings("tags") {
 		targets[t] = true
 	}
-	concepts, err := selectedConcepts(root, a)
+	concepts, readOnly, err := selectedConcepts(root, a)
 	if err != nil {
 		return nil, err
 	}
@@ -273,12 +314,12 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 	}
 	w := newOut()
 	defer w.Flush()
-	files, err := writeResult(w, root, a, plan, unparseable)
+	files, err := writeResult(w, root, a, plan, unparseable, readOnly)
 	if err != nil {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable),
+		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly),
 			"removed", sortedKeys(targets), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "remove-tags: %d file(s) %s, %d emptied, %d unparseable \u2014 removed %s\n",
@@ -290,7 +331,7 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 // turned into a block list. A local convention of this catalogue, not an OKF requirement: both
 // forms stay valid. A file whose frontmatter does not parse is never written.
 func runNormalizeTags(root string, a *cli.Args) (any, error) {
-	concepts, err := selectedConcepts(root, a)
+	concepts, readOnly, err := selectedConcepts(root, a)
 	if err != nil {
 		return nil, err
 	}
@@ -312,12 +353,12 @@ func runNormalizeTags(root string, a *cli.Args) (any, error) {
 	}
 	w := newOut()
 	defer w.Flush()
-	files, err := writeResult(w, root, a, plan, unparseable)
+	files, err := writeResult(w, root, a, plan, unparseable, readOnly)
 	if err != nil {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "files", diffData(files)), nil
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "normalize-tags: %d file(s) %s, %d unparseable\n", len(files), verbOf(a), len(unparseable))
 	return nil, nil
