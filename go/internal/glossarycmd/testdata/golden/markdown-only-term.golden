@@ -1,0 +1,5 @@
+$ okf glossary show Zork
+exit: 3
+--- stdout
+--- stderr
+no hit for "Zork" in the own register

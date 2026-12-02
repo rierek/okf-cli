@@ -16,6 +16,7 @@ var directory = []Entry{
 	{Name: "find", Group: "search", Summary: "hybrid ranked search: lexical FTS5/BM25 arm plus semantic arm"},
 	{Name: "fix-crosslinks", Group: "maintenance", Summary: "rewrite links to catalogue-root-absolute form (/bundle/subdir/concept.md)"},
 	{Name: "fix-xml-tags", Group: "maintenance", Summary: "wrap `<tag>`/`<tag>.<tag2>` placeholders in inline code"},
+	{Name: "glossary", Group: "navigation", Summary: "look up terms in the glossary register by name, alias, handle or ID"},
 	{Name: "index", Group: "navigation", Summary: "catalogue TOC (bundle names + one-line descriptions), or one bundle's index.md"},
 	{Name: "info", Group: "navigation", Summary: "print catalogue schema docs (TYPES.md + PROPERTIES.md)"},
 	{Name: "install", Group: "maintenance", Summary: "register okf, its agent skill, MCP server and shell completion with this machine's agents and shells (dry-run default; needs no catalogue)", CatalogueFree: true},

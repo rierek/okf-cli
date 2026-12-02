@@ -1,0 +1,16 @@
+$ okf glossary show Schablone
+exit: 0
+--- stdout
+2 hits:
+
+demo.trm.template#7b08  term  [own]
+  Template — A form to fill in.
+  status: approved
+  alias: Schablone
+
+demo.trm.pattern#8d09  term  [own]
+  Pattern — A form to follow.
+  description: Draft: not yet agreed.
+  status: draft
+  alias: Schablone
+--- stderr

@@ -1,0 +1,144 @@
+package glossarycmd_test
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/commands"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+// update rewrites the golden files: go test ./internal/glossarycmd -update
+var update = flag.Bool("update", false, "rewrite the golden files in testdata/golden")
+
+// testApp is the full command tree, built once: the completers register in a process-wide table.
+var testApp = sync.OnceValue(func() *cli.App {
+	app := cli.NewApp()
+	commands.Register(app)
+	return app
+})
+
+// run is the command line `okf glossary <args>` against the root, as cmd/okf runs it: the record
+// holds the exit code, stdout and stderr (notes, and the failure message that main prints).
+func run(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"glossary"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	errFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer errFile.Close()
+	stderr := os.Stderr
+	os.Stderr = errFile
+	defer func() { os.Stderr = stderr }()
+
+	call := func() (any, error) { return parsed.Handler(root, parsed.Args) }
+	code := 0
+	if parsed.Args.JSON {
+		code = envelope.Run(parsed.Args.Name(), call)
+	} else if _, err := call(); err != nil {
+		failure := okferr.As(err)
+		if failure.Message != "" {
+			fmt.Fprintln(os.Stderr, failure.Message)
+		}
+		code = failure.Code()
+	}
+	if _, err := errFile.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	errText, _ := io.ReadAll(errFile)
+	return fmt.Sprintf("$ okf glossary %s\nexit: %d\n--- stdout\n%s--- stderr\n%s", strings.Join(args, " "), code, out.String(), errText)
+}
+
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", "golden", name+".golden")
+	if *update {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("golden missing, rewrite with -update: %v", err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs from %s (rewrite with -update).\n--- got ---\n%s\n--- want ---\n%s", name, path, got, want)
+	}
+}
+
+func TestShowGoldens(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		root string
+		args []string
+	}{
+		{"name", "root", []string{"show", "Root"}},
+		{"alias-json", "root", []string{"show", "Wurzel", "--json"}},
+		{"handle", "root", []string{"show", "demo.trm.okf-toml"}},
+		{"id-pointer", "root", []string{"show", "demo.trm.stale-slug#3d04"}},
+		{"language-neutral", "root", []string{"show", "Größe"}},
+		{"avoid", "root", []string{"show", "base dir"}},
+		{"avoid-json", "root", []string{"show", "base dir", "--json"}},
+		{"several", "root", []string{"show", "Schablone"}},
+		{"several-json", "root", []string{"show", "Schablone", "--json"}},
+		{"removed", "root", []string{"show", "5f06"}},
+		{"removed-json", "root", []string{"show", "5f06", "--json"}},
+		{"collection", "root", []string{"show", "demo.col.configuration"}},
+		{"collection-reference", "root", []string{"show", "AOS methodology"}},
+		{"term-reference", "root", []string{"show", "2c03"}},
+		{"markdown-only-term", "root", []string{"show", "Zork"}},
+		{"markdown-only-term-json", "root", []string{"show", "Zork", "--json"}},
+		{"no-register-file", "root-bare", []string{"show", "Zork"}},
+		{"no-register-file-json", "root-bare", []string{"show", "Zork", "--json"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			golden(t, c.name, run(t, filepath.Join("testdata", c.root), c.args...))
+		})
+	}
+}
+
+// The register alone decides: another Markdown glossary text changes no answer.
+func TestShowIgnoresMarkdownChanges(t *testing.T) {
+	root := t.TempDir()
+	for _, rel := range []string{".okf.toml", "b/register.jsonl", "b/glossary.md"} {
+		data, err := os.ReadFile(filepath.Join("testdata", "root", rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, rel), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := run(t, root, "show", "Root", "--json") + run(t, root, "show", "Zork")
+	changed := "- **Root** — rewritten.\n- **Zork** — rewritten.\n- **Fresh** — new.\n"
+	if err := os.WriteFile(filepath.Join(root, "b", "glossary.md"), []byte(changed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if after := run(t, root, "show", "Root", "--json") + run(t, root, "show", "Zork"); after != before {
+		t.Errorf("answer changed with the Markdown glossary:\n%s\n---\n%s", before, after)
+	}
+}

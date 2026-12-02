@@ -1,0 +1,9 @@
+$ okf glossary show demo.trm.okf-toml
+exit: 0
+--- stdout
+demo.trm.okf-toml#3d04  term  [own]
+  okf.toml — The file `.okf.toml` of a root.
+  status: draft
+  parent: demo.trm.root
+  parent: other.trm.capability#9dc1
+--- stderr

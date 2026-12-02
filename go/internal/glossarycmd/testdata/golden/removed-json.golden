@@ -1,0 +1,5 @@
+$ okf glossary show 5f06 --json
+exit: 0
+--- stdout
+{"command": "glossary show", "ok": true, "data": {"hits": [], "removed": [{"scope": "demo", "id": "5f06"}]}, "warnings": [], "error": null}
+--- stderr

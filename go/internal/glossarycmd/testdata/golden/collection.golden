@@ -1,0 +1,12 @@
+$ okf glossary show demo.col.configuration
+exit: 0
+--- stdout
+demo.col.configuration#1b02  collection  [own]
+  Configuration — The files that wire a root.
+  description: One term, one collection.
+  presentation: list
+  member: demo.trm.root
+  member: demo.trm.okf-toml
+  member: other.trm.capability#9dc1
+  member: ffff (unresolved)
+--- stderr

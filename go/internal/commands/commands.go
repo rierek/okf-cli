@@ -9,6 +9,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/ctx"
 	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/fts"
+	"nas/volume1/data/git/okf-tools/go/internal/glossarycmd"
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/info"
 	"nas/volume1/data/git/okf-tools/go/internal/install"
@@ -30,6 +31,7 @@ var commands = []func(*cli.App){
 	buildtagvec.Register,
 	find.Register,
 	fts.Register,
+	glossarycmd.Register,
 	indexwrite.Register,
 	info.Register,
 	install.Register,

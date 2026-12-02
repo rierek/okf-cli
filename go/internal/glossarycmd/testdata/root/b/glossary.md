@@ -1,0 +1,2 @@
+- **Zork** — a term of the Markdown glossary only.
+- **Root** — Markdown says something else.

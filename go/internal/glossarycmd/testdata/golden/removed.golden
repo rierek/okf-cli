@@ -1,0 +1,5 @@
+$ okf glossary show 5f06
+exit: 0
+--- stdout
+demo:5f06  removed (tombstone): the entry left register demo; its ID is never given out again
+--- stderr
