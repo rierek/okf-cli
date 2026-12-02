@@ -80,13 +80,13 @@ type concept struct {
 // in walk order: the order Python build_fts_index inserts and _fts_index_stale counts. Bundles come
 // from ListSearchBundles, so a `.okf.toml` bundle key narrows the corpus unless includeTopics.
 func walkCorpus(root string, includeTopics bool, visit func(concept) error) error {
-	bundles, err := catalogue.ListSearchBundles(root, includeTopics, "")
+	bundles, err := catalogue.ListSearchBundles(root, includeTopics)
 	if err != nil {
 		return err
 	}
 	for _, b := range bundles {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			if err := visit(concept{path: b + "/" + cid, cid: cid, abs: ap}); err != nil {
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			if err := visit(concept{path: b.Name + "/" + cid, cid: cid, abs: ap}); err != nil {
 				return err
 			}
 		}
@@ -95,13 +95,13 @@ func walkCorpus(root string, includeTopics bool, visit func(concept) error) erro
 	if !catalogue.RealFS.IsDir(archiveRoot) {
 		return nil
 	}
-	archived, err := catalogue.ListSearchBundles(archiveRoot, includeTopics, root)
+	archived, err := catalogue.ListArchivedSearch(root, includeTopics)
 	if err != nil {
 		return err
 	}
 	for _, b := range archived {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(archiveRoot, b), true) {
-			if err := visit(concept{path: archiveDir + "/" + b + "/" + cid, cid: cid, abs: ap, archived: true}); err != nil {
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			if err := visit(concept{path: archiveDir + "/" + b.Name + "/" + cid, cid: cid, abs: ap, archived: true}); err != nil {
 				return err
 			}
 		}

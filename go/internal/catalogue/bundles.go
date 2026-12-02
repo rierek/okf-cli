@@ -29,53 +29,95 @@ func RequireBundleDir(root, bundle string) error {
 	return nil
 }
 
-// ListBundles is Python list_bundles: the bundle directories directly under root, sorted.
-func ListBundles(root string) ([]string, error) {
-	entries, err := os.ReadDir(root)
+// BundleDir is a bundle of a root: its name and its directory.
+type BundleDir struct{ Name, Root string }
+
+// ChildBundles is Python list_bundles: the bundle directories directly under dir, sorted. It is the
+// directory scan only; the bundles of a root are TopBundles (D80), and the bundles of the archive
+// mirror are the ChildBundles of `_archive`.
+func ChildBundles(dir string) ([]BundleDir, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
+	out := []BundleDir{}
 	for _, e := range entries { // ReadDir is sorted by name
-		if isDirEntry(root, e) && IsBundleDir(e.Name()) {
-			out = append(out, e.Name())
+		if isDirEntry(dir, e) && IsBundleDir(e.Name()) {
+			out = append(out, BundleDir{e.Name(), Join(dir, e.Name())})
 		}
 	}
 	return out, nil
 }
 
+// BundleNames is the names of bundles.
+func BundleNames(bundles []BundleDir) []string {
+	names := make([]string, len(bundles))
+	for i, b := range bundles {
+		names[i] = b.Name
+	}
+	return names
+}
+
+// TopBundles is the bundles of a root per D80: with a catalogue marker its ChildBundles, without one
+// the root itself as the one bundle, called like its directory. Every command that names bundles
+// reads them here, so a root shows the same bundles in each.
+func TopBundles(root string) ([]BundleDir, error) {
+	if !HasMarker(root) && isDir(root) {
+		abs, err := filepath.Abs(root)
+		if err != nil {
+			return nil, err
+		}
+		return []BundleDir{{filepath.Base(abs), abs}}, nil
+	}
+	return ChildBundles(root)
+}
+
 // ListIndexableBundles is Python list_indexable_bundles: the narrower bundle set for index and
 // search call sites only (build-index, the staleness counters, find's whole-catalogue scope). A
 // `.okf.toml` `bundle` key names exactly one real bundle among many scaffolding directories; the
-// set is that bundle, empty when it does not exist on disk. Without the key it is ListBundles.
-// configRoot is where `.okf.toml` is read when it differs from root (the `_archive/<bundle>`
-// mirror has no config of its own); "" means root. Never used for wikilink or crosslink
-// resolution, `check` or any presentation surface.
-func ListIndexableBundles(root, configRoot string) ([]string, error) {
-	if configRoot == "" {
-		configRoot = root
-	}
+// set is that bundle, empty when it does not exist on disk. Without the key it is TopBundles.
+// Never used for wikilink or crosslink resolution, `check` or any presentation surface.
+func ListIndexableBundles(root string) ([]BundleDir, error) {
+	return indexable(root, root, TopBundles)
+}
+
+// ListArchivedIndexable is ListIndexableBundles for the archive mirror `_archive` of the catalogue
+// root: its ChildBundles, narrowed by the `bundle` key of the catalogue's `.okf.toml` (the mirror has
+// no config of its own).
+func ListArchivedIndexable(root string) ([]BundleDir, error) {
+	return indexable(filepath.Join(root, "_archive"), root, ChildBundles)
+}
+
+func indexable(dir, configRoot string, list func(string) ([]BundleDir, error)) ([]BundleDir, error) {
 	config, err := LoadConfig(configRoot)
 	if err != nil {
 		return nil, err
 	}
 	bundle, _ := config["bundle"].(string)
 	if bundle == "" {
-		return ListBundles(root)
+		return list(dir)
 	}
-	if isDir(filepath.Join(root, bundle)) {
-		return []string{bundle}, nil
+	if isDir(filepath.Join(dir, bundle)) {
+		return []BundleDir{{bundle, filepath.Join(dir, bundle)}}, nil
 	}
-	return []string{}, nil
+	return []BundleDir{}, nil
 }
 
 // ListSearchBundles is Python list_search_bundles: every bundle with includeTopics, else the
 // indexable ones.
-func ListSearchBundles(root string, includeTopics bool, configRoot string) ([]string, error) {
+func ListSearchBundles(root string, includeTopics bool) ([]BundleDir, error) {
 	if includeTopics {
-		return ListBundles(root)
+		return TopBundles(root)
 	}
-	return ListIndexableBundles(root, configRoot)
+	return ListIndexableBundles(root)
+}
+
+// ListArchivedSearch is ListSearchBundles for the archive mirror.
+func ListArchivedSearch(root string, includeTopics bool) ([]BundleDir, error) {
+	if includeTopics {
+		return ChildBundles(filepath.Join(root, "_archive"))
+	}
+	return ListArchivedIndexable(root)
 }
 
 // PruneWalkDirs is Python _prune_walk_dirs: the directories a walk descends into, without
@@ -239,20 +281,18 @@ type Scope struct {
 // under `_archive/`, labelled `_archive/<bundle>`; a scoped call never appends the archive. It
 // does not check that the target exists (RequireBundleDir does).
 func ResolveScopes(root, target string, includeArchive, indexableOnly bool) ([]Scope, error) {
-	bundles := func(r, configRoot string) ([]string, error) {
-		if indexableOnly {
-			return ListIndexableBundles(r, configRoot)
-		}
-		return ListBundles(r)
-	}
 	all := func() ([]Scope, error) {
-		names, err := bundles(root, "")
+		list := TopBundles
+		if indexableOnly {
+			list = ListIndexableBundles
+		}
+		bundles, err := list(root)
 		if err != nil {
 			return nil, err
 		}
-		scopes := make([]Scope, len(names))
-		for i, b := range names {
-			scopes[i] = Scope{b, filepath.Join(root, b)}
+		scopes := make([]Scope, len(bundles))
+		for i, b := range bundles {
+			scopes[i] = Scope{b.Name, b.Root}
 		}
 		return scopes, nil
 	}
@@ -290,12 +330,16 @@ func ResolveScopes(root, target string, includeArchive, indexableOnly bool) ([]S
 	if !isDir(archiveRoot) {
 		return scopes, nil
 	}
-	archived, err := bundles(archiveRoot, root)
+	list := ChildBundles
+	if indexableOnly {
+		list = func(dir string) ([]BundleDir, error) { return ListArchivedIndexable(root) }
+	}
+	archived, err := list(archiveRoot)
 	if err != nil {
 		return nil, err
 	}
 	for _, b := range archived {
-		scopes = append(scopes, Scope{"_archive/" + b, filepath.Join(archiveRoot, b)})
+		scopes = append(scopes, Scope{"_archive/" + b.Name, b.Root})
 	}
 	return scopes, nil
 }

@@ -68,17 +68,17 @@ func PlanDelta(tags []string, model, dbPath string) ([]Triple, error) {
 // concept is one catalogue concept: its identity `<bundle>/<concept-id>` and its file.
 type concept struct{ path, abs string }
 
-// concepts is Python _iter_all_concepts under sorted(): every concept of every bundle (ListBundles,
+// concepts is Python _iter_all_concepts under sorted(): every concept of every bundle (TopBundles,
 // so scaffolding directories included) ordered by identity, then file.
 func concepts(root string) ([]concept, error) {
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
 	var all []concept
 	for _, b := range bundles {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			all = append(all, concept{b + "/" + cid, ap})
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			all = append(all, concept{b.Name + "/" + cid, ap})
 		}
 	}
 	slices.SortFunc(all, func(x, y concept) int {

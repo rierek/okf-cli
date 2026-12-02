@@ -69,9 +69,11 @@ func Compile(root string, expression *string, includeTopics bool) (*where.FindFi
 	}
 	var corpus []string
 	if bundle, _ := config["bundle"].(string); bundle != "" && !includeTopics {
-		if corpus, err = catalogue.ListSearchBundles(root, false, ""); err != nil {
+		bundles, err := catalogue.ListSearchBundles(root, false)
+		if err != nil {
 			return nil, err
 		}
+		corpus = catalogue.BundleNames(bundles)
 	}
 	return where.CompileWhere(expression, includeTopics, corpus)
 }

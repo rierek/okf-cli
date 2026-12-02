@@ -14,6 +14,7 @@ import (
 func indexed(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
+	files[".okf.toml"] = "" // a catalogue marker: the bundles are the directories, not the root
 	for name, text := range files {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {

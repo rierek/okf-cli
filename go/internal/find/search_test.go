@@ -83,6 +83,9 @@ func TestSearchHitFields(t *testing.T) {
 func TestLiteralS1RanksFirst(t *testing.T) {
 	t.Setenv("VOYAGE_API_KEY", "")
 	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".okf.toml"), nil, 0o644); err != nil { // a catalogue, not one bundle
+		t.Fatal(err)
+	}
 	if _, err := evalfixture.Seed(root); err != nil {
 		t.Fatal(err)
 	}

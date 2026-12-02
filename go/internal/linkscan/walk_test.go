@@ -9,7 +9,7 @@ import (
 
 func TestIterRenameScanMd(t *testing.T) {
 	mounted := mkTree(t, map[string]string{"m1/x.md": "x\n", "m1/sub/y.md": "y\n"})
-	root := mkTree(t, map[string]string{
+	root := mkCatalogue(t, map[string]string{
 		"README.md":            "root-level file\n",
 		"notes.md":             "root-level file\n",
 		"notes.txt":            "not markdown\n",

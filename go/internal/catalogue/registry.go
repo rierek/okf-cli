@@ -167,13 +167,13 @@ func (c TagCounts) Ranked() []TagCount {
 // under root (staging directories pruned, as every read path does). A tag listed twice in one
 // concept counts twice. Each concept is read and parsed once.
 func AllTags(root string) (TagCounts, error) {
-	bundles, err := ListBundles(root)
+	bundles, err := TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
 	counts := TagCounts{}
 	for _, b := range bundles {
-		for _, ap := range IterConcepts(Join(root, b), true) {
+		for _, ap := range IterConcepts(b.Root, true) {
 			text, err := ReadFile(ap)
 			if err != nil {
 				return nil, err

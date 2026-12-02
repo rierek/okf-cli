@@ -112,13 +112,13 @@ func Seed(root string) ([]string, error) {
 // Teardown removes every fixture file under the real bundles of root and returns the removed
 // paths. Nothing to remove is not an error. Bundle directories Seed created stay.
 func Teardown(root string) ([]string, error) {
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
 	var removed []string
 	for _, b := range bundles {
-		dir := filepath.Join(root, b)
+		dir := b.Root
 		if info, err := os.Lstat(dir); err != nil || info.Mode()&os.ModeSymlink != 0 {
 			continue
 		}

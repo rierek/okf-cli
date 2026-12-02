@@ -16,14 +16,14 @@ import (
 // Coverage is the coverage check of `build-semantic-index --if-stale`: of the indexable concepts,
 // how many have a current embedding. ok is false when the catalogue has no usable store.
 func Coverage(root string) (cov tagvec.Coverage, ok bool, err error) {
-	bundles, err := catalogue.ListIndexableBundles(root, "")
+	bundles, err := catalogue.ListIndexableBundles(root)
 	if err != nil {
 		return tagvec.Coverage{}, false, err
 	}
 	var paths []string
 	for _, b := range bundles {
-		for cid := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			paths = append(paths, b+"/"+cid)
+		for cid := range catalogue.IterConcepts(b.Root, true) {
+			paths = append(paths, b.Name+"/"+cid)
 		}
 	}
 	return tagvec.SemanticCoverage(root, paths)

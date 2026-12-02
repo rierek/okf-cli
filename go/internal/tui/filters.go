@@ -68,10 +68,11 @@ func (f filterState) active() bool {
 // the tags its concepts use, and the fixed status and tier values. A value the where grammar
 // cannot express (one that holds both quote kinds) is left out.
 func loadOptions(root string) (opts [filterFieldCount][]string, err error) {
-	bundles, err := catalogue.ListSearchBundles(root, false, "")
+	searchBundles, err := catalogue.ListSearchBundles(root, false)
 	if err != nil {
 		return opts, err
 	}
+	bundles := catalogue.BundleNames(searchBundles)
 	types, err := catalogue.LoadTypes(root, "")
 	if err != nil {
 		return opts, err

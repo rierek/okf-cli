@@ -79,12 +79,12 @@ func Open(root string) (*Layout, error) {
 	external := catalogue.ConfigStrings(config, "external")
 	var bundles []Bundle
 	add := func(prefix, dir string) error {
-		names, err := catalogue.ListBundles(dir)
+		dirs, err := catalogue.ChildBundles(dir)
 		if err != nil {
 			return err
 		}
-		for _, n := range names {
-			bundles = append(bundles, newBundle(prefix+n, filepath.Join(dir, n), slices.Contains(external, prefix+n)))
+		for _, d := range dirs {
+			bundles = append(bundles, newBundle(prefix+d.Name, d.Root, slices.Contains(external, prefix+d.Name)))
 		}
 		return nil
 	}
