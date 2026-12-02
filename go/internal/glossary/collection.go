@@ -1,0 +1,278 @@
+package glossary
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// The presentation forms of a collection (R16).
+const (
+	FormList  = "list"
+	FormTable = "table"
+)
+
+// NewCollection is the request of `add --collection`: Members are any queries that find one term,
+// term reference, collection or collection reference of the register; Form is empty for list.
+type NewCollection struct {
+	Name        string
+	Summary     string
+	Description string
+	Form        string
+	NamesLang   string
+	Members     []string
+}
+
+// Resolution is a collection with its nested collections resolved (R18): the presentation of the
+// outermost collection and every term or term reference it reaches once, in ID order.
+type Resolution struct {
+	Form      string
+	NamesLang string
+	Terms     []*Record
+}
+
+// Resolve resolves a collection of the register. A member term brings all its descendants (D26);
+// a nested collection brings its members the same way; a term reached twice appears once, by ID;
+// the presentation of a nested collection plays no part (D5). A member that points at no entry,
+// and a collection reference (another register), bring nothing.
+func (r *Register) Resolve(col *Record) Resolution {
+	_, terms := r.reach(col)
+	res := Resolution{Form: col.Form, NamesLang: col.NamesLang, Terms: make([]*Record, 0, len(terms))}
+	if res.Form == "" {
+		res.Form = FormList
+	}
+	for _, rec := range terms {
+		res.Terms = append(res.Terms, rec)
+	}
+	slices.SortFunc(res.Terms, func(a, b *Record) int { return strings.Compare(a.ID, b.ID) })
+	return res
+}
+
+// reach walks the members of col: the IDs of the collections it holds, itself included, and the
+// terms it holds with their descendants, by ID. Each collection is walked once, so a cycle that
+// was written by hand ends the walk.
+func (r *Register) reach(col *Record) (collections map[string]bool, terms map[string]*Record) {
+	collections, terms = map[string]bool{}, map[string]*Record{}
+	children := map[string][]*Record{}
+	for i := range r.Records {
+		if rec := &r.Records[i]; rec.Kind == KindTerm {
+			for _, parent := range rec.Parents {
+				children[parent] = append(children[parent], rec)
+			}
+		}
+	}
+	var take func(rec *Record)
+	take = func(rec *Record) {
+		if _, seen := terms[rec.ID]; !seen {
+			terms[rec.ID] = rec
+			for _, child := range children[rec.ID] {
+				take(child)
+			}
+		}
+	}
+	var walk func(c *Record)
+	walk = func(c *Record) {
+		if collections[c.ID] {
+			return
+		}
+		collections[c.ID] = true
+		for _, id := range c.Members {
+			for _, m := range r.ByID(id) {
+				switch m.Kind {
+				case KindCollection:
+					walk(m)
+				case KindTerm, KindTermRef:
+					take(m)
+				}
+			}
+		}
+	}
+	walk(col)
+	return collections, terms
+}
+
+// CollectionsOf lists the collections of the register that hold the record, in ID order. Nothing
+// is stored at the term: the answer is computed from the members of the collections (D19), so a
+// collection holds a term that is a member, a descendant of a member, or reached by a nested collection.
+func (r *Register) CollectionsOf(id string) []*Record {
+	var out []*Record
+	for i := range r.Records {
+		if col := &r.Records[i]; col.Kind == KindCollection {
+			if _, held := r.Resolve(col).has(id); held {
+				out = append(out, col)
+			}
+		}
+	}
+	return out
+}
+
+func (res Resolution) has(id string) (*Record, bool) {
+	for _, rec := range res.Terms {
+		if rec.ID == id {
+			return rec, true
+		}
+	}
+	return nil, false
+}
+
+// CollectionsOf lists the own collections that hold the entry of a hit. An entry of another
+// register is held through the term reference that the own register keeps to it. Only terms have
+// collections.
+func (s *Set) CollectionsOf(h Hit) []*Record {
+	if h.Record.Kind != KindTerm {
+		return nil
+	}
+	if h.Register == s.Own {
+		return s.Own.CollectionsOf(h.Record.ID)
+	}
+	if ref := s.referenceTo(h.Record); ref != nil {
+		return s.Own.CollectionsOf(ref.ID)
+	}
+	return nil
+}
+
+// PlanAddCollection plans a new collection (R16): a generated ID, the handle `<scope>.col.<slug>`,
+// form list unless asked. The plan lists every refusal at once: a missing field, a name that
+// another collection already holds (by slug, as its handle would repeat), a form that is none of
+// list and table, a member that is none or many.
+func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
+	p := r.newPlan("add")
+	if len(p.Refusals) > 0 {
+		return p
+	}
+	rec := Record{Kind: KindCollection, Name: strings.TrimSpace(in.Name), Summary: strings.TrimSpace(in.Summary),
+		Description: in.Description, Form: in.Form, NamesLang: in.NamesLang, Members: []string{}}
+	if Slug(rec.Name) == "" {
+		p.refuse("name: required, with at least one letter or digit", "")
+	}
+	if rec.Summary == "" {
+		p.refuse("summary: required", "")
+	}
+	switch rec.Form {
+	case "":
+		rec.Form = FormList
+	case FormList, FormTable:
+	default:
+		p.refuse(fmt.Sprintf("form %q: list or table", rec.Form), "")
+	}
+	for _, q := range in.Members {
+		if m, problem := r.pick("member", q, memberKinds); problem != "" {
+			p.refuse(problem, "")
+		} else if !slices.Contains(rec.Members, m.ID) {
+			rec.Members = append(rec.Members, m.ID)
+		}
+	}
+	for i := range r.Records {
+		other := &r.Records[i]
+		if (other.Kind == KindCollection || other.Kind == KindColRef) && Slug(rec.Name) != "" && Slug(other.Name) == Slug(rec.Name) {
+			term := r.HandleOf(other) + "#" + other.ID
+			p.refuse(fmt.Sprintf("name %q is taken: collection %q of %s", rec.Name, other.Name, term), term)
+		}
+	}
+	id, ok := p.freeID()
+	if !ok {
+		p.refuse("the register has no free ID left", "")
+	}
+	if len(p.Refusals) == 0 {
+		rec.ID = id
+		rec.Handle = r.HandleOf(&rec)
+		p.Changes = append(p.Changes, Change{Op: OpAdd, ID: id, Entry: &rec})
+	}
+	p.check(check)
+	return p
+}
+
+// memberKinds are the records a collection can hold (members of the core schema).
+var memberKinds = []Kind{KindTerm, KindTermRef, KindCollection, KindColRef}
+
+// pick finds the one record of the register that q names and that has one of the kinds.
+func (r *Register) pick(role, q string, of []Kind) (*Record, string) {
+	var hits []Hit
+	for _, h := range r.Lookup(q).Hits {
+		if slices.Contains(of, h.Record.Kind) {
+			hits = append(hits, h)
+		}
+	}
+	switch len(hits) {
+	case 0:
+		return nil, fmt.Sprintf("%s %q: no %s in this register", role, q, kindWords(of))
+	case 1:
+		return hits[0].Record, ""
+	}
+	var shown []string
+	for _, h := range hits {
+		shown = append(shown, h.Handle+"#"+h.Record.ID)
+	}
+	return nil, fmt.Sprintf("%s %q is ambiguous: %s", role, q, strings.Join(shown, ", "))
+}
+
+func kindWords(kinds []Kind) string {
+	if len(kinds) == 1 {
+		return string(kinds[0])
+	}
+	return "term, term reference or collection"
+}
+
+// PlanAssign plans `assign` (R17): the term or collection becomes a member of the collection. The
+// plan's Terms are the terms that come along, the member and all its descendants, as far as the
+// collection did not hold them before.
+func (r *Register) PlanAssign(collection, member string, check DependentCheck) *Plan {
+	return r.planMembership("assign", collection, member, check)
+}
+
+// PlanUnassign plans `unassign`: the entry stops being a member of the collection. The plan's
+// Terms are the terms that leave the collection; one that another member still brings stays.
+func (r *Register) PlanUnassign(collection, member string, check DependentCheck) *Plan {
+	return r.planMembership("unassign", collection, member, check)
+}
+
+func (r *Register) planMembership(verb, collection, member string, check DependentCheck) *Plan {
+	p := r.newPlan(verb)
+	if len(p.Refusals) > 0 {
+		return p
+	}
+	col, problem := r.pick("collection", collection, []Kind{KindCollection})
+	if problem != "" {
+		p.refuse(problem, "")
+	}
+	m, problem := r.pick("member", member, memberKinds)
+	if problem != "" {
+		p.refuse(problem, "")
+	}
+	if col == nil || m == nil {
+		return p
+	}
+	held := slices.Contains(col.Members, m.ID)
+	switch {
+	case verb == "assign" && held:
+		p.refuse(fmt.Sprintf("%s is already a member of %s", r.Pointers([]string{m.ID})[0], r.HandleOf(col)), "")
+	case verb == "unassign" && !held:
+		p.refuse(fmt.Sprintf("%s is no direct member of %s", r.Pointers([]string{m.ID})[0], r.HandleOf(col)), "")
+	case verb == "assign" && m.Kind == KindCollection:
+		if nested, _ := r.reach(m); nested[col.ID] {
+			p.refuse(fmt.Sprintf("%s would hold %s, which holds it: a cycle of collections", r.HandleOf(col), r.HandleOf(m)), "")
+		}
+	}
+	if len(p.Refusals) > 0 {
+		return p
+	}
+	changed := *col
+	if verb == "assign" {
+		changed.Members = append(slices.Clone(col.Members), m.ID)
+	} else {
+		changed.Members = slices.DeleteFunc(slices.Clone(col.Members), func(id string) bool { return id == m.ID })
+	}
+	p.Changes = append(p.Changes, Change{Op: OpReplace, ID: col.ID, Entry: &changed, at: col.Line})
+	before, after := r.Resolve(col), r.Resolve(&changed)
+	if verb == "unassign" {
+		before, after = after, before
+	}
+	for _, rec := range after.Terms {
+		if _, was := before.has(rec.ID); !was {
+			shown, _ := r.Pointer(rec.ID)
+			p.Terms = append(p.Terms, shown)
+		}
+	}
+	p.check(check)
+	return p
+}

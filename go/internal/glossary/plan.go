@@ -57,6 +57,8 @@ type Plan struct {
 	Refusals []Refusal
 	Findings []ImpactFinding
 	Applied  bool
+	// Terms are the terms an assign brings into a collection or an unassign takes out, as handles.
+	Terms []string
 
 	reg *Register
 }
@@ -201,6 +203,9 @@ func (p *Plan) Obj() Obj {
 	for i, f := range p.Findings {
 		findings[i] = Obj{{"message", f.Message}, {"handle", f.Handle}, {"blocks", f.Blocks}}
 	}
-	return Obj{{"verb", p.Verb}, {"scope", p.Scope}, {"file", p.File}, {"changes", changes},
-		{"refusals", refusals}, {"findings", findings}, {"applied", p.Applied}}
+	o := Obj{{"verb", p.Verb}, {"scope", p.Scope}, {"file", p.File}, {"changes", changes}}
+	if len(p.Terms) > 0 {
+		o = append(o, ObjField{"terms", p.Terms})
+	}
+	return append(o, Obj{{"refusals", refusals}, {"findings", findings}, {"applied", p.Applied}}...)
 }

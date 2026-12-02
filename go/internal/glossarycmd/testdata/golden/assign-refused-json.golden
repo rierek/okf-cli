@@ -1,0 +1,5 @@
+$ okf glossary assign Configuration Root --json
+exit: 2
+--- stdout
+{"command": "glossary assign", "ok": false, "data": {"verb": "assign", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "demo.trm.root is already a member of demo.col.configuration"}], "findings": [], "applied": false}, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "demo.trm.root is already a member of demo.col.configuration"}}
+--- stderr
