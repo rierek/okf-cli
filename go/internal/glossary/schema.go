@@ -61,11 +61,10 @@ func (s *Schema) Field(kind Kind, name string) (Field, bool) {
 	return s.Kinds[kind][i], true
 }
 
-var (
-	// coreKinds are the kinds of the core schema; extKinds the ones an extension may add fields to.
-	coreKinds = []Kind{KindTerm, KindCollection, KindTermRef, KindColRef, KindRemoved}
-	extKinds  = []Kind{KindTerm, KindCollection}
+// coreVersion is the version of the core schema file this build reads.
+const coreVersion = 1
 
+var (
 	fieldTypes = []string{"id", "handle", "string", "text", "bool", "choice", "enum", "pointer", "pointers", "aliases", "strings", "references"}
 	fieldAttrs = []string{"type", "required", "system", "values", "target_kind", "scope", "max_sentences", "enum_from", "enum_depth", "enum_status"}
 
@@ -74,11 +73,20 @@ var (
 	enumFrom      = regexp.MustCompile(`^[a-z][a-z0-9-]*\.trm\.[a-z0-9]+(?:-[a-z0-9]+)*#[0-9a-f]{4}$`)
 )
 
+// coreDef is the parsed core schema file: the fields of each kind in file order, and the handle
+// prefix of the kinds that have a handle.
+type coreDef struct {
+	Fields map[Kind][]Field
+	Prefix map[Kind]string
+}
+
 // core is the parsed core schema; the embedded file is part of the build, so a fault in it is a
 // programming error and panics (the package test loads it).
-var core = sync.OnceValue(func() map[Kind][]Field {
+var core = sync.OnceValue(func() coreDef {
 	var file struct {
-		Kinds map[string]struct {
+		Version int `toml:"version"`
+		Kinds   map[string]struct {
+			Prefix string         `toml:"prefix"`
 			Fields map[string]any `toml:"fields"`
 		} `toml:"kinds"`
 	}
@@ -86,7 +94,10 @@ var core = sync.OnceValue(func() map[Kind][]Field {
 	if err != nil {
 		panic("glossary: core-schema.toml: " + err.Error())
 	}
-	kinds := map[Kind][]Field{}
+	if file.Version != coreVersion {
+		panic(fmt.Sprintf("glossary: core-schema.toml is version %d, this build reads version %d", file.Version, coreVersion))
+	}
+	def := coreDef{Fields: map[Kind][]Field{}, Prefix: map[Kind]string{}}
 	for _, key := range md.Keys() { // fields in file order: kinds.<kind>.fields.<name>
 		if len(key) != 4 || key[0] != "kinds" || key[2] != "fields" {
 			continue
@@ -95,14 +106,17 @@ var core = sync.OnceValue(func() map[Kind][]Field {
 		if len(problems) > 0 {
 			panic(fmt.Sprintf("glossary: core-schema.toml %s.%s: %s", key[1], key[3], strings.Join(problems, "; ")))
 		}
-		kinds[Kind(key[1])] = append(kinds[Kind(key[1])], f)
+		def.Fields[Kind(key[1])] = append(def.Fields[Kind(key[1])], f)
 	}
-	for _, kind := range coreKinds {
-		if len(kinds[kind]) == 0 {
+	for _, kind := range kinds {
+		if len(def.Fields[kind]) == 0 {
 			panic("glossary: core-schema.toml has no kind " + string(kind))
 		}
+		if p := file.Kinds[string(kind)].Prefix; p != "" {
+			def.Prefix[kind] = p
+		}
 	}
-	return kinds
+	return def
 })
 
 // CoreSchema is the core schema alone, without any extension.
@@ -110,7 +124,7 @@ func CoreSchema() *Schema { return newSchema() }
 
 func newSchema() *Schema {
 	s := &Schema{Kinds: map[Kind][]Field{}}
-	for kind, fields := range core() {
+	for kind, fields := range core().Fields {
 		s.Kinds[kind] = slices.Clone(fields)
 	}
 	return s
@@ -179,8 +193,14 @@ func (s *Schema) addKind(kind Kind, table any) {
 			s.fault(string(kind)+"."+key, "unknown key; an extension holds only [%s.fields]", kind)
 		}
 	}
-	fields, ok := t["fields"].(map[string]any)
+	raw, present := t["fields"]
+	fields, ok := raw.(map[string]any)
 	if !ok {
+		if present {
+			s.fault(string(kind)+".fields", "must be a table of fields")
+		} else {
+			s.fault(string(kind), "needs a [%s.fields] table", kind)
+		}
 		return
 	}
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
@@ -197,6 +217,12 @@ func (s *Schema) addKind(kind Kind, table any) {
 			s.fault(where, "field names are lowercase letters, digits and underscores, starting with a letter")
 		}
 		f, problems := parseField(name, fields[name], s.statuses())
+		if f.System {
+			problems = append(problems, "attribute \"system\" is for core fields: the CLI maintains them")
+		}
+		if slices.Contains([]string{"id", "handle", "aliases", "references"}, f.Type) {
+			problems = append(problems, "types id, handle, aliases and references are for core fields")
+		}
 		for _, p := range problems {
 			s.fault(where, "%s", p)
 		}
@@ -213,8 +239,8 @@ func (s *Schema) statuses() []string {
 
 // coreOwner finds the kind that has a core field of this name; the own kind first.
 func coreOwner(kind Kind, name string) (Kind, bool) {
-	for _, k := range append([]Kind{kind}, coreKinds...) {
-		if slices.ContainsFunc(core()[k], func(f Field) bool { return f.Name == name }) {
+	for _, k := range append([]Kind{kind}, kinds...) {
+		if slices.ContainsFunc(core().Fields[k], func(f Field) bool { return f.Name == name }) {
 			return k, true
 		}
 	}
@@ -224,22 +250,29 @@ func coreOwner(kind Kind, name string) (Kind, bool) {
 // addReferenceTypes reads `[references] types = [...]`: reference types added to the core set.
 func (s *Schema) addReferenceTypes(table any) {
 	var types []string
-	if t, ok := table.(map[string]any); ok {
-		types, _ = stringList(t["types"])
+	t, _ := table.(map[string]any)
+	for _, key := range slices.Sorted(maps.Keys(t)) {
+		if key != "types" {
+			s.fault("references."+key, "unknown key; an extension holds only [references] types")
+		}
 	}
+	types, _ = stringList(t["types"])
 	if len(types) == 0 {
 		s.fault("references", `needs types = ["name", ...]`)
 		return
 	}
 	i := slices.IndexFunc(s.Kinds[KindTerm], func(f Field) bool { return f.Type == "references" })
+	coreTypes := slices.Clone(s.Kinds[KindTerm][i].Values)
 	for _, t := range types {
 		switch {
 		case !referenceType.MatchString(t):
 			s.fault("references", "type %q: lowercase letters, digits and hyphens, starting with a letter", t)
-		case slices.Contains(s.Kinds[KindTerm][i].Values, t):
+		case slices.Contains(coreTypes, t):
 			s.fault("references", "type %q is a core type", t)
+		case slices.Contains(s.Kinds[KindTerm][i].Values, t):
+			s.fault("references", "type %q is listed twice", t)
 		default:
-			s.Kinds[KindTerm][i].Values = append(slices.Clone(s.Kinds[KindTerm][i].Values), t)
+			s.Kinds[KindTerm][i].Values = append(s.Kinds[KindTerm][i].Values, t)
 		}
 	}
 }
@@ -324,9 +357,19 @@ func parseField(name string, raw any, statuses []string) (Field, []string) {
 			bad("pointer fields declare target_kind, a non-empty list of kinds")
 		}
 		for _, k := range f.TargetKind {
-			if !slices.Contains(coreKinds[:len(coreKinds)-1], Kind(k)) { // a tombstone is no target
+			if !slices.Contains(kinds[:len(kinds)-1], Kind(k)) { // a tombstone is no target
 				bad("target_kind %q is no kind of record (kinds: term, collection, termref, colref)", k)
 			}
+		}
+		if f.Scope == "" {
+			bad("pointer fields declare scope: register (an ID of this register) or foreign (handle#id)")
+		}
+	} else {
+		if len(f.TargetKind) > 0 {
+			bad("target_kind belongs to pointer fields")
+		}
+		if f.Scope != "" {
+			bad("scope belongs to pointer fields")
 		}
 	}
 	if !slices.Contains([]string{"", "register", "foreign"}, f.Scope) {

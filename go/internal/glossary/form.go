@@ -8,8 +8,8 @@ import (
 )
 
 // fieldOrder is the one order of the core fields in a record: the field lists of the core schema
-// (core-schema.toml of the glossary lab) read in sequence, each key at its first place. The
-// ordered form, `show` and the register lines all follow it; coreFields is the same list.
+// (core-schema.toml, embedded in the binary) read in sequence, each key at its first place. The
+// ordered form, `show` and the register lines all follow it; `Record` reads exactly these keys.
 var fieldOrder = []string{"id", "handle", "kind", "name", "aliases", "language_neutral", "summary", "description",
 	"status", "parents", "avoid", "references", "members", "form", "names_lang", "target", "reach"}
 
