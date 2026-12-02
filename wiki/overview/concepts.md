@@ -50,7 +50,7 @@ catalogue/
 
 `handbook/ops/deploy.md` is the concept with bundle `handbook`, concept-id `ops/deploy` and path `handbook/ops/deploy`.
 
-Two file names are reserved and are never concepts: `index.md` and `log.md`. Any other `.md` file is a concept when it has frontmatter with a `type` that is not empty. A `README.md` or `AGENTS.md` without a `type` is not a concept: okf skips it, and `okf check` warns about it. A file whose name does not end in `.md` is an asset; assets may be linked and do not count as concepts. Files and directories that start with `.` are not part of a bundle, and okf does not follow a symbolic link that leaves the bundle.
+Two file names are reserved and are never concepts: `index.md` and `log.md`. Any other `.md` file is a concept when it has frontmatter with a `type` that is not empty. A `README.md` or `AGENTS.md` without a `type` is not a concept: okf skips it, and `okf check` warns about it. Inside a catalogue (the local profile) the warning is not given for a `README.md` or an `index-map.md`, which are documents of the catalogue. A file whose name does not end in `.md` is an asset; assets may be linked and do not count as concepts. Files and directories that start with `.` are not part of a bundle, and okf does not follow a symbolic link that leaves the bundle.
 
 ## The specification
 
@@ -58,13 +58,13 @@ Two file names are reserved and are never concepts: `index.md` and `log.md`. Any
 okf-cli implements the [Open Knowledge Format specification](https://github.com/open-knowledge-format/open-knowledge-format), version 0.3. It follows the specification and is adapted when it changes.
 :::
 
-The `okf_version` key in the `index.md` at the root of a bundle names the version of that bundle. A bundle that declares `okf_version: "0.3"` is read by the rules of 0.3. A bundle that declares 0.2 or earlier, or declares nothing, is read with the fallbacks of §12.1:
+The `okf_version` key in the `index.md` at the root of a bundle names the version of that bundle. A bundle that declares `okf_version: "0.3"` is read by the rules of 0.3. A bundle that declares 0.2 or earlier, or declares nothing, is read with the fallbacks of §12.1 and one more of okf:
 
 - a path field without a leading `/` that does not resolve from its own file is tried from the bundle root (§6.2);
-- `/<bundle>/<concept>.md` links, the form that older okf versions wrote, are still read;
+- `/<bundle>/<concept>.md` links, the form that older okf versions wrote, are still read (this is an addition of okf, §12.1 does not list it);
 - the older field `timestamp` and a `# Citations` section are still understood (Appendix B of the specification).
 
-`okf check` prints `okf/bundle/version` for such a bundle, and `okf migrate` brings it to 0.3. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/). [okf.md](https://okf.md/) is a community guide.
+`okf check` prints `okf/bundle/version` for such a bundle. `okf migrate` converts the fields and files it can, but it does not write `okf_version` yet: set that key in the root `index.md` by hand when `migrate` is done. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/). [okf.md](https://okf.md/) is a community guide.
 
 ## Links
 
@@ -74,7 +74,7 @@ Links in the body and path fields in the frontmatter (`resource`, `sources[].res
 2. A value that starts with `/` is read from the root of its bundle: `/ops/deploy.md`.
 3. Any other value is read from the directory of the file that holds it: `../getting-started.md`.
 
-Both in-bundle forms are valid. A value that leaves the bundle is external, and okf never reads it from the disk. A link to a concept that does not exist is allowed: it can be knowledge that nobody has written yet. `[[wikilinks]]` are not links in OKF.
+Both in-bundle forms are valid. A value that leaves the bundle is external to that bundle. Inside a catalogue okf reads the other bundles of the catalogue; for a bundle on its own it never reads such a value from the disk. A link to a concept that does not exist is allowed: it can be knowledge that nobody has written yet. `[[wikilinks]]` are not links in OKF.
 
 ## Types and frontmatter
 
@@ -124,7 +124,7 @@ OKF 0.3 (§5) defines these families of frontmatter. All are optional, and okf n
 Every timestamp key (`generated.at`, `verified[].at`, `stale_after`, `sources[].last_modified`, `usage_window.from`, `usage_window.to`) takes one of two forms: a date-time with an offset or `Z` (`2026-06-30T14:00:00Z`), or a date (`2026-06-30`, the start of that day in UTC). Any other value is not a timestamp.
 
 - `okf check` reports problems. A `stale_after` in the past is information: `okf/lifecycle/stale-after`. A `generated` without `by` is a warning: `okf/trust/generated`.
-- The trust tier follows from the current `verified` events: an event counts when it has a valid `by` and a parseable `at` that is not before `generated.at`. `unverified` (no such event), `human-reviewed` (at least one counted `human:<id>`), otherwise `machine-confirmed`. The `--json` output of `list`, `find`, `read` and `recent` shows `tier` and `staleness` (`fresh`, `stale` or `malformed`).
+- The trust tier follows from the current `verified` events: an event counts when it has a valid `by` and a parseable `at` that is not before `generated.at`. `unverified` (no such event), `human-reviewed` (at least one counted `human:<id>`), otherwise `machine-confirmed`. The `--json` output of `list`, `find`, `read`, `recent` and `index --full` shows `tier` and `staleness` (`fresh`, `stale` or `malformed`).
 - The staleness comes from `stale_after` alone: `stale` once the instant has passed, `fresh` while it has not or when the key is absent, `malformed` when the value is no timestamp. A malformed value is never fresh. `--where "staleness = stale"` selects by it.
 
 Bundles that declare `okf_version: "0.3"` get exactly these rules. A bundle that declares 0.2 or earlier, or nothing, is read with the fallbacks of the specification (§12.1); see [The specification](#the-specification).
