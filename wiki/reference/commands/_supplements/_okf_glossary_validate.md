@@ -39,7 +39,7 @@ A bad extension file never changes the field set that `validate data` reads: eve
 
 ## validate data
 
-`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file and does not look at other registers: pointers to other registers, stale handles and cycles across registers are no part of it.
+`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file. It looks at other registers only for enumeration fields (see `enumeration fields`): pointers to other registers, stale handles and cycles across registers are no part of it.
 
 | Fault | Severity |
 | --- | --- |
@@ -53,6 +53,7 @@ A bad extension file never changes the field set that `validate data` reads: eve
 | An ID is not four hex digits | error |
 | A pointer (`parents`, `members`, an extension pointer with `scope = "register"`) targets no entry of the register, or an entry of a kind its `target_kind` does not allow | error |
 | A pointer targets a tombstone (reported as pointing to a removed entry); a tombstone that no pointer reaches gives no finding | error |
+| An enumeration value breaks the rules of its field (see `enumeration fields`) | error |
 | A field is known to neither the core schema nor the extension, or belongs to another kind (a `status` on a collection) | error |
 | A choice field holds a value outside its `values`, or an extension field holds a value of the wrong type | error |
 | A word occurs twice over the names, aliases and `avoid` entries of the terms, compared case-blind and by slug, whatever the language, within one term too (names both places) | error |
@@ -64,6 +65,25 @@ A bad extension file never changes the field set that `validate data` reads: eve
 A reference target with a scheme (`https://…`, `mailto:…`, any case) is not a path: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
 
 A cycle in the register does not block a write: the write verbs never run this check.
+
+## enumeration fields
+
+An `enum` field of the extension takes its values from the terms below an origin term, which may lie in another register. The field names the origin as `enum_from = "<handle>#<id>"`, the depth as `enum_depth` (`children`, the default, or `descendants`) and may filter by `enum_status` (`draft`, `approved`). A value is the `<handle>#<id>` of a term of the origin register.
+
+```toml
+[term.fields]
+aos_part = { type = "enum", enum_from = "softarch.trm.aos#6b1b", enum_depth = "descendants", enum_status = ["approved"] }
+```
+
+`validate data` reads the origin as it is now, so a change in the origin register needs no change in this one. It reports as an error a value that:
+
+- is no child of the origin (with `descendants`: no descendant). That covers a term that moved out of the subtree and a term that never was in it;
+- names a term that was removed in the origin (the tombstone is named);
+- is a draft of another register: a foreign draft is no allowed value, however it came into the register;
+- has a status that `enum_status` does not list;
+- names a term of another register that this register does not reference: add the reference with `okf glossary reference` and the value passes.
+
+A term that is approved later is no finding for a value on it. When the register of the origin is not on the host, `validate data` writes a `note:` line and leaves the values of the field unchecked. If the origin term itself is removed or a foreign draft, every value is an error.
 
 ## Obsolete `.okf.toml` keys
 
