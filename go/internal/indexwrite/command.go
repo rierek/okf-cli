@@ -35,23 +35,24 @@ func Register(app *cli.App) {
 }
 
 // refuseReadOnly refuses a write run whose target lies in a published or external bundle, before
-// anything is planned: a published copy is rewritten from its source, an external bundle belongs to
-// its own repository. A target above the bundles (the catalogue root) is no refusal: dropReadOnly
+// anything is planned. A target above the bundles (the catalogue root) is no refusal: dropReadOnly
 // leaves their files out of the plan.
 func refuseReadOnly(layout *okflink.Layout, tp string) error {
-	r, ro := layout.ReadOnly(tp)
-	if !ro {
+	return layout.RefuseWriteVia(tp, func(source, sub string) string {
+		return "okf --root " + source + " reindex " + sub
+	})
+}
+
+// nothingChecked is the result of `reindex --check` on a target inside a read-only bundle: there is
+// nothing to fix here, so there is nothing to report as clean either.
+func nothingChecked(r okflink.ReadOnlyReason, asJSON bool) any {
+	if !asJSON {
+		stdio.Printf("nothing checked: %s is read-only (%s)\n", r.Bundle, r)
 		return nil
 	}
-	if r.Source == "" {
-		return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: external bundle (.okf.toml external)", r.Bundle)
-	}
-	sub := layout.RelIn(r, tp)
-	if sub == "" {
-		sub = "."
-	}
-	return okferr.Newf(okferr.InvalidInput, "refusing to write into %s: %s; run `okf --root %s reindex %s` there",
-		r.Bundle, r, r.Source, sub)
+	return pyjson.O("applied", false, "init", nil, "updated", []string{}, "skipped", []string{},
+		"stale", []string{}, "uncovered", []string{}, "unreadable", []string{},
+		"read_only", okflink.ReadOnlyData([]okflink.ReadOnlyCount{{Reason: r}}), "files", diffs.JSONFiles(nil))
 }
 
 // dropReadOnly takes the files of read-only bundles out of a plan and out of the lists the run
@@ -90,10 +91,12 @@ func runReindex(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !check {
-		if err := refuseReadOnly(layout, tp); err != nil {
-			return nil, err
+	if check {
+		if r, ro := layout.ReadOnly(tp); ro {
+			return nothingChecked(r, asJSON), nil
 		}
+	} else if err := refuseReadOnly(layout, tp); err != nil {
+		return nil, err
 	}
 	plan, info, err := PlanReindex(root, tp, init, a.Bool("force"), catalogue.RealFS)
 	if err != nil {
