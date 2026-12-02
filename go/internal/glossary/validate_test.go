@@ -236,7 +236,7 @@ func TestValidateRunsOnlyTheNamedCheckAndAllWithoutName(t *testing.T) {
 
 func TestValidateWithoutRegisterChecksTheOkfTomlAndNotes(t *testing.T) {
 	report := validateWith(t, "[glossary]\nglobal = true\n", "", "schema")
-	if len(report.Findings) != 1 || !slices.Contains(report.Notes, noRegisterNote) {
+	if len(report.Findings) != 1 || !slices.Contains(report.Notes, NoRegisterNote) {
 		t.Errorf("findings %v, notes %v", report.Findings, report.Notes)
 	}
 }

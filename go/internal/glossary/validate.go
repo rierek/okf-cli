@@ -120,7 +120,7 @@ func Validate(root string, names ...string) (*Report, error) {
 	}
 	env := &Env{Root: root, Config: config, Scope: scope, File: file, Schema: schema}
 	if !ok {
-		env.Note(noRegisterNote)
+		env.Note(NoRegisterNote)
 	}
 	report := &Report{}
 	for _, name := range names {

@@ -13,10 +13,11 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "validate": runValidate, "add": runAdd,
+var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd,
 	"assign": runAssign, "unassign": runUnassign}
 
 // Register attaches `glossary` with its verbs.
@@ -43,7 +44,7 @@ func verbs() []cli.Verb {
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
 			cli.JSON(),
 		},
-	}, exportVerb(), validateVerb(), addVerb(), assignVerb(), unassignVerb()}
+	}, exportVerb(), listVerb(), validateVerb(), addVerb(), assignVerb(), unassignVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -77,41 +78,22 @@ func runShow(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
-func showData(set *glossary.Set, res glossary.Result) envelope.Obj {
-	hits := make([]envelope.Obj, 0, len(res.Hits))
+func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
+	hits := make([]pyjson.Obj, 0, len(res.Hits))
 	for _, h := range res.Hits {
-		hit := envelope.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
-			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", wire(h.Record.Obj()))
+		hit := pyjson.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
+			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", h.Record.Obj())
 		if h.Record.Kind == glossary.KindTerm {
 			hit.Set("parents", h.Register.Pointers(h.Record.Parents))
 			hit.Set("collections", collectionHandles(set, h))
 		}
 		hits = append(hits, hit)
 	}
-	removed := make([]envelope.Obj, 0, len(res.Removed))
+	removed := make([]pyjson.Obj, 0, len(res.Removed))
 	for _, rec := range res.Removed {
-		removed = append(removed, envelope.O("scope", rec.Scope, "id", rec.ID))
+		removed = append(removed, pyjson.O("scope", rec.Scope, "id", rec.ID))
 	}
-	return envelope.O("hits", hits, "removed", removed)
-}
-
-// wire converts an ordered form of the core to the ordered object of the envelope.
-func wire(v any) any {
-	switch x := v.(type) {
-	case glossary.Obj:
-		o := make(envelope.Obj, len(x))
-		for i, f := range x {
-			o[i] = envelope.Field{Key: f.Key, Value: wire(f.Value)}
-		}
-		return o
-	case []glossary.Obj:
-		list := make([]any, len(x))
-		for i, o := range x {
-			list[i] = wire(o)
-		}
-		return list
-	}
-	return v
+	return pyjson.O("hits", hits, "removed", removed)
 }
 
 // collectionHandles are the handles of the own collections that hold the term of a hit: the
@@ -210,7 +192,7 @@ func extraText(v any) string {
 	if s, ok := v.(string); ok {
 		return s
 	}
-	out, err := envelope.Marshal(v)
+	out, err := pyjson.Marshal(v)
 	if err != nil {
 		return fmt.Sprint(v)
 	}

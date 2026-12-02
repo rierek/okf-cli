@@ -29,4 +29,4 @@ dry run: the register file stays unchanged
 
 ## JSON output
 
-`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `okf glossary add` does, and in addition `terms[]` with the handles of the terms that leave the collection.
+`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `okf glossary add` does, and in addition `terms[]` with the pointers of the terms that leave the collection (the handle, `handle#id` for a term reference); it is empty when nothing leaves.

@@ -105,3 +105,11 @@ func TestMembershipGoldens(t *testing.T) {
 		})
 	}
 }
+
+func TestAssignOfAnInheritedTermSaysNothingJoins(t *testing.T) {
+	root := rootCopy(t, "root")
+	run(t, root, "add", "--collection", "--name", "Wiring", "--summary", "S.", "--member", "Root")
+	if out := run(t, root, "assign", "Wiring", "okf.toml", "--dry-run"); !strings.Contains(out, "  no term joins\n") || strings.Contains(out, "joins: ") {
+		t.Errorf("a dry run that brings nothing says so: %s", out)
+	}
+}

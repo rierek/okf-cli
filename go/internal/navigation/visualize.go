@@ -10,8 +10,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -32,7 +32,7 @@ type vizNode struct{ id, title, typ, body string }
 
 // bundleGraph is Python bundle_graph: the nodes (concepts, by concept id) and edges (in-bundle
 // markdown links, as written, duplicates kept) of one bundle.
-func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
+func bundleGraph(root, bundle string) ([]pyjson.Obj, []pyjson.Obj, error) {
 	concepts := map[string]string{} // cid -> abspath
 	var ids []string
 	for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, bundle), true) {
@@ -40,7 +40,7 @@ func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
 		ids = append(ids, cid)
 	}
 	sort.Strings(ids)
-	nodes, edges := []envelope.Obj{}, []envelope.Obj{}
+	nodes, edges := []pyjson.Obj{}, []pyjson.Obj{}
 	for _, cid := range ids {
 		text, err := catalogue.ReadFile(concepts[cid])
 		if err != nil {
@@ -51,7 +51,7 @@ func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
 		if title == "" {
 			title = cid
 		}
-		nodes = append(nodes, envelope.O("id", cid, "title", title,
+		nodes = append(nodes, pyjson.O("id", cid, "title", title,
 			"type", frontmatter.Text(doc.Data(), "type", ""), "body", doc.Body))
 		cdir := path.Dir(cid)
 		if cdir == "." {
@@ -78,7 +78,7 @@ func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
 				dest = path.Clean(path.Join(cdir, tgt[:len(tgt)-3]))
 			}
 			if _, ok := concepts[dest]; ok && dest != cid {
-				edges = append(edges, envelope.O("source", cid, "target", dest))
+				edges = append(edges, pyjson.O("source", cid, "target", dest))
 			}
 		}
 	}
@@ -99,7 +99,7 @@ func runVisualize(root string, a *cli.Args) (any, error) {
 	if out == "" {
 		out = filepath.Join(root, bundle, "assets", "viz.html")
 	}
-	data, err := envelope.Marshal(envelope.O("name", bundle, "nodes", nodes, "edges", edges))
+	data, err := pyjson.Marshal(pyjson.O("name", bundle, "nodes", nodes, "edges", edges))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func runVisualize(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "path", out, "nodes", len(nodes), "edges", len(edges)), nil
+		return pyjson.O("applied", true, "path", out, "nodes", len(nodes), "edges", len(edges)), nil
 	}
 	w := newOut()
 	defer w.Flush()

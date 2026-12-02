@@ -14,9 +14,9 @@ import (
 	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/navigation"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -88,9 +88,9 @@ func cliPaths(t *testing.T, root, query string, extra ...string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hits, _ := data.(envelope.Obj).Get("hits")
+	hits, _ := data.(pyjson.Obj).Get("hits")
 	var paths []string
-	for _, h := range hits.([]envelope.Obj) {
+	for _, h := range hits.([]pyjson.Obj) {
 		p, _ := h.Get("path")
 		paths = append(paths, p.(string))
 	}
@@ -209,9 +209,9 @@ func tocLevels2and3(t *testing.T, root, path string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	heads, _ := data.(envelope.Obj).Get("headings")
+	heads, _ := data.(pyjson.Obj).Get("headings")
 	var out []string
-	for _, h := range heads.([]envelope.Obj) {
+	for _, h := range heads.([]pyjson.Obj) {
 		level, _ := h.Get("level")
 		text, _ := h.Get("text")
 		if level == 2 || level == 3 {

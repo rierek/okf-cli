@@ -195,7 +195,11 @@ func (r *Register) pick(role, q string, of []Kind) (*Record, string) {
 	}
 	switch len(hits) {
 	case 0:
-		return nil, fmt.Sprintf("%s %q: no %s in this register", role, q, kindWords(of))
+		hint := ""
+		if slices.Contains(of, KindTermRef) {
+			hint = " (a foreign term is reached through its term reference)"
+		}
+		return nil, fmt.Sprintf("%s %q: no %s in this register%s", role, q, kindWords(of), hint)
 	case 1:
 		return hits[0].Record, ""
 	}
@@ -207,10 +211,15 @@ func (r *Register) pick(role, q string, of []Kind) (*Record, string) {
 }
 
 func kindWords(kinds []Kind) string {
-	if len(kinds) == 1 {
-		return string(kinds[0])
+	label := map[Kind]string{KindTerm: "term", KindTermRef: "term reference", KindCollection: "collection", KindColRef: "collection reference"}
+	words := make([]string, len(kinds))
+	for i, k := range kinds {
+		words[i] = label[k]
 	}
-	return "term, term reference or collection"
+	if n := len(words); n > 1 {
+		return strings.Join(words[:n-1], ", ") + " or " + words[n-1]
+	}
+	return words[0]
 }
 
 // PlanAssign plans `assign` (R17): the term or collection becomes a member of the collection. The
@@ -228,6 +237,7 @@ func (r *Register) PlanUnassign(collection, member string, check DependentCheck)
 
 func (r *Register) planMembership(verb, collection, member string, check DependentCheck) *Plan {
 	p := r.newPlan(verb)
+	p.Terms = []string{} // an assign or unassign plan always has the list, empty or not
 	if len(p.Refusals) > 0 {
 		return p
 	}

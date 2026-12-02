@@ -16,6 +16,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/history"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
@@ -246,20 +247,20 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 		}
 	}
 	olds := slices.Sorted(maps.Keys(m.counts))
-	mapping := make([]envelope.Obj, len(olds))
+	mapping := make([]pyjson.Obj, len(olds))
 	for i, old := range olds {
 		var decision any
 		if d, ok := migrateStatus[old]; ok {
 			decision = d
 		}
-		mapping[i] = envelope.O("old", old, "new", decision, "count", m.counts[old])
+		mapping[i] = pyjson.O("old", old, "new", decision, "count", m.counts[old])
 	}
 	if a.JSON {
-		unresolved := make([]envelope.Obj, len(m.issues))
+		unresolved := make([]pyjson.Obj, len(m.issues))
 		for i, u := range m.issues {
-			unresolved[i] = envelope.O("path", u.path, "field", u.field, "reason", u.reason)
+			unresolved[i] = pyjson.O("path", u.path, "field", u.field, "reason", u.reason)
 		}
-		return envelope.O("applied", apply, "files", diffData(files), "unresolved", unresolved,
+		return pyjson.O("applied", apply, "files", diffData(files), "unresolved", unresolved,
 			"status_mapping", mapping), nil
 	}
 	w := newOut()

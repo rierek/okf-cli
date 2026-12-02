@@ -31,7 +31,7 @@ func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	data := wire(plan.Obj())
+	data := plan.Obj()
 	if plan.Refused() {
 		return nil, okferr.WithResult(okferr.InvalidInput, plan.RefusalText(), data)
 	}
@@ -51,8 +51,12 @@ func planText(plan *glossary.Plan, dry bool) string {
 	for _, c := range plan.Changes {
 		fmt.Fprintln(&sb, changeText(c, dry))
 	}
+	word := map[string]string{"assign": "joins", "unassign": "leaves"}[plan.Verb]
 	for _, term := range plan.Terms {
-		fmt.Fprintf(&sb, "  %s: %s\n", map[string]string{"assign": "joins", "unassign": "leaves"}[plan.Verb], term)
+		fmt.Fprintf(&sb, "  %s: %s\n", word, term)
+	}
+	if plan.Terms != nil && len(plan.Terms) == 0 && len(plan.Changes) > 0 {
+		fmt.Fprintf(&sb, "  no term %s\n", word)
 	}
 	if dry {
 		sb.WriteString("dry run: the register file stays unchanged\n")

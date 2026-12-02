@@ -156,16 +156,30 @@ func TestAssignBringsTheTermWithItsDescendantsAndChangesOnlyTheCollectionLine(t 
 
 func TestAssignRefusals(t *testing.T) {
 	reg := zooRegister(t, zoo)
-	for want, args := range map[string][2]string{
-		"is already a member": {"Wild", "Fish"},
-		"a cycle":             {"Land", "Wild"}, // Wild holds Land
-		"a cycle ":            {"Land", "Land"},
-		"no collection":       {"Dog", "Fish"},
-		"no term":             {"Land", "nobody"},
+	for _, c := range []struct{ collection, member, want string }{
+		{"Wild", "Fish", "is already a member"},
+		{"Land", "Wild", "a cycle"}, // Wild holds Land
+		{"Land", "Land", "a cycle"},
+		{"Dog", "Fish", "no collection"},
+		{"Land", "nobody", "no term, term reference, collection or collection reference"},
 	} {
-		if p := reg.PlanAssign(args[0], args[1], nil); !p.Refused() || !strings.Contains(p.RefusalText(), strings.TrimSpace(want)) || len(p.Changes) != 0 {
-			t.Errorf("assign %v: want a refusal with %q: %+v", args, want, p.Refusals)
+		if p := reg.PlanAssign(c.collection, c.member, nil); !p.Refused() || !strings.Contains(p.RefusalText(), c.want) || len(p.Changes) != 0 {
+			t.Errorf("assign %s %s: want a refusal with %q: %+v", c.collection, c.member, c.want, p.Refusals)
 		}
+	}
+}
+
+func TestAssignOfAnAlreadyInheritedTermIsAcceptedAndBringsNothing(t *testing.T) {
+	reg := zooRegister(t, zoo)
+	p := reg.PlanAssign("Land", "Puppy", nil) // Land holds Dog, so Puppy is in
+	if p.Refused() || len(p.Changes) != 1 || !strings.Contains(p.Text(), `"members": ["0002", "0003"]`) {
+		t.Fatalf("plan %+v\n%s", p, p.Text())
+	}
+	if terms, ok := p.Obj().Get("terms"); !ok || len(terms.([]string)) != 0 {
+		t.Errorf("the plan JSON has an empty terms list: %v %v", terms, ok)
+	}
+	if _, ok := reg.PlanAdd(NewTerm{Name: "X", Summary: "S."}, nil).Obj().Get("terms"); ok {
+		t.Error("a plan of add has no terms")
 	}
 }
 

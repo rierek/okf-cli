@@ -7,9 +7,9 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
 func refsSpec() cli.Spec {
@@ -88,18 +88,18 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		d := envelope.O("target", filepath.ToSlash(rel))
+		d := pyjson.O("target", filepath.ToSlash(rel))
 		if wantIn {
-			in := make([]envelope.Obj, len(hits))
+			in := make([]pyjson.Obj, len(hits))
 			for i, h := range hits {
-				in[i] = envelope.O("source", h.Source, "link", h.Raw)
+				in[i] = pyjson.O("source", h.Source, "link", h.Raw)
 			}
 			d.Set("inbound", in)
 		}
 		if wantOut {
-			o := make([]envelope.Obj, len(out))
+			o := make([]pyjson.Obj, len(out))
 			for i, l := range out {
-				o[i] = envelope.O("link", l.link, "target", l.target, "exists", l.exists)
+				o[i] = pyjson.O("link", l.link, "target", l.target, "exists", l.exists)
 			}
 			d.Set("outbound", o)
 		}

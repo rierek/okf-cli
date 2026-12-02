@@ -43,6 +43,11 @@ func TestShowAcrossRegistersGoldens(t *testing.T) {
 		{"across-pointer-unmapped-scope", "config-no-tem", "root", []string{"show", "tem.trm.vorlage#8f08"}},
 		{"across-removed-id", "config-full", "root", []string{"show", "7a07"}},
 		{"across-name-like-id", "config-full", "root", []string{"show", "cafe"}},
+		// R5: a referenced foreign draft is invisible, by name, by pointer and with --available
+		{"across-foreign-draft-hidden", "config-full", "root", []string{"show", "Hidden"}},
+		{"across-foreign-draft-pointer-hidden", "config-full", "root", []string{"show", "softarch.trm.hidden#bb0b", "--available"}},
+		// R5: an own draft stays visible
+		{"across-own-draft", "config-full", "root", []string{"show", "Entwurf"}},
 		// US 10: at a KC root the published copies count, the host mapping does not
 		{"across-kc", "config-full", "kc", []string{"show", "Aktivität"}},
 		{"across-kc-published-only-term", "config-full", "kc", []string{"show", "Veröffentlicht"}},
@@ -62,5 +67,41 @@ func TestShowSkipsMappedRegisterWithMissingFile(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
+	}
+}
+
+func TestListGoldens(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		config, root string
+		args         []string
+	}{
+		// US 7: the own terms, then the foreign terms the own register references; the unreferenced
+		// ones of the included registers stay out
+		{"list-across", "config-full", "root", []string{"list"}},
+		{"list-across-json", "config-full", "root", []string{"list", "--json"}},
+		{"list-across-unmapped", "config-no-tem", "root", []string{"list"}},
+		// US 7: a KC root has no register of its own, though it reads published copies
+		{"list-kc", "config-full", "kc", []string{"list"}},
+		{"list-kc-json", "config-full", "kc", []string{"list", "--json"}},
+		{"export-kc", "config-full", "kc", []string{"export"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			golden(t, c.name, acrossRun(t, c.config, c.root, c.args...))
+		})
+	}
+}
+
+func TestListWithoutRegisterIsAnError(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args []string
+	}{
+		{"list-no-declaration", []string{"list"}},
+		{"list-no-declaration-json", []string{"list", "--json"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			golden(t, c.name, run(t, filepath.Join("testdata", "root-undeclared"), c.args...))
+		})
 	}
 }

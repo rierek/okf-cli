@@ -23,16 +23,22 @@ var (
 	nonSlug      = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// Register is the own register of a root: its records sorted by ID. Notes tell what the read
-// found worth saying (no register declared, file missing); the core prints none. File is the
+// NoRegisterNote is the note of a root whose `.okf.toml` declares no register.
+const NoRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+
+// Register is the own register of a root: its records sorted by ID. Declared is set when the root
+// declares it (its file may not exist yet). Notes tell what the read found worth saying (file
+// missing); the core prints none. A root without a declaration has the note NoRegisterNote on the
+// register it opens; OpenAll drops it at a KC root, which needs no register of its own. File is the
 // register file relative to the root (empty when none is declared) and Data its bytes as read
 // (nil when the file does not exist yet): a write plan edits these lines and no others.
 type Register struct {
-	Scope   string
-	File    string
-	Data    []byte
-	Records []Record
-	Notes   []string
+	Scope    string
+	Declared bool
+	File     string
+	Data     []byte
+	Records  []Record
+	Notes    []string
 }
 
 // Declaration reads the `[register]` table of the root's `.okf.toml`: the scope and the file
@@ -63,8 +69,6 @@ func declaration(config map[string]any) (scope, file string, ok bool, err error)
 	return scope, file, true, nil
 }
 
-const noRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
-
 // Open reads the own register of the root, as declared (see Declaration). No table, or no file
 // yet, gives an empty register and a note; a malformed table or record is an error.
 func Open(root string) (*Register, error) {
@@ -82,11 +86,11 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 		return nil, err
 	}
 	if !ok {
-		return &Register{Notes: []string{noRegisterNote}}, nil
+		return &Register{Notes: []string{NoRegisterNote}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Register{Scope: scope, File: file, Notes: []string{"register file " + file + " does not exist yet"}}, nil
+		return &Register{Scope: scope, Declared: true, File: file, Notes: []string{"register file " + file + " does not exist yet"}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -95,6 +99,7 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 	if err != nil {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s: %v", file, err)
 	}
+	reg.Declared = true
 	reg.File = file
 	return reg, nil
 }

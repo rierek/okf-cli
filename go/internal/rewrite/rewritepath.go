@@ -11,7 +11,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
 // rewriteExts is Python REWRITE_EXTS: the file name suffixes rewrite-path touches (case-sensitive).
@@ -156,7 +156,7 @@ func runRewritePath(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		return envelope.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped), nil
+		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped), nil
 	}
 	verb := "written"
 	if dry {

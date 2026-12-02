@@ -40,7 +40,7 @@ func OpenAll(root string) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true
-		if own.Scope == "" { // a KC root needs no register of its own
+		if !own.Declared { // a KC root needs no register of its own
 			own.Notes = nil
 		}
 		return set, set.addPublished(root, published)
@@ -167,16 +167,11 @@ func (s *Set) Lookup(query string, available bool) Result {
 			if h.Record.Kind != KindTerm && h.Record.Kind != KindCollection {
 				continue
 			}
-			switch {
-			case s.Published:
-				h.Origin = OriginPublished
-			case s.references(h.Record):
-				h.Origin = OriginReferenced
-			case available || h.Match == MatchID || h.Match == MatchHandle:
-				h.Origin = OriginAvailable
-			default:
+			origin, ok := s.foreignOrigin(h.Record, available || h.Match == MatchID || h.Match == MatchHandle)
+			if !ok {
 				continue
 			}
+			h.Origin = origin
 			res.Hits = append(res.Hits, h)
 			if h.Match == MatchAvoid {
 				res.Notes = append(res.Notes, discouragedNote(query, reg, h.Record))
@@ -207,4 +202,22 @@ func (s *Set) referenceTo(rec *Record) *Record {
 		}
 	}
 	return nil
+}
+
+// foreignOrigin decides whether a term or collection of another register is in view, and with which
+// origin: never a draft (R5); at a KC root published; else referenced when the own register points at
+// it; else available when the caller reaches the unreferenced ones (reachable). ok is false for what
+// stays out of view. Lookup and Index both route through it.
+func (s *Set) foreignOrigin(rec *Record, reachable bool) (origin string, ok bool) {
+	switch {
+	case rec.Status == StatusDraft:
+		return "", false
+	case s.Published:
+		return OriginPublished, true
+	case s.references(rec):
+		return OriginReferenced, true
+	case reachable:
+		return OriginAvailable, true
+	}
+	return "", false
 }

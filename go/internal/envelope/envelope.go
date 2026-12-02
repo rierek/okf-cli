@@ -1,5 +1,5 @@
 // Package envelope is the one output path of every command that answers `--json`: the ordered
-// JSON object, the Python-compatible encoder, the one-envelope runner and the call note. A
+// JSON object (pyjson), the one-envelope runner and the call note. A
 // command answers with exactly one envelope {command, ok, data, warnings, error} on stdout; its
 // handler returns `data` and prints nothing in that mode, and a classified failure is an
 // *okferr.Error whose optional result becomes `data`.
@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -78,8 +79,8 @@ func render(command string, data any, notes []string, failure *okferr.Error) (st
 		if message == "" {
 			message = string(failure.Kind)
 		}
-		errObj = O("kind", string(failure.Kind), "code", failure.Code(), "message", message)
+		errObj = pyjson.O("kind", string(failure.Kind), "code", failure.Code(), "message", message)
 	}
-	out, err := Marshal(O("command", command, "ok", failure == nil, "data", data, "warnings", notes, "error", errObj))
+	out, err := pyjson.Marshal(pyjson.O("command", command, "ok", failure == nil, "data", data, "warnings", notes, "error", errObj))
 	return string(out), err
 }

@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/commands"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -55,7 +56,7 @@ func prime(t *testing.T, root string, args ...string) string {
 		t.Fatalf("prime %v: %v", args, err)
 	}
 	if parsed.Args.JSON {
-		raw, err := envelope.Marshal(data)
+		raw, err := pyjson.Marshal(data)
 		if err != nil {
 			t.Fatal(err)
 		}

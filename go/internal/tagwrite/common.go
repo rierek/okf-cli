@@ -17,8 +17,8 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
@@ -51,14 +51,14 @@ func planEntry(path, old, new string) diffs.PlanEntry {
 }
 
 // diffData is the `files` value of a --json result: [{path, old_path, diff}].
-func diffData(files []diffs.FileDiff) []envelope.Obj {
-	out := make([]envelope.Obj, len(files))
+func diffData(files []diffs.FileDiff) []pyjson.Obj {
+	out := make([]pyjson.Obj, len(files))
 	for i, f := range files {
 		var oldPath any
 		if f.OldPath != nil {
 			oldPath = *f.OldPath
 		}
-		out[i] = envelope.O("path", f.Path, "old_path", oldPath, "diff", f.Diff)
+		out[i] = pyjson.O("path", f.Path, "old_path", oldPath, "diff", f.Diff)
 	}
 	return out
 }
