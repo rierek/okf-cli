@@ -19,6 +19,12 @@ var settable = []string{"summary", "description", "status", "aliases", "language
 // parents may not make a cycle, and an approved term needs approved parents (R11). A summary of
 // more than three sentences is written with a warning (D76).
 func (r *Register) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
+	return r.planSet(&Set{Own: r}, term, assignments, check)
+}
+
+// planSet is PlanSet over the set: the enumeration values of the term are checked against the
+// registers of the set.
+func (r *Register) planSet(s *Set, term string, assignments []string, check DependentCheck) *Plan {
 	p := r.newPlan("set")
 	if len(p.Refusals) > 0 {
 		return p
@@ -67,6 +73,7 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 	if v, ok := vals["references"]; ok {
 		rec.References = p.normReferences(splitList(v))
 	}
+	p.enumValues(s, &rec, vals)
 	if v, ok := vals["parents"]; ok {
 		rec.Parents = p.normParents(splitList(v), rec.Status, rec.ID)
 	} else if rec.Status == StatusApproved && old.Status != StatusApproved {
@@ -103,8 +110,10 @@ func (p *Plan) parseAssignments(in []string) map[string]string {
 			p.refuse(fmt.Sprintf("field %q is given twice", field), "")
 		case field == "name":
 			p.refuse("name: a name changes only through rename", "")
+		case known && f.Ext && f.Type != "enum":
+			p.refuse(fmt.Sprintf("field %q: set does not change extension fields, except enumeration fields", field), "")
 		case known && f.Ext:
-			p.refuse(fmt.Sprintf("field %q: set does not change extension fields", field), "")
+			vals[field] = value
 		case known && f.System:
 			p.refuse(fmt.Sprintf("%s: a system field the CLI maintains; set never changes it", field), "")
 		case !slices.Contains(settable, field):
