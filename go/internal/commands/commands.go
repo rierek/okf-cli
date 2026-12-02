@@ -28,6 +28,7 @@ import (
 // here, the mirror of Python's COMMAND_MODULES; there is no discovery.
 var commands = []func(*cli.App){
 	check.Register,
+	check.RegisterRule,
 	ctx.Register,
 	buildtagvec.Register,
 	find.Register,

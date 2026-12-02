@@ -33,6 +33,7 @@ var directory = []Entry{
 	{Name: "remove-tags", Group: "tags", Summary: "remove one or more tags from concept frontmatter (no merge target)"},
 	{Name: "rename", Group: "maintenance", Summary: "move a concept + rewrite every inbound/outbound link + reindex (dry-run default)"},
 	{Name: "rewrite-path", Group: "maintenance", Summary: "literal path-string rewrite across text files"},
+	{Name: "rule", Group: "maintenance", Summary: "print spec section, validate.py code, summary and fix hint of a check rule (`rule` lists every rule; needs no catalogue)", CatalogueFree: true},
 	{Name: "sync-export", Group: "navigation", Summary: "print a canonical block's payload for materialisation elsewhere"},
 	{Name: "sync-insert", Group: "maintenance", Summary: "materialise a canonical block inside a consumer concept (dry-run default)"},
 	{Name: "sync-status", Group: "maintenance", Summary: "drift report for every materialised canon block"},
