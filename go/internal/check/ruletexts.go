@@ -83,8 +83,8 @@ var ruleTexts = map[string]ruleText{
 		"Review the changed concept and update the ctx file, or drop the row."},
 	"kc/asset/placement": {"", "", "Non-Markdown files sit under `assets/`.",
 		"Move the asset into `assets/`."},
-	"kc/asset/entry-file-description": {"", "", "The entry file of a bundle (INDEX-MAP.md or index.md) has an H1 and an intro paragraph.",
-		"Add an H1 and a one-paragraph intro to the entry file, or create index.md."},
+	"kc/asset/entry-file-description": {"", "", "The entry file of a bundle (INDEX-MAP.md or index.md) has an H1, and the bundle has a description: the `description` in the frontmatter of index.md, else the intro paragraph.",
+		"Add an H1 to the entry file and a `description` to the frontmatter of index.md (or a one-paragraph intro), or create index.md."},
 }
 
 func init() {

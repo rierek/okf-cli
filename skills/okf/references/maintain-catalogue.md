@@ -92,7 +92,7 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `kc/markup/xml-like-tags` | warning | Bare `<placeholder>` outside code | `fix-xml-tags` |
 | `kc/link/wikilink-resolvable` | warning | Unresolved or ambiguous `[[...]]`; only for bundles listed in `.okf.toml` `wikilink_checked_bundles = ["<bundle>"]` | Fix the link |
 | `kc/sync/stale` | warning | Canon owner changed | `sync-update --apply` |
-| `kc/asset/entry-file-description` | warning | Bundle entry file (`INDEX-MAP.md`, else `index.md`) without H1 or intro paragraph | Add them |
+| `kc/asset/entry-file-description` | warning | Bundle entry file (`INDEX-MAP.md`, else `index.md`) without H1, or a bundle with neither a `description` in the frontmatter of `index.md` nor an intro paragraph | Add them |
 | `okf/lifecycle/stale-after` | warning | `stale_after` has passed (compared as an instant against one UTC `now` per run); declaring bundles only | Re-check the concept, then set a new `stale_after` or `status: deprecated` |
 | `okf/trust/drift` | warning | The body changed in a commit after `generated.at` that did not change `generated.at`; frontmatter-only commits and renames do not count; declaring bundles only; needs git, else one note | Regenerate or review the concept, then set a new `generated.at` |
 
