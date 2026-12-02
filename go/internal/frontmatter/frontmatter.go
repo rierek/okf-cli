@@ -1,5 +1,5 @@
 // Package frontmatter is the one reader of a concept file's frontmatter block. It splits a file
-// text at the block exactly as Python read_frontmatter does and parses the block once into a
+// text at the block as spec §4 defines it and parses the block once into a
 // go.yaml.in/yaml/v3 node tree whose Line, Column and Style fields every writer (the line-patch
 // writer of work package C) relies on; there is no second parser.
 //
@@ -24,8 +24,8 @@ const Delim = "---"
 
 // Doc is a file text cut at its frontmatter block: Head + Body is the text.
 //
-// Head runs from the opening `---` through the `---` of the first later newline-`---`; it is empty
-// when the text has no such block (then Block and Root are empty too). Block is the text between
+// Head runs from the opening `---` line through the `---` of the first later line that is exactly
+// `---`; it is empty when the text has no such block (then Block and Root are empty too). Block is the text between
 // the delimiters, starting with the newline after the opening `---` and ending with the newline
 // before the closing one. For a non-empty Head exactly one of Root and Err is set.
 type Doc struct {
@@ -40,18 +40,20 @@ type Doc struct {
 	// Err is the one-line reason the block does not read: `<problem> (line L, column C)` or
 	// `block is not a mapping`. Empty when the block read or when there is no block.
 	Err string
+	// Unclosed is set when the text opens with a `---` line and no later line is exactly `---`;
+	// the whole text is then the Body.
+	Unclosed bool
 }
 
-// Read splits text at its frontmatter block and parses the block once.
+// Read splits text at its frontmatter block and parses the block once. The block opens and
+// closes only at lines that are exactly `---` (a trailing `\r` allowed, §4).
 func Read(text string) Doc {
-	end := -1
-	if strings.HasPrefix(text, Delim) {
-		if i := strings.Index(text[len(Delim):], "\n"+Delim); i >= 0 {
-			end = len(Delim) + i
-		}
-	}
-	if end == -1 {
+	if !isDelimLine(firstLine(text)) {
 		return Doc{Body: text}
+	}
+	end := closingNewline(text)
+	if end < 0 {
+		return Doc{Body: text, Unclosed: true}
 	}
 	cut := end + len(Delim) + 1
 	doc := Doc{Head: text[:cut], Block: text[len(Delim) : end+1], Body: text[cut:]}
@@ -63,6 +65,29 @@ func Read(text string) Doc {
 	}
 	return doc
 }
+
+// closingNewline returns the index of the newline before the first delimiter line after the
+// opening line of text, or -1.
+func closingNewline(text string) int {
+	for pos := strings.IndexByte(text, '\n') + 1; pos > 0; {
+		line, _, more := strings.Cut(text[pos:], "\n")
+		if isDelimLine(line) {
+			return pos - 1
+		}
+		if !more {
+			return -1
+		}
+		pos += len(line) + 1
+	}
+	return -1
+}
+
+func firstLine(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
+	return line
+}
+
+func isDelimLine(line string) bool { return strings.TrimSuffix(line, "\r") == Delim }
 
 // Data is the root mapping, nil when there is no block or it does not read. It is the `data` of
 // the Python Frontmatter tuple; every accessor of this package accepts nil.

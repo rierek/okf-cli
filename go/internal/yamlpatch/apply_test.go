@@ -140,7 +140,6 @@ func TestNewKey(t *testing.T) {
 		{"into a block of blank lines", "---\n\n---\n# Body", newKey("type", Str("X")), "---\n\ntype: X\n---\n# Body"},
 		{"empty flow root turns into a block", "---\n{}\n---\n# Body", newKey("type", Str("X")), "---\ntype: X\n---\n# Body"},
 		{"empty flow root with a comment line behind it", "---\n{}\n# note\n---\n# Body", newKey("type", Str("X")), "---\ntype: X\n# note\n---\n# Body"},
-		{"delimiter line with spaces and a comment stay", "---   \ntype: X\n---   \n# Body", newKey("tags", Str("a")), "---   \ntype: X\ntags: a\n---   \n# Body"},
 		{"file without frontmatter gets a block", "# Title\n\ntext\n", newKey("type", Str("X")), "---\ntype: X\n---\n# Title\n\ntext\n"},
 		{"empty file without frontmatter", "", newKey("type", Str("X")), "---\ntype: X\n---\n"},
 		{"CRLF file without frontmatter", "# Title\r\ntext\r\n", newKey("type", Str("X")), "---\r\ntype: X\r\n---\r\n# Title\r\ntext\r\n"},
@@ -182,6 +181,8 @@ func TestAppendItem(t *testing.T) {
 			f("verified:\n    # who\n  - by: a/b\n    at: 2026-01-01\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\nz: 1\n")},
 		{"one flow mapping on the key line becomes the first item", f("verified: {by: a, at: b}  # who\nz: 1\n"), app("verified", verified),
 			f("verified:\n  - {by: a, at: b}  # who\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\nz: 1\n")},
+		{"CRLF file keeps its endings and unchanged keys", crlf(f("type: X\nz: 'q'  # c\n")), app("verified", verified),
+			crlf(f("type: X\nz: 'q'  # c\nverified:\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\n"))},
 		{"missing key becomes a one-item list", f("type: X\n"), app("verified", verified),
 			f("type: X\nverified:\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\n")},
 		{"missing key, scalar item", f("type: X\n"), app("tags", Str("a")), f("type: X\ntags:\n  - a\n")},
@@ -321,7 +322,6 @@ func TestFlowToBlock(t *testing.T) {
 
 func TestSetBody(t *testing.T) {
 	runApply(t, []applyCase{
-		{"the head stays byte-identical", "---   \nk: v  # c\n---   \nold", []Edit{SetBody("\nnew\n")}, "---   \nk: v  # c\n---\nnew\n"},
 		{"CRLF head stays", "---\r\nk: v\r\n---\r\nold", []Edit{SetBody("\nnew")}, "---\r\nk: v\r\n---\nnew"},
 		{"file without frontmatter: the text is the body", "old\n", []Edit{SetBody("new\n")}, "new\n"},
 		{"block first, then the body", "# Title\n", []Edit{NewKey("type", Str("Context")), SetBody("\n# slug\n")}, "---\ntype: Context\n---\n# slug\n"},

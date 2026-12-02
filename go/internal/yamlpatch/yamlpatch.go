@@ -99,7 +99,7 @@ type patcher struct {
 	doc      frontmatter.Doc
 	created  bool     // the text has no frontmatter block: a block is created when a key is added
 	touched  bool     // a line was changed
-	lines    []string // the block, line by line, endings kept; line 0 is the rest of the opening delimiter line
+	lines    []string // the block, line by line, endings kept; line 0 is the line break of the opening delimiter line
 	eol      string   // the line ending of lines the edit writes
 	body     string   // the text behind the closing delimiter (created: the whole stored text)
 	pairs    []*pair
@@ -237,7 +237,7 @@ func (p *patcher) withEOL(lines []string) []string {
 }
 
 // ensurePairs lists the top-level keys with their line ranges. A shape with no clear lines (a flow
-// mapping root, two keys on one line, a key on the opening delimiter line, a key that is no scalar)
+// mapping root, two keys on one line, a key that is no scalar)
 // is refused.
 func (p *patcher) ensurePairs() error {
 	if p.pairsOK || p.created {
@@ -264,8 +264,6 @@ func (p *patcher) ensurePairs() error {
 				return reject("two keys of the frontmatter share one line")
 			}
 			p.pairs[n-1].next = pr.line
-		} else if pr.line < 1 {
-			return reject("a key of the frontmatter sits on the opening delimiter line")
 		}
 		p.pairs = append(p.pairs, pr)
 	}

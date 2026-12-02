@@ -14,7 +14,7 @@ import (
 	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
 
-// The R-04 stress test over the 60 hand-written special cases of the spike (testdata/stress, copied
+// The R-04 stress test over the 58 hand-written special cases of the spike (testdata/stress, copied
 // from docs/topics/okf-go-port/spike/stress). Every outcome of op1, op2a, op2b, op3 and op4 is either a text
 // that reads and differs from the input only inside the lines of the targeted key, or a rejection (the
 // input is then untouched: Apply returns no text) or "not applicable".
@@ -29,14 +29,14 @@ var mustReject = map[string][]string{
 	"15-anchors-aliases.md":          {"op1"},
 }
 
-// wantOK pins how many of the 60 files each op writes. Without it a patcher that answered "not
+// wantOK pins how many of the 58 files each op writes. Without it a patcher that answered "not
 // applicable" everywhere would pass.
-var wantOK = map[string]int{"op1": 24, "op2a": 46, "op2b": 53, "op3": 51, "op4": 5}
+var wantOK = map[string]int{"op1": 22, "op2a": 44, "op2b": 51, "op3": 49, "op4": 5}
 
 func TestStressFiles(t *testing.T) {
 	files, err := filepath.Glob("testdata/stress/*.md")
-	if err != nil || len(files) != 60 {
-		t.Fatalf("stress files: %d, %v; want 60", len(files), err)
+	if err != nil || len(files) != 58 {
+		t.Fatalf("stress files: %d, %v; want 58", len(files), err)
 	}
 	ok := map[string]int{}
 	for _, path := range files {
