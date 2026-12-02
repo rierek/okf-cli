@@ -20,7 +20,7 @@ import (
 
 var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
 	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate,
-	"rename": runRename, "reference": runReference, "impact": runImpact}
+	"rename": runRename, "reference": runReference, "impact": runImpact, "remove": runRemove}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -49,7 +49,7 @@ func verbs() []cli.Verb {
 			cli.JSON(),
 		},
 	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb(),
-		renameVerb(), referenceVerb(), impactVerb()}
+		renameVerb(), referenceVerb(), impactVerb(), removeVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
