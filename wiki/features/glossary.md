@@ -133,12 +133,13 @@ An error exits with code 4 (`non_conformant`). Warnings alone exit 0.
 
 `view: glossary` in the command center shows the register as a tree: the own collections, the collection references and the node `Hierarchy (all terms)`. A collection lists its terms, and below each member its descendants, marked `inherited`. The detail pane shows origin and write lock of a term. `f` steps the filter All, Own only, Referenced only; `/` searches. See [Terminal UI](/okf-cli/features/tui/) and the [`okf tui` reference](/okf-cli/reference/commands/tui/) for all keys.
 
-The TUI edits through the same plans as the CLI:
+The TUI edits through the same plans and writes as the CLI. The keys act on own entries only; a term of another project is read-only.
 
-- A form changes the fields of a term. It has no name field: renaming is a separate dialog that shows the new handle and the files it rewrites first.
-- A save that would break a pointer in another register shows a preview and waits for a second `ctrl+s`.
-- `remove` asks for confirmation. When `impact` lists a use, the TUI shows every place and keeps the term.
-- A marker entry puts the pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` into the buffer. Paste it into a document and run `okf glossary update`.
+- `e` opens a form with one row per field that `okf glossary set` changes. It has no name field. `enter` on the description opens a text box that keeps line breaks. `ctrl+s` sends the changed fields as one `set`. Only a change that touches another register is held: the form lists those places, and a second `ctrl+s` writes. Other warnings are written at once and shown in a notice. A refusal stays in the form with its reasons.
+- `R` renames a term or collection. The dialog asks for the name, then shows the new and the old handle and the files the rename rewrites. `enter` or `y` writes.
+- `D` removes an entry. The dialog shows the plan and always asks first. When `impact` lists a use, it shows the refusal with every place and writes nothing; there is no force.
+- After a rename or a remove writes, or when the register changed since the plan, the tree is read again.
+- `m` puts the empty pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` of a collection into the buffer. The TUI has no document picker: place the pair in a document, then run `okf glossary update`.
 
 ### References between projects
 
