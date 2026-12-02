@@ -4,6 +4,8 @@
 package tui
 
 import (
+	"slices"
+
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -43,6 +45,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleTextEdited(msg)
 	case handoffPickMsg:
 		return m.handleHandoffPick(msg)
+	case formTickMsg:
+		return m.handleFormTick(msg)
 	case handoffSentMsg:
 		return m.handleHandoffSent(msg)
 	case copiedMsg:
@@ -57,6 +61,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.overlay == overlayText { // cursor blink ticks of the text area
 		var cmd tea.Cmd
 		m.text.area, cmd = m.text.area.Update(msg)
+		return m, cmd
+	}
+	if m.overlay == overlayTermForm { // cursor blink ticks of the focused field
+		rows := slices.Clone(m.termForm.rows)
+		var cmd tea.Cmd
+		rows[m.termForm.cursor].in, cmd = rows[m.termForm.cursor].in.Update(msg)
+		m.termForm.rows = rows
 		return m, cmd
 	}
 	if m.focus == focusQuery { // cursor blink ticks
@@ -104,6 +115,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyAgents(msg)
 	case overlayPalette:
 		return m.keyPalette(msg)
+	case overlayTermForm:
+		return m.keyTermForm(msg)
 	}
 	if keybind.Matches(msg, keys.Palette) {
 		return m.openPalette(), nil

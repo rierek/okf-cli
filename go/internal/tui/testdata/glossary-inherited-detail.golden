@@ -25,6 +25,6 @@
 ││                                     ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · / query field ·      │
-│b/esc back to search                                                                              │
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · e edit term ·        │
+│/ query field · b/esc back to search                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

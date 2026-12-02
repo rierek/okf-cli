@@ -60,6 +60,7 @@ type keyMap struct {
 	NodeClose    keybind.Binding // left, h: close the glossary node, or go to its parent
 	GlossaryShow keybind.Binding // f: step the glossary filter All, Own only, Referenced only
 	GlossaryAll  keybind.Binding // a: set or unset the search filter "all registers"
+	GlossaryEdit keybind.Binding // e: edit the own term under the cursor in the form
 }
 
 func newKeyMap() keyMap {
@@ -112,6 +113,7 @@ func newKeyMap() keyMap {
 		NodeClose:    keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
 		GlossaryShow: keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
 		GlossaryAll:  keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
+		GlossaryEdit: keybind.NewBinding(keybind.WithKeys("e"), keybind.WithHelp("e", "edit term")),
 	}
 }
 
@@ -135,7 +137,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Global", []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Index", []keybind.Binding{k.Refresh}},
 		{"Filters", []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
-		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll}},
+		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll, k.GlossaryEdit}},
 	}
 }
 

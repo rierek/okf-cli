@@ -34,6 +34,7 @@ const (
 	overlayRoot       // root menu
 	overlayAgents     // agent picker of the hand-off
 	overlayPalette    // command center
+	overlayTermForm   // edit form of an own glossary term
 )
 
 // screenKind is the screen under the overlays.
@@ -78,6 +79,8 @@ type model struct {
 	palette paletteState  // state of overlayPalette
 	cat     catalogueView // data and cursor of screenTypes and screenTags
 	gloss   glossaryView  // data and cursor of screenGlossary
+
+	termForm termForm // state of overlayTermForm
 
 	lexical, semantic indexDot // the two index dots of the header
 
