@@ -13,7 +13,7 @@ not checked: registers this host does not map in okf.config.toml: not known, not
 
 The places are:
 
-- own children (`parents`), collection memberships (`members`), document blocks of the own root, enumeration values and pointer fields;
+- own children (`parents`), collection memberships (`members`), document blocks of the own root, enumeration values, enumeration fields of a schema extension that draw from the entry, and pointer fields;
 - a collection that shows the term without holding it (inherited membership): a leaf under a member term stays until `set parents=` takes it out of the tree;
 - term references and collection references in other registers on the host, and their own children;
 - a term that another register reaches only through a `subtree` reference blocks only when that register uses it (own child, membership, block, enumeration value). Mere reach does not block.

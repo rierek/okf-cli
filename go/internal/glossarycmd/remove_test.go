@@ -170,3 +170,20 @@ func TestRemoveGoldens(t *testing.T) {
 		t.Errorf("remove --json writes:\n%s", readRegister(t, a))
 	}
 }
+
+// Criterion 5: a leaf under a member term stays until `set parents=` takes it out of the tree.
+func TestRemoveLeafUnderAMemberTermStaysUntilItLeavesTheTree(t *testing.T) {
+	a, _, _ := refHost(t, `{"id": "0001", "kind": "term", "name": "Root", "summary": "Top.", "status": "approved"}
+{"id": "0002", "kind": "term", "name": "Leaf", "summary": "Below.", "status": "approved", "parents": ["0001"]}
+{"id": "0004", "handle": "a.col.set", "kind": "collection", "name": "Set", "summary": "Holds.", "description": "Holds.", "members": ["0001"], "form": "list"}
+`, nil)
+	if out := run(t, a, "remove", "Leaf"); ok(out) || !strings.Contains(out, "inherited  a  a.col.set#0004  field members  (descendant of a.trm.root#0001)") {
+		t.Fatalf("the leaf is shown by the collection:\n%s", out)
+	}
+	if out := run(t, a, "set", "Leaf", "parents="); !ok(out) {
+		t.Fatalf("set:\n%s", out)
+	}
+	if out := run(t, a, "remove", "Leaf"); !ok(out) {
+		t.Errorf("out of the tree the leaf goes:\n%s", out)
+	}
+}

@@ -112,11 +112,16 @@ func TestRemoveLeafUnderAMemberTermAndSubtreeReach(t *testing.T) {
 	wantTombstone(t, removeFrom(t, outOfTree(noD), "a.trm.leaf"), "0003") // c reaches Leaf through subtree and does nothing
 	wantRefused(t, removeFrom(t, outOfTree(impactMap), "a.trm.leaf"), "inherited  d  d.col.shows#3002  field members")
 
-	parentless := editHost(t, noD, "a/a.jsonl", func(a string) string {
-		return strings.Replace(a, `{"id": "0003", "kind": "term", "name": "Leaf", "status": "approved", "parents": ["0002"]}`,
-			`{"id": "0003", "kind": "term", "name": "Leaf", "status": "approved"}`, 1)
-	})
-	wantTombstone(t, removeFrom(t, filepath.Join(parentless, "a"), "a.trm.leaf"), "0003") // `set parents=` took it out of the tree
+	// `set parents=` takes the leaf out of the tree; the host as it stands then lets it go
+	root := filepath.Join(impactHost(t, noD, impactRoot), "a")
+	set, err := OpenHost(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.PlanSet("a.trm.leaf", []string{"parents="}, nil).Apply(root); err != nil {
+		t.Fatal(err)
+	}
+	wantTombstone(t, removeFrom(t, root, "a.trm.leaf"), "0003")
 }
 
 // Criteria 7 to 10: each way a dependent register uses an entry is named.
@@ -207,4 +212,13 @@ func TestRemoveNeverFollowsADiscouragedName(t *testing.T) {
 		return a + `{"id": "0007", "kind": "term", "name": "Heir", "status": "approved", "avoid": ["Lonely"]}` + "\n"
 	})
 	wantRefused(t, removeFrom(t, filepath.Join(host, "a"), "Lonely"), `"Lonely" is a discouraged name of a.trm.heir#0007`)
+}
+
+// Criteria 7, 9, 10 with subtree reach: c reaches Beta through `subtree` and holds an enumeration
+// value that names the leaf, so c uses the leaf.
+func TestRemoveRefusesALeafThatASubtreeReachingRegisterUsesAsEnumValue(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	writeFile(t, filepath.Join(host, "c.jsonl"), impactC+`{"id": "2002", "kind": "term", "name": "Tagged", "status": "approved", "part": "a.trm.leaf#0003"}`+"\n")
+	writeFile(t, filepath.Join(host, "c.schema.toml"), "[term.fields]\npart = { type = \"enum\", enum_from = \"a.trm.alpha#0001\" }\n")
+	wantRefused(t, removeFrom(t, filepath.Join(host, "a"), "a.trm.leaf"), "enum  c  c.trm.tagged#2002  field part")
 }

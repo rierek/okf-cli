@@ -16,8 +16,8 @@ func removeVerb() cli.Verb {
 			"line becomes the tombstone `{id, kind: \"removed\"}`, which stays for good (no verb purges it) so that " +
 			"the ID is never given out again; `show` reports the ID as removed. The verb refuses, exits 2 and names " +
 			"every place while `impact` lists a use on the host: own children, collection memberships (a leaf under " +
-			"a member term too), document blocks, enumeration values, and references and their children in other " +
-			"registers. A term that another register reaches only through a `subtree` reference blocks only when that " +
+			"a member term too), document blocks, enumeration values, enumeration fields of a schema extension that " +
+			"draw from the entry, and references and their children in other registers. A term that another register reaches only through a `subtree` reference blocks only when that " +
 			"register uses it. Removing an own reference refuses while something in the own root runs through it. " +
 			"Registers that are not on the host and documents of other roots are named as not checked and never " +
 			"block; there is no force flag. Nothing else is rewritten: move the uses first (`set`, `assign`, " +
