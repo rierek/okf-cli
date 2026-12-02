@@ -38,7 +38,7 @@ type Hit struct {
 	Tags        []string
 	Provenance  string // "lexical" | "semantic"
 	Tier        string
-	Stale       bool
+	Staleness   string
 }
 
 // NoteSemanticOwns is the note that the semantic arm owns the ranking; the provenance of each hit
@@ -171,7 +171,7 @@ func Reload(root string, h Hit, query string) (Hit, error) {
 
 // newHit is the screen form of a ranked hit.
 func newHit(root string, h *rank.Hit, now time.Time) Hit {
-	tier, stale := spec.TrustFields(h.FM, now)
+	tier, staleness := spec.TrustFields(h.FM, now)
 	bundle, _, _ := strings.Cut(h.Path, "/")
 	if rest, ok := strings.CutPrefix(h.Path, "_archive/"); ok {
 		inner, _, _ := strings.Cut(rest, "/")
@@ -180,6 +180,6 @@ func newHit(root string, h *rank.Hit, now time.Time) Hit {
 	return Hit{
 		Path: h.Path, Abs: catalogue.Join(root, filepath.FromSlash(h.Path)+".md"), Bundle: bundle,
 		Title: h.Title, Type: h.Type, Description: h.Desc, Snippet: h.Snip,
-		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Stale: stale,
+		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Staleness: staleness,
 	}
 }

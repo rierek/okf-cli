@@ -83,7 +83,7 @@ okf derives a **trust tier** from `verified` only:
 | `human-reviewed` | At least one entry has a `human:<id>` actor. |
 | `machine-confirmed` | Any other verified entry. |
 
-`--json` output of `list`, `find`, `read` and `recent` shows the tier as `tier` and the stale state as `stale`.
+`--json` output of `list`, `find`, `read` and `recent` shows the tier as `tier` and the stale state as `staleness` (`fresh`, `stale` or `malformed`).
 
 The v0.2 rules of `check` run in bundles whose root `index.md` declares `okf_version: "0.2"`. [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) moves a catalogue to 0.2. See [Migrate to OKF 0.2](/okf-cli/use-cases/migrate-to-okf-0-2/).
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -174,5 +175,54 @@ func TestListStaleness(t *testing.T) {
 				t.Errorf("--where %q: message %q lacks %q", where, oe.Message, w)
 			}
 		}
+	}
+}
+
+// §5.5: the JSON records of list and read carry `staleness`, one of three strings, and no `stale`.
+func TestJSONRecordsCarryStaleness(t *testing.T) {
+	root := t.TempDir()
+	for rel, text := range map[string]string{
+		"b/index.md": "---\ndescription: d\n---\n",
+		"b/fresh.md": "---\ntype: Note\n---\n",
+		"b/stale.md": "---\ntype: Note\nstale_after: 2000-01-01\n---\n",
+		"b/soon.md":  "---\ntype: Note\nstale_after: soon\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data := func(argv ...string) string {
+		t.Helper()
+		parsed, err := testApp().Parse(append(argv, "--json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := parsed.Handler(root, parsed.Args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := pyjson.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	listed := data("list", "--where", "type = Note")
+	for _, want := range []string{`"path": "b/fresh"`, `"staleness": "fresh"`, `"staleness": "stale"`, `"staleness": "malformed"`} {
+		if !strings.Contains(listed, want) {
+			t.Errorf("list lacks %s:\n%s", want, listed)
+		}
+	}
+	for name, want := range map[string]string{"b/fresh": "fresh", "b/stale": "stale", "b/soon": "malformed"} {
+		if got := data("read", name); !strings.Contains(got, `"staleness": "`+want+`"`) || strings.Contains(got, `"stale":`) {
+			t.Errorf("read %s: %s, want staleness %s", name, got, want)
+		}
+	}
+	if strings.Contains(listed, `"stale":`) {
+		t.Errorf("list still carries `stale`:\n%s", listed)
 	}
 }

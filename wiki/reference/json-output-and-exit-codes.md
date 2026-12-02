@@ -25,9 +25,9 @@ What `data` holds:
 
 | Command family | `data` |
 |---|---|
-| `find` | `{"hits": [...], "nearest_tags": [...]}`; a hit has `rank`, `title`, `type`, `path`, `description`, `snippet`, `provenance`, `tier`, `stale` |
-| `list` | array of `{title, type, path, description, tier, stale}` |
-| `read` | `{"path", "text"}` |
+| `find` | `{"hits": [...], "nearest_tags": [...]}`; a hit has `rank`, `title`, `type`, `path`, `description`, `snippet`, `provenance`, `tier`, `staleness` |
+| `list` | array of `{title, type, path, description, tier, staleness}` |
+| `read` | `{"path", "text", "tier", "staleness"}` |
 | `toc` | `{"path", "title", "type", "headings": [{"level", "text"}]}` |
 | `tags` | `{"tags": [{"tag", "count"}]}` |
 | `check` | `{"findings": [{"rule", "severity", "path", "message"}]}` |

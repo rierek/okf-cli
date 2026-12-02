@@ -6,6 +6,8 @@ ambiguous heading is an error whose `data.candidates` lists the matching
 headings with their lines, an unknown one a plain error. `frontmatter_only=True` prints
 only the frontmatter block (delimiters included), `body_only=True`
 everything after it.
+A plain read returns `data` {path, text, tier, staleness}; staleness is fresh,
+stale or malformed.
 
 `follow` (integer, at least 0): also return the concepts the page links to, up to that
 many hops, as `data.nodes` (path, depth, tokens, reduced, text); combines with `section`,

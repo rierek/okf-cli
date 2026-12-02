@@ -73,7 +73,7 @@ Select by type, then by a list of tags (`--json` output is shortened to the path
 
 ```text
 $ okf list --where 'type = Runbook' --json
-{"command": "list", "ok": true, "data": [{"title": "Deploy", "type": "Runbook", "path": "handbook/ops/deploy", "description": "How to deploy: build, ship, verify", "tier": "human-reviewed", "stale": false}, {"title": "Setup", "type": "Runbook", "path": "handbook/ops/setup", "description": "Local setup", "tier": "unverified", "stale": false}], "warnings": [], "error": null}
+{"command": "list", "ok": true, "data": [{"title": "Deploy", "type": "Runbook", "path": "handbook/ops/deploy", "description": "How to deploy: build, ship, verify", "tier": "human-reviewed", "staleness": "fresh"}, {"title": "Setup", "type": "Runbook", "path": "handbook/ops/setup", "description": "Local setup", "tier": "unverified", "staleness": "fresh"}], "warnings": [], "error": null}
 
 $ okf list --where 'tag in (deploy, glossary)'
 ...

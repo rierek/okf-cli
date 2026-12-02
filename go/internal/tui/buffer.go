@@ -22,7 +22,7 @@ type bufferEntry struct {
 	Snippet     string // the preview shows these four as the search that found the hit did
 	Provenance  string
 	Tier        string
-	Stale       bool
+	Staleness   string // spec.Fresh, spec.Stale or spec.Malformed
 	Note        string // free text, empty for none
 }
 

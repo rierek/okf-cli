@@ -106,8 +106,8 @@ func Staleness(fm *yaml.Node, now time.Time) string {
 	return Stale
 }
 
-// TrustFields is Python trust_fields: the `tier` and `stale` values every concept record of
-// `--json` output carries, in that order.
-func TrustFields(fm *yaml.Node, now time.Time) (tier string, stale bool) {
-	return TrustTier(fm), Staleness(fm, now) == Stale
+// TrustFields is the `tier` and `staleness` values every concept record of `--json` output
+// carries, in that order.
+func TrustFields(fm *yaml.Node, now time.Time) (tier, staleness string) {
+	return TrustTier(fm), Staleness(fm, now)
 }

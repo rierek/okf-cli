@@ -101,8 +101,8 @@ func runRead(root string, a *cli.Args) (any, error) {
 		return nil, nil
 	}
 	if a.JSON {
-		tier, stale := spec.TrustFields(doc.Data(), spec.Utcnow())
-		return pyjson.O("path", conceptPath(root, ap), "text", out+end, "tier", tier, "stale", stale), nil
+		tier, staleness := spec.TrustFields(doc.Data(), spec.Utcnow())
+		return pyjson.O("path", conceptPath(root, ap), "text", out+end, "tier", tier, "staleness", staleness), nil
 	}
 	printf(w, "%s%s", out, end)
 	return nil, nil

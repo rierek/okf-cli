@@ -6,8 +6,11 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"nas/volume1/data/git/okf-tools/go/internal/evalfixture"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/rank"
 )
 
 func fixtureRoot(t *testing.T) string {
@@ -94,5 +97,27 @@ func TestLiteralS1RanksFirst(t *testing.T) {
 	}
 	if len(got) == 0 || got[0] != want {
 		t.Fatalf("hit order = %v; want %s first", got, want)
+	}
+}
+
+// §5.5: the record of a hit carries one string `staleness`, never the bool `stale`, and a
+// malformed stale_after is never fresh.
+func TestHitRecordCarriesStaleness(t *testing.T) {
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for stale_after, want := range map[string]string{
+		"2999-01-01T00:00:00Z": "fresh", "": "fresh", "2000-01-01": "stale", "soon": "malformed",
+	} {
+		text := "---\ntype: Note\n"
+		if stale_after != "" {
+			text += "stale_after: " + stale_after + "\n"
+		}
+		fm := frontmatter.Read(text + "---\n").Data()
+		record := hitRecord(1, &rank.Hit{Path: "b/x", Provenance: "lexical", FM: fm}, false, 1, now)
+		if got, _ := record.Get("staleness"); got != want {
+			t.Errorf("stale_after %q: staleness %v, want %s", stale_after, got, want)
+		}
+		if _, has := record.Get("stale"); has {
+			t.Errorf("stale_after %q: record still carries `stale`", stale_after)
+		}
 	}
 }

@@ -180,13 +180,13 @@ func hitRecord(n int, h *rank.Hit, breakdown bool, maxScore int, now time.Time) 
 	if h.SupersededBy != "" {
 		record.Set("superseded_by", h.SupersededBy)
 	}
-	tier, stale := spec.TrustFields(h.FM, now)
+	tier, staleness := spec.TrustFields(h.FM, now)
 	record.Set("path", h.Path)
 	record.Set("description", h.Desc)
 	record.Set("snippet", h.Snip)
 	record.Set("provenance", provenance(h))
 	record.Set("tier", tier)
-	record.Set("stale", stale)
+	record.Set("staleness", staleness)
 	if breakdown {
 		if h.Provenance == "semantic" {
 			record.Set("breakdown", pyjson.O("cosine", h.Cosine))

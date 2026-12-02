@@ -15,7 +15,7 @@ import (
 type listHit struct {
 	title, typ, path, desc string
 	tier                   string
-	stale                  bool
+	staleness              string
 }
 
 // runList is Python cmd_list: the complete set a required --where selects, sorted by title.
@@ -44,8 +44,8 @@ func runList(root string, a *cli.Args) (any, error) {
 			if !filters.MatchesLoaded(path, fm) {
 				continue
 			}
-			tier, stale := spec.TrustFields(fm, now)
-			hits = append(hits, listHit{meta.Title, meta.Type, path, meta.Description, tier, stale})
+			tier, staleness := spec.TrustFields(fm, now)
+			hits = append(hits, listHit{meta.Title, meta.Type, path, meta.Description, tier, staleness})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return pytext.Casefold(hits[i].title) < pytext.Casefold(hits[j].title) })
@@ -53,7 +53,7 @@ func runList(root string, a *cli.Args) (any, error) {
 		out := make([]pyjson.Obj, len(hits))
 		for i, h := range hits {
 			out[i] = pyjson.O("title", h.title, "type", h.typ, "path", h.path, "description", h.desc,
-				"tier", h.tier, "stale", h.stale)
+				"tier", h.tier, "staleness", h.staleness)
 		}
 		return out, nil
 	}

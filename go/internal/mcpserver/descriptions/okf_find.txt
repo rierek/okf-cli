@@ -2,12 +2,14 @@ Ranked search across a catalogue/repo root, narrowed by a `where`
 expression: `field op value` with op one of = != < <= > >= ~ (contains)
 or `field in (a, b)`, joined by and, or, not and parentheses. Fields:
 type, tag, path (<bundle>/<concept-id>), archived (true or false),
-tier (unverified, machine-confirmed or human-reviewed), stale (true or
-false), status (an absent status is stable) and any frontmatter key
-(nested: a.b; through lists: verified.by, sources.resource). Timestamp
-keys (generated.at, verified.at, stale_after, usage_window.from/to,
-sources.last_modified) compare as instants and take an ISO 8601 value
-with an explicit offset. Quote a value with spaces or +: 'a b'.
+tier (unverified, machine-confirmed or human-reviewed), staleness
+(fresh, stale or malformed), status (an absent status is stable) and any
+frontmatter key (nested: a.b; through lists: verified.by,
+sources.resource). Timestamp keys (generated.at, verified.at,
+stale_after, usage_window.from/to, sources.last_modified) compare as
+instants and take an RFC 3339 date-time with an offset or Z
+(2026-09-23T00:00:00Z) or a date (2026-09-23, read as 00:00 UTC).
+Quote a value with spaces or +: 'a b'.
 Example: where="type = Runbook and path ~ home-lab/".
 
 Two arms produce results: a lexical FTS5/BM25 arm and a semantic

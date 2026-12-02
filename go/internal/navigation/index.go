@@ -176,9 +176,9 @@ func conceptsJSON(bp string) ([]pyjson.Obj, error) {
 		if err != nil {
 			return nil, err
 		}
-		tier, stale := spec.TrustFields(fm, now)
+		tier, staleness := spec.TrustFields(fm, now)
 		concepts = append(concepts, pyjson.O("id", e.cid, "title", meta.Title, "type", meta.Type,
-			"description", meta.Description, "tier", tier, "stale", stale))
+			"description", meta.Description, "tier", tier, "staleness", staleness))
 	}
 	return concepts, nil
 }

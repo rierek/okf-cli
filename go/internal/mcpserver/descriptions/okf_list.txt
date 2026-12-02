@@ -2,6 +2,6 @@ The complete, unranked set of concepts a `where` expression selects;
 the expression is required (an empty one fails with `invalid_input`).
 Grammar as in okf_find: `field op value` or `field in (a, b)`, joined by
 and, or, not and parentheses, over type, tag, path, archived, tier,
-stale, status and any frontmatter key. Example: where="type = Runbook and tag = alpha".
+staleness (fresh, stale or malformed), status and any frontmatter key. Example: where="type = Runbook and tag = alpha".
 Archived concepts are listed only when `where` names `archived`, for
 example where="archived in (true, false)".

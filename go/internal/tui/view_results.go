@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -189,7 +190,7 @@ func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 		return s
 	}
 	stale := "no"
-	if e.Stale {
+	if e.Staleness == spec.Stale || e.Staleness == spec.Malformed { // a malformed stale_after marks like a stale one until S3
 		stale = "yes"
 	}
 	rows := []string{theme.Header.Render(truncate(e.Title, w))}
