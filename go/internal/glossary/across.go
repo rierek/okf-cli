@@ -30,11 +30,11 @@ type Set struct {
 // relative to the root): it reads exactly those published copies and ignores the host mapping.
 // A register without mapping entry or file is skipped with a note, never an error.
 func OpenAll(root string) (*Set, error) {
-	own, err := Open(root)
+	config, err := catalogue.LoadConfig(root)
 	if err != nil {
 		return nil, err
 	}
-	config, err := catalogue.LoadConfig(root)
+	own, err := openDeclared(root, config)
 	if err != nil {
 		return nil, err
 	}

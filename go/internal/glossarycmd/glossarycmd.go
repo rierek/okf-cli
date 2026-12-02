@@ -15,7 +15,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow}
+var handlers = map[string]cli.Handler{"show": runShow, "export": runExport}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -41,7 +41,7 @@ func verbs() []cli.Verb {
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
 			cli.JSON(),
 		},
-	}}
+	}, exportVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -81,7 +81,7 @@ func showData(res glossary.Result) envelope.Obj {
 		hit := envelope.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
 			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", entryObj(h.Record))
 		if h.Record.Kind == glossary.KindTerm {
-			hit.Set("parents", pointers(h.Register, h.Record.Parents))
+			hit.Set("parents", h.Register.Pointers(h.Record.Parents))
 		}
 		hits = append(hits, hit)
 	}
@@ -90,19 +90,6 @@ func showData(res glossary.Result) envelope.Obj {
 		removed = append(removed, envelope.O("scope", rec.Scope, "id", rec.ID))
 	}
 	return envelope.O("hits", hits, "removed", removed)
-}
-
-// pointers shows in-register IDs as handles; an ID without an entry stays as it is.
-func pointers(reg *glossary.Register, ids []string) []string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
-		if shown, ok := reg.Pointer(id); ok {
-			out[i] = shown
-		} else {
-			out[i] = id + " (unresolved)"
-		}
-	}
-	return out
 }
 
 // entryObj is the record as the register holds it: core fields in schema order, then the fields of
@@ -204,7 +191,7 @@ func hitText(reg *glossary.Register, h glossary.Hit) string {
 			form += ", names in " + rec.NamesLang
 		}
 		add("  presentation: %s", form)
-		for _, m := range pointers(reg, rec.Members) {
+		for _, m := range reg.Pointers(rec.Members) {
 			add("  member: %s", m)
 		}
 	case glossary.KindTerm:
@@ -225,7 +212,7 @@ func hitText(reg *glossary.Register, h glossary.Hit) string {
 		for _, r := range rec.References {
 			add("  reference: %s %s", r.Type, r.Target)
 		}
-		for _, p := range pointers(reg, rec.Parents) {
+		for _, p := range reg.Pointers(rec.Parents) {
 			add("  parent: %s", p)
 		}
 		for _, key := range sortedKeys(rec.Extra) {
