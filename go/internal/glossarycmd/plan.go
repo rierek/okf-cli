@@ -1,0 +1,79 @@
+package glossarycmd
+
+import (
+	"fmt"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+// dependentCheck is the check every write verb hands to the core's plan step. It stays nil until
+// the impact work (OKFT-5xb2, OKFT-q4y5) fills it.
+var dependentCheck glossary.DependentCheck
+
+// dryRunFlag is the `--dry-run` option of every write verb.
+func dryRunFlag() cli.Arg {
+	return cli.Arg{Flags: []string{"--dry-run"}, Action: cli.StoreTrue, Help: "print the plan and leave the register file unchanged"}
+}
+
+// answer ends a write verb: the core has planned; unless the plan is refused or the run is dry
+// the plan is applied, then the plan is printed. A refused plan exits invalid_input with the
+// refusals as message and, in --json, the plan as data. Findings of the dependent check that do
+// not block go out through the call-note path. The data of --json is the plan, as the TUI shows it.
+func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
+	dry := a.Bool("dry_run")
+	if !plan.Refused() && !dry {
+		if err := plan.Apply(root); err != nil {
+			return nil, err
+		}
+	}
+	data := wire(plan.Obj())
+	if plan.Refused() {
+		return nil, okferr.WithResult(okferr.InvalidInput, plan.RefusalText(), data)
+	}
+	for _, f := range plan.Findings {
+		envelope.Note(f.Message)
+	}
+	if a.JSON {
+		return data, nil
+	}
+	stdio.Print(planText(plan, dry))
+	return nil, nil
+}
+
+// planText is the text answer of a plan: a line per change, and for a dry run the diff of the file.
+func planText(plan *glossary.Plan, dry bool) string {
+	var sb strings.Builder
+	for _, c := range plan.Changes {
+		fmt.Fprintln(&sb, changeText(c, dry))
+	}
+	if dry {
+		sb.WriteString("dry run: the register file stays unchanged\n")
+		sb.WriteString(plan.Diff())
+	}
+	return sb.String()
+}
+
+func changeText(c glossary.Change, dry bool) string {
+	verb := map[string][2]string{
+		glossary.OpAdd:     {"added", "would add"},
+		glossary.OpReplace: {"changed", "would change"},
+		glossary.OpRemove:  {"removed", "would remove"},
+	}[c.Op]
+	text := verb[0]
+	if dry {
+		text = verb[1]
+	}
+	if c.Entry == nil {
+		return text + " " + c.ID
+	}
+	text += fmt.Sprintf(" %s#%s  %s", c.Entry.Handle, c.ID, c.Entry.Kind)
+	if c.Entry.Status != "" {
+		text += "  " + c.Entry.Status
+	}
+	return text
+}
