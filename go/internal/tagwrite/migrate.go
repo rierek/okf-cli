@@ -42,6 +42,7 @@ type migrateStep struct {
 var migrateSteps = []migrateStep{
 	{"status", (*migrateRun).statusStep},
 	{"sources", (*migrateRun).sourcesStep},
+	{"links", (*migrateRun).linksStep},
 	{"paths", (*migrateRun).pathsStep},
 	{"reserved", (*migrateRun).reservedStep},
 	{"tags", (*migrateRun).tagsStep},
@@ -220,7 +221,15 @@ func (m *migrateRun) file(ap string) error {
 		return err
 	}
 	doc := frontmatter.Read(text)
-	if doc.Head == "" || doc.Err != "" {
+	if doc.Err != "" {
+		return nil
+	}
+	if doc.Head == "" { // no frontmatter: only the links of the body migrate
+		if m.linksSelected() {
+			if migrated := m.linkText(ap, relPath(m.root, ap), text); migrated != text {
+				m.plan = append(m.plan, planEntry(relPath(m.root, ap), text, migrated))
+			}
+		}
 		return nil
 	}
 	f := &migrateFile{ap: ap, path: relPath(m.root, ap), data: doc.Root, body: doc.Body}
@@ -248,6 +257,9 @@ func (m *migrateRun) file(ap string) error {
 	default:
 		migrated = dropFrontmatter(text)
 		m.changed["reserved"]++
+	}
+	if m.linksSelected() {
+		migrated = m.linkText(ap, f.path, migrated)
 	}
 	if migrated == text {
 		return nil

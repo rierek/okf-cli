@@ -27,8 +27,13 @@ var (
 func citationResources(text string) []string {
 	var out []string
 	for rest := text; rest != ""; {
-		var hit [3][]int // link, code span, URL: the leftmost match of each
-		hit[0] = catalogue.CrosslinkRE.FindStringSubmatchIndex(rest)
+		var hit [3][]int         // link, code span, URL: the leftmost match of each
+		var link linkscan.MdLink // the leftmost inline link `[text](target)`
+		for _, m := range linkscan.MdLinks(rest) {
+			if !m.Definition && (hit[0] == nil || m.Open < hit[0][0]) {
+				link, hit[0] = m, []int{m.Open, m.Close}
+			}
+		}
 		if spans := linkscan.InlineCodeSpans(rest); len(spans) > 0 {
 			hit[1] = spans[0]
 		}
@@ -45,10 +50,7 @@ func citationResources(text string) []string {
 		h := hit[first]
 		switch first {
 		case 0:
-			target := pytext.Fields(strings.Trim(pytext.Strip(rest[h[4]:h[5]]), "<>"))
-			if len(target) > 0 {
-				out = append(out, target[0])
-			}
+			out = append(out, link.Target)
 		case 1:
 			code := pytext.Strip(strings.Trim(rest[h[0]:h[1]], "`"))
 			if strings.Contains(code, "/") || citationFileExt.MatchString(code) {

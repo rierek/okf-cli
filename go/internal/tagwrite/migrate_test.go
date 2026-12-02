@@ -68,7 +68,7 @@ func TestMigrateStepsAlone(t *testing.T) {
 		}
 	}
 	all := migrate(t, root)
-	if len(all.Files) != 1 || strings.Join(stepNames(all), " ") != "status sources paths reserved tags timestamp" {
+	if len(all.Files) != 1 || strings.Join(stepNames(all), " ") != "status sources links paths reserved tags timestamp" {
 		t.Fatalf("all steps: %+v, %d file(s)", all.Steps, len(all.Files))
 	}
 	for _, s := range []string{"+status: deprecated", "+sources:", "+generated:"} {
@@ -87,7 +87,7 @@ func TestMigrateUnknownStepListsTheKnownOnes(t *testing.T) {
 	_, err := runErr(t, root, "migrate", "--step", "bogus")
 	oe := okferr.As(err)
 	if oe == nil || oe.Kind != okferr.InvalidInput || !strings.Contains(oe.Message, "bogus") ||
-		!strings.Contains(oe.Message, "status, sources, paths, reserved, tags, timestamp") {
+		!strings.Contains(oe.Message, "status, sources, links, paths, reserved, tags, timestamp") {
 		t.Errorf("err = %v", err)
 	}
 }

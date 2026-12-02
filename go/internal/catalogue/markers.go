@@ -60,6 +60,4 @@ var (
 	// SyncSpanRE matches a materialised sync span from its opening `<!-- okf:sync ` through the
 	// first `<!-- /okf:sync -->`.
 	SyncSpanRE = pytext.Regexp(`<!--\s*okf:sync\s[\s\S]*?` + regexp.QuoteMeta(SyncEnd))
-	// CrosslinkRE matches a markdown link `[text](target)`; group 1 is the text, group 2 the target.
-	CrosslinkRE = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 )

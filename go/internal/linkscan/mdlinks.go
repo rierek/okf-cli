@@ -13,6 +13,9 @@ type MdLink struct {
 	Start, End int
 	Image      bool // `![alt](dest)`
 	Definition bool // reference definition `[id]: dest "Title"`
+	// Open is the index of the `[` that opens the text of an inline link and Close the index after
+	// its `)`: [Open, Close) is the whole link. Both are Start for a definition.
+	Open, Close int
 }
 
 // MdLinks is the link destinations of a Markdown body in file order, read like CommonMark: inline
@@ -55,11 +58,11 @@ func inlineLinks(text, m string) []MdLink {
 			if open.inactive || i+1 >= len(m) || m[i+1] != '(' {
 				continue
 			}
-			start, end, ok := inlineDest(m, i+2)
+			start, end, closed, ok := inlineDest(m, i+2)
 			if !ok {
 				continue
 			}
-			links = append(links, MdLink{Target: text[start:end], Start: start, End: end, Image: open.image})
+			links = append(links, MdLink{Target: text[start:end], Start: start, End: end, Image: open.image, Open: open.pos, Close: closed})
 			if !open.image {
 				for j := range opens {
 					opens[j].inactive = opens[j].inactive || !opens[j].image
@@ -81,24 +84,24 @@ func escaped(m string, i int) bool {
 
 // inlineDest parses `dest "title" )` after an opening parenthesis at i-1 and returns the
 // destination span.
-func inlineDest(m string, i int) (start, end int, ok bool) {
+func inlineDest(m string, i int) (start, end, closed int, ok bool) {
 	start, end, next, ok := parseDest(m, skipSpace(m, i, true))
 	if !ok {
-		return 0, 0, false
+		return 0, 0, 0, false
 	}
 	j := skipSpace(m, next, true)
 	if j < len(m) && m[j] == ')' {
-		return start, end, true
+		return start, end, j + 1, true
 	}
 	if j == next {
-		return 0, 0, false
+		return 0, 0, 0, false
 	}
 	t := titleEnd(m, j)
 	if t < 0 {
-		return 0, 0, false
+		return 0, 0, 0, false
 	}
 	k := skipSpace(m, t, true)
-	return start, end, k < len(m) && m[k] == ')'
+	return start, end, k + 1, k < len(m) && m[k] == ')'
 }
 
 // definitionLinks finds `[label]: dest "title"` at the start of a line, up to three spaces in.
@@ -107,7 +110,7 @@ func definitionLinks(text, m string) []MdLink {
 	for ls := 0; ls < len(m); {
 		le := lineEnd(m, ls)
 		if start, end, ok := definitionDest(m, ls, le); ok {
-			links = append(links, MdLink{Target: text[start:end], Start: start, End: end, Definition: true})
+			links = append(links, MdLink{Target: text[start:end], Start: start, End: end, Definition: true, Open: start, Close: start})
 		}
 		ls = le + 1
 	}
