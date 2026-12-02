@@ -23,8 +23,6 @@ Release binaries and a source build: [Installation](https://rierek.github.io/okf
 
 Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.2, so okf-cli 0.2.x). Only the patch number counts CLI releases.
 
-The Python CLI of the earlier releases is still published as wheel and sdist (`pipx install git+https://github.com/rierek/okf-cli`, or `uv run --script cli/okf-cli.py` from a clone; Python 3.11 or newer). It offers the same commands; what differs is listed under [Differences from the Python CLI](#differences-from-the-python-cli).
-
 ## Demo
 
 Ranked search over a catalogue:
@@ -94,7 +92,6 @@ The same report has the full list of 77 entries, each with a reproduction line.
 just test     # the Go tests of the module (`go test ./...`)
 just go-find-smoke      # `okf find` with a PATH that holds no python3 and no uv
 just brew-local-check   # builds packaging/homebrew/okf-cli.rb from source in a throwaway local tap and runs `brew test`
-just build    # wheel and sdist into dist/ (uv build)
 just check    # conformance scan against a real catalogue
 just prime
 just setup    # the okf install plan; add --apply to perform it

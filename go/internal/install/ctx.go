@@ -41,9 +41,9 @@ type ctx struct {
 
 func (c *ctx) envGet(k string) string { return c.env[k] }
 
-// sourceTree is a checkout (or unpacked sdist), not an installed package: its files stay where
+// sourceTree is a checkout, not an installed package: its files stay where
 // they are, so a symlink follows `git pull`; an installed package's may move.
-func (c *ctx) sourceTree() bool { return isfile(pyJoin(c.pkgRoot, "pyproject.toml")) }
+func (c *ctx) sourceTree() bool { return isfile(pyJoin(c.pkgRoot, "go", "go.mod")) }
 
 func (c *ctx) path(parts ...string) string { return pyJoin(append([]string{c.home}, parts...)...) }
 

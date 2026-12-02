@@ -41,14 +41,6 @@ go-find-smoke: go-build
 brew-local-check:
     scripts/brew-local-check.sh
 
-# Wheel und sdist nach dist/ bauen (uv build, Backend hatchling laut pyproject.toml)
-build:
-    uv build
-
-# Paket pruefen: bauen, twine check --strict, Wheel in leerer venv installieren, okf --help
-pack-check:
-    scripts/pack-check.sh
-
 # Skill-Evals mit headless omp-Agenten (kostet Tokens): just skill-eval --only write- --models small=claude-haiku-4-5
 skill-eval *ARGS:
     python3 scripts/skill-eval.py {{ARGS}}
@@ -65,10 +57,6 @@ gate-a *ARGS:
 # okf bei Agents und Shells einrichten: zeigt den Plan, `just setup --apply` fuehrt ihn aus (--uninstall, --only: siehe `okf install --help`)
 setup *ARGS:
     uv run --script {{cli_dir}}/okf-cli.py install {{ARGS}}
-
-# Verpackungs-Smoke: Wheel bauen, in Wegwerf-venv installieren, CLI + MCP-stdio gegen die installierte Kopie pruefen
-smoke-pack:
-    scripts/pack-smoke.sh
 
 # Konformitaets-Scan des Catalogue (§9 + lokale Invarianten)
 check root=catalogue:
