@@ -81,7 +81,11 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/bundle/root-index` | warning | The bundle has no root `index.md`, or it has no frontmatter or no `okf_version` | Add them |
 | `kc/name/filename-chars` | error | `# ^ [ ] \| \ : ? * " < > %` in a file name | `rename` |
 | `kc/asset/placement` | error | Non-markdown file outside `<bundle>/assets/` | Move it into `assets/` |
-| `okf/provenance/sources-shape`, `okf/provenance/source-resource`, `okf/provenance/usage-window` | error | `sources` is not a list of mappings, an entry lacks a non-empty `resource`, or a `usage_window` is not a mapping with `from` and `to`; declaring bundles only | Fix the field |
+| `okf/provenance/source-resource` | warning | A `sources` entry is no mapping or lacks a non-empty `resource` (a single mapping counts as a list of one) | Fix the entry |
+| `okf/provenance/source-id` | warning | Two `sources` entries share an `id` | Make the ids unique |
+| `okf/provenance/footnote` | warning | The prose cites a footnote `[^x]` with no `sources` entry of `id: x` (once per label; code is skipped) | Add the source or drop the footnote |
+| `okf/provenance/usage-count` | warning | A `usage_count` without a `usage_window` on its entry or the concept | Add the window |
+| `okf/provenance/usage-window` | warning | A `usage_window` is no mapping with non-empty `from` and `to` | Write `{ from, to }` |
 | `okf/trust/generated`, `okf/trust/verified` | warning | `generated` is not a mapping with a non-empty `by`; a `verified` entry is not a mapping with non-empty `by` and `at` | Fix the field |
 | `okf/lifecycle/status` | warning | `status` is set and is not `draft`, `stable` or `deprecated` | Use one of the three |
 | `okf/lifecycle/superseded-by` | warning | `superseded_by` is set and `status` is not `deprecated` | Set the status or drop the key |

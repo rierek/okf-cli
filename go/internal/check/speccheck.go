@@ -6,7 +6,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
@@ -22,70 +21,6 @@ var statuses = []string{"draft", "stable", "deprecated"}
 func isPyStr(n *yaml.Node) bool {
 	n = frontmatter.Deref(n)
 	return frontmatter.IsString(n) && n.Style&yaml.TaggedStyle == 0
-}
-
-// sourcesOf is the `sources` value when it is a list, else nothing (the shape rule reports the rest).
-func sourcesOf(c *fileCtx) []*yaml.Node {
-	if !c.hasFM {
-		return nil
-	}
-	return frontmatter.Elems(frontmatter.Lookup(c.fm, "sources"))
-}
-
-func windowOK(window *yaml.Node) bool {
-	return frontmatter.IsMap(window) && frontmatter.Has(window, "from") && frontmatter.Has(window, "to")
-}
-
-// checkSourcesShape (OKF §5.1): `sources` is a list of mappings.
-func checkSourcesShape(c *fileCtx) []string {
-	if !c.hasFM || !frontmatter.Has(c.fm, "sources") {
-		return nil
-	}
-	sources := frontmatter.Lookup(c.fm, "sources")
-	if !frontmatter.IsSeq(sources) {
-		return []string{"`sources` is not a list of mappings"}
-	}
-	var out []string
-	for i, entry := range frontmatter.Elems(sources) {
-		if !frontmatter.IsMap(entry) {
-			out = append(out, fmt.Sprintf("`sources[%d]` is not a mapping", i))
-		}
-	}
-	return out
-}
-
-// checkSourceResource (OKF §5.1): every `sources` entry has a non-empty `resource`, the field the
-// spec marks REQUIRED.
-func checkSourceResource(c *fileCtx) []string {
-	var out []string
-	for i, entry := range sourcesOf(c) {
-		if !frontmatter.IsMap(entry) {
-			continue
-		}
-		resource := frontmatter.Lookup(entry, "resource")
-		if !(isPyStr(resource) && pytext.Strip(frontmatter.ScalarText(resource)) != "") {
-			out = append(out, fmt.Sprintf("`sources[%d]` has no non-empty `resource`", i))
-		}
-	}
-	return out
-}
-
-// checkUsageWindow (OKF §5.1): a shared or per-entry `usage_window` is a mapping with `from` and `to`.
-func checkUsageWindow(c *fileCtx) []string {
-	if !c.hasFM {
-		return nil
-	}
-	var out []string
-	if frontmatter.Has(c.fm, "usage_window") && !windowOK(frontmatter.Lookup(c.fm, "usage_window")) {
-		out = append(out, "`usage_window` is not a mapping with `from` and `to`")
-	}
-	for i, entry := range sourcesOf(c) {
-		if frontmatter.IsMap(entry) && frontmatter.Has(entry, "usage_window") &&
-			!windowOK(frontmatter.Lookup(entry, "usage_window")) {
-			out = append(out, fmt.Sprintf("`sources[%d].usage_window` is not a mapping with `from` and `to`", i))
-		}
-	}
-	return out
 }
 
 // computationType is the `type` whose `runtime` is required (OKF §10.2).
