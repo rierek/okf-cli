@@ -23,6 +23,7 @@ type bufferEntry struct {
 	Provenance  string
 	Tier        string
 	Stale       bool
+	Export      string // text the hand-off exports as it stands, after the description: a glossary marker pair; empty for a concept
 	Note        string // free text, empty for none
 }
 
