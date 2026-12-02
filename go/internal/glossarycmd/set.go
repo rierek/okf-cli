@@ -1,6 +1,8 @@
 package glossarycmd
 
 import (
+	"slices"
+
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
@@ -25,12 +27,12 @@ func setVerb() cli.Verb {
 
 // runSet is `glossary set`: the core plans, answer applies and prints.
 func runSet(root string, a *cli.Args) (any, error) {
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, note := range reg.Notes {
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	return answer(root, reg.PlanSet(a.String("term"), a.Strings("assignments"), dependentCheck), a)
+	return answer(root, set.PlanSet(a.String("term"), a.Strings("assignments"), dependentCheck), a)
 }

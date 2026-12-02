@@ -65,7 +65,10 @@ func planText(plan *glossary.Plan, dry bool) string {
 	if len(plan.Changes) == 0 {
 		sb.WriteString("no change: the register already holds these values\n")
 	}
-	word := map[string]string{"assign": "joins", "unassign": "leaves"}[plan.Verb]
+	word := map[string]string{"assign": "joins", "unassign": "leaves", "reference": "brings"}[plan.Verb]
+	if plan.Verb == "reference" && len(plan.Terms) > 0 {
+		fmt.Fprintf(&sb, "  the reference brings %d %s\n", len(plan.Terms), map[bool]string{true: "term", false: "terms"}[len(plan.Terms) == 1])
+	}
 	for _, term := range plan.Terms {
 		fmt.Fprintf(&sb, "  %s: %s\n", word, term)
 	}
@@ -91,6 +94,9 @@ func changeText(c glossary.Change, dry bool) string {
 	}
 	if c.Entry == nil {
 		return text + " " + c.ID
+	}
+	if c.Entry.Kind == glossary.KindTermRef {
+		return fmt.Sprintf("%s %s  %s  %s", text, c.ID, c.Entry.Kind, c.Entry.Target)
 	}
 	text += fmt.Sprintf(" %s#%s  %s", c.Entry.Handle, c.ID, c.Entry.Kind)
 	if c.Entry.Status != "" {

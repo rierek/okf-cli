@@ -18,7 +18,8 @@ import (
 )
 
 var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
-	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate}
+	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate,
+	"reference": runReference}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -42,9 +43,11 @@ func verbs() []cli.Verb {
 		Args: []cli.Arg{
 			{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"},
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
+			{Flags: []string{"--origin"}, Choices: []string{"all", "own", "referenced"}, Default: "all", Metavar: []string{"ORIGIN"},
+				Help: "show all hits (default), only the own ones or only the referenced ones; the hits keep their origin"},
 			cli.JSON(),
 		},
-	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb()}
+	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb(), referenceVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -55,6 +58,9 @@ func runShow(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	res := set.Lookup(a.String("name"), a.Bool("available"))
+	if origin := a.String("origin"); origin != "all" {
+		res = onlyOrigin(res, origin)
+	}
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes, res.Notes) {
 		envelope.Note(note)
 	}
@@ -76,6 +82,16 @@ func runShow(root string, a *cli.Args) (any, error) {
 	}
 	stdio.Print(showText(set, res))
 	return nil, nil
+}
+
+// onlyOrigin narrows the view to the hits of one origin (R3): the filter changes what is listed,
+// never a hit. A removed ID is an own tombstone and is no referenced term.
+func onlyOrigin(res glossary.Result, origin string) glossary.Result {
+	res.Hits = slices.DeleteFunc(slices.Clone(res.Hits), func(h glossary.Hit) bool { return h.Origin != origin })
+	if origin != glossary.OriginOwn {
+		res.Removed = nil
+	}
+	return res
 }
 
 func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {

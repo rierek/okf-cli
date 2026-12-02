@@ -38,10 +38,11 @@ type shownKey struct{ scope, id string }
 // Render renders a collection of the own register as the content of a block: its terms (nested
 // collections and descendants resolved, each term once), in the form of the outermost collection,
 // sorted by shown name. An own term shows in any status; a term of another register shows only
-// when foreignOrigin lets it into view, never as a draft (R5, D62). A term reference whose
+// when foreignOrigin lets it into view, never as a draft (R5, D62). Below a term reference, reach
+// `term` brings the referenced children in an unbroken chain (D58). A term reference whose
 // register the host does not give is not shown and is reported in Missing.
 func (s *Set) Render(col *Record) Rendered {
-	res := s.Own.Resolve(col)
+	res := s.Resolve(col)
 	var out Rendered
 	var shown []shownTerm
 	seen := map[shownKey]bool{} // two term references may point at one term
@@ -50,7 +51,7 @@ func (s *Set) Render(col *Record) Rendered {
 			shown = append(shown, shownTerm{rec, s.Own})
 			continue
 		}
-		target, reg, missing := s.termRefTarget(rec)
+		target, reg, missing := s.termOrigin(rec)
 		if missing != "" && !slices.Contains(out.Missing, missing) {
 			out.Missing = append(out.Missing, missing)
 		}
@@ -89,26 +90,6 @@ func (s *Set) Render(col *Record) Rendered {
 		out.Text += l + "\n"
 	}
 	return out
-}
-
-// termRefTarget is the term of another register that a term reference points at, with its
-// register. It has no target when the register holds no such term; missing is then the scope of
-// the register when the set does not hold it at all.
-func (s *Set) termRefTarget(ref *Record) (rec *Record, reg *Register, missing string) {
-	m := pointer.FindStringSubmatch(ref.Target)
-	if m == nil {
-		return nil, nil, ""
-	}
-	i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == m[1] })
-	if i < 0 {
-		return nil, nil, m[1]
-	}
-	for _, rec := range s.Others[i].ByID(m[2]) {
-		if rec.Kind == KindTerm {
-			return rec, s.Others[i], ""
-		}
-	}
-	return nil, nil, ""
 }
 
 // nameIn is the name a term shows in a language: the alias of that language when there is one,

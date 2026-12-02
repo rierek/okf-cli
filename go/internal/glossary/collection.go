@@ -34,9 +34,14 @@ type Resolution struct {
 // Resolve resolves a collection of the register. A member term brings all its descendants (D26);
 // a nested collection brings its members the same way; a term reached twice appears once, by ID;
 // the presentation of a nested collection plays no part (D5). A member that points at no entry,
-// and a collection reference (another register), bring nothing.
-func (r *Register) Resolve(col *Record) Resolution {
-	_, terms := r.reach(col)
+// and a collection reference (another register), bring nothing. A term reference brings its own
+// children only; Set.Resolve adds the referenced children of the origin.
+func (r *Register) Resolve(col *Record) Resolution { return r.resolve(col, nil) }
+
+// resolve is Resolve with the children a term reference brings besides the own terms below it:
+// more(ref) lists them, nil when there are none.
+func (r *Register) resolve(col *Record, more func(ref *Record) []*Record) Resolution {
+	_, terms := r.reach(col, more)
 	res := Resolution{Form: col.Form, NamesLang: col.NamesLang, Terms: make([]*Record, 0, len(terms))}
 	if res.Form == "" {
 		res.Form = FormList
@@ -51,7 +56,7 @@ func (r *Register) Resolve(col *Record) Resolution {
 // reach walks the members of col: the IDs of the collections it holds, itself included, and the
 // terms it holds with their descendants, by ID. Each collection is walked once, so a cycle that
 // was written by hand ends the walk.
-func (r *Register) reach(col *Record) (collections map[string]bool, terms map[string]*Record) {
+func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (collections map[string]bool, terms map[string]*Record) {
 	collections, terms = map[string]bool{}, map[string]*Record{}
 	children := map[string][]*Record{}
 	for i := range r.Records {
@@ -67,6 +72,11 @@ func (r *Register) reach(col *Record) (collections map[string]bool, terms map[st
 			terms[rec.ID] = rec
 			for _, child := range children[rec.ID] {
 				take(child)
+			}
+			if more != nil && rec.Kind == KindTermRef {
+				for _, child := range more(rec) {
+					take(child)
+				}
 			}
 		}
 	}
@@ -94,11 +104,13 @@ func (r *Register) reach(col *Record) (collections map[string]bool, terms map[st
 // CollectionsOf lists the collections of the register that hold the record, in ID order. Nothing
 // is stored at the term: the answer is computed from the members of the collections (D19), so a
 // collection holds a term that is a member, a descendant of a member, or reached by a nested collection.
-func (r *Register) CollectionsOf(id string) []*Record {
+func (r *Register) CollectionsOf(id string) []*Record { return r.collectionsOf(id, nil) }
+
+func (r *Register) collectionsOf(id string, more func(ref *Record) []*Record) []*Record {
 	var out []*Record
 	for i := range r.Records {
 		if col := &r.Records[i]; col.Kind == KindCollection {
-			if _, held := r.Resolve(col).has(id); held {
+			if _, held := r.resolve(col, more).has(id); held {
 				out = append(out, col)
 			}
 		}
@@ -123,10 +135,10 @@ func (s *Set) CollectionsOf(h Hit) []*Record {
 		return nil
 	}
 	if h.Register == s.Own {
-		return s.Own.CollectionsOf(h.Record.ID)
+		return s.Own.collectionsOf(h.Record.ID, s.chainChildren)
 	}
 	if ref := s.referenceTo(h.Record); ref != nil {
-		return s.Own.CollectionsOf(ref.ID)
+		return s.Own.collectionsOf(ref.ID, s.chainChildren)
 	}
 	return nil
 }
@@ -261,7 +273,7 @@ func (r *Register) planMembership(verb, collection, member string, check Depende
 	case verb == "unassign" && !held:
 		p.refuse(fmt.Sprintf("%s is no direct member of %s", r.Pointers([]string{m.ID})[0], r.HandleOf(col)), "")
 	case verb == "assign" && m.Kind == KindCollection:
-		if nested, _ := r.reach(m); nested[col.ID] {
+		if nested, _ := r.reach(m, nil); nested[col.ID] {
 			p.refuse(fmt.Sprintf("%s would hold %s, which holds it: a cycle of collections", r.HandleOf(col), r.HandleOf(m)), "")
 		}
 	}

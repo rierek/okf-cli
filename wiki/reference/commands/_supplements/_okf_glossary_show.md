@@ -37,6 +37,12 @@ tem.trm.aktivitaet#1b01  term  [available]
   status: approved
 ```
 
+## `--origin`
+
+`--origin all|own|referenced` narrows the list; the default is `all`. `all` lists the own terms and the terms the own register references, each referenced term marked `[referenced]` with its origin register in the handle (`c.trm.gamma#c001`). `referenced` lists only the referenced terms, `own` none of them. The filter changes the view only, never the origin or the write rights. The origin is the authoritative register, also through a chain: when register A references a term of B that references a term of C, `show` in A names C.
+
+A term that is a `draft` in its register is listed in that register and in no other root, referenced or not, by name, ID or handle; `okf glossary set <term> status=approved` in the origin publishes it. A term of an included register that the own register does not reference is not found without `--available`.
+
 ## Example
 
 ```text
