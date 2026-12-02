@@ -43,6 +43,11 @@ func TestShowAcrossRegistersGoldens(t *testing.T) {
 		{"across-pointer-unmapped-scope", "config-no-tem", "root", []string{"show", "tem.trm.vorlage#8f08"}},
 		{"across-removed-id", "config-full", "root", []string{"show", "7a07"}},
 		{"across-name-like-id", "config-full", "root", []string{"show", "cafe"}},
+		// R5: a referenced foreign draft is invisible, by name, by pointer and with --available
+		{"across-foreign-draft-hidden", "config-full", "root", []string{"show", "Hidden"}},
+		{"across-foreign-draft-pointer-hidden", "config-full", "root", []string{"show", "softarch.trm.hidden#bb0b", "--available"}},
+		// R5: an own draft stays visible
+		{"across-own-draft", "config-full", "root", []string{"show", "Entwurf"}},
 		// US 10: at a KC root the published copies count, the host mapping does not
 		{"across-kc", "config-full", "kc", []string{"show", "Aktivität"}},
 		{"across-kc-published-only-term", "config-full", "kc", []string{"show", "Veröffentlicht"}},

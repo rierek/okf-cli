@@ -23,6 +23,10 @@ const (
 	KindRemoved    Kind = "removed" // tombstone: only the ID stays, and is never given out again
 )
 
+// StatusDraft is the status of a term its register has not published; a foreign draft is invisible
+// in every other root (R5).
+const StatusDraft = "draft"
+
 // Alias is another name of a term, with an optional language.
 type Alias struct {
 	Name string `json:"name"`
