@@ -255,6 +255,22 @@ func TestJSONRowsCarrySpecAndFix(t *testing.T) {
 	t.Errorf("no status finding in %s", fmt.Sprint(env.Data.Findings))
 }
 
+// §8.1: a bundle-root description in the frontmatter satisfies kc/asset/entry-file-description.
+func TestFrontmatterDescriptionIsNoMissingIntro(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":      "",
+		"fm/index.md":    "---\ndescription: Scope of the bundle.\n---\n# Fm\n",
+		"fm/a.md":        concept(""),
+		"plain/index.md": "---\nokf_version: \"0.3\"\n---\n# Plain\n",
+		"plain/a.md":     concept(""),
+	})
+	out, _ := run(t, root)
+	got := findings(out)
+	if has(got, "WARNING kc/asset/entry-file-description fm") || !has(got, "WARNING kc/asset/entry-file-description plain") {
+		t.Errorf("findings %v\n%s", got, out)
+	}
+}
+
 // A target in `_archive/<name>` belongs to that bundle: its version decides the info finding, and a
 // 0.3 bundle gets none (no false "declares no okf_version").
 func TestArchiveTargetUsesItsBundle(t *testing.T) {

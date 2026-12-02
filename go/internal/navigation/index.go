@@ -27,18 +27,6 @@ func indexArgs() []cli.Arg {
 	}
 }
 
-// bundleDescription is Python bundle_description: the intro paragraph of a bundle's entry file
-// (INDEX-MAP.md, else index.md).
-func bundleDescription(bp string) (string, error) {
-	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
-		if fp := catalogue.Join(bp, fn); catalogue.RealFS.IsFile(fp) {
-			_, desc, err := catalogue.IndexH1AndDesc(fp, catalogue.RealFS)
-			return desc, err
-		}
-	}
-	return "", nil
-}
-
 // bundleTopDirs is Python bundle_top_dirs: the immediate subdirectories of a bundle, sorted,
 // without hidden directories and assets/.
 func bundleTopDirs(bp string) ([]string, error) {
@@ -100,18 +88,18 @@ func renderBundleLine(root, b string) string {
 // renderBundleCompact is Python render_bundle_compact: name and one-line description, the
 // catalogue-wide default of `index`.
 func renderBundleCompact(root, b string) (string, error) {
-	desc, err := bundleDescription(catalogue.Join(root, b))
-	return b + ": " + pytext.Collapse(desc), err
+	m, err := catalogue.ReadBundleMeta(catalogue.Join(root, b), b)
+	return b + ": " + pytext.Collapse(m.Description), err
 }
 
 // renderBundleBlock is Python render_bundle_block.
 func renderBundleBlock(root, b string, full bool) (string, error) {
 	bp := catalogue.Join(root, b)
-	desc, err := bundleDescription(bp)
+	m, err := catalogue.ReadBundleMeta(bp, b)
 	if err != nil {
 		return "", err
 	}
-	lines := []string{"bundle: " + b, "description: " + pytext.Collapse(desc), "concepts: " + strconv.Itoa(conceptCount(bp))}
+	lines := []string{"bundle: " + b, "description: " + pytext.Collapse(m.Description), "concepts: " + strconv.Itoa(conceptCount(bp))}
 	dirs, err := bundleTopDirs(bp)
 	if err != nil {
 		return "", err
@@ -136,11 +124,11 @@ func renderBundleBlock(root, b string, full bool) (string, error) {
 // directories only with full.
 func bundleSummaryJSON(root, b string, full bool) (pyjson.Obj, error) {
 	bp := catalogue.Join(root, b)
-	desc, err := bundleDescription(bp)
+	m, err := catalogue.ReadBundleMeta(bp, b)
 	if err != nil {
 		return nil, err
 	}
-	summary := pyjson.O("bundle", b, "description", pytext.Collapse(desc))
+	summary := pyjson.O("bundle", b, "title", pytext.Collapse(m.Title), "description", pytext.Collapse(m.Description))
 	if full {
 		dirs, err := bundleTopDirs(bp)
 		if err != nil {
