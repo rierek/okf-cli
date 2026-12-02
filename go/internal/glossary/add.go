@@ -34,12 +34,17 @@ type NewTerm struct {
 	LanguageNeutral bool
 }
 
-// PlanAdd plans a new term (R7): status draft unless asked, a generated ID, the handle from the
-// name. The plan lists every refusal at once: a missing field, a word that another term already
-// holds (compared case-blind and by slug, over names, aliases and `avoid` entries, D101), a word
-// the term lists twice, a parent that is none or many, an unknown reference type.
-func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
+// PlanAdd plans a new term of the own register (R7): status draft unless asked, a generated ID,
+// the handle from the name. A parent may also be the term of another register that the own
+// register references directly: the plan stores the pointer to the term reference (R44); one
+// reached only through a subtree, or not referenced, is refused. The plan lists every refusal at
+// once: a missing field, a word that another term already holds (compared case-blind and by slug,
+// over names, aliases and `avoid` entries, D101), a word the term lists twice, a parent that is
+// none or many, an unknown reference type.
+func (s *Set) PlanAdd(in NewTerm, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan("add")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}

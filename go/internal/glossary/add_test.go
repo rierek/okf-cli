@@ -16,7 +16,7 @@ func planned(t *testing.T, start int, in NewTerm) (*Plan, *Register, []byte) {
 	reg, data := fixture(t)
 	reg.File = "b/register.jsonl"
 	fixStart(t, start)
-	return reg.PlanAdd(in, nil), reg, data
+	return solo(reg).PlanAdd(in, nil), reg, data
 }
 
 // fixStart makes the ID search start at n for the rest of the test.
@@ -118,17 +118,17 @@ func TestDependentCheckRunsOnThePlanAndItsFindingsJoinIt(t *testing.T) {
 		seen = p
 		return []ImpactFinding{{Message: "other.trm.x uses it", Handle: "other.trm.x"}}
 	}
-	p := reg.PlanAdd(term, warn)
+	p := solo(reg).PlanAdd(term, warn)
 	if seen != p || len(seen.Changes) != 1 || len(p.Findings) != 1 || p.Refused() {
 		t.Fatalf("a warning finding joins the plan and leaves it applicable: %+v", p)
 	}
 	block := func(*Plan) []ImpactFinding { return []ImpactFinding{{Message: "broken pointer", Blocks: true}} }
-	p = reg.PlanAdd(term, block)
+	p = solo(reg).PlanAdd(term, block)
 	if !p.Refused() || p.RefusalText() != "broken pointer" || p.Apply(t.TempDir()) == nil {
 		t.Errorf("a blocking finding must refuse the plan and its apply: %+v", p)
 	}
 	called := false
-	reg.PlanAdd(NewTerm{Name: "Root", Summary: "S."}, func(*Plan) []ImpactFinding { called = true; return nil })
+	solo(reg).PlanAdd(NewTerm{Name: "Root", Summary: "S."}, func(*Plan) []ImpactFinding { called = true; return nil })
 	if called {
 		t.Error("the check must not run on a refused plan")
 	}
@@ -161,7 +161,7 @@ func TestApplyWritesTheTextAndLeavesOtherLinesAlone(t *testing.T) {
 	data := "{\"id\":\"1111\",  \"kind\":\"term\", \"name\":\"A\"}\n\n{\"kind\": \"term\", \"id\": \"3333\", \"name\": \"C\"}"
 	root, reg := openCopy(t, data)
 	fixStart(t, 0x2222)
-	p := reg.PlanAdd(NewTerm{Name: "B", Summary: "S."}, nil)
+	p := solo(reg).PlanAdd(NewTerm{Name: "B", Summary: "S."}, nil)
 	if err := p.Apply(root); err != nil || !p.Applied {
 		t.Fatalf("apply: %v", err)
 	}
@@ -175,14 +175,14 @@ func TestApplyWritesTheTextAndLeavesOtherLinesAlone(t *testing.T) {
 	// the new line goes to the end of a file without a final newline, and that gets one
 	fixStart(t, 0x4444)
 	_, reg = openCopy(t, data)
-	if text := reg.PlanAdd(NewTerm{Name: "D", Summary: "S."}, nil).Text(); !strings.HasPrefix(text, data+"\n{\"id\": \"4444\"") {
+	if text := solo(reg).PlanAdd(NewTerm{Name: "D", Summary: "S."}, nil).Text(); !strings.HasPrefix(text, data+"\n{\"id\": \"4444\"") {
 		t.Errorf("append: %q", text)
 	}
 }
 
 func TestApplyCreatesAMissingRegisterFileAndRefusesAChangedOne(t *testing.T) {
 	root, reg := openCopy(t, "")
-	p := reg.PlanAdd(term, nil)
+	p := solo(reg).PlanAdd(term, nil)
 	if err := p.Apply(root); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestApplyCreatesAMissingRegisterFileAndRefusesAChangedOne(t *testing.T) {
 	if string(got) != p.Changes[0].Entry.JSON()+"\n" {
 		t.Errorf("new file: %q", got)
 	}
-	stale := reg.PlanAdd(NewTerm{Name: "Other", Summary: "S."}, nil) // planned from the empty register
+	stale := solo(reg).PlanAdd(NewTerm{Name: "Other", Summary: "S."}, nil) // planned from the empty register
 	if err := stale.Apply(root); err == nil || stale.Applied {
 		t.Error("a plan made from an older file must not be applied")
 	}
@@ -205,7 +205,7 @@ func TestPlanWithoutRegisterIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := reg.PlanAdd(term, nil); !p.Refused() || p.Apply(root) == nil {
+	if p := solo(reg).PlanAdd(term, nil); !p.Refused() || p.Apply(root) == nil {
 		t.Errorf("no [register] table: %+v", p)
 	}
 }

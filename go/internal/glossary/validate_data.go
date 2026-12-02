@@ -26,13 +26,34 @@ type dataCheck struct {
 
 	catalogue    string // base of the catalogue paths of reference targets; read on first use
 	catalogueSet bool
+
+	around    *Set // the registers around the own one, opened once for the checks across registers
+	aroundErr error
+	aroundSet bool
+}
+
+// others opens the registers around the own one on first use and gives the same set to every check
+// that reads them: the own register is not read again, its notes join the report once. The error is
+// the reason the set could not be opened; the checks across registers then do not run, the findings
+// of the own register stand and checkData adds one error finding that names the reason.
+func (d *dataCheck) others() (*Set, error) {
+	if !d.aroundSet {
+		d.aroundSet = true
+		if d.around, d.aroundErr = openOthers(d.env.Root, d.env.Config, d.reg); d.aroundErr == nil {
+			for _, n := range d.around.Notes {
+				d.env.Note(n)
+			}
+		}
+	}
+	return d.around, d.aroundErr
 }
 
 // checkData is `validate data`: the faults a hand edit can make in the records of the register, one
 // finding per fault. Fields and references come first record by record, then the checks that need
 // the whole register: enumeration values (against their origin registers), identity, hierarchy and
-// words, the last three of the own register only: another register may hold the same name or ID.
-// Last come the pointers to other registers (stale handles, see stale).
+// words, the last two of the own register only (hierarchy also across the available registers):
+// another register may hold the same name or ID. Last come the pointers to other registers (stale
+// handles, see stale).
 func checkData(e *Env) ([]Finding, error) {
 	reg, err := e.Register()
 	if err != nil {
@@ -47,14 +68,15 @@ func checkData(e *Env) ([]Finding, error) {
 			return nil, err
 		}
 	}
-	if err := d.enums(); err != nil {
-		return nil, err
-	}
+	d.enums()
 	d.identity()
 	d.hierarchy()
+	d.crossHierarchy()
 	d.words()
-	if err := d.stale(); err != nil {
-		return nil, err
+	d.stale()
+	if d.aroundErr != nil {
+		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: reg.Scope,
+			Message: "the registers around this one could not be opened, so the checks across registers did not run (hierarchy, enumeration values, stale handles): " + d.aroundErr.Error()})
 	}
 	return d.findings, nil
 }

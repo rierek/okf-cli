@@ -335,3 +335,29 @@ func TestCollectionReferenceKeepsTheReferenceChainsOfTheOrigin(t *testing.T) {
 		t.Errorf("the collection reference shows what the origin shows:\n%s\nvs\n%s", a, b)
 	}
 }
+
+// The origin collection holds a reference of reach subtree: a collection reference shows the branch too.
+func TestCollectionReferenceShowsTheSubtreeOfAnOriginReference(t *testing.T) {
+	dir := t.TempDir()
+	writeHost(t, dir, map[string]string{
+		"config/okf/config.toml": "[registers]\na = \"../../a/a.jsonl\"\nb = \"../../b/b.jsonl\"\nc = \"../../c/c.jsonl\"\n",
+		"a/.okf.toml":            "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\ninclude = [\"b\", \"c\"]\n",
+		"b/.okf.toml":            "[register]\nscope = \"b\"\nfile = \"b.jsonl\"\ninclude = [\"c\"]\n",
+		"a/a.jsonl":              `{"id": "0a03", "kind": "colref", "name": "plus", "handle": "a.col.plus", "target": "b.col.plus#6004"}` + "\n",
+		"b/b.jsonl": `{"id": "6001", "kind": "termref", "target": "c.trm.parent#7001", "reach": "subtree"}
+{"id": "6004", "kind": "collection", "name": "Plus", "summary": "P.", "members": ["6001"], "form": "list"}
+`,
+		"c/c.jsonl": `{"id": "7001", "kind": "term", "name": "Parent", "summary": "Top.", "status": "approved"}
+{"id": "7002", "kind": "term", "name": "Child", "summary": "Below.", "status": "approved", "parents": ["7001"]}
+{"id": "7003", "kind": "term", "name": "Grandchild", "summary": "Below.", "status": "approved", "parents": ["7002"]}
+`,
+	})
+	b := stdoutOf(run(t, filepath.Join(dir, "b"), "render", "Plus"))
+	a := stdoutOf(run(t, filepath.Join(dir, "a"), "render", "a.col.plus"))
+	if !strings.Contains(b, "**Grandchild**") || a != b {
+		t.Errorf("the collection reference shows the branch the origin shows:\n%s\nvs\n%s", a, b)
+	}
+	if out := run(t, filepath.Join(dir, "a"), "reference", "b.col.plus", "--reach", "subtree"); ok(out) || !strings.Contains(out, "only a term reference has a reach") {
+		t.Errorf("--reach belongs to a term reference: %s", out)
+	}
+}

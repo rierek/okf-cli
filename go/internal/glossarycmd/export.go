@@ -2,6 +2,7 @@ package glossarycmd
 
 import (
 	"os"
+	"slices"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
@@ -28,17 +29,18 @@ func exportVerb() cli.Verb {
 // runExport is `glossary export`: the core renders, this prints or writes. Notes of the core go out
 // before the answer, as in `show`. A root that declares no register is an error, not an empty page.
 func runExport(root string, a *cli.Args) (any, error) {
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
+	reg := set.Own
 	if !reg.Declared {
 		return nil, okferr.Newf(okferr.NotFound, "%s", glossary.NoRegisterNote)
 	}
-	for _, note := range reg.Notes {
+	for _, note := range slices.Concat(reg.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	markdown := reg.Markdown()
+	markdown := set.Markdown()
 	if out := a.String("out"); out != "" {
 		if err := os.WriteFile(out, []byte(markdown), 0o666); err != nil {
 			return nil, err
@@ -51,12 +53,13 @@ func runExport(root string, a *cli.Args) (any, error) {
 		stdio.Print(markdown)
 		return nil, nil
 	}
-	return exportData(reg), nil
+	return exportData(set), nil
 }
 
-// exportData is the register for the envelope: the scope, the counts and every entry (tombstones
+// exportData is the own register for the envelope: the scope, the counts and every entry (tombstones
 // excluded) as `show` gives a hit, in the order of the Markdown.
-func exportData(reg *glossary.Register) pyjson.Obj {
+func exportData(set *glossary.Set) pyjson.Obj {
+	reg := set.Own
 	counts := pyjson.O("terms", reg.Count(glossary.KindTerm), "collections", reg.Count(glossary.KindCollection),
 		"term_references", reg.Count(glossary.KindTermRef), "collection_references", reg.Count(glossary.KindColRef))
 	entries := []pyjson.Obj{}
@@ -64,7 +67,7 @@ func exportData(reg *glossary.Register) pyjson.Obj {
 		for _, rec := range reg.OfKind(kind) {
 			entry := pyjson.O("handle", reg.HandleOf(rec), "id", rec.ID, "kind", string(rec.Kind), "entry", rec.Obj())
 			if rec.Kind == glossary.KindTerm {
-				entry.Set("parents", reg.Pointers(rec.Parents))
+				entry.Set("parents", set.Pointers(reg, rec.Parents))
 			}
 			entries = append(entries, entry)
 		}

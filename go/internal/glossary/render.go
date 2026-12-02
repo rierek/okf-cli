@@ -41,10 +41,10 @@ type shownKey struct{ scope, id string }
 
 // shownTerms are the terms a resolution shows, in the order of the resolution: an own term in any
 // status, a term reference as the term it points at, once by origin and only when foreignOrigin
-// lets it into view (never a foreign draft, R5, D62); then the terms of other registers that its
-// collection references bring. missing lists, sorted, the scopes of the registers a reference
-// needs and the set does not hold. Render and the membership plans both count through it, so they
-// agree.
+// lets it into view (never a foreign draft, R5, D62), with its branch for reach `subtree`; then
+// the terms of other registers that its collection references bring. missing lists, sorted, the
+// scopes of the registers a reference needs and the set does not hold. Render and the membership
+// plans both count through it, so they agree.
 func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 	seen := map[shownKey]bool{} // two references may point at one term
 	shown, missing = s.shownIn(s.Own, res.Terms, seen)
@@ -80,15 +80,19 @@ func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (sh
 		if target == nil {
 			continue
 		}
-		key := shownKey{treg.Scope, target.ID}
-		if seen[key] {
-			continue
-		}
 		if !s.inView(target) {
 			continue
 		}
-		seen[key] = true
-		shown = append(shown, shownTerm{target, treg})
+		brought := []*Record{target}
+		if rec.Reach == ReachSubtree { // the branch below the term, as far as it is in view (R44)
+			brought = append(brought, s.visibleSubtree(target, treg)...)
+		}
+		for _, term := range brought {
+			if key := (shownKey{treg.Scope, term.ID}); !seen[key] {
+				seen[key] = true
+				shown = append(shown, shownTerm{term, treg})
+			}
+		}
 	}
 	return shown, missing
 }

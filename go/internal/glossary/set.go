@@ -10,22 +10,19 @@ import (
 // fields (id, handle, kind) or the name, which only `rename` changes.
 var settable = []string{"summary", "description", "status", "aliases", "language_neutral", "parents", "avoid", "references"}
 
-// PlanSet plans the change of fields of one term of the register: term is a name, alias, handle or
-// ID, each assignment `field=value`. All assignments make one replaced line. A list field (aliases,
-// avoid, references, parents) takes comma-separated items and is replaced as a whole; an empty
-// value empties a list or description. Text fields are normalised as `add` does, and the words of
-// new aliases and avoid entries must be free in the register (D101). Status takes only `approved`:
-// `draft` is a start value that no verb sets (D74), and there is no other status (D75). New
-// parents may not make a cycle, and an approved term needs approved parents (R11). A summary of
-// more than three sentences is written with a warning (D76).
-func (r *Register) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
-	return r.planSet(&Set{Own: r}, term, assignments, check)
-}
-
-// planSet is PlanSet over the set: the enumeration values of the term are checked against the
-// registers of the set.
-func (r *Register) planSet(s *Set, term string, assignments []string, check DependentCheck) *Plan {
+// planSetOwn plans the change of fields of one term of the own register: term is a name, alias,
+// handle or ID, each assignment `field=value`. All assignments make one replaced line. A list field
+// (aliases, avoid, references, parents) takes comma-separated items and is replaced as a whole; an
+// empty value empties a list or description. Text fields are normalised as `add` does, and the
+// words of new aliases and avoid entries must be free in the register (D101). Status takes only
+// `approved`: `draft` is a start value that no verb sets (D74), and there is no other status (D75).
+// New parents may not make a cycle, also not through other registers, and an approved term needs
+// approved parents (R11). The enumeration values of the term are checked against the registers of
+// the set. A summary of more than three sentences is written with a warning (D76).
+func (s *Set) planSetOwn(term string, assignments []string, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan("set")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}

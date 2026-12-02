@@ -1,9 +1,10 @@
-`okf glossary reference TARGET` lets the own register use a term of another register without copying it. It writes one entry of its own, a **term reference**: its own ID, the handle and ID of the target, the reach `term`, and nothing else; there is no `summary` field. `show`, `render` and `update` resolve the entry to the current term of the origin each time, so a change in the origin shows in the referencing root and `git diff` of its register stays empty. A term reference allows no local override: `okf glossary set` refuses it and names the origin register.
+`okf glossary reference TARGET` lets the own register use a term of another register without copying it. It writes one entry of its own, a **term reference**: its own ID, the handle and ID of the target, a reach (`term` or `subtree`), and nothing else; there is no `summary` field. `show`, `render` and `update` resolve the entry to the current term of the origin each time, so a change in the origin shows in the referencing root and `git diff` of its register stays empty. A term reference allows no local override: `okf glossary set` refuses it and names the origin register.
 
 `TARGET` is the handle, `handle#id`, name, alias or ID of a term or collection of an available register: the registers the root includes and the host maps. A term that its register has not approved cannot be found, so it cannot be referenced (a foreign draft is invisible, see `show`). A collection of another register gets a collection reference, see `--name`.
 
 ## Options
 
+- `--reach term|subtree`: how much the reference brings, see below. Without it a new entry gets `term` and an existing one keeps its reach.
 - `--dry-run`: print the plan and the diff of the register file; write nothing.
 - `--name NAME`: the name of a collection reference, see below. Not valid for a term.
 - `--json`: print the plan in the envelope.
@@ -16,13 +17,15 @@ Without `--name` the name of the foreign collection is the name. The name is fix
 
 A collection reference is a member that `okf glossary assign` accepts like a collection. The reference itself closes no cycle; the `assign` that would make an own collection hold a collection reference whose origin holds that collection back, across registers, is refused as a cycle and writes nothing. `okf glossary show` of a term names every collection and collection reference of the own register that shows the term.
 
-## Reach
+## `--reach`
 
 Reach `term` brings the term itself. A child of the term counts only when the own register references it as well: an edge between parent and child counts when both are referenced, so a chain with a gap brings nothing below the gap. The answer counts the terms the reference brings, the term and the referenced children below it in an unbroken chain.
 
+Reach `subtree` brings the term and all its descendants in the current state of the origin: a child that the origin adds later is reached at once, and the register file of the referencing root stays unchanged (`git diff` is empty). A descendant that is a draft in its register is not reached. The answer counts the term and the descendants in view. `okf glossary show` names for a reached term the direct reference, else the branch that brings it: `via reference <id> (reach subtree, branch of <target>)`. A term reached only through a subtree cannot be the parent of an own term and cannot be assigned to a collection, by name or by handle: reference it first. References may overlap; at most one direct reference per target exists, compared by ID.
+
 ## Repeat and refusals
 
-A target that the register already references, compared by ID, stays one entry: the verb exits 0, writes nothing and prints the count again. `reference` exits non-zero and writes nothing when the target is none, when an ID or name is held by several registers (every hit is listed as `handle#id`), when it names an entry of the own register, or when it is neither a term nor a collection.
+A target that the register already references, compared by ID, stays one entry: the verb exits 0 and prints the count again. It writes nothing unless `--reach` names another reach than the entry has; then it changes the reach of that one entry (`okf glossary reference <target> --reach term` turns a `subtree` reference back to `term`). `reference` exits non-zero and writes nothing when the target is none, when an ID or name is held by several registers (every hit is listed as `handle#id`), when it names an entry of the own register, or when it is neither a term nor a collection.
 
 ## Example
 

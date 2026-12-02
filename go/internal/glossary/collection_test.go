@@ -94,7 +94,7 @@ func TestSetCollectionsOfAForeignTermRunsThroughTheTermReference(t *testing.T) {
 func TestAddCollectionKeepsRequiredFieldsAndRefusesBadInput(t *testing.T) {
 	reg := zooRegister(t, zoo)
 	fixStart(t, 0x5000)
-	p := reg.PlanAddCollection(NewCollection{Name: "Wiring", Summary: "How it hangs together.", Form: "table", NamesLang: "de", Members: []string{"Dog", "00a1", "dog"}}, nil)
+	p := solo(reg).PlanAddCollection(NewCollection{Name: "Wiring", Summary: "How it hangs together.", Form: "table", NamesLang: "de", Members: []string{"Dog", "00a1", "dog"}}, nil)
 	if p.Refused() || len(p.Changes) != 1 {
 		t.Fatalf("plan %+v", p)
 	}
@@ -102,7 +102,7 @@ func TestAddCollectionKeepsRequiredFieldsAndRefusesBadInput(t *testing.T) {
 	if rec.Handle != "zoo.col.wiring" || rec.Kind != KindCollection || rec.Form != "table" || !slices.Equal(rec.Members, []string{"0002", "00a1"}) {
 		t.Errorf("record %+v", rec)
 	}
-	empty := reg.PlanAddCollection(NewCollection{Name: "Nothing", Summary: "S."}, nil)
+	empty := solo(reg).PlanAddCollection(NewCollection{Name: "Nothing", Summary: "S."}, nil)
 	if line := empty.Changes[0].Entry.JSON(); !strings.Contains(line, `"members": [], "form": "list"`) {
 		t.Errorf("an empty collection keeps the required members and the default form: %s", line)
 	}
@@ -113,7 +113,7 @@ func TestAddCollectionKeepsRequiredFieldsAndRefusesBadInput(t *testing.T) {
 		`summary: required`:    {Name: "X"},
 		`name: required`:       {Summary: "S."},
 	} {
-		if p := reg.PlanAddCollection(in, nil); !p.Refused() || !strings.Contains(p.RefusalText(), want) || len(p.Changes) != 0 {
+		if p := solo(reg).PlanAddCollection(in, nil); !p.Refused() || !strings.Contains(p.RefusalText(), want) || len(p.Changes) != 0 {
 			t.Errorf("want a refusal with %q: %+v", want, p)
 		}
 	}
@@ -179,7 +179,7 @@ func TestAssignOfAnAlreadyInheritedTermIsAcceptedAndBringsNothing(t *testing.T) 
 	if terms, ok := p.Obj().Get("terms"); !ok || len(terms.([]string)) != 0 {
 		t.Errorf("the plan JSON has an empty terms list: %v %v", terms, ok)
 	}
-	if _, ok := reg.PlanAdd(NewTerm{Name: "X", Summary: "S."}, nil).Obj().Get("terms"); ok {
+	if _, ok := solo(reg).PlanAdd(NewTerm{Name: "X", Summary: "S."}, nil).Obj().Get("terms"); ok {
 		t.Error("a plan of add has no terms")
 	}
 }

@@ -63,6 +63,7 @@ type Plan struct {
 	Terms []string
 
 	reg *Register
+	set *Set // the registers a plan of the own register reads: hierarchy and enumeration checks, parents
 }
 
 func (r *Register) newPlan(verb string) *Plan {

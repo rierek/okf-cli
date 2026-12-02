@@ -40,9 +40,15 @@ func (r *Register) OfKind(kind Kind) []*Record {
 	return out
 }
 
-// Markdown is the whole register as one document: the counts, then every term, collection and
-// reference once. Tombstones are left out.
-func (r *Register) Markdown() string {
+// Markdown is the whole own register as one document: the counts, then every term, collection and
+// reference once. Tombstones are left out. A parent that is a foreign draft stays out of the
+// document like in every other view (R5, D62).
+func (s *Set) Markdown() string {
+	return s.Own.markdown(func(ids []string) []string { return s.Pointers(s.Own, ids) })
+}
+
+// markdown renders the register; parents shows the parent pointers of a term.
+func (r *Register) markdown(parents func(ids []string) []string) string {
 	var lines []string
 	add := func(format string, a ...any) { lines = append(lines, fmt.Sprintf(format, a...)) }
 	// gap is one blank line, never two in a row.
@@ -82,7 +88,7 @@ func (r *Register) Markdown() string {
 		if len(rec.Avoid) > 0 {
 			add("- avoid: %s", strings.Join(rec.Avoid, ", "))
 		}
-		for _, p := range r.Pointers(rec.Parents) {
+		for _, p := range parents(rec.Parents) {
 			add("- parent: %s", p)
 		}
 		for _, ref := range rec.References {
