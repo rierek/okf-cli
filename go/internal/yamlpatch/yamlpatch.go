@@ -117,6 +117,12 @@ func newPatcher(text string) (*patcher, error) {
 		if hidesBlock(text) {
 			return nil, reject("the frontmatter holds a carriage return that does not end a line")
 		}
+		if doc.Unclosed {
+			return nil, reject("the frontmatter block is not closed: no later line is exactly `---`")
+		}
+		if strings.HasPrefix(text, frontmatter.Delim) {
+			return nil, reject("the first line starts like a frontmatter fence but is not exactly `---`")
+		}
 		p.created, p.body = true, text
 		p.wantBody = "\n" + text
 		if strings.Contains(text, "\r\n") {

@@ -27,6 +27,9 @@ func TestRejections(t *testing.T) {
 		{"CR-only line breaks: a key to add", "---\ra: 1\rtags: [a, b]\r---\r# T\rbody\r", []Edit{NewKey("c", Str("x"))}, "carriage return"},
 		{"a lone CR before the closing delimiter", "---\na: 1\r---\nbody\n", []Edit{AppendItem("verified", Str("x"))}, "carriage return"},
 		{"CRLF opening delimiter and a lone CR before the closing one", "---\r\na: 1\r---\r\nbody\r\n", []Edit{NewKey("c", Str("x"))}, "carriage return"},
+		{"an unclosed block is not shadowed by a new one", "---\nk: v\nbody\n", []Edit{NewKey("c", Str("x"))}, "not closed"},
+		{"an opening line with trailing space", "--- \nk: v\n---\n", []Edit{NewKey("c", Str("x"))}, "not exactly"},
+		{"an opening line with trailing text", "---x\nk: v\n---\n", []Edit{NewKey("c", Str("x"))}, "not exactly"},
 		{"a root that is a non-empty flow mapping", f("{type: X, tags: [a]}\n"), []Edit{NewKey("c", Str("x"))}, "flow mapping"},
 		{"an empty flow root with a comment on its line", f("{}  # c\n"), []Edit{NewKey("c", Str("x"))}, "flow mapping"},
 

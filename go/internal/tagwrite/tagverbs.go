@@ -17,7 +17,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
 
-// notAList is the reason of a file whose `tags` is no YAML list (`tags: a, b`).
+// notAList is the reason of a file whose `tags` is no YAML list (a scalar such as `tags: a`).
 const notAList = "tags field not in inline/block form"
 
 func registerTagVerbs(app *cli.App) {
