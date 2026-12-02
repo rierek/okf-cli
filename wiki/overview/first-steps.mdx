@@ -130,41 +130,43 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
 
 5. **Check the catalogue with `okf check`.**
 
-   `check` scans against the format rules. Name a bundle to narrow the scan. The test catalogue breaks rules on purpose and is an older, 0.2-style catalogue, so the output also tells what `okf migrate` would bring to 0.3. The sample switches off the `kc/link/*` rules with `--ignore`, so that it stays short. The exit code is 4:
+   `check` scans against the format rules. Name a bundle to narrow the scan. The test catalogue breaks rules on purpose and is an older, 0.2-style catalogue, so the output also tells what `okf migrate` would convert. The exit code is 4:
 
-   ```text title="okf check recipes --ignore 'kc/link/*'"
-   $ okf check recipes --ignore 'kc/link/*'
-   ERROR    kc/supersede/resolves recipes/salad.md  (superseded_by target does not resolve: recipes/soup)
+   ```text title="okf check recipes"
+   $ okf check recipes
    ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
-   ERROR    kc/supersede/resolves recipes/stew.md  (superseded_by target does not resolve: handbook/ops/deploy)
    WARNING  okf/lifecycle/status recipes/bread.md  (`status` is 'todo', not draft, stable or deprecated; consumers treat it as not current)
+   WARNING  okf/link/resolves    recipes/drafts/ideas.md  (link target 'pie.md' is not in the bundle)
    WARNING  okf/bundle/root-index recipes/index.md  (add okf_version: "0.3" to the root index.md)
    WARNING  kc/frontmatter/tags-block-form recipes/overview.md  (tags field uses inline form — local convention requires YAML block-list)
    WARNING  okf/lifecycle/status recipes/pasta.md  (`status` is 'active', not draft, stable or deprecated; consumers treat it as not current)
-   WARNING  kc/supersede/scope   recipes/salad.md  (superseded_by used on non-Decision concept (type=Recipe))
+   WARNING  okf/link/path-field  recipes/salad.md  (`superseded_by` 'recipes/soup' does not resolve to a file in the bundle)
    WARNING  okf/lifecycle/superseded-by recipes/salad.md  (`superseded_by` has a meaning only with `status: deprecated`)
    WARNING  kc/frontmatter/tags-block-form recipes/soup.md  (tags field uses inline form — local convention requires YAML block-list)
    WARNING  kc/markup/xml-like-tags recipes/soup.md  (angle-bracket placeholder(s) not in code-fence: <size>)
    WARNING  okf/lifecycle/status recipes/soup.md  (`status` is 'obsolete', not draft, stable or deprecated; consumers treat it as not current)
    WARNING  kc/tag/registered    recipes/stew.md  (tag `misc` not registered in TAGS.md)
    WARNING  kc/frontmatter/english-keys recipes/stew.md  (German frontmatter key(s): beschreibung, titel)
-   WARNING  kc/supersede/scope   recipes/stew.md  (superseded_by used on non-Decision concept (type=Recipe))
+   WARNING  okf/link/path-field  recipes/stew.md  (`superseded_by` 'handbook/ops/deploy' does not resolve to a file in the bundle)
    WARNING  okf/lifecycle/superseded-by recipes/stew.md  (`superseded_by` has a meaning only with `status: deprecated`)
-   INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate` to bring it to 0.3)
+   INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate`, then set okf_version to 0.3)
+   INFO     kc/link/legacy-link  recipes/overview.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
+   INFO     kc/link/legacy-link  recipes/soup.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
    INFO     okf/frontmatter/extension-prefix recipes/stew.md  (extension keys without the `x-` prefix: beschreibung, titel)
-   FIX kc/supersede/resolves: Point `superseded_by` at an existing concept.
    FIX kc/asset/placement: Move the asset into `assets/`.
    FIX okf/lifecycle/status (§5.4): Set `status` to draft, stable or deprecated.
+   FIX okf/link/resolves (§6.1): Fix the link target or create the file.
    FIX okf/bundle/root-index (§8.1): Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
    FIX kc/frontmatter/tags-block-form: Rewrite `tags` as a block list.
-   FIX kc/supersede/scope: Remove `superseded_by` or change the type.
+   FIX okf/link/path-field (§6.2): Write the path relative to the file or `/`-rooted from the bundle root; a host path names nothing in the bundle.
    FIX okf/lifecycle/superseded-by (§5.4): Set `status: deprecated`, or remove `superseded_by`.
    FIX kc/markup/xml-like-tags: Run `okf fix-xml-tags` or wrap the placeholder in backticks.
    FIX kc/tag/registered: Add the tag to TAGS.md or use a registered one.
    FIX kc/frontmatter/english-keys: Rename the German key to its English form.
-   FIX okf/bundle/version (§12.1): Run `okf migrate` for a 0.2 or undeclared bundle; a newer version is checked best effort.
+   FIX okf/bundle/version (§12.1): Run `okf migrate` for a 0.2 or undeclared bundle, then set `okf_version: "0.3"` in the root index.md; a newer version is checked best effort.
+   FIX kc/link/legacy-link: Run `okf migrate` to rewrite the link for 0.3.
    FIX okf/frontmatter/extension-prefix (§4.1): Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
-   3 VIOLATIONS
+   1 VIOLATIONS
    [exit 4]
    ```
 
