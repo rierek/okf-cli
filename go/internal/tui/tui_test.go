@@ -83,7 +83,7 @@ func TestHelpOverlayIsGeneratedFromKeyMap(t *testing.T) {
 	if m.overlay != overlayHelp {
 		t.Fatalf("overlay = %v after ?, want the help", m.overlay)
 	}
-	m.height = 60 // tall enough to show every row
+	m.height = 80 // tall enough to show every row
 	out := m.View()
 	for _, g := range keys.helpGroups() {
 		if !strings.Contains(out, g.title) {
