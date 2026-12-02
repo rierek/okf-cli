@@ -58,3 +58,9 @@ dry run: the register file stays unchanged
 ```json
 {"command": "glossary add", "ok": true, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [{"op": "add", "id": "ae94", "entry": {"id": "ae94", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "summary": "A named function area.", "status": "draft"}}], "refusals": [], "findings": [], "applied": true}, "warnings": [], "error": null}
 ```
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`add` warns only for a term with `--status approved` and a `--parent`: an approved child changes what the collections, collection references and subtree term references of other registers reach (`b.col.mine#b002 now reaches o.trm.newkid#78cd`). A draft is invisible to other registers, so a draft term and a collection print nothing.

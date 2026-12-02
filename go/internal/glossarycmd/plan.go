@@ -12,10 +12,6 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-// dependentCheck is the check every write verb hands to the core's plan step. It stays nil until
-// the impact work (OKFT-5xb2, OKFT-q4y5) fills it.
-var dependentCheck glossary.DependentCheck
-
 // dryRunFlag is the `--dry-run` option of every write verb.
 func dryRunFlag() cli.Arg {
 	return cli.Arg{Flags: []string{"--dry-run"}, Action: cli.StoreTrue, Help: "print the plan and leave the register file unchanged"}

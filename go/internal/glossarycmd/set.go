@@ -35,5 +35,5 @@ func runSet(root string, a *cli.Args) (any, error) {
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	return answer(root, set.PlanSet(a.String("term"), a.Strings("assignments"), dependentCheck), a)
+	return answer(root, set.PlanSet(a.String("term"), a.Strings("assignments"), glossary.NewDependentCheck(root)), a)
 }

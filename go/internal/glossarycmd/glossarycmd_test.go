@@ -71,6 +71,7 @@ func run(t *testing.T, root string, args ...string) string {
 // register of the core's fixture, the one register file both packages test against.
 func rootCopy(t *testing.T, name string) string {
 	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // the dependent check reads the user config: never the real one
 	root := t.TempDir()
 	if err := os.CopyFS(root, os.DirFS(filepath.Join("testdata", name))); err != nil {
 		t.Fatal(err)

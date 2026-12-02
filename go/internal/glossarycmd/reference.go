@@ -42,5 +42,5 @@ func runReference(root string, a *cli.Args) (any, error) {
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	return answer(root, set.PlanReference(a.String("target"), a.String("name"), a.String("reach"), dependentCheck), a)
+	return answer(root, set.PlanReference(a.String("target"), a.String("name"), a.String("reach"), glossary.NewDependentCheck(root)), a)
 }

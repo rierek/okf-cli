@@ -54,5 +54,5 @@ func runMembership(root string, a *cli.Args, plan func(*glossary.Set, string, st
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	return answer(root, plan(set, a.String("collection"), a.String("term"), dependentCheck), a)
+	return answer(root, plan(set, a.String("collection"), a.String("term"), glossary.NewDependentCheck(root)), a)
 }

@@ -62,3 +62,9 @@ dry run: the register file stays unchanged
 ```json
 {"command": "glossary set", "ok": false, "data": {"verb": "set", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01"}}
 ```
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`set` warns when the write changes the hierarchy (`parents`) or the status. The notes say what a dependent collection, collection reference or term reference no longer reaches or now reaches, and which enumeration value of another register is no longer allowed (`field part: o.trm.child#0002 is not a child of o.trm.root#0001`). `set TERM status=approved` shows what the approval publishes: the pointers of other registers that reach the term once it is visible (`b#b006 (reference, field target) reaches o.trm.leaf#0003 once it is approved`). Blocks in the documents of other roots that gain the term are not scanned; the not-checked note names them. Fields that only change text (`summary`, `description`, aliases) print nothing.

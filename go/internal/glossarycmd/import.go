@@ -49,7 +49,7 @@ func runImport(root string, a *cli.Args) (any, error) {
 	for _, note := range reg.Notes {
 		envelope.Note(note)
 	}
-	imp := reg.PlanImport(string(text), dependentCheck)
+	imp := reg.PlanImport(string(text), glossary.NewDependentCheck(root))
 	data, err := settle(root, imp.Plan, a)
 	if err != nil {
 		return nil, err

@@ -41,7 +41,7 @@ func runRename(root string, a *cli.Args) (any, error) {
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	plan, err := set.PlanRename(root, a.String("term"), a.String("name"), dependentCheck)
+	plan, err := set.PlanRename(root, a.String("term"), a.String("name"), glossary.NewDependentCheck(root))
 	if err != nil {
 		return nil, err
 	}

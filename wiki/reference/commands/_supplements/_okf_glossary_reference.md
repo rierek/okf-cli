@@ -48,3 +48,9 @@ term "9001" is ambiguous: a.trm.mine#9001, b.trm.dup#9001, c.trm.dup-two#9001
 ```json
 {"command": "glossary reference", "ok": true, "data": {"verb": "reference", "scope": "a", "file": "a.jsonl", "changes": [{"op": "add", "id": "cba9", "entry": {"id": "cba9", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}}], "terms": ["b.trm.alpha"], "refusals": [], "findings": [], "applied": false}, "warnings": [], "error": null}
 ```
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`reference` warns when a changed `reach` of an existing term reference changes what the collections and collection references of other registers reach (`b.col.owide#b007 now reaches p.trm.pchild#0a02`). A new reference reaches nothing in other registers and prints nothing.
