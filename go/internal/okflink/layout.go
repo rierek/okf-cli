@@ -44,6 +44,10 @@ type Layout struct {
 	kind    LayoutKind
 	bundles []Bundle       // sorted by name
 	byRoot  map[string]int // bundle root to index in bundles
+
+	// A mount view: the bundle called mountName lies at mountDir but resolves as if it lay at
+	// mountVirtual, `<catalogue>/<name>`. All three are empty for a layout without mount.
+	mountDir, mountVirtual string
 }
 
 // Open reads root per D80: a catalogue marker makes it a catalogue (the child directories that
@@ -114,7 +118,9 @@ func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
 	} else {
 		bundles = append(bundles, mounted)
 	}
-	return newLayout(l.root, l.kind, bundles), nil
+	mountedLayout := newLayout(l.root, l.kind, bundles)
+	mountedLayout.mountDir, mountedLayout.mountVirtual = bundleDir, filepath.Join(l.root, filepath.FromSlash(name))
+	return mountedLayout, nil
 }
 
 func newLayout(root string, kind LayoutKind, bundles []Bundle) *Layout {
