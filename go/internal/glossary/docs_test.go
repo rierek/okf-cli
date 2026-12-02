@@ -35,6 +35,14 @@ func TestScanBlocksFindsHandleOffsetsAndIgnoresFences(t *testing.T) {
 	}
 }
 
+func TestScanBlocksTakesNoMarkerOfAnIndentedCodeBlock(t *testing.T) {
+	text := "   " + openMark + "\nthree spaces\n   " + closeMark + "\n    " + openMark + "\n    code\n    " + closeMark + "\n"
+	blocks, problems := ScanBlocks(text)
+	if len(blocks) != 1 || blocks[0].Line != 1 || len(problems) != 0 {
+		t.Errorf("blocks %+v, problems %+v: four spaces make an indented code block, not a marker", blocks, problems)
+	}
+}
+
 func TestScanBlocksReportsMarkersThatMakeNoBlock(t *testing.T) {
 	text := openMark + "\nno end\n" + openMark + "\n" + closeMark + "\n" + closeMark + "\n<!-- okf:glossary collection=demo.col.x#1c01 hash=0123 -->\n"
 	blocks, problems := ScanBlocks(text)

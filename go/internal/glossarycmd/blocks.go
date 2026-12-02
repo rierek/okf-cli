@@ -34,11 +34,11 @@ func insertVerb() cli.Verb {
 		Description: "append the block `<!-- okf:glossary HANDLE -->` … `<!-- /okf:glossary -->` with the " +
 			"rendered content of COLLECTION at the end of DOC, after a blank line. Every other byte of " +
 			"the document stays; the running text gets no marker. A document may hold several blocks. " +
-			"DOC is a path relative to the root. --dry-run prints the diff and writes nothing.",
+			"DOC is a Markdown document, a path relative to the root. --dry-run prints the diff and writes nothing.",
 		Args: []cli.Arg{
 			{Dest: "doc", Metavar: []string{"DOC"}, Help: "document, relative to the root"},
 			{Dest: "collection", Metavar: []string{"COLLECTION"}, Help: "name, alias, handle or ID of the collection"},
-			dryRunFlag(), cli.JSON(),
+			docsDryRunFlag(), cli.JSON(),
 		},
 	}
 }
@@ -55,9 +55,16 @@ func updateVerb() cli.Verb {
 			"--dry-run prints the diffs and writes nothing.",
 		Args: []cli.Arg{
 			{Dest: "docs", Nargs: cli.ZeroOrMore, Metavar: []string{"DOC"}, Help: "documents, relative to the root (default: all)"},
-			dryRunFlag(), cli.JSON(),
+			docsDryRunFlag(), cli.JSON(),
 		},
 	}
+}
+
+// docsDryRunFlag is `--dry-run` of the verbs that write documents, not the register file.
+func docsDryRunFlag() cli.Arg {
+	flag := dryRunFlag()
+	flag.Help = "print the diffs and leave the documents unchanged"
+	return flag
 }
 
 // openOwn opens the registers of the root for a verb that needs the own one, and forwards the notes
@@ -133,7 +140,7 @@ func answerDocs(root string, edits []*glossary.DocEdit, a *cli.Args) (any, error
 			return nil, err
 		}
 	}
-	data := docsData(edits, !dry)
+	data := docsData(edits, !dry && slices.ContainsFunc(edits, (*glossary.DocEdit).Changed))
 	failed := 0
 	for _, e := range edits {
 		for _, b := range e.Blocks {

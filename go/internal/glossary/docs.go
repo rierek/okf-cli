@@ -98,6 +98,9 @@ func (s *Set) PlanInsert(root, path, query string) (*DocEdit, error) {
 		return nil, okferr.Newf(okferr.InvalidInput, "collection %s needs %s, not available on this host: its block would be incomplete", handle, registers(rendered.Missing))
 	}
 	text, line := insertBlock(doc.text, handle, rendered.Text)
+	if blocks, _ := ScanBlocks(text); !slices.ContainsFunc(blocks, func(b Block) bool { return b.Line == line && b.Handle == handle }) {
+		return nil, okferr.Newf(okferr.InvalidInput, "%s: the block would not be a block there: the document ends inside a fenced code block or an open marker", doc.rel)
+	}
 	return &DocEdit{Path: doc.rel, Old: doc.text, New: text, Blocks: []BlockReport{{Line: line, Handle: handle, Status: BlockInserted}}}, nil
 }
 
@@ -203,6 +206,9 @@ func readDoc(root, path string) (document, error) {
 	rel, err := filepath.Rel(root, abs)
 	if err != nil || !filepath.IsLocal(rel) {
 		return document{}, okferr.Newf(okferr.InvalidInput, "%s: the document must lie inside the root", path)
+	}
+	if !strings.HasSuffix(rel, ".md") {
+		return document{}, okferr.Newf(okferr.InvalidInput, "%s: only Markdown documents (.md) hold glossary blocks", path)
 	}
 	text, ok, err := catalogue.ReadFileVerbatim(abs)
 	switch {

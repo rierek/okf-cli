@@ -91,7 +91,7 @@ func TestInsertRenderUpdateAgree(t *testing.T) {
 	// a second insert with another collection adds a second block; the running text has no marker
 	run(t, root, "insert", "docs/guide.md", "demo.col.everything")
 	doc2 := readFile(t, root, "docs/guide.md")
-	if !strings.HasPrefix(doc2, doc) || strings.Count(doc2, "okf:glossary demo.col.") != 2 || strings.Contains(guide, "okf:glossary") {
+	if before, _, _ := strings.Cut(doc2, "<!-- okf:glossary"); !strings.HasPrefix(doc2, doc) || strings.Count(doc2, "<!-- okf:glossary demo.col.") != 2 || before != guide+"\n" {
 		t.Errorf("two blocks:\n%s", doc2)
 	}
 
@@ -159,6 +159,9 @@ func TestBlockVerbsPrintTheEnvelope(t *testing.T) {
 	}
 	update := envelopeOf(t, run(t, root, "update", "--json"))
 	file := update["data"].(map[string]any)["files"].([]any)[0].(map[string]any)
+	if applied := update["data"].(map[string]any)["applied"]; applied != false {
+		t.Errorf("nothing was written, applied is %v", applied)
+	}
 	if update["ok"] != true || file["path"] != "g.md" || file["blocks"].([]any)[0].(map[string]any)["status"] != "unchanged" {
 		t.Errorf("update --json: %v", update)
 	}
@@ -186,17 +189,19 @@ func TestDryRunWritesNothing(t *testing.T) {
 }
 
 func TestInsertRefusesWhatItCannotFind(t *testing.T) {
-	root := blockRoot(t, map[string]string{"g.md": "x\n"})
+	root := blockRoot(t, map[string]string{"g.md": "x\n", "notes.txt": "x\n", "fenced.md": "text\n```md\n"})
 	for _, args := range [][]string{
 		{"insert", "g.md", "Gate"}, // a term is no collection
 		{"insert", "missing.md", "Entrances"},
 		{"insert", "../g.md", "Entrances"},
+		{"insert", "notes.txt", "Entrances"}, // only Markdown documents hold blocks
+		{"insert", "fenced.md", "Entrances"}, // the document ends inside a fence: the block would not be one
 	} {
 		if out := run(t, root, args...); strings.Contains(out, "exit: 0\n") {
 			t.Errorf("%v must fail: %s", args, out)
 		}
 	}
-	if readFile(t, root, "g.md") != "x\n" {
+	if readFile(t, root, "g.md") != "x\n" || readFile(t, root, "fenced.md") != "text\n```md\n" || readFile(t, root, "notes.txt") != "x\n" {
 		t.Error("a refused insert wrote")
 	}
 }

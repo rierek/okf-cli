@@ -8,7 +8,7 @@
 
 The marker holds the handle of the collection and nothing else. The content is what `okf glossary render` prints. `okf glossary update` regenerates it later.
 
-- `DOC` is a path relative to the root. The block follows a blank line, in the line endings of the document (CRLF stays CRLF).
+- `DOC` is a Markdown document (`.md`), given as a path relative to the root. A document that ends inside a fenced code block or an unclosed marker is refused: the block would not be a block there. The block follows a blank line, in the line endings of the document (CRLF stays CRLF).
 - Every other byte of the document stays: `git diff` shows added lines only. If the document has no final newline, its last line gains one.
 - The running text gets no marker. A document may hold several blocks; run `insert` again with another collection to add one.
 - A collection whose terms come from a register that the host does not give is refused: its block would be incomplete.

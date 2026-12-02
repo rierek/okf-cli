@@ -17,12 +17,12 @@ const (
 )
 
 var (
-	blockOpenRE  = regexp.MustCompile(`^[ \t]*<!--[ \t]+okf:glossary[ \t]+(\S+)[ \t]+-->[ \t]*$`)
-	blockCloseRE = regexp.MustCompile(`^[ \t]*<!--[ \t]+/okf:glossary[ \t]+-->[ \t]*$`)
+	blockOpenRE  = regexp.MustCompile(`^ {0,3}<!--[ \t]+okf:glossary[ \t]+(\S+)[ \t]+-->[ \t]*$`)
+	blockCloseRE = regexp.MustCompile(`^ {0,3}<!--[ \t]+/okf:glossary[ \t]+-->[ \t]*$`)
 	// the loose forms catch a hand-damaged marker that the exact forms miss, so it is reported
 	// instead of vanishing from every scan
-	blockOpenLoose  = regexp.MustCompile(`^[ \t]*<!--[ \t]*okf:glossary(?:\s|-|$)`)
-	blockCloseLoose = regexp.MustCompile(`^[ \t]*<!--[ \t]*/okf:glossary(?:\s|-|$)`)
+	blockOpenLoose  = regexp.MustCompile(`^ {0,3}<!--[ \t]*okf:glossary(?:\s|-|$)`)
+	blockCloseLoose = regexp.MustCompile(`^ {0,3}<!--[ \t]*/okf:glossary(?:\s|-|$)`)
 )
 
 // Block is one glossary block of a document: the opening marker line, the content, the closing
