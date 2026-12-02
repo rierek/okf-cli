@@ -126,7 +126,7 @@ func TestTermFormHoldsAPlanThatBreaksAnotherRegister(t *testing.T) {
 	if strings.Contains(notice, "not checked") {
 		t.Errorf("the preview lists what was not checked, which is no breakage:\n%s", notice)
 	}
-	for _, want := range []string{"Breaks in other registers", "dependent register ext", "reaches demo.trm.gamma#a003 once it is approved"} {
+	for _, want := range []string{"Changes in other registers", "dependent register ext", "reaches demo.trm.gamma#a003 once it is approved"} {
 		if !strings.Contains(notice, want) || !strings.Contains(strings.Join(strings.Fields(m.View()), " "), strings.Fields(want)[0]) {
 			t.Errorf("preview lacks %q:\n%s", want, notice)
 		}
@@ -498,5 +498,30 @@ func TestTermFormTicksOnlyWhileARowOverflows(t *testing.T) {
 	}
 	if m, _ = press(m, "tab"); m.termForm.ticking {
 		t.Error("stepping to a fitting row restarts the tick")
+	}
+}
+
+// Approving a draft that no other register references breaks nothing: one ctrl+s writes, the form
+// closes, and the notice says that the dependent registers were not checked. Nothing is held.
+func TestTermFormApprovesAnUnreferencedDraftWithOneSave(t *testing.T) {
+	root := glossaryFixture(t, ownRegister) // ext holds no reference to Gamma
+	m := formOn(t, root, "Hierarchy (all terms)", "Gamma")
+	m, _ = press(m, "tab", "tab") // summary, description, status
+	m = fill(m, "approved")
+	m, _ = press(m, "ctrl+s")
+	if m.overlay != overlayNone || !strings.Contains(register(t, root), `"status": "approved"`) {
+		t.Fatalf("overlay %v: one ctrl+s must write", m.overlay)
+	}
+	if m.toast == nil || !strings.Contains(m.toast.context, "not checked") {
+		t.Errorf("toast %+v lacks \"not checked\"", m.toast)
+	}
+}
+
+// A finding without a kind holds the write: the hold fails closed.
+func TestTermFormHoldsAFindingWithoutAKind(t *testing.T) {
+	plan := &glossary.Plan{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}
+	r := &formResult{plan: plan}
+	if !r.held() || len(r.findings(false)) != 0 {
+		t.Errorf("held %v, notices %q: a finding of no kind must hold", r.held(), r.findings(false))
 	}
 }

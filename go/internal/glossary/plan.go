@@ -36,11 +36,13 @@ type Refusal struct {
 }
 
 // FindingKind says what a finding is about, so that an adapter can treat the kinds apart: a TUI
-// holds a write only for FindingDependent.
+// holds a write for FindingDependent and for FindingUnknown. The zero value is FindingUnknown, so a
+// finding built without a Kind holds the write instead of slipping through as a notice.
 type FindingKind int
 
 const (
-	FindingOwn        FindingKind = iota // a warning about the own register (the zero value)
+	FindingUnknown    FindingKind = iota // no Kind set: treated like FindingDependent
+	FindingOwn                           // a warning about the own register
 	FindingDependent                     // something the plan breaks or changes in another register
 	FindingNotChecked                    // something the check could not look at
 )

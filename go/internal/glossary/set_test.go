@@ -170,7 +170,9 @@ func TestSummaryOverThreeSentencesWritesWithAWarningNamingTheTerm(t *testing.T) 
 func TestDependentCheckFindingsJoinTheSummaryWarning(t *testing.T) {
 	reg, _ := fixture(t)
 	reg.File = "b/register.jsonl"
-	warn := func(*Plan) []ImpactFinding { return []ImpactFinding{{Message: "other.trm.x uses it"}} }
+	warn := func(*Plan) []ImpactFinding {
+		return []ImpactFinding{{Message: "other.trm.x uses it", Kind: FindingDependent}}
+	}
 	p := solo(reg).PlanSet("Template", []string{"summary=One. Two. Three. Four."}, warn)
 	if len(p.Findings) != 2 {
 		t.Errorf("the summary warning and the dependent finding both stay: %+v", p.Findings)

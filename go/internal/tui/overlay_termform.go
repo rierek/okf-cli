@@ -53,12 +53,14 @@ type formResult struct {
 	plan        *glossary.Plan
 }
 
-// findings are the non-blocking findings of the plan that are dependent (or, with dependent false,
-// are not): the preview of a held plan, and the notice of a write.
-func (r *formResult) findings(dependent bool) []string {
+// findings are the non-blocking findings of the plan that hold the write (dependent, or of no kind:
+// the check fails closed), or with hold false the others: the preview of a held plan, and the
+// notice of a write.
+func (r *formResult) findings(hold bool) []string {
 	var out []string
 	for _, f := range r.plan.Findings {
-		if !f.Blocks && (f.Kind == glossary.FindingDependent) == dependent {
+		holds := f.Kind == glossary.FindingDependent || f.Kind == glossary.FindingUnknown
+		if !f.Blocks && holds == hold {
 			out = append(out, f.Message)
 		}
 	}
@@ -369,7 +371,7 @@ func (f termForm) noticeLines(w int) []string {
 	case r.plan.Refused():
 		add(lipgloss.NewStyle().Foreground(theme.Red), "Refused, nothing written:", strings.Split(r.plan.RefusalText(), "\n"))
 	case r.held():
-		add(lipgloss.NewStyle().Foreground(theme.Yellow), "Breaks in other registers; ctrl+s again writes anyway:", r.findings(true))
+		add(lipgloss.NewStyle().Foreground(theme.Yellow), "Changes in other registers; ctrl+s again writes anyway:", r.findings(true))
 	}
 	return out
 }
