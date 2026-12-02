@@ -26,9 +26,9 @@ Each use has a register, a field, the entry that holds it and a kind:
 | `inherited` | a collection that shows the term without holding it as member (a collection reference holds `target`) |
 | `block` | a document block (`path:line`) that shows the entry |
 
-A pointer that runs through a reference of that register is a use of the term too; the route says which: `through term reference b#1002`. `via` holds that reference as `scope#id` (empty when the use runs through none), so a caller can filter by reference without reading the route.
+A pointer that runs through a reference of that register is a use of the term too; the route says which: `through term reference b#1002`. `via` holds that reference as `scope#id` (empty when the use runs through none; a nested collection takes the reference of the route inside it), so a caller can filter by reference without reading the route.
 
-When TARGET is a term reference, the uses of its origin that exist only because of it are listed too, each with `via` naming the reference: the collections that show the term, the document blocks, and the enumeration values that are valid only because this reference makes the term visible. They are the uses that would be gone if the reference were removed.
+When TARGET is a term reference, the uses of its origin that exist only because of it are listed too, each with `via` naming the reference: the collections that show the term, the document blocks, and the enumeration values that are valid only because this reference makes the term visible. They are the uses that would be gone if the reference were removed. A term reference is asked about from its own root: from another root it is no entry (`no entry`). The enumeration value counts on any entry of the origin's register that the reference makes visible, also a child that reach `subtree` brings.
 
 ## Route
 

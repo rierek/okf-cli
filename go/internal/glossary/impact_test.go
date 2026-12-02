@@ -34,11 +34,14 @@ const (
 {"id": "1007", "kind": "termref", "target": "a.trm.beta#0002", "reach": "term"}
 {"id": "1009", "kind": "collection", "name": "Outer", "members": ["1006"]}
 {"id": "1010", "kind": "collection", "name": "Wraps", "members": ["1003"]}
+{"id": "1012", "kind": "collection", "name": "Tagged", "members": [], "cpart": "a.trm.beta#0002"}
 {"id": "0001", "kind": "term", "name": "Other", "status": "approved"}
 `
 	impactBSchema = `[term.fields]
 peer = { type = "pointer", scope = "foreign", target_kind = ["term"] }
 part = { type = "enum", enum_from = "a.trm.alpha#0001" }
+[collection.fields]
+cpart = { type = "enum", enum_from = "a.trm.alpha#0001" }
 `
 	impactC = `{"id": "2001", "kind": "termref", "target": "a.trm.beta#0002", "reach": "subtree"}` + "\n"
 	impactD = `{"id": "3001", "kind": "termref", "target": "a.trm.beta#0002", "reach": "subtree"}
@@ -188,6 +191,8 @@ func TestImpactNamesTheRouteOfInheritedMembership(t *testing.T) {
 		"inherited a a.col.methods#0004 members | descendant of a.trm.alpha#0001",
 		"inherited b b.col.methods#1003 target | member of the origin collection a.col.methods @b#1003",
 		"inherited d d.col.shows#3002 members | through term reference d#3001 to a.trm.beta#0002 (reach subtree) @d#3001",
+		// a collection that holds a collection reference: the nested route carries the reference
+		"inherited b b.col.wraps#1010 members | through collection reference b.col.methods#1003: member of the origin collection a.col.methods @b#1003",
 	)
 	kid := impactOf(t, root, "b.trm.ownkid")
 	wantUses(t, kid, "inherited b b.col.methods#1003 target | own child of a.trm.alpha#0001, reached by the origin collection a.col.methods @b#1003")
@@ -389,7 +394,7 @@ func TestImpactNamesTheOriginRegisterOfAnEnumerationItCannotRead(t *testing.T) {
 // A collection enum field and a term enum field of one name are two fields.
 func TestImpactKeepsTermAndCollectionEnumFieldsApart(t *testing.T) {
 	host := impactHost(t, impactMap, impactRoot)
-	writeFile(t, filepath.Join(host, "b/b.schema.toml"), impactBSchema+"[collection.fields]\npart = { type = \"enum\", enum_from = \"a.trm.gamma#0005\" }\n")
+	writeFile(t, filepath.Join(host, "b/b.schema.toml"), impactBSchema+"part = { type = \"enum\", enum_from = \"a.trm.gamma#0005\" }\n")
 	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.gamma")
 	wantUses(t, rep, "enum_from b b.schema.toml part")
 }
@@ -404,5 +409,117 @@ func TestImpactAmbiguityCarriesTheHits(t *testing.T) {
 	}
 	if got := string(mustJSON(t, failure.Result)); !strings.Contains(got, `"handle": "a.trm.alpha"`) || !strings.Contains(got, `"handle": "b.trm.other"`) {
 		t.Errorf("the result lists the hits: %s", got)
+	}
+}
+
+// Via names the reference also where the route is a nested collection or a block: the same uses
+// carry the reference whether the term or the reference is asked about.
+func TestImpactViaRunsThroughNestedCollections(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
+	alpha := impactOf(t, root, "a.trm.alpha")
+	wantUses(t, alpha,
+		"inherited b b.col.outer#1009 members | through collection b.col.mine#1006 @b#1002",
+		"block b docs/d.md:1 block | shown by collection b.col.mine#1006 @b#1002",
+	)
+}
+
+// The reference target lists what runs through it once, and not what the collection reference
+// shows without it.
+func TestImpactOfATermReferenceNamesEachUseOnceAndOnlyThroughIt(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
+	rep := impactOf(t, root, "b#1002")
+	count := map[string]int{}
+	for _, u := range rep.Uses {
+		count[u.Entry]++
+		if u.Entry == "docs/d.md:4" {
+			t.Errorf("the block on the collection reference shows Alpha without 1002: %+v", u)
+		}
+	}
+	if count["b.col.mine#1006"] != 1 {
+		t.Errorf("mine holds 1002 as member and is listed once, got %d: %v", count["b.col.mine#1006"], shown(rep))
+	}
+}
+
+// bWith rewrites the register of b and returns the root of b.
+func bWith(t *testing.T, edit func(string) string) string {
+	t.Helper()
+	host := impactHost(t, impactMap, impactRoot)
+	path := filepath.Join(host, "b/b.jsonl")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, edit(string(data)))
+	return filepath.Join(host, "b")
+}
+
+const subtreeRef = `{"id": "1011", "kind": "termref", "target": "a.trm.alpha#0001", "reach": "subtree"}` + "\n"
+const betaRef = `{"id": "1007", "kind": "termref", "target": "a.trm.beta#0002", "reach": "term"}` + "\n"
+
+// An enumeration value on a child that only a subtree reference reaches is visible through that
+// reference; with a second reference that also shows it the value stays valid, so neither is
+// the one that makes it visible; a value that is no value anyway runs through no reference.
+func TestImpactOfAReferenceListsEnumerationValuesItMakesVisible(t *testing.T) {
+	onlySubtree := bWith(t, func(b string) string { return strings.Replace(b, betaRef, subtreeRef, 1) })
+	wantUses(t, impactOf(t, onlySubtree, "b#1011"),
+		"enum b b.trm.local#1001 part | visible only through term reference b#1011 @b#1011",
+		"enum b b.col.tagged#1012 cpart | visible only through term reference b#1011 @b#1011")
+
+	both := bWith(t, func(b string) string { return strings.Replace(b, betaRef, betaRef+subtreeRef, 1) })
+	for _, ref := range []string{"b#1011", "b#1007"} {
+		if got := impactOf(t, both, ref); slices.ContainsFunc(got.Uses, func(u Use) bool { return u.Kind == UseEnum && u.Via != "" }) {
+			t.Errorf("the value stays valid without %s: %v", ref, shown(got))
+		}
+	}
+
+	none := bWith(t, func(b string) string { return strings.Replace(b, betaRef, "", 1) })
+	if got := impactOf(t, none, "b#1002"); slices.ContainsFunc(got.Uses, func(u Use) bool { return u.Kind == UseEnum }) {
+		t.Errorf("Beta is not visible in b: the value is no value and no reference makes it one: %v", shown(got))
+	}
+}
+
+// A hit of another set (OpenAll's) is refused, not answered with an empty report.
+func TestImpactRefusesAHitOfAnotherSet(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "a")
+	host, err := OpenHost(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := OpenHost(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hit, _, err := other.ImpactTarget("a.trm.alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.Impact(root, hit); err == nil {
+		t.Error("a hit of another set must be refused")
+	}
+	own, _, _ := host.ImpactTarget("a.trm.alpha")
+	if rep, err := host.Impact(root, own); err != nil || len(rep.Uses) == 0 {
+		t.Errorf("its own hit answers: %v", err)
+	}
+	if again, err := host.Impact(root, own); err != nil || len(again.Uses) == 0 {
+		t.Errorf("a second call on the same set answers alike: %v", err)
+	}
+}
+
+// A register OpenAll skipped is named once, not again by the mapped-register step.
+func TestImpactNamesASkippedRegisterOnce(t *testing.T) {
+	mapped := impactMap + "ghost = \"../../gone.jsonl\"\n"
+	root := filepath.Join(impactHost(t, mapped, impactRoot+"include = [\"ghost\"]\n"), "a")
+	set, err := OpenHost(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, note := range set.Notes {
+		if strings.HasPrefix(note, "skip register 'ghost':") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("one note for ghost, got %d: %q", n, set.Notes)
 	}
 }

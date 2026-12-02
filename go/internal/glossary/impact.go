@@ -71,7 +71,7 @@ func Impact(root, query string) (*ImpactReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	target, notes, err := set.impactTarget(query)
+	target, notes, err := set.ImpactTarget(query)
 	if err != nil {
 		return nil, err
 	}
@@ -142,12 +142,22 @@ func (s *Set) viewFrom(x *Register) *Set {
 // reference were removed.
 func (s *Set) without(rec *Record) *Set {
 	own := *s.Own
-	own.Records = slices.DeleteFunc(slices.Clone(s.Own.Records), func(r Record) bool { return r.Line == rec.Line })
+	own.Records = slices.Clone(s.Own.Records)
+	for i := range s.Own.Records {
+		if &s.Own.Records[i] == rec {
+			own.Records = slices.Delete(own.Records, i, i+1)
+			break
+		}
+	}
 	return &Set{Own: &own, Others: s.Others, Notes: s.Notes, Published: s.Published}
 }
 
-// impactTarget is the one entry a query names over the registers of the host.
-func (s *Set) impactTarget(query string) (Hit, []string, error) {
+// ImpactTarget is the one entry a query names over the registers of the host (any available entry,
+// referenced or not): the Hit that Impact takes. Notes are the warnings of the lookup (a discouraged
+// name). An ID or name that several entries hold is an invalid-input error that lists every hit, in
+// its text and as `hits` of the error result; none is a not-found error. Use it on the set OpenHost
+// returned, also when a caller holds a Hit of another set (an OpenAll one): that one is not valid here.
+func (s *Set) ImpactTarget(query string) (Hit, []string, error) {
 	res := s.Lookup(query, true)
 	hits := s.mergeReferencePairs(res.Hits, false)
 	switch {
@@ -166,23 +176,32 @@ func (s *Set) impactTarget(query string) (Hit, []string, error) {
 	return hits[0], res.Notes, nil
 }
 
-// impactor is one Impact run: the set, the entry, and what is built once per run.
+// viewOf is the host as register r sees it (viewFrom), built once per Set: its parent indexes and
+// subtrees serve every Impact call on the set. The set is the host's own for r = s.Own.
+func (s *Set) viewOf(r *Register) *Set {
+	if r == s.Own {
+		return s
+	}
+	if v := s.views[r]; v != nil {
+		return v
+	}
+	if s.views == nil {
+		s.views = map[*Register]*Set{}
+	}
+	v := s.viewFrom(r)
+	s.views[r] = v
+	return v
+}
+
+// impactor is one Impact run: the set, the entry, and what is found on the way.
 type impactor struct {
 	set    *Set
 	root   string
 	target Hit
-	views  map[*Register]*Set // each held register as its own author sees the host
-	needs  []string           // scopes of registers a field needs that the host lacks
+	needs  []string // scopes of registers a field needs that the host lacks
 }
 
-func (im *impactor) view(r *Register) *Set {
-	if v := im.views[r]; v != nil {
-		return v
-	}
-	v := im.set.viewFrom(r)
-	im.views[r] = v
-	return v
-}
+func (im *impactor) view(r *Register) *Set { return im.set.viewOf(r) }
 
 // Impact lists the uses of target, an entry the set holds (a hit of its Lookup), and what was not
 // checked (R6, D51, D67, D70, D82, D83). The uses are looked for in every register of the set, each
@@ -195,7 +214,8 @@ func (im *impactor) view(r *Register) *Set {
 //     reference a member of the origin collection or an own child of a term it reaches;
 //   - document blocks of the root that show the entry.
 //
-// The target of a term reference also gets the uses of its origin that exist only through it: the
+// The target of a term reference of the own register (a reference is asked about from its own
+// root) also gets the uses of its origin that exist only through it: the
 // collections, blocks and enumeration values that would be gone if the reference were removed,
 // each with Via naming the reference. A register that merely reaches a term through a `subtree`
 // reference is no use: only what that register does with it is (D82). A foreign draft is no member
@@ -203,7 +223,10 @@ func (im *impactor) view(r *Register) *Set {
 // give or whose extension is unreadable or faulty, and documents of other roots. This and Impact
 // are what OKFT-fydp and OKFT-q4y5 consume.
 func (s *Set) Impact(root string, target Hit) (*ImpactReport, error) {
-	im := &impactor{set: s, root: root, target: target, views: map[*Register]*Set{s.Own: s}}
+	if !s.holds(target) {
+		return nil, okferr.Newf(okferr.Internal, "impact: %s is not an entry of this host set: resolve it with ImpactTarget on the set OpenHost returned", recName(target.Record))
+	}
+	im := &impactor{set: s, root: root, target: target}
 	rep := &ImpactReport{Target: target, Uses: []Use{}, Notes: slices.Clone(s.Own.Notes)}
 	direct := map[string]bool{} // collections with a member use: `register#entry`
 	for _, reg := range s.held() {
@@ -245,6 +268,11 @@ func (s *Set) Impact(root string, target Hit) (*ImpactReport, error) {
 	}
 	rep.NotChecked = im.notChecked(blockNotes)
 	return rep, nil
+}
+
+// holds reports whether the hit is an entry of one of the registers of this set.
+func (s *Set) holds(h Hit) bool {
+	return h.Record != nil && slices.Contains(s.held(), h.Register) && slices.Contains(h.Register.ByID(h.Record.ID), h.Record)
 }
 
 // pointerUses are the uses of the target by the records of reg: every pointer, enumeration value
@@ -428,17 +456,21 @@ func inheritedUse(v *Set, reg *Register, col *Record, target Hit) Use {
 func (im *impactor) viaReference(direct map[string]bool) (uses []Use, notes []string, err error) {
 	s, ref := im.set, im.target.Record
 	origin, oreg, _ := s.termOrigin(ref)
-	if origin == nil || oreg == s.Own {
+	if origin == nil || oreg == s.Own || im.target.Register != s.Own {
 		return nil, nil, nil
 	}
 	term := Hit{Record: origin, Register: oreg, Handle: oreg.HandleOf(origin), Scope: oreg.Scope}
 	gone := s.without(ref)
-	still := map[string]bool{}
-	for _, col := range gone.CollectionsOf(term) {
-		still[col.ID] = true
+	stillShown := func(col *Record) bool {
+		for _, c := range gone.Own.ByID(col.ID) {
+			if c.Kind == col.Kind && gone.shows(gone.Resolve(c), term) {
+				return true
+			}
+		}
+		return false
 	}
 	for _, col := range s.CollectionsOf(term) {
-		if !still[col.ID] && !direct[s.Own.Scope+"#"+recName(col)] {
+		if !direct[s.Own.Scope+"#"+recName(col)] && !stillShown(col) {
 			u := inheritedUse(s, s.Own, col, term)
 			u.Via = refKey(ref)
 			uses = append(uses, u)
@@ -458,36 +490,45 @@ func (im *impactor) viaReference(direct map[string]bool) (uses []Use, notes []st
 		return nil, nil, err
 	}
 	uses = append(uses, blocks...)
-	for _, f := range s.Own.schema().Kinds[KindTerm] {
-		if !f.Ext || f.Type != "enum" {
-			continue
-		}
-		with, without := s.enumSpace(f), gone.enumSpace(f)
-		for i := range s.Own.Records {
-			rec := &s.Own.Records[i]
-			v, ok := rec.Extra[f.Name].(string)
-			if rec.Kind != KindTerm || !ok || !pointsAtTerm(v, oreg, origin) {
+	// an enumeration value of the own register on an entry of the origin's register that is valid
+	// with the reference and not without it: the reference makes it visible (D102), also for a
+	// child that only reach `subtree` brings
+	for _, kind := range []Kind{KindTerm, KindCollection} {
+		for _, f := range s.Own.schema().Kinds[kind] {
+			if !f.Ext || f.Type != "enum" {
 				continue
 			}
-			if with.origin != nil && s.enumProblem(f, with, v) == "" && gone.enumProblem(f, without, v) != "" {
-				uses = append(uses, Use{Register: s.Own.Scope, Field: f.Name, Entry: recName(rec), Kind: UseEnum,
-					Route: "visible only through " + refWords(ref), Via: refKey(ref)})
+			with, without := s.enumSpace(f), gone.enumSpace(f)
+			if with.origin == nil {
+				continue
+			}
+			for i := range s.Own.Records {
+				rec := &s.Own.Records[i]
+				v, ok := rec.Extra[f.Name].(string)
+				if m := pointer.FindStringSubmatch(v); rec.Kind != kind || !ok || m == nil || m[1] != oreg.Scope {
+					continue
+				}
+				if s.enumProblem(f, with, v) == "" && gone.enumProblem(f, without, v) != "" {
+					uses = append(uses, Use{Register: s.Own.Scope, Field: f.Name, Entry: recName(rec), Kind: UseEnum,
+						Route: "visible only through " + refWords(ref), Via: refKey(ref)})
+				}
 			}
 		}
 	}
 	return uses, notes, nil
 }
 
-// pointsAtTerm reports whether a `handle#id` value names the term of that register.
-func pointsAtTerm(value string, reg *Register, term *Record) bool {
-	m := pointer.FindStringSubmatch(value)
-	return m != nil && m[1] == reg.Scope && m[2] == term.ID
-}
-
 // membershipRoute says how the own collection or collection reference col comes to show the term
 // (D26, D56, D70): the first member that brings it, or for a collection reference the origin. via
 // is the reference (`scope#id`) the route runs through, "" when it runs through none.
 func (s *Set) membershipRoute(col *Record, target Hit) (route, via string) {
+	return s.routeOf(col, target, map[*Record]bool{})
+}
+
+// routeOf is membershipRoute; seen ends a nesting of collections that was written as a cycle. A
+// nested collection takes the reference of the route inside it.
+func (s *Set) routeOf(col *Record, target Hit, seen map[*Record]bool) (route, via string) {
+	seen[col] = true
 	if col.Kind == KindColRef {
 		return s.colRefRoute(col, target), refKey(col)
 	}
@@ -506,7 +547,11 @@ func (s *Set) membershipRoute(col *Record, target Hit) (route, via string) {
 				}
 				return fmt.Sprintf("through term reference %s to %s (reach %s)", recName(m), name, cmp.Or(m.Reach, ReachTerm)), refKey(m)
 			case KindCollection:
-				return "through collection " + recName(m), ""
+				if seen[m] {
+					continue
+				}
+				_, inner := s.routeOf(m, target, seen)
+				return "through collection " + recName(m), inner
 			case KindColRef:
 				return "through collection reference " + recName(m) + ": " + s.colRefRoute(m, target), refKey(m)
 			}
@@ -642,11 +687,7 @@ func (im *impactor) notChecked(blockNotes []string) []string {
 	for _, k := range s.skips {
 		say(k)
 	}
-	missing := slices.Clone(im.needs)
-	for _, reg := range s.held() {
-		_, unavailable := im.view(reg).StaleHandles()
-		missing = append(missing, unavailable...)
-	}
+	missing := append(slices.Clone(im.needs), s.pointerGaps()...)
 	slices.Sort(missing)
 	for _, k := range s.unreached(slices.Compact(missing)) {
 		say(k)
@@ -666,4 +707,18 @@ func (im *impactor) notChecked(blockNotes []string) []string {
 		out = append(out, "registers this host does not map in okf.config.toml: not known, not checked")
 	}
 	return append(out, "documents of other roots: only the documents of this root are scanned")
+}
+
+// pointerGaps are the scopes (sorted) that the pointers of some held register name and the host
+// lacks (StaleHandles), computed once per set.
+func (s *Set) pointerGaps() []string {
+	if !s.gapsDone {
+		for _, reg := range s.held() {
+			_, unavailable := s.viewOf(reg).StaleHandles()
+			s.gaps = append(s.gaps, unavailable...)
+		}
+		slices.Sort(s.gaps)
+		s.gaps, s.gapsDone = slices.Compact(s.gaps), true
+	}
+	return s.gaps
 }

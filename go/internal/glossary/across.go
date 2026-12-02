@@ -24,6 +24,11 @@ type Set struct {
 	// from the wording of the note (Impact names them as not checked).
 	skips []Skip
 
+	// views and gaps are kept for Impact, which a caller may ask many times of one host set
+	views    map[*Register]*Set
+	gaps     []string
+	gapsDone bool
+
 	// The registers do not change while a Set lives (one command), so what is computed from them
 	// is kept: the parent index of each register and the subtree of each referenced term.
 	indexes  map[*Register]*parentIndex
@@ -139,8 +144,11 @@ func (s *Set) add(scope, path string) {
 		return
 	}
 	if reg.Schema, err = LoadSchema(filepath.Dir(path), filepath.Base(path)); err != nil {
-		ext := ExtensionFile(path)
-		reason := fmt.Sprintf("extension %s cannot be read (%v): its fields are not known", ext, err)
+		var cause *fs.PathError
+		if errors.As(err, &cause) {
+			err = cause.Err
+		}
+		reason := fmt.Sprintf("extension %s cannot be read (%v): its fields are not known", ExtensionFile(filepath.Base(path)), err)
 		s.Notes = append(s.Notes, fmt.Sprintf("register '%s': %s", scope, reason))
 		s.skips = append(s.skips, Skip{scope, reason})
 		reg.Schema = nil
