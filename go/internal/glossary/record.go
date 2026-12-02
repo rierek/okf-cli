@@ -64,10 +64,6 @@ type Record struct {
 	Scope string `json:"-"`
 }
 
-// coreFields are the JSON keys the typed fields of Record take; any other key is Extra.
-var coreFields = []string{"id", "kind", "handle", "name", "aliases", "summary", "description", "status",
-	"parents", "avoid", "language_neutral", "references", "form", "names_lang", "members", "target", "reach"}
-
 var kinds = []Kind{KindTerm, KindCollection, KindTermRef, KindColRef, KindRemoved}
 
 // parseRecord decodes one register line.
@@ -86,7 +82,8 @@ func parseRecord(line []byte) (Record, error) {
 	if err := json.Unmarshal(line, &all); err != nil {
 		return rec, err
 	}
-	for _, key := range coreFields {
+	// the keys of fieldOrder are the typed fields of Record; any other key is Extra
+	for _, key := range fieldOrder {
 		delete(all, key)
 	}
 	if len(all) > 0 {
