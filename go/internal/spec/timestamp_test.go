@@ -29,8 +29,11 @@ func TestParseTimestampText(t *testing.T) {
 		{"2026-12-01T24:00:00Z", ""},
 		{"2026-12-01T10:60:00Z", ""},
 		{"2026-12-01T10:30:60Z", ""},
-		{"2026-12-01T10:30:00", ""},      // no offset
-		{"2026-12-01 10:30:00Z", ""},     // space instead of T
+		{"2026-12-01T10:30:00", ""},       // no offset
+		{"2026-12-01 10:30:00Z", ""},      // space instead of T
+		{"2026-12-01T10:30:00+24:00", ""}, // offset hour out of range
+		{"2026-12-01T10:30:00+23:60", ""}, // offset minute out of range
+		{"2026-12-01T10:30:00+23:59", "2026-11-30T10:31:00Z"},
 		{"2026-12-01T10:30:00+0530", ""}, // offset without colon
 		{"2026-12-01T10:30:00+05", ""},   // hour-only offset
 		{"2026-12-01T10:30Z", ""},        // no seconds

@@ -108,7 +108,7 @@ $ okf list --where 'type ='
 $ okf list --where 'tag = a b'
 --where: expected 'and', 'or' or end of expression, found 'b' at position 9
 
-$ okf list --where 'stale_after < 2026-10-01'
+$ okf list --where 'stale_after < 2026-10-01T00:00:00'
 --where: stale_after compares instants: = != < <= > >= or in, with an ISO 8601 datetime and an explicit offset, e.g. 2026-09-23T00:00:00Z (quote a value that holds +)
 ```
 

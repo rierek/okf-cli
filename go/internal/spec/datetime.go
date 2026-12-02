@@ -12,8 +12,8 @@ import (
 )
 
 // timestampRE is the text of a §5 timestamp: an RFC 3339 date-time with an offset, or a full-date.
-// The digits are ASCII; the calendar and clock values are checked by the parse.
-var timestampRE = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2}))?$`)
+// The digits are ASCII; the offset is hh 00-23, mm 00-59; the calendar and clock values are checked by the parse.
+var timestampRE = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$`)
 
 // dateOnlyLen is the length of a full-date `YYYY-MM-DD`.
 const dateOnlyLen = len("2006-01-02")

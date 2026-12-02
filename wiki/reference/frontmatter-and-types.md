@@ -48,7 +48,7 @@ stale_after: 2099-01-01T00:00:00Z
 
 Reserved files (`index.md`, `log.md`, `readme.md`, `index-map.md`) are not concepts and carry no `type` (rule `okf/type/reserved-no-type`).
 
-An actor (`by`) is `human:<id>`, `process:<id>` or `<producer>/<version>`. An instant is ISO 8601 with an explicit offset (rule `okf/format/timestamp`).
+An actor (`by`) is `<producer>/<version>` or `<scheme>:<id>` such as `human:<id>`, `process:<id>` or `team:<id>`. An instant is an RFC 3339 date-time with an offset, or a date (rule `okf/format/timestamp`).
 
 ## Types
 

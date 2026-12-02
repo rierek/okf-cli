@@ -86,7 +86,7 @@ sources:
 | `superseded_by` | Only on `type: Decision`: catalogue-root-absolute path of the replacing decision, for example `/<bundle>/decisions/<new>.md`. Must resolve (error `kc/supersede/resolves`); on another type it is warning `kc/supersede/scope`. |
 
 - Actors: your own `<agent>/<model>` identifier for text you wrote; `human:<id>` only for a named person who wrote or confirmed it; `process:<id>` for an automated job. Never fill in a person you have not been told about.
-- Times: ISO 8601 with an explicit offset, `Z` or `+02:00`.
+- Times: an RFC 3339 date-time with an offset (`Z` or `+02:00`), or a date (`2026-12-01`, 00:00 UTC).
 - Keys are English. Warning `kc/frontmatter/english-keys` flags a fixed list of non-English key names.
 - Extra keys are allowed and kept.
 - YAML: quote values that contain `: ` or ` #`, or that start with `[`, `{`, `*`, `&`, `!`, `|`, `>`, `'`, `"`, `%`, `@` or a backtick. `check` verifies only the `---` delimiters, not YAML syntax: a broken value passes `check` and breaks other OKF readers.
