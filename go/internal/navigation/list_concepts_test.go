@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -81,5 +83,41 @@ func TestListReadsScalarTagsAsOneTag(t *testing.T) {
 				t.Errorf("--where %q: %s listed = %v, want %v\n%s", where, path, has, listed, got)
 			}
 		}
+	}
+}
+
+// §5: a --where instant literal is an RFC 3339 date-time with an offset or a date (00:00 UTC).
+func TestListInstantLiterals(t *testing.T) {
+	root := t.TempDir()
+	for rel, text := range map[string]string{
+		"b/index.md":    "---\ndescription: d\n---\n",
+		"b/before.md":   "---\ntype: Note\nstale_after: 2026-11-30T23:59:59Z\n---\n",
+		"b/on.md":       "---\ntype: Note\nstale_after: '2026-12-01'\n---\n",
+		"b/after.md":    "---\ntype: Note\nstale_after: 2026-12-01T00:00:01Z\n---\n",
+		"b/nooffset.md": "---\ntype: Note\nstale_after: 2026-11-01T00:00:00\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := list(t, root, "stale_after < 2026-12-01")
+	for path, want := range map[string]bool{"b/before": true, "b/on": false, "b/after": false, "b/nooffset": false} {
+		if has := bytes.Contains([]byte(got), []byte("path: "+path+"\n")); has != want {
+			t.Errorf("%s listed = %v, want %v\n%s", path, has, want, got)
+		}
+	}
+
+	parsed, err := testApp().Parse([]string{"list", "--where", "stale_after < 2026-12-01T00:00:00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = parsed.Handler(root, parsed.Args)
+	oe := okferr.As(err)
+	if oe == nil || oe.Kind != okferr.InvalidInput || !strings.Contains(oe.Message, "date-time") || !strings.Contains(oe.Message, "date (") {
+		t.Errorf("offset-less literal: err = %v, want an input error naming both forms", err)
 	}
 }

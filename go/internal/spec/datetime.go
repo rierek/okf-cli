@@ -2,6 +2,8 @@ package spec
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -9,42 +11,44 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 )
 
-// ParseOkfDatetimeText is Python parse_okf_datetime for a str: the timezone-aware time of an ISO
-// 8601 datetime with an explicit UTC offset, read as CPython 3.14 datetime.fromisoformat reads it.
-// ok is false for an offset-less datetime, a date alone or anything else, so a missing offset is
-// never read as UTC.
-//
-// Compare the results as instants (Equal, Before, After), never with ==. The microseconds of the
-// result are those of Python (a longer fraction is cut, not rounded); a string with invalid UTF-8
-// is read as Python reads a command-line argument, each such byte a lone surrogate.
-func ParseOkfDatetimeText(value string) (time.Time, bool) { return fromISO(value) }
+// timestampRE is the text of a §5 timestamp: an RFC 3339 date-time with an offset, or a full-date.
+// The digits are ASCII; the calendar and clock values are checked by the parse.
+var timestampRE = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2}))?$`)
 
-// ParseOkfDatetime is Python parse_okf_datetime for a frontmatter value: the string of a `str`
-// scalar read like ParseOkfDatetimeText, or the datetime the YAML loader resolves an unquoted
-// timestamp to, which counts only when it carries an offset (`Z` or `±HH[:MM]`). A date, a number,
-// a list and every other value gives ok false.
+// dateOnlyLen is the length of a full-date `YYYY-MM-DD`.
+const dateOnlyLen = len("2006-01-02")
+
+// ParseTimestampText is the instant of a §5 timestamp text: an RFC 3339 date-time with an offset
+// (`T` and `Z` in either case) or a full-date, which is 00:00:00 UTC of that day. ok is false for
+// every other text, an offset-less date-time included, so a missing offset is never read as UTC.
 //
-// Whether an unquoted scalar is a timestamp is decided from its text as ruamel decides it, not by
-// the tag of the YAML package, which resolves other shapes (`2026-1-5T1:2:3Z`) and misses some
-// (`2026-01-05 10:00:00 +02:00`).
-func ParseOkfDatetime(n *yaml.Node) (time.Time, bool) {
-	n = frontmatter.Deref(n)
-	tagged := n != nil && n.Style&yaml.TaggedStyle != 0
-	switch tag := frontmatter.Tag(n); {
-	case tag == "!!timestamp" && tagged: // an explicit tag: built from any text of the shape
-		t, ok, _ := yamlTimestamp(n.Value)
-		return t, ok
-	case tag == "!!str" && tagged: // an explicit tag: ruamel keeps a TaggedScalar, no str
+// Compare the results as instants (Equal, Before, After), never with ==.
+func ParseTimestampText(s string) (time.Time, bool) {
+	if !timestampRE.MatchString(s) {
 		return time.Time{}, false
-	case tag == "!!str" || tag == "!!timestamp":
-		if n.Style&quoted == 0 {
-			if t, ok, loaded := yamlTimestamp(n.Value); loaded {
-				return t, ok
-			}
-		}
-		return fromISO(n.Value)
 	}
-	return time.Time{}, false
+	layout := "2006-01-02"
+	if len(s) > dateOnlyLen {
+		s = strings.ToUpper(s) // Go reads only `T` and `Z` in upper case
+		layout = time.RFC3339
+	}
+	t, err := time.Parse(layout, s)
+	return t, err == nil
+}
+
+// ParseTimestamp is the instant of a frontmatter scalar, quoted or plain, whose text is a §5
+// timestamp (ParseTimestampText). A number, a list, a mapping and every other value gives ok false.
+func ParseTimestamp(n *yaml.Node) (time.Time, bool) {
+	if tag := frontmatter.Tag(n); tag != "!!str" && tag != "!!timestamp" {
+		return time.Time{}, false
+	}
+	return ParseTimestampText(frontmatter.Deref(n).Value)
+}
+
+// IsDateOnly reports whether n is a timestamp in the full-date form (00:00:00 UTC).
+func IsDateOnly(n *yaml.Node) bool {
+	_, ok := ParseTimestamp(n)
+	return ok && len(frontmatter.Deref(n).Value) == dateOnlyLen
 }
 
 // Utcnow is Python utcnow: the instant of a call, in UTC and at microsecond resolution, the one

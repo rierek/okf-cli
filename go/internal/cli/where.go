@@ -14,8 +14,8 @@ func WhereArg() Arg {
 			"(an absent status is stable) and any frontmatter key (nested: a.b; through lists: " +
 			"verified.by, sources.resource). Timestamp keys (generated.at, verified.at, " +
 			"stale_after, usage_window.from/to, sources.last_modified, sources.usage_window.from/to) " +
-			"compare as instants and take an ISO 8601 value with an explicit offset: " +
-			"stale_after < 2026-10-01T00:00:00Z. Archived concepts are hidden unless the expression " +
+			"compare as instants and take an RFC 3339 date-time with an offset or a date (00:00 UTC): " +
+			"stale_after < 2026-10-01T00:00:00Z or stale_after < 2026-10-01. Archived concepts are hidden unless the expression " +
 			"names `archived`. Quote a value holding spaces, + or other characters: 'a b'. " +
 			"Example: (type = Runbook and tag != draft) and path ~ home-lab/",
 	}

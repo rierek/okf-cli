@@ -54,12 +54,12 @@ func validateLeaf(field, op string, values []string) error {
 		}
 	}
 	if isInstantField(field) && (op == "~" || slices.ContainsFunc(values, func(v string) bool {
-		_, ok := spec.ParseOkfDatetimeText(v)
+		_, ok := spec.ParseTimestampText(v)
 		return !ok
 	})) {
 		return okferr.Newf(okferr.InvalidInput, "--where: %s compares instants: = != < <= > >= or in, with an "+
-			"ISO 8601 datetime and an explicit offset, e.g. 2026-09-23T00:00:00Z "+
-			"(quote a value that holds +)", field)
+			"RFC 3339 date-time with an offset (2026-09-23T00:00:00Z) or a date (2026-09-23, "+
+			"00:00 UTC); quote a value that holds +", field)
 	}
 	return nil
 }

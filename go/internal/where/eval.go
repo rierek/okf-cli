@@ -187,13 +187,13 @@ func compareText(op, value, wanted string) bool {
 func holdsInstants(field, op string, literals []string, member bool, load func() *yaml.Node) bool {
 	var values []time.Time
 	for _, leaf := range leaves(load(), field) {
-		if t, ok := spec.ParseOkfDatetime(leaf); ok {
+		if t, ok := spec.ParseTimestamp(leaf); ok {
 			values = append(values, t)
 		}
 	}
 	wanted := make([]time.Time, len(literals))
 	for i, literal := range literals {
-		wanted[i], _ = spec.ParseOkfDatetimeText(literal)
+		wanted[i], _ = spec.ParseTimestampText(literal)
 	}
 	switch {
 	case member:

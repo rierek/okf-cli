@@ -86,7 +86,7 @@ func TrustTier(fm *yaml.Node) string {
 // IsStale is Python is_stale (OKF §5.5): `stale_after`, the one source, parses and now has reached
 // it. An absent or unparseable `stale_after` is not stale.
 func IsStale(fm *yaml.Node, now time.Time) bool {
-	at, ok := ParseOkfDatetime(frontmatter.Lookup(fm, "stale_after"))
+	at, ok := ParseTimestamp(frontmatter.Lookup(fm, "stale_after"))
 	return ok && !now.Before(at)
 }
 

@@ -247,7 +247,7 @@ func checkTimestamp(c *fileCtx) []string {
 	}
 	var out []string
 	for _, p := range timestampFields(c.fm) {
-		if _, ok := spec.ParseOkfDatetime(p.value); !ok {
+		if _, ok := spec.ParseTimestamp(p.value); !ok {
 			out = append(out, fmt.Sprintf("`%s` is `%s`, not an ISO 8601 datetime with an explicit UTC offset",
 				p.label, frontmatter.ScalarText(p.value)))
 		}
@@ -277,7 +277,7 @@ func checkDrift(c *fileCtx) ([]string, error) {
 	if !frontmatter.IsMap(generated) {
 		return nil, nil
 	}
-	at, ok := spec.ParseOkfDatetime(frontmatter.Lookup(generated, "at"))
+	at, ok := spec.ParseTimestamp(frontmatter.Lookup(generated, "at"))
 	if !ok {
 		return nil, nil // no generated.at, or one the Format rule reports: nothing to compare
 	}
