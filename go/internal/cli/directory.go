@@ -23,7 +23,7 @@ var directory = []Entry{
 	{Name: "list", Group: "navigation", Summary: "list the complete, unranked set of concepts a required --where expression selects"},
 	{Name: "mcp", Group: "maintenance", Summary: "serve the okf verbs as MCP tools over stdio (started by an MCP client; needs no catalogue)", CatalogueFree: true},
 	{Name: "merge-tags", Group: "tags", Summary: "merge/rename one or more tags into a target tag across concept frontmatter"},
-	{Name: "migrate", Group: "maintenance", Summary: "migrate frontmatter in named steps (status, sources, timestamp; --step narrows the run; dry-run default)"},
+	{Name: "migrate", Group: "maintenance", Summary: "migrate frontmatter in named steps (status, sources, paths, timestamp; --step narrows the run; dry-run default)"},
 	{Name: "normalize-tags", Group: "tags", Summary: "convert inline `tags: [...]` fields to YAML block-list form (local convention)"},
 	{Name: "prime", Group: "navigation", Summary: "one-shot agent onboarding: usage guide, command directory, catalogue state and bundle TOC"},
 	{Name: "read", Group: "navigation", Summary: "print one concept page"},

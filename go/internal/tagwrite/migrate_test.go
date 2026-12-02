@@ -68,7 +68,7 @@ func TestMigrateStepsAlone(t *testing.T) {
 		}
 	}
 	all := migrate(t, root)
-	if len(all.Files) != 1 || len(all.Steps) != 3 || all.Steps[0].Step != "status" || all.Steps[1].Step != "sources" || all.Steps[2].Step != "timestamp" {
+	if len(all.Files) != 1 || len(all.Steps) != 4 || all.Steps[0].Step != "status" || all.Steps[1].Step != "sources" || all.Steps[2].Step != "paths" || all.Steps[3].Step != "timestamp" {
 		t.Fatalf("all steps: %+v, %d file(s)", all.Steps, len(all.Files))
 	}
 	for _, s := range []string{"+status: deprecated", "+sources:", "+generated:"} {
@@ -87,7 +87,7 @@ func TestMigrateUnknownStepListsTheKnownOnes(t *testing.T) {
 	_, err := runErr(t, root, "migrate", "--step", "bogus")
 	oe := okferr.As(err)
 	if oe == nil || oe.Kind != okferr.InvalidInput || !strings.Contains(oe.Message, "bogus") ||
-		!strings.Contains(oe.Message, "status, sources, timestamp") {
+		!strings.Contains(oe.Message, "status, sources, paths, timestamp") {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -128,7 +128,7 @@ func TestMigrateFindings(t *testing.T) {
 		"b/odd.md": "---\ntype: Note\nstatus: moody\n---\n",
 		"b/two.md": "---\ntype: Note\nsources: [{resource: x}]\n---\nBody.\n\n## Sources\n\n- https://example.org/a\n",
 	}, "")
-	r := migrate(t, root)
+	r := migrate(t, root, "--step", "status", "--step", "sources")
 	want := map[string]string{"b/odd.md": "status/no-decision", "b/two.md": "sources/has-sources"}
 	for _, f := range r.Findings {
 		if want[f.Path] != f.Step+"/"+f.Kind || f.Detail == "" {
@@ -257,4 +257,53 @@ func TestMigrateGitGuard(t *testing.T) {
 			t.Errorf("git findings %v", kinds)
 		}
 	})
+}
+
+// Step paths: own-bundle values lose the bundle name, sibling-bundle values turn relative, bare
+// values that only the v0.2 fallback finds get a leading `/`; anything else stays and is a finding.
+func TestMigratePathsStep(t *testing.T) {
+	legacy := "---\nokf_version: \"0.2\"\ndescription: d\n---\n"
+	note := func(fields string) string { return "---\ntype: Note\n" + fields + "---\nBody.\n" }
+	a := note("resource: /own/b.md\n" +
+		"superseded_by: '/sib/x.md'  # replaced\n" +
+		"sources:\n" +
+		"  - resource: sub/c.md # bare, from the bundle root\n" +
+		"    title: C\n" +
+		"  - resource: ~/notes/x.md\n" +
+		"  - resource: https://example.org/a\n" +
+		"  - resource: /own/b.md#top\n" +
+		"  - resource: all queries of project X\n")
+	root := migrateCatalogue(t, "", map[string]string{
+		"own/index.md": legacy, "sib/index.md": legacy,
+		"own/b.md": note(""), "own/sub/c.md": note(""), "sib/x.md": note(""),
+		"own/deep/a.md": a,
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "paths", "--apply")
+	if len(r.Files) != 1 || r.Steps[0].Files != 1 {
+		t.Fatalf("files %+v steps %+v", r.Files, r.Steps)
+	}
+	want := note("resource: /b.md\n" +
+		"superseded_by: '../../sib/x.md'  # replaced\n" +
+		"sources:\n" +
+		"  - resource: /sub/c.md # bare, from the bundle root\n" +
+		"    title: C\n" +
+		"  - resource: ~/notes/x.md\n" +
+		"  - resource: https://example.org/a\n" +
+		"  - resource: /b.md#top\n" +
+		"  - resource: all queries of project X\n")
+	if got := read(t, root, "own/deep/a.md"); got != want {
+		t.Errorf("rewritten file:\n%s\nwant:\n%s", got, want)
+	}
+	var kinds []string
+	for _, f := range r.Findings {
+		kinds = append(kinds, f.Path+" "+f.Step+"/"+f.Kind)
+	}
+	if strings.Join(kinds, "\n") != "own/deep/a.md paths/not-a-bundle-path" {
+		t.Errorf("findings %v", kinds)
+	}
+	gitIn(t, root, "a@b.c", "commit", "-aqm", "paths")
+	again := migrate(t, root, "--step", "paths")
+	if len(again.Files) != 0 || again.Steps[0].Files != 0 {
+		t.Errorf("a second run plans %d file(s)", len(again.Files))
+	}
 }

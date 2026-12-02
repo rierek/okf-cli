@@ -42,6 +42,7 @@ type migrateStep struct {
 var migrateSteps = []migrateStep{
 	{"status", (*migrateRun).statusStep},
 	{"sources", (*migrateRun).sourcesStep},
+	{"paths", (*migrateRun).pathsStep},
 	{"timestamp", (*migrateRun).timestampStep}, // replaced by the generated step of D74
 }
 
@@ -105,6 +106,7 @@ type migrateRun struct {
 	root     string
 	authors  map[string]string
 	hist     *history.History
+	layout   *okflink.Layout
 	steps    []migrateStep
 	plan     []diffs.PlanEntry
 	findings []migrateFinding
@@ -163,7 +165,7 @@ func planMigrate(root, target string, steps []migrateStep) (*migrateRun, error) 
 			return nil, err
 		}
 	}
-	m := &migrateRun{root: root, authors: authors, hist: history.New(root), steps: steps,
+	m := &migrateRun{root: root, authors: authors, hist: history.New(root), layout: layout, steps: steps,
 		changed: map[string]int{}, counts: map[string]int{}}
 	defer m.hist.Close()
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
