@@ -43,7 +43,7 @@ func asOfRoot(t *testing.T) string {
 // --as-of pins the clock of every command: staleness in list and find, the `at` of verify.
 func TestAsOfPinsTheClock(t *testing.T) {
 	root := asOfRoot(t)
-	for asOf, stale := range map[string]string{"2026-01-01": `"stale": false`, "2026-07-01": `"stale": true`, "2026-06-01T00:00:00Z": `"stale": true`} {
+	for asOf, stale := range map[string]string{"2026-01-01": `"staleness": "fresh"`, "2026-07-01": `"staleness": "stale"`, "2026-06-01T00:00:00Z": `"staleness": "stale"`} {
 		for _, args := range [][]string{{"list", "--where", "type = Note", "--json"}, {"find", "findable", "--json"}} {
 			code, out := okf(t, root, append([]string{"--as-of", asOf}, args...)...)
 			if code != 0 || !strings.Contains(out, stale) {
