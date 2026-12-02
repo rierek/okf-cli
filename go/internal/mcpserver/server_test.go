@@ -46,10 +46,10 @@ func TestArgv(t *testing.T) {
 		args map[string]any
 		want []string
 	}{
-		{"okf_find", map[string]any{"query": "alpha"}, []string{"find", "--limit=10", "--json", "--", "alpha"}},
+		{"okf_find", map[string]any{"query": "alpha", "limit": 10.0}, []string{"find", "--limit=10", "--json", "--", "alpha"}},
 		{"okf_find", map[string]any{"query": "a", "where": "type = Runbook", "limit": 0.0},
 			[]string{"find", "--where=type = Runbook", "--limit=0", "--json", "--", "a"}},
-		{"okf_tags", map[string]any{}, []string{"tags", "--limit=8", "--json"}},
+		{"okf_tags", map[string]any{"limit": 8.0}, []string{"tags", "--limit=8", "--json"}},
 		{"okf_list", map[string]any{"root": "", "use_global": false}, []string{"list", "--json"}},
 		{"okf_list", map[string]any{"root": "/r", "use_global": true, "where": "tag = x"},
 			[]string{"--root=/r", "--global", "list", "--where=tag = x", "--json"}},
@@ -74,7 +74,7 @@ func TestArgv(t *testing.T) {
 		{"okf_build_semantic_index", map[string]any{}, []string{"build-semantic-index", "--json"}},
 		// a value that looks like an option stays a value
 		{"okf_sync_update", map[string]any{"target": "--apply"}, []string{"sync-update", "--json", "--", "--apply"}},
-		{"okf_find", map[string]any{"query": "--limit=1", "where": "--x"}, []string{"find", "--where=--x", "--limit=10", "--json", "--", "--limit=1"}},
+		{"okf_find", map[string]any{"query": "--limit=1", "where": "--x", "limit": 10.0}, []string{"find", "--where=--x", "--limit=10", "--json", "--", "--limit=1"}},
 		{"okf_list", map[string]any{"root": "-r"}, []string{"--root=-r", "list", "--json"}},
 	}
 	for _, c := range cases {
@@ -292,6 +292,15 @@ func TestCaptureIsCappedAndStderrClipped(t *testing.T) {
 	c.max = 5
 	if n, err := c.Write([]byte("abcdefgh")); n != 8 || err != nil || c.buf.String() != "abcde" || !c.cut {
 		t.Errorf("capped write: %d %v %q", n, err, c.buf.String())
+	}
+}
+
+// The defaults of the schema reach argv: the SDK fills them in before the handler runs.
+func TestSchemaDefaultsReachArgv(t *testing.T) {
+	cs, argvFile := fake(t, `{"command":"find","ok":true,"data":[],"warnings":[],"error":null}`, "", "", 1000)
+	call(t, cs, "okf_find", map[string]any{"query": "x"})
+	if argv, _ := os.ReadFile(argvFile); string(argv) != "find\n--limit=10\n--json\n--\nx" {
+		t.Errorf("argv %q", argv)
 	}
 }
 

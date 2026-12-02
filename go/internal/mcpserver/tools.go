@@ -128,7 +128,7 @@ func (t tool) schema() map[string]any {
 // argv is the command line of one call: `[--root=<r>] [--global] <command> [<verb>] <value options>
 // <boolean options> <fixed flags> --json [-- <positionals>]`. Value options use the `--opt=value`
 // form and positionals follow `--`, so a value that starts with `-` stays a value and never
-// becomes an option. args holds the decoded tool arguments; an absent parameter takes its default.
+// becomes an option. args holds the decoded tool arguments, with the defaults of the schema applied.
 func (t tool) argv(args map[string]any) []string {
 	var argv []string
 	if root, _ := args["root"].(string); root != "" {
@@ -145,11 +145,8 @@ func (t tool) argv(args map[string]any) []string {
 		switch s, _ := args[p.Name].(string); {
 		case p.Kind == text && p.Option != "" && s != "":
 			argv = append(argv, p.Option+"="+s)
-		case p.Kind == count:
-			n, ok := integer(args[p.Name])
-			if !ok {
-				n = p.Default
-			}
+		case p.Kind == count: // the SDK has applied the default of the schema
+			n, _ := integer(args[p.Name])
 			argv = append(argv, p.Option+"="+strconv.Itoa(n))
 		case p.Kind == maybeN:
 			if n, ok := integer(args[p.Name]); ok {
@@ -175,13 +172,9 @@ func (t tool) argv(args map[string]any) []string {
 	return argv
 }
 
-// integer reads a JSON number argument as an int; false for an absent or null value.
+// integer reads a JSON number argument as an int; false for an absent or null value. The SDK
+// decodes every JSON number as float64.
 func integer(v any) (int, bool) {
-	switch n := v.(type) {
-	case float64:
-		return int(n), true
-	case int:
-		return n, true
-	}
-	return 0, false
+	n, ok := v.(float64)
+	return int(n), ok
 }
