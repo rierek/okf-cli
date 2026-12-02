@@ -1,6 +1,7 @@
 package glossary
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -36,75 +37,94 @@ type Import struct {
 
 // PlanImport plans the take-over of a Markdown glossary (R32, R33): one draft term per entry,
 // each planned like `add` (PlanAdd, so the same field and word rules, D101). An entry that add
-// would refuse is skipped with its reasons and the term in the way; an entry that repeats an
-// earlier one of the same file is skipped like one that repeats a term of the register. A line
-// the reader cannot read is skipped too. The plan holds every term at once.
+// would refuse is skipped with its reasons and the term in the way; the first entry of the file
+// wins over a later one that repeats its words. A line the reader cannot read is skipped too, and
+// so is an entry of another shape than the one the file is read in. A parent (`gehört zu`) is
+// set after all terms exist, so it may come later in the file. The plan holds every term at once.
 func (r *Register) PlanImport(text string, check DependentCheck) *Import {
-	shape, entries, bad := parseMarkdown(text)
+	shape, entries, bad, lost := parseMarkdown(text)
 	imp := &Import{Plan: r.newPlan("import"), Shape: shape}
 	p := imp.Plan
 	if len(p.Refusals) > 0 {
 		return imp
 	}
-	if len(entries) == 0 && len(bad) == 0 {
-		p.refuse("no entries of a known shape (bullets, table, linked) in the file", "")
+	if len(entries) == 0 {
+		msg := "no entries of a known shape (bullets, table, linked) in the file"
+		for _, b := range bad {
+			msg += fmt.Sprintf("\nunreadable line %d: %s", b.line, b.text)
+		}
+		p.refuse(msg, "")
 		return imp
 	}
 	for _, b := range bad {
 		imp.Skipped = append(imp.Skipped, Skipped{Line: b.line, Reason: "unreadable line: " + b.text})
 	}
+	for _, l := range lost {
+		imp.Skipped = append(imp.Skipped, Skipped{Line: l.line, Name: l.name, Reason: fmt.Sprintf("entry of shape %s; file read as %s", l.shape, shape)})
+	}
 	// view is the register as the import leaves it so far: PlanAdd checks each entry against the
 	// terms of the register and the entries taken before it.
 	view := *r
 	view.Records = slices.Clone(r.Records)
-	hasParent := func(q string) bool { _, problem := view.parent(q, StatusDraft); return problem == "" }
-	take := func(e mdEntry) {
+	var taken []mdEntry // parallel to p.Changes and imp.Imported
+	for _, e := range entries {
 		in := NewTerm{Name: e.name, Summary: e.short, Description: e.long, Aliases: e.aliases, Avoid: e.avoid}
 		if e.link != "" {
 			in.References = []string{"documentation=" + e.link}
 		}
-		note := ""
-		if e.belongs != "" {
-			if _, problem := view.parent(e.belongs, StatusDraft); problem != "" {
-				note = "left out: " + problem
-			} else {
-				in.Parents = []string{e.belongs}
-			}
-		}
 		sub := view.PlanAdd(in, nil)
 		if len(sub.Refusals) > 0 {
-			s := Skipped{Line: e.line, Name: e.name, Term: sub.Refusals[0].Term}
+			s := Skipped{Line: e.line, Name: e.name}
 			var reasons []string
 			for _, ref := range sub.Refusals {
 				reasons = append(reasons, ref.Message)
+				if s.Term == "" {
+					s.Term = ref.Term
+				}
 			}
 			s.Reason = strings.Join(reasons, "; ")
 			imp.Skipped = append(imp.Skipped, s)
-			return
+			continue
 		}
 		c := sub.Changes[0]
 		p.Changes = append(p.Changes, c)
 		at, _ := slices.BinarySearchFunc(view.Records, c.ID, func(rec Record, id string) int { return strings.Compare(rec.ID, id) })
 		view.Records = slices.Insert(view.Records, at, *c.Entry)
-		imp.Imported = append(imp.Imported, Imported{Line: e.line, Name: e.name, ID: c.ID, Handle: c.Entry.Handle, Note: note})
+		imp.Imported = append(imp.Imported, Imported{Line: e.line, Name: e.name, ID: c.ID, Handle: c.Entry.Handle})
+		taken = append(taken, e)
 	}
-	// An entry waits for its parent when the parent comes later in the file; once a round takes
-	// nothing new, the rest go in without it.
-	pending, final := entries, false
-	for len(pending) > 0 {
-		var waiting []mdEntry
-		for _, e := range pending {
-			if !final && e.belongs != "" && !hasParent(e.belongs) {
-				waiting = append(waiting, e)
-			} else {
-				take(e)
-			}
+	for i, e := range taken {
+		if e.belongs == "" {
+			continue
 		}
-		final = len(waiting) == len(pending)
-		pending = waiting
+		rec := p.Changes[i].Entry
+		id, problem := view.parent(e.belongs, StatusDraft)
+		if problem == "" && view.descendsFrom(id, rec.ID) {
+			problem = fmt.Sprintf("parent %q: would make a loop", e.belongs)
+		}
+		if problem != "" {
+			imp.Imported[i].Note = "left out: " + problem
+			continue
+		}
+		rec.Parents = []string{id}
+		view.ByID(rec.ID)[0].Parents = rec.Parents
 	}
-	slices.SortFunc(imp.Imported, func(a, b Imported) int { return a.Line - b.Line })
 	slices.SortStableFunc(imp.Skipped, func(a, b Skipped) int { return a.Line - b.Line })
 	p.check(check)
 	return imp
+}
+
+// descendsFrom reports whether the term with ID id is the term with ID ancestor or lies below it.
+func (r *Register) descendsFrom(id, ancestor string) bool {
+	for range len(r.Records) + 1 {
+		if id == ancestor {
+			return true
+		}
+		recs := r.ByID(id)
+		if len(recs) == 0 || len(recs[0].Parents) == 0 {
+			return false
+		}
+		id = recs[0].Parents[0]
+	}
+	return false
 }

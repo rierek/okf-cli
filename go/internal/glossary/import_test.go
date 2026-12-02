@@ -192,3 +192,87 @@ func TestImportRefusesFileWithoutEntries(t *testing.T) {
 		t.Errorf("a file with no entry and no unreadable line is refused: %+v", imp.Plan)
 	}
 }
+
+func TestImportReportsEntriesOfTheShapesItDidNotRead(t *testing.T) {
+	text := "## Begriffe\n- **Alpha** · *gilt*: A.\n- **Beta** · *gilt*: B.\n\n" +
+		"| term | definition |\n|---|---|\n| Gamma | G. |\n\n- **Delta** — D.\n"
+	imp := emptyRegister(t).PlanImport(text, nil)
+	if imp.Shape != ShapeBullets || !slices.Equal(importedNames(imp), []string{"Alpha", "Beta"}) {
+		t.Fatalf("%s %q", imp.Shape, importedNames(imp))
+	}
+	want := []Skipped{
+		{Line: 7, Name: "Gamma", Reason: "entry of shape table; file read as bullets"},
+		{Line: 9, Name: "Delta", Reason: "entry of shape linked; file read as bullets"},
+	}
+	if !slices.Equal(imp.Skipped, want) {
+		t.Errorf("skipped %+v", imp.Skipped)
+	}
+}
+
+func TestImportReadsCRLF(t *testing.T) {
+	bullets := "## Begriffe\r\n- **Folie** · *gilt*: One slide. (A-568) Vermeide: Dia.\r\n"
+	imp := emptyRegister(t).PlanImport(bullets, nil)
+	if len(imp.Imported) != 1 || len(imp.Skipped) != 0 {
+		t.Fatalf("%+v", imp)
+	}
+	rec := imp.Plan.Changes[0].Entry
+	if !slices.Equal(rec.Avoid, []string{"Dia"}) || rec.Summary != "One slide. (A-568)" {
+		t.Errorf("avoid without the dot, the reference stays in the text: %+v", rec)
+	}
+	linked := "- **Gizmo** — A device. → [page](/g.md)\r\n- **Plain** — No link.\r\n"
+	imp = emptyRegister(t).PlanImport(linked, nil)
+	if len(imp.Imported) != 2 || len(imp.Skipped) != 0 || imp.Plan.Changes[0].Entry.References[0].Target != "/g.md" {
+		t.Errorf("%+v", imp)
+	}
+}
+
+func TestImportFirstEntryOfTheFileWinsAndTakesTheLaterParent(t *testing.T) {
+	text := "## Begriffe\n" +
+		"- **Kind** (gehört zu Vater) · *gilt*: First child.\n" +
+		"- **Kind** · *gilt*: Twin.\n" +
+		"- **Vater** · *gilt*: Father.\n"
+	imp := emptyRegister(t).PlanImport(text, nil)
+	if got := importedNames(imp); !slices.Equal(got, []string{"Kind", "Vater"}) || skippedLines(imp)[0] != 3 {
+		t.Fatalf("imported %q skipped %+v", got, imp.Skipped)
+	}
+	kind, vater := imp.Plan.Changes[0].Entry, imp.Plan.Changes[1].Entry
+	if kind.Summary != "First child." || !slices.Equal(kind.Parents, []string{vater.ID}) {
+		t.Errorf("line 2 wins and takes the parent of line 4: %+v", kind)
+	}
+	if !strings.Contains(imp.Plan.Text(), `"parents": ["`+vater.ID+`"]`) {
+		t.Errorf("the written line holds the parent:\n%s", imp.Plan.Text())
+	}
+}
+
+func TestImportLeavesOutAParentThatWouldMakeALoop(t *testing.T) {
+	text := "## Begriffe\n" +
+		"- **Eins** (gehört zu Zwei) · *gilt*: One.\n" +
+		"- **Zwei** (gehört zu Eins) · *gilt*: Two.\n" +
+		"- **Selbst** (gehört zu Selbst) · *gilt*: Itself.\n"
+	imp := emptyRegister(t).PlanImport(text, nil)
+	if len(imp.Imported) != 3 || len(imp.Plan.Changes[0].Entry.Parents) != 1 || len(imp.Plan.Changes[1].Entry.Parents) != 0 ||
+		!strings.Contains(imp.Imported[1].Note, "loop") || !strings.Contains(imp.Imported[2].Note, "loop") {
+		t.Errorf("%+v", imp.Imported)
+	}
+}
+
+func TestImportRefusalListsUnreadableLinesWhenNoEntryReads(t *testing.T) {
+	imp := emptyRegister(t).PlanImport("## Begriffe\n- broken line\n", nil)
+	if !imp.Plan.Refused() || !strings.Contains(imp.Plan.RefusalText(), "unreadable line 2: - broken line") {
+		t.Errorf("%+v", imp.Plan.Refusals)
+	}
+}
+
+func TestImportSecondFileSkipsWhatTheFirstTook(t *testing.T) {
+	first := importFile(t, emptyRegister(t), "bullets.md")
+	reg, err := Read("demo", []byte(first.Plan.Text()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg.File = "b/register.jsonl"
+	second := importFile(t, reg, "global.md")
+	if got := importedNames(second); !slices.Equal(got, []string{"Capability"}) || len(second.Skipped) != 1 ||
+		second.Skipped[0].Name != "Service" || !strings.Contains(second.Skipped[0].Reason, "demo.trm.service#") {
+		t.Errorf("imported %q skipped %+v", got, second.Skipped)
+	}
+}

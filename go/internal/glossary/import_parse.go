@@ -352,18 +352,48 @@ func parseLinked(text string) (entries []mdEntry, bad []mdBad) {
 	return entries, bad
 }
 
+// mdLost is an entry that another shape than the one the file is read in finds.
+type mdLost struct {
+	line        int
+	name, shape string
+}
+
 // parseMarkdown reads the file in the shape that finds most entries (bullets, table, linked in
-// that order on a tie); a file that holds none reads as bullets, so its unreadable zone lines show.
-func parseMarkdown(text string) (shape string, entries []mdEntry, bad []mdBad) {
-	shape = ShapeBullets
-	entries, bad = parseBullets(text)
+// that order on a tie; with no entry in any shape, the one with most unreadable lines). The
+// entries that the other shapes find are returned as lost: they are no entries of this reading.
+// CRLF line ends read as LF.
+func parseMarkdown(text string) (shape string, entries []mdEntry, bad []mdBad, lost []mdLost) {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	type reading struct {
+		shape   string
+		entries []mdEntry
+		bad     []mdBad
+	}
+	var readings []reading
 	for _, c := range []struct {
 		shape string
 		parse func(string) ([]mdEntry, []mdBad)
-	}{{ShapeTable, parseTable}, {ShapeLinked, parseLinked}} {
-		if e, b := c.parse(text); len(e) > len(entries) {
-			shape, entries, bad = c.shape, e, b
+	}{{ShapeBullets, parseBullets}, {ShapeTable, parseTable}, {ShapeLinked, parseLinked}} {
+		e, b := c.parse(text)
+		readings = append(readings, reading{c.shape, e, b})
+	}
+	best := 0
+	for i, r := range readings {
+		if len(r.entries) > len(readings[best].entries) || (len(r.entries) == 0 && len(readings[best].entries) == 0 && len(r.bad) > len(readings[best].bad)) {
+			best = i
 		}
 	}
-	return shape, entries, bad
+	for i, r := range readings {
+		if i != best {
+			for _, e := range r.entries {
+				lost = append(lost, mdLost{e.line, e.name, r.shape})
+			}
+		}
+	}
+	r := readings[best]
+	// a line that another shape reads as an entry is reported as that, not as unreadable too
+	bad = slices.DeleteFunc(slices.Clone(r.bad), func(b mdBad) bool {
+		return slices.ContainsFunc(lost, func(l mdLost) bool { return l.line == b.line })
+	})
+	return r.shape, r.entries, bad, lost
 }
