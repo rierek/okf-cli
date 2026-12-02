@@ -1,0 +1,184 @@
+// Package okflink is the one locator of an OKF tree: which directories are bundles, which version
+// each declares and which bundle a path lies in (D80). Callers resolve links against a Layout instead
+// of assuming that the root they were given is a catalogue.
+package okflink
+
+import (
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
+)
+
+// LayoutKind says how Open read its root.
+type LayoutKind int
+
+const (
+	// Catalogue is a root with a catalogue marker: its child directories are the bundles.
+	Catalogue LayoutKind = iota
+	// SingleBundle is a root without marker whose index.md has frontmatter: the root is the bundle.
+	SingleBundle
+	// AssumedBundle is a root without marker and without root frontmatter: the root is taken as one
+	// bundle, and the caller may print a note.
+	AssumedBundle
+)
+
+// Bundle is one bundle of a layout. Name is the directory name, `_archive/<name>` for an archived
+// bundle. Version is the declared okf_version, valid when Declared. Legacy is set for a bundle that
+// declares 0.2 or earlier, declares nothing, or declares a value that is not dotted numbers.
+type Bundle struct {
+	Name, Root, Version string
+	Declared, Legacy    bool
+	External            bool
+}
+
+// Layout is the bundle set of one root, read once. BundleOf makes no file-system call.
+type Layout struct {
+	root    string
+	kind    LayoutKind
+	bundles []Bundle       // sorted by name
+	byRoot  map[string]int // bundle root to index in bundles
+}
+
+// Open reads root per D80: a catalogue marker makes it a catalogue (the child directories that
+// catalogue.IsBundleDir accepts, plus every `_archive/<name>`, with `.okf.toml` `external` marking
+// bundles); else root index.md frontmatter makes it one bundle; else it is assumed to be one bundle.
+func Open(root string) (*Layout, error) {
+	root = filepath.Clean(root)
+	if !catalogue.RealFS.IsDir(root) {
+		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", root)
+	}
+	if !catalogue.HasMarker(root) {
+		kind := AssumedBundle
+		if hasRootFrontmatter(root) {
+			kind = SingleBundle
+		}
+		return newLayout(root, kind, []Bundle{newBundle(filepath.Base(root), root, false)}), nil
+	}
+	config, err := catalogue.LoadConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	external := catalogue.ConfigStrings(config, "external")
+	var bundles []Bundle
+	add := func(prefix, dir string) error {
+		names, err := catalogue.ListBundles(dir)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			bundles = append(bundles, newBundle(prefix+n, filepath.Join(dir, n), slices.Contains(external, prefix+n)))
+		}
+		return nil
+	}
+	if err := add("", root); err != nil {
+		return nil, err
+	}
+	if archive := filepath.Join(root, "_archive"); catalogue.RealFS.IsDir(archive) {
+		if err := add("_archive/", archive); err != nil {
+			return nil, err
+		}
+	}
+	return newLayout(root, Catalogue, bundles), nil
+}
+
+// OpenMounted is Open(catalogueRoot) with the root of the bundle called name replaced by bundleDir:
+// the view of a catalogue in which one bundle is checked or migrated from another place. A name the
+// catalogue lacks is added as a new bundle.
+func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
+	l, err := Open(catalogueRoot)
+	if err != nil {
+		return nil, err
+	}
+	bundleDir = filepath.Clean(bundleDir)
+	if !catalogue.RealFS.IsDir(bundleDir) {
+		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", bundleDir)
+	}
+	bundles := slices.Clone(l.bundles)
+	mounted := newBundle(name, bundleDir, false)
+	if i := slices.IndexFunc(bundles, func(b Bundle) bool { return b.Name == name }); i >= 0 {
+		mounted.External = bundles[i].External
+		bundles[i] = mounted
+	} else {
+		bundles = append(bundles, mounted)
+	}
+	return newLayout(l.root, l.kind, bundles), nil
+}
+
+func newLayout(root string, kind LayoutKind, bundles []Bundle) *Layout {
+	slices.SortFunc(bundles, func(a, b Bundle) int { return strings.Compare(a.Name, b.Name) })
+	byRoot := make(map[string]int, len(bundles))
+	for i, b := range bundles {
+		byRoot[b.Root] = i
+	}
+	return &Layout{root: root, kind: kind, bundles: bundles, byRoot: byRoot}
+}
+
+// Root is the directory Open was given.
+func (l *Layout) Root() string { return l.root }
+
+// Kind says how the root was read.
+func (l *Layout) Kind() LayoutKind { return l.kind }
+
+// Bundles is the bundle set sorted by name.
+func (l *Layout) Bundles() []Bundle { return slices.Clone(l.bundles) }
+
+// BundleOf is the bundle whose root holds the absolute path abs (the root itself included), by a
+// lexical walk up the path; ok is false for a path outside every bundle root.
+func (l *Layout) BundleOf(abs string) (Bundle, bool) {
+	for p := filepath.Clean(abs); ; {
+		if i, ok := l.byRoot[p]; ok {
+			return l.bundles[i], true
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return Bundle{}, false
+		}
+		p = parent
+	}
+}
+
+func newBundle(name, root string, external bool) Bundle {
+	version, declared := spec.DeclaredOkfVersion(root)
+	return Bundle{Name: name, Root: root, Version: version, Declared: declared,
+		Legacy: !declared || isLegacy(version), External: external}
+}
+
+// isLegacy reports a version that is 0.2 or earlier or not dotted numbers.
+func isLegacy(version string) bool {
+	var nums []int
+	for _, part := range strings.Split(version, ".") {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || part[0] == '+' {
+			return true
+		}
+		nums = append(nums, n)
+	}
+	ref := []int{0, 2}
+	for len(nums) < len(ref) {
+		nums = append(nums, 0)
+	}
+	for len(ref) < len(nums) {
+		ref = append(ref, 0)
+	}
+	return slices.Compare(nums, ref) <= 0
+}
+
+// hasRootFrontmatter reports a root index.md that opens a frontmatter block.
+func hasRootFrontmatter(root string) bool {
+	names, err := catalogue.RealFS.ListDir(root)
+	if err != nil {
+		return false
+	}
+	name, ok := catalogue.FindReservedName(names, "index.md")
+	if !ok {
+		return false
+	}
+	text, err := catalogue.ReadFile(catalogue.Join(root, name))
+	return err == nil && frontmatter.Read(text).Head != ""
+}
