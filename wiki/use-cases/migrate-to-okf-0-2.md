@@ -58,7 +58,7 @@ The dry run exits 0 and leaves the files untouched.
    ```
 
    Edit such a file by hand to `draft`, `stable` or `deprecated`.
-3. Write the changes with `--apply`, then review `git diff`.
+3. Write the changes with `--apply`, then review `git diff`. `--apply` writes only files that git can restore: it refuses when a file of the plan has uncommitted changes (modified or staged), is untracked, or lies outside a git work tree, names every such file and writes nothing. Commit or stash them first. A dry run lists these files as findings of step `git` (kinds `dirty`, `untracked`, `no-repository`) and exits 0. A file that git ignores is left out of the plan and reported with kind `ignored`. Other dirty files of the repository do not block.
 4. Run `okf check`. The rules `okf/trust/generated` and `okf/lifecycle/status` report what is still wrong:
 
    ```text title="Remaining findings after the run"

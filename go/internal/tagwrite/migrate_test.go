@@ -102,7 +102,7 @@ func TestMigrateScopeIsTheFileSet(t *testing.T) {
 		"own/index.md":    "---\nstatus: obsolete\n---\n",
 		"own/README.md":   "No frontmatter here.\n",
 		"ext/c.md":        obsolete,
-	}, "")
+	}, "a@b.c")
 	r := migrate(t, root, "--step", "status", "--apply")
 	var got []string
 	for _, f := range r.Files {
@@ -160,4 +160,101 @@ func TestMigrateRefusesAGuardedTarget(t *testing.T) {
 			t.Errorf("target %s was written", target)
 		}
 	}
+}
+
+// The git guard: --apply writes only files that git can restore.
+func TestMigrateGitGuard(t *testing.T) {
+	obsolete := "---\ntype: Note\nstatus: obsolete\n---\nBody.\n"
+	apply := func(t *testing.T, root string) (error, string) {
+		_, err := runErr(t, root, "migrate", "--apply", "--step", "status")
+		if err == nil {
+			return nil, ""
+		}
+		return err, okferr.As(err).Message
+	}
+	fixture := func(t *testing.T) string {
+		return migrateCatalogue(t, "", map[string]string{"b/a.md": obsolete, "b/c.md": obsolete, "b/other.md": "---\ntype: Note\n---\nx\n", ".gitignore": "b/ign.md\n", "b/ign.md": obsolete}, "a@b.c")
+	}
+	t.Run("committed and tracked files are written, ignored ones are left out", func(t *testing.T) {
+		root := fixture(t)
+		r := migrate(t, root, "--step", "status", "--apply")
+		if len(r.Files) != 2 || !strings.Contains(read(t, root, "b/a.md"), "deprecated") {
+			t.Errorf("files %v", r.Files)
+		}
+		if read(t, root, "b/ign.md") != obsolete {
+			t.Error("an ignored file was written")
+		}
+		found := false
+		for _, f := range r.Findings {
+			found = found || (f.Path == "b/ign.md" && f.Step == "git" && f.Kind == "ignored")
+		}
+		if !found {
+			t.Errorf("no ignored finding: %+v", r.Findings)
+		}
+	})
+	t.Run("a modified file refuses and nothing is written", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/a.md": obsolete + "edit\n"})
+		_, msg := apply(t, root)
+		if !strings.Contains(msg, "b/a.md (dirty)") || read(t, root, "b/c.md") != obsolete {
+			t.Errorf("message %q; b/c.md = %q", msg, read(t, root, "b/c.md"))
+		}
+	})
+	t.Run("a staged file refuses", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/c.md": obsolete + "staged\n"})
+		gitIn(t, root, "a@b.c", "add", "b/c.md")
+		if _, msg := apply(t, root); !strings.Contains(msg, "b/c.md (dirty)") {
+			t.Errorf("message %q", msg)
+		}
+	})
+	t.Run("an untracked file refuses", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/new.md": obsolete})
+		_, msg := apply(t, root)
+		if !strings.Contains(msg, "b/new.md (untracked)") || read(t, root, "b/a.md") != obsolete {
+			t.Errorf("message %q", msg)
+		}
+	})
+	t.Run("every blocking file is named", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/a.md": obsolete + "1\n", "b/c.md": obsolete + "2\n", "b/new.md": obsolete})
+		_, msg := apply(t, root)
+		for _, want := range []string{"b/a.md (dirty)", "b/c.md (dirty)", "b/new.md (untracked)", "3 file(s)"} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("message lacks %q:\n%s", want, msg)
+			}
+		}
+	})
+	t.Run("a dirty file outside the plan does not block", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/other.md": "---\ntype: Note\n---\nchanged\n"})
+		if err, msg := apply(t, root); err != nil {
+			t.Errorf("refused: %s", msg)
+		}
+	})
+	t.Run("a catalogue outside a work tree refuses and names the root", func(t *testing.T) {
+		root := migrateCatalogue(t, "", map[string]string{"b/a.md": obsolete}, "")
+		_, msg := apply(t, root)
+		if !strings.Contains(msg, root) || !strings.Contains(msg, "git repository for rollback") || !strings.Contains(msg, "b/a.md (no-repository)") {
+			t.Errorf("message %q", msg)
+		}
+		if read(t, root, "b/a.md") != obsolete {
+			t.Error("a file was written")
+		}
+	})
+	t.Run("a dry run lists the blocking files as findings and succeeds", func(t *testing.T) {
+		root := fixture(t)
+		writeAll(t, root, map[string]string{"b/a.md": obsolete + "edit\n", "b/new.md": obsolete})
+		r := migrate(t, root, "--step", "status")
+		kinds := map[string]string{}
+		for _, f := range r.Findings {
+			if f.Step == "git" {
+				kinds[f.Path] = f.Kind
+			}
+		}
+		if kinds["b/a.md"] != "dirty" || kinds["b/new.md"] != "untracked" {
+			t.Errorf("git findings %v", kinds)
+		}
+	})
 }

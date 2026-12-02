@@ -111,6 +111,7 @@ type migrateRun struct {
 	changed  map[string]int
 	counts   map[string]int
 	readOnly []okflink.ReadOnlyCount
+	blocking []migrateFinding // planned files git could not restore: they refuse --apply
 }
 
 // migrateAuthors is Python _author_table: the `git_authors` table of `.okf.toml` ({email: actor}).
@@ -169,17 +170,37 @@ func planMigrate(root, target string, steps []migrateStep) (*migrateRun, error) 
 	if err != nil {
 		return nil, err
 	}
+	var candidates []string
 	for _, scope := range scopes {
 		for ap := range catalogue.IterAllMd(scope.Path, false) {
 			if r, ro := layout.ReadOnly(ap); ro {
 				m.readOnly = okflink.CountReadOnly(m.readOnly, r)
 				continue
 			}
-			if err := m.file(ap); err != nil {
-				return nil, err
-			}
+			candidates = append(candidates, ap)
 		}
 	}
+	ignored, err := ignoredFiles(root, candidates)
+	if err != nil {
+		return nil, err
+	}
+	for _, ap := range candidates {
+		if p := relPath(root, ap); ignored[p] {
+			m.finding(p, "git", gitIgnored, "ignored by git: left out of the plan")
+			continue
+		}
+		if err := m.file(ap); err != nil {
+			return nil, err
+		}
+	}
+	planned := make([]string, len(m.plan))
+	for i, e := range m.plan {
+		planned[i] = e.Path
+	}
+	if m.blocking, err = unrestorable(root, planned); err != nil {
+		return nil, err
+	}
+	m.findings = append(m.findings, m.blocking...)
 	for _, note := range m.hist.Notes() {
 		envelope.Note(note)
 	}
@@ -321,6 +342,9 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 	}
 	files := diffs.UnifiedDiffs(m.plan, nil)
 	apply := a.Bool("apply")
+	if apply && len(m.blocking) > 0 {
+		return nil, refuseApply(root, m.blocking)
+	}
 	if apply {
 		if err := diffs.WritePlan(root, m.plan); err != nil {
 			return nil, err
