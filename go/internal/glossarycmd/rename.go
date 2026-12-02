@@ -2,6 +2,7 @@ package glossarycmd
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
@@ -18,7 +19,9 @@ func renameVerb() cli.Verb {
 			"the extension file and in a block marker of a Markdown document of the own root gets the new " +
 			"handle. No alias or avoid entry keeps the old name. A name that another term holds as name, " +
 			"alias or avoid entry, that the term itself holds as alias or avoid entry, or that gives the " +
-			"slug of another collection, is refused and names that entry; a refused run writes nothing. --dry-run prints the plan and the diffs and writes " +
+			"slug of another collection, is refused and names that entry; so is a TERM that names entries in " +
+			"several registers (every hit is listed); a refused run writes nothing. Stale handles of pointers " +
+			"to other registers in the own register become the current ones. --dry-run prints the plan and the diffs and writes " +
 			"nothing; --json prints the plan with the ID, the old and the new handle.",
 		Args: []cli.Arg{
 			{Dest: "term", Metavar: []string{"TERM"}, Help: "name, alias, handle or ID of the term or collection"},
@@ -31,14 +34,14 @@ func renameVerb() cli.Verb {
 // runRename is `glossary rename`: the core plans the register, the extension and the documents,
 // this applies the plan unless the run is dry and prints it.
 func runRename(root string, a *cli.Args) (any, error) {
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, note := range reg.Notes {
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	plan, err := reg.PlanRename(root, a.String("term"), a.String("name"), dependentCheck)
+	plan, err := set.PlanRename(root, a.String("term"), a.String("name"), dependentCheck)
 	if err != nil {
 		return nil, err
 	}

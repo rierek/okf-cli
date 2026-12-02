@@ -37,6 +37,11 @@ func OpenAll(root string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
+	return openOthers(root, config, own)
+}
+
+// openOthers is OpenAll for an own register that is already read.
+func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true

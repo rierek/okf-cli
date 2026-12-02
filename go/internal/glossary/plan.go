@@ -193,6 +193,27 @@ func (p *Plan) Apply(root string) error {
 	return nil
 }
 
+// applyWith writes the register of a plan that is not refused together with changed documents of the
+// root in one write plan: the register file and each document are checked against the text the
+// plan was made from first, and nothing is written when one has changed (drift).
+func (p *Plan) applyWith(root string, edits []*DocEdit) error {
+	if p.Refused() {
+		return okferr.New(okferr.InvalidInput, p.RefusalText())
+	}
+	if err := p.drift(root); err != nil {
+		return err
+	}
+	files, err := docEntries(root, edits)
+	if err != nil {
+		return err
+	}
+	if err := diffs.WritePlan(root, append([]diffs.PlanEntry{p.Entry()}, files...)); err != nil {
+		return err
+	}
+	p.Applied = true
+	return nil
+}
+
 // drift refuses when the register file is no longer the one the plan was made from.
 func (p *Plan) drift(root string) error {
 	now, err := os.ReadFile(filepath.Join(root, p.File))
