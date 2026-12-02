@@ -15,7 +15,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow}
+var handlers = map[string]cli.Handler{"show": runShow, "validate": runValidate}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -35,7 +35,7 @@ func verbs() []cli.Verb {
 			"hits are all listed; a removed ID is reported as removed; no hit exits 3. The register " +
 			"is the file named by [register] in the .okf.toml of the root.",
 		Args: []cli.Arg{{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"}, cli.JSON()},
-	}}
+	}, validateVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the

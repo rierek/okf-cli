@@ -39,17 +39,12 @@ func Open(root string) (*Register, error) {
 	if err != nil {
 		return nil, err
 	}
-	table, _ := config["register"].(map[string]any)
-	if table == nil {
-		return &Register{Notes: []string{"no register declared: the .okf.toml of the root has no [register] table"}}, nil
+	scope, file, err := declared(config)
+	if err != nil {
+		return nil, err
 	}
-	scope, _ := table["scope"].(string)
-	file, _ := table["file"].(string)
-	if !scopePattern.MatchString(scope) {
-		return nil, okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
-	}
-	if file == "" || !filepath.IsLocal(file) {
-		return nil, okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
+	if file == "" {
+		return &Register{Notes: []string{noRegisterNote}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -63,6 +58,26 @@ func Open(root string) (*Register, error) {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s: %v", file, err)
 	}
 	return reg, nil
+}
+
+const noRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+
+// declared is the scope and the file (relative to the root) of the `[register]` table of a loaded
+// `.okf.toml`; both are empty when the table is absent. A malformed table is an error.
+func declared(config map[string]any) (scope, file string, err error) {
+	table, _ := config["register"].(map[string]any)
+	if table == nil {
+		return "", "", nil
+	}
+	scope, _ = table["scope"].(string)
+	file, _ = table["file"].(string)
+	if !scopePattern.MatchString(scope) {
+		return "", "", okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
+	}
+	if file == "" || !filepath.IsLocal(file) {
+		return "", "", okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
+	}
+	return scope, file, nil
 }
 
 // Read parses register data: one record per line, blank lines skipped. The records come out sorted

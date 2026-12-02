@@ -1,0 +1,3 @@
+[term.fields]
+see   = { type = "pointer", scope = "register", target_kind = ["term"] }
+owner = { type = "string" }
