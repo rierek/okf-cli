@@ -1,0 +1,5 @@
+{"id":"0a01","handle":"demo.trm.root","kind":"term","name":"Root","summary":"The top.","status":"5547"}
+{"id":"0a02","handle":"demo.trm.leaf","kind":"term","name":"Leaf","summary":"A leaf.","status":"draft","parents":["0a01"],"owner":"erik"}
+{"id":"0a02","handle":"demo.trm.twig","kind":"term","name":"Twig","summary":"A twig.","status":"draft"}
+{"id":"0a03","handle":"demo.trm.stem","kind":"term","name":"Stem","status":"draft"}
+{"id":"0a04","handle":"demo.trm.long","kind":"term","name":"Long","summary":"One. Two. Three. Four.","status":"draft"}

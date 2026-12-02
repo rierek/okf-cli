@@ -1,0 +1,5 @@
+$ okf glossary validate schema
+exit: 0
+--- stdout
+validate schema: 0 errors, 0 warnings
+--- stderr

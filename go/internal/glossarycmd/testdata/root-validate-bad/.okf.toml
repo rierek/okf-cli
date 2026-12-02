@@ -2,5 +2,5 @@
 scope = "demo"
 file = "b/register.jsonl"
 
-[glossary]
+[glossary.scopes.demo]
 sources = ["docs"]
