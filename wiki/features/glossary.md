@@ -1,0 +1,164 @@
+---
+title: "Glossary: one register of project terms"
+description: "The glossary register holds the terms and collections of a project. Look terms up, edit them with plan and dry-run, put them into documents and check them with okf glossary."
+---
+
+# Glossary: one register of project terms
+
+**A project keeps its own words in one register. okf looks them up, changes them safely and keeps them current in documents.**
+
+Every project uses words with a fixed meaning: "capability", "bundle", "root". The register is the single place where these words are defined. Readers and agents ask the register instead of guessing.
+
+## How it looks
+
+Look up a term by its name, an alias, its handle or its ID:
+
+```text title="okf glossary show Aktivität --available"
+2 hits:
+
+ham.trm.aktivitaet#1b01  term  [own]
+  Aktivität — What a person does (ham).
+  status: approved
+
+tem.trm.aktivitaet#1b01  term  [available]
+  Aktivität — What happens in a project (tem).
+  status: approved
+```
+
+Change it with a plan first. `--dry-run` prints the plan and the diff, and writes nothing:
+
+```text title="okf glossary add --dry-run"
+$ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
+would add demo.trm.facet#83f7  term  draft
+dry run: the register file stays unchanged
+```
+
+## Why it matters
+
+**One authority per word.** A term has one definition, one ID and one owner. Documents, other projects and the TUI point to it instead of copying it.
+
+## What you get
+
+```mermaid
+flowchart LR
+  R[(Register)] --> S[show / list]
+  R --> W[add / set / rename / remove]
+  R --> C[collections: assign / render]
+  C --> D[blocks in documents: insert / update]
+  R --> V[validate schema / data / docs]
+  R --> X[reference: terms of other projects]
+```
+
+- [`okf glossary show`](/okf-cli/reference/commands/okf-glossary-show/) finds an entry by name, alias, handle or ID. [`okf glossary list`](/okf-cli/reference/commands/okf-glossary-list/) prints the whole register as one compact index.
+- [`okf glossary add`](/okf-cli/reference/commands/okf-glossary-add/), [`set`](/okf-cli/reference/commands/okf-glossary-set/), [`rename`](/okf-cli/reference/commands/okf-glossary-rename/) and [`remove`](/okf-cli/reference/commands/okf-glossary-remove/) change the register.
+- [`okf glossary assign`](/okf-cli/reference/commands/okf-glossary-assign/) and [`unassign`](/okf-cli/reference/commands/okf-glossary-unassign/) fill collections. [`render`](/okf-cli/reference/commands/okf-glossary-render/) prints one.
+- [`okf glossary insert`](/okf-cli/reference/commands/okf-glossary-insert/) and [`update`](/okf-cli/reference/commands/okf-glossary-update/) keep collections in documents.
+- [`okf glossary validate`](/okf-cli/reference/commands/okf-glossary-validate/) checks schema, data and documents.
+- [`okf glossary reference`](/okf-cli/reference/commands/okf-glossary-reference/) uses a term of another project. [`impact`](/okf-cli/reference/commands/okf-glossary-impact/) lists who uses a term.
+- [`okf glossary import`](/okf-cli/reference/commands/okf-glossary-import/) takes a Markdown glossary over once as draft terms. [`export`](/okf-cli/reference/commands/okf-glossary-export/) prints the register as Markdown.
+
+The [`okf glossary` overview](/okf-cli/reference/commands/okf-glossary/) lists all verbs.
+
+## Details
+
+### Register, scope, handle and ID
+
+The **register** is one JSONL file per project, one record per line, sorted by ID. The root names it in its `.okf.toml`:
+
+```toml title=".okf.toml"
+[register]
+scope = "demo"                    # the register name; the first part of every handle
+file = "registers/demo.jsonl"     # path inside the root
+```
+
+- The **scope** is the name of the register. It is the first part of every handle.
+- The **ID** is four hex digits (`3d04`). It is generated once and never changes. The ID of a removed entry is never used again; its line stays as a tombstone.
+- The **handle** is `<scope>.<trm|col>.<slug>`, for example `demo.trm.okf-toml`. `trm` marks a term, `col` a collection. A rename changes the handle and keeps the ID.
+- `handle#id` names an entry exactly. The ID decides; the slug is a hint.
+
+Each word occurs once in a register, over all names, aliases and discouraged names, compared without case and by slug. A discouraged name (`--avoid`) finds the right term and warns.
+
+### Statuses: draft and approved
+
+A new term is a `draft`. `okf glossary set TERM status=approved` publishes it. There is no way back to `draft`, and no other status. An approved term needs approved parents. A draft is visible in its own project only: other projects never see it.
+
+### Collections
+
+A **collection** is a named group of terms with a presentation (`list` or `table`). It holds terms and other collections.
+
+- **Nested:** a collection may hold collections. `okf glossary render` shows every term once, however it is reached, and the outermost collection sets the presentation.
+- **Inherited:** `okf glossary assign COLLECTION TERM` stores the term only. Its descendants come with it, also those added later. To get fewer terms, assign the wanted children one by one.
+- **Across registers:** a collection reference (`okf glossary reference b.col.core --name core-terms`) lets a project use the collection of another project. It shows the members of the origin and the own children of those terms.
+
+A term never stores its collections. `okf glossary show` computes them.
+
+### Glossary blocks in documents
+
+A glossary block is a pair of markers in a Markdown document. The content between them is generated from a collection:
+
+```markdown
+<!-- okf:glossary demo.col.configuration -->
+- **okf.toml** — The file `.okf.toml` of a root.
+- **Root** — The catalogue directory a command works on.
+<!-- /okf:glossary -->
+```
+
+- `okf glossary insert DOC COLLECTION` appends a block to a document. Only added lines change.
+- `okf glossary update [DOC...]` regenerates every block from the current register. Text outside the markers stays byte for byte. A hand edit inside a block is overwritten.
+- `okf glossary render COLLECTION` prints the content of a block, so you can check it before it enters a document.
+- A marker inside a fenced code block is example text and is left alone.
+- A document that changed since okf read it is not written; the verb exits 5.
+
+### The three checks
+
+`okf glossary validate [schema|data|docs]` runs three separate checks. A named check runs alone, so you know which part is wrong.
+
+| Check | What it checks |
+|---|---|
+| `schema` | The definition: the schema extension file of the register and the `.okf.toml`. |
+| `data` | The records: fields, words, parents, references, stale handles. |
+| `docs` | The blocks in the documents: markers, handles, content. |
+
+An error exits with code 4 (`non_conformant`). Warnings alone exit 0.
+
+### The glossary view of the TUI
+
+`view: glossary` in the command center shows the register as a tree: the own collections, the collection references and the node `Hierarchy (all terms)`. A collection lists its terms, and below each member its descendants, marked `inherited`. The detail pane shows origin and write lock of a term. `f` steps the filter All, Own only, Referenced only; `/` searches. See [Terminal UI](/okf-cli/features/tui/) and the [`okf tui` reference](/okf-cli/reference/commands/tui/) for all keys.
+
+The TUI edits through the same plans as the CLI:
+
+- A form changes the fields of a term. It has no name field: renaming is a separate dialog that shows the new handle and the files it rewrites first.
+- A save that would break a pointer in another register shows a preview and waits for a second `ctrl+s`.
+- `remove` asks for confirmation. When `impact` lists a use, the TUI shows every place and keeps the term.
+- A marker entry puts the pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` into the buffer. Paste it into a document and run `okf glossary update`.
+
+### References between projects
+
+A project uses a term of another project by reference, not by copy.
+
+- `okf glossary reference TARGET` writes a pointer to the foreign term by ID. Reach `term` brings the term; reach `subtree` brings the term and all its approved descendants, as the origin has them now.
+- The **host mapping** says where each register lies on this machine: `[registers]` in `~/.config/okf/config.toml`, and `include = ["tem"]` in the `[register]` table of the root. A register without an entry is skipped with a note.
+- The **origin is the authority.** A referenced term shows its full current entry, marked `[referenced from <scope>]`. There is no copy and no local override. A change happens in the origin project.
+- A write in the origin warns about what it changes in other projects. It is never blocked by them.
+- `okf glossary impact TARGET` lists every use of an entry on this host. `okf glossary remove` refuses while it lists a use.
+- After the origin renamed a term, the pointer still resolves by ID. `validate data` warns about the old handle; `okf glossary update` and `rename` heal it.
+
+### Safe writes
+
+Every write verb takes `--dry-run` and `--json`. The plan lists changes, refusals and findings; `applied` is true only after a real write. A refused plan exits 2 and writes nothing. A write changes only the lines it needs; every other line stays byte for byte.
+
+## Limits
+
+- Only Markdown documents (`.md`) hold glossary blocks.
+- `impact` and `remove` look at this root and at the registers the host maps. Other roots and unmapped registers are named as not checked.
+- The check `validate docs` reads the documents of the own root only.
+
+## Reference
+
+- [`okf glossary`](/okf-cli/reference/commands/okf-glossary/)
+- [`show`](/okf-cli/reference/commands/okf-glossary-show/), [`list`](/okf-cli/reference/commands/okf-glossary-list/), [`export`](/okf-cli/reference/commands/okf-glossary-export/), [`import`](/okf-cli/reference/commands/okf-glossary-import/)
+- [`add`](/okf-cli/reference/commands/okf-glossary-add/), [`set`](/okf-cli/reference/commands/okf-glossary-set/), [`rename`](/okf-cli/reference/commands/okf-glossary-rename/), [`remove`](/okf-cli/reference/commands/okf-glossary-remove/)
+- [`reference`](/okf-cli/reference/commands/okf-glossary-reference/), [`impact`](/okf-cli/reference/commands/okf-glossary-impact/)
+- [`assign`](/okf-cli/reference/commands/okf-glossary-assign/), [`unassign`](/okf-cli/reference/commands/okf-glossary-unassign/), [`render`](/okf-cli/reference/commands/okf-glossary-render/)
+- [`insert`](/okf-cli/reference/commands/okf-glossary-insert/), [`update`](/okf-cli/reference/commands/okf-glossary-update/)
+- [`validate`](/okf-cli/reference/commands/okf-glossary-validate/)
