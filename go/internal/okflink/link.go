@@ -3,6 +3,7 @@ package okflink
 import (
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -38,22 +39,27 @@ func EncodePath(p string) string {
 	p = norm.NFC.String(p)
 	const hex = "0123456789ABCDEF"
 	var b strings.Builder
-	for _, r := range p {
+	pct := func(c byte) {
+		b.WriteByte('%')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&15])
+	}
+	for i := 0; i < len(p); {
+		r, size := utf8.DecodeRuneInString(p[i:])
 		switch {
+		case r == utf8.RuneError && size == 1: // an invalid byte stays a byte, never becomes U+FFFD
+			pct(p[i])
 		case r == 0xA0, r == 0x85, r == 0x2028, r == 0x2029:
-			for _, c := range []byte(string(r)) {
-				b.WriteByte('%')
-				b.WriteByte(hex[c>>4])
-				b.WriteByte(hex[c&15])
+			for j := 0; j < size; j++ {
+				pct(p[i+j])
 			}
 		case r >= 0x80, r == '/', r == '-', r == '.', r == '_', r == '~',
 			r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
-			b.WriteRune(r)
+			b.WriteString(p[i : i+size])
 		default:
-			b.WriteByte('%')
-			b.WriteByte(hex[r>>4])
-			b.WriteByte(hex[r&15])
+			pct(byte(r))
 		}
+		i += size
 	}
 	return b.String()
 }
