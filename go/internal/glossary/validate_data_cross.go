@@ -12,13 +12,10 @@ import (
 // read, or entered by a term reference, is named in the notes of the report; when the set cannot
 // be opened at all the own findings stand and one note says why.
 func (d *dataCheck) crossHierarchy() {
-	set, err := OpenAllWith(d.env.Root, d.env.Config, d.reg)
+	set, err := d.others()
 	if err != nil {
 		d.env.Note("hierarchy across registers not checked: " + err.Error())
 		return
-	}
-	for _, note := range set.Notes {
-		d.env.Note(note)
 	}
 	groups, unchecked := set.hierarchyCycles()
 	for _, group := range groups {

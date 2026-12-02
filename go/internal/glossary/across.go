@@ -42,12 +42,11 @@ func OpenAll(root string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
-	return OpenAllWith(root, config, own)
+	return openOthers(root, config, own)
 }
 
-// OpenAllWith is OpenAll for a caller that has read the config and the own register already: it
-// reads the other registers only.
-func OpenAllWith(root string, config map[string]any, own *Register) (*Set, error) {
+// openOthers is OpenAll for an own register that is already read.
+func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true

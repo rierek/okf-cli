@@ -15,8 +15,19 @@ Text is trimmed as `add` trims it.
 - `handle`, `kind` and `id` are system fields the CLI maintains.
 - `name` changes only through `rename`.
 - `status=draft` is refused for a draft and for an approved term: `draft` is a start value that `add` gives and no verb sets later. `status=deprecated` and every other value is refused; there is no status `deprecated` and no verb `deprecate`.
-- A field of the schema extension of the register: `set` does not change extension fields.
+- A field of the schema extension of the register, except an enumeration field (see `enumeration fields`): `set` does not change other extension fields.
 - Any other field is unknown.
+
+## enumeration fields
+
+`set TERM FIELD=VALUE` also writes an `enum` field of the schema extension (see `okf glossary validate`, `enumeration fields`). VALUE is the `<handle>#<id>` of a term below the origin term of the field; an empty value removes the field. `set` checks the value against the origin as it is now, and refuses (exit code 2, nothing written) a value that:
+
+- is no child of the origin term (with `enum_depth = "descendants"`: no descendant), or names a term that was removed;
+- is a draft of another register: a foreign draft is no allowed value;
+- has a status that `enum_status` does not list;
+- names a term of another register that the own register does not reference: run `okf glossary reference` first.
+
+A register of the origin that is not on the host refuses the value too, since it cannot be checked.
 
 ## Other refusals
 

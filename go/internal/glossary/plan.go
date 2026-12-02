@@ -63,7 +63,7 @@ type Plan struct {
 	Terms []string
 
 	reg *Register
-	set *Set // the registers a hierarchy check reaches; nil when the plan sees the own register only
+	set *Set // the registers a plan of the own register reads: hierarchy and enumeration checks, parents
 }
 
 func (r *Register) newPlan(verb string) *Plan {
@@ -188,6 +188,27 @@ func (p *Plan) Apply(root string) error {
 		return err
 	}
 	if err := diffs.WritePlan(root, []diffs.PlanEntry{p.Entry()}); err != nil {
+		return err
+	}
+	p.Applied = true
+	return nil
+}
+
+// applyWith writes the register of a plan that is not refused together with changed documents of the
+// root in one write plan: the register file and each document are checked against the text the
+// plan was made from first, and nothing is written when one has changed (drift).
+func (p *Plan) applyWith(root string, edits []*DocEdit) error {
+	if p.Refused() {
+		return okferr.New(okferr.InvalidInput, p.RefusalText())
+	}
+	if err := p.drift(root); err != nil {
+		return err
+	}
+	files, err := docEntries(root, edits)
+	if err != nil {
+		return err
+	}
+	if err := diffs.WritePlan(root, append([]diffs.PlanEntry{p.Entry()}, files...)); err != nil {
 		return err
 	}
 	p.Applied = true

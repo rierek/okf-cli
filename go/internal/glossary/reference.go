@@ -251,14 +251,8 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	var terms []Hit
-	for _, h := range s.Lookup(term, false).Hits {
-		if h.Record.Kind == KindTerm || h.Record.Kind == KindTermRef {
-			terms = append(terms, h)
-		}
-	}
-	if len(terms) > 1 {
-		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", term, strings.Join(hitNames(terms), ", ")), "")
+	terms, ambiguous := s.ambiguousHits(p, term, KindTerm, KindTermRef)
+	if ambiguous {
 		return p
 	}
 	if len(terms) == 1 {

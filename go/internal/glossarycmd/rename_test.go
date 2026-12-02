@@ -178,11 +178,11 @@ func TestRenameDryRunWritesNothingAndJSONNamesBothHandles(t *testing.T) {
 
 func TestRenameWritesNothingWhenADocumentChangedSincePlan(t *testing.T) {
 	root := renameRoot(t)
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := reg.PlanRename(root, "Entrances", "Gateways", nil)
+	plan, err := set.PlanRename(root, "Entrances", "Gateways", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
