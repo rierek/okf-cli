@@ -1,0 +1,13 @@
+$ okf glossary show 1b01
+exit: 0
+--- stdout
+2 hits:
+
+ham.trm.aktivitaet#1b01  term  [own]
+  Aktivität — What a person does (ham).
+  status: approved
+
+tem.trm.aktivitaet#1b01  term  [available]
+  Aktivität — What happens in a project (tem).
+  status: approved
+--- stderr

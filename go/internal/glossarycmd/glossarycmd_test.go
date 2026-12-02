@@ -142,3 +142,43 @@ func TestShowIgnoresMarkdownChanges(t *testing.T) {
 		t.Errorf("answer changed with the Markdown glossary:\n%s\n---\n%s", before, after)
 	}
 }
+
+func TestExportGoldens(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "register.md")
+	for _, c := range []struct {
+		name string
+		root string
+		args []string
+	}{
+		{"export", "root", []string{"export"}},
+		{"export-json", "root", []string{"export", "--json"}},
+		{"export-no-register-file", "root-bare", []string{"export"}},
+		{"export-no-declaration", "root-undeclared", []string{"export"}},
+		{"export-no-declaration-json", "root-undeclared", []string{"export", "--json"}},
+		{"export-format", "root", []string{"export", "--format", "oag"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if c.name == "export-format" {
+				if _, err := testApp().Parse(append([]string{"glossary"}, c.args...)); err == nil {
+					t.Fatal("--format must be an unknown option")
+				}
+				return
+			}
+			golden(t, c.name, run(t, filepath.Join("testdata", c.root), c.args...))
+		})
+	}
+	// --out writes the same Markdown that stdout prints.
+	root := filepath.Join("testdata", "root")
+	stdout := run(t, root, "export")
+	got := run(t, root, "export", "--out", out)
+	if !strings.Contains(got, "wrote "+out) {
+		t.Errorf("--out says nothing about the file:\n%s", got)
+	}
+	file, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, string(file)) || !strings.HasPrefix(string(file), "# Register demo\n\n5 terms") {
+		t.Errorf("file differs from stdout:\n%s", file)
+	}
+}

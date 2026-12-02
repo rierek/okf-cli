@@ -110,7 +110,7 @@ func Validate(root string, names ...string) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	scope, file, err := declared(config)
+	scope, file, ok, err := declaration(config)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func Validate(root string, names ...string) (*Report, error) {
 		return nil, err
 	}
 	env := &Env{Root: root, Config: config, Scope: scope, File: file, Schema: schema}
-	if file == "" {
+	if !ok {
 		env.Note(noRegisterNote)
 	}
 	report := &Report{}

@@ -31,19 +31,53 @@ type Register struct {
 	Notes   []string
 }
 
-// Open reads the own register of the root: the scope and the file come from the `[register]`
-// table of the root's `.okf.toml` (`scope`, `file` relative to the root). No table, or no file
+// Declaration reads the `[register]` table of the root's `.okf.toml`: the scope and the file
+// (relative to the root). ok is false when the root declares no register; a malformed table is an
+// error. It reads no register file.
+func Declaration(root string) (scope, file string, ok bool, err error) {
+	config, err := catalogue.LoadConfig(root)
+	if err != nil {
+		return "", "", false, err
+	}
+	return declaration(config)
+}
+
+// declaration is Declaration on the loaded `.okf.toml`.
+func declaration(config map[string]any) (scope, file string, ok bool, err error) {
+	table, _ := config["register"].(map[string]any)
+	if table == nil {
+		return "", "", false, nil
+	}
+	scope, _ = table["scope"].(string)
+	file, _ = table["file"].(string)
+	if !scopePattern.MatchString(scope) {
+		return "", "", false, okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
+	}
+	if file == "" || !filepath.IsLocal(file) {
+		return "", "", false, okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
+	}
+	return scope, file, true, nil
+}
+
+const noRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+
+// Open reads the own register of the root, as declared (see Declaration). No table, or no file
 // yet, gives an empty register and a note; a malformed table or record is an error.
 func Open(root string) (*Register, error) {
 	config, err := catalogue.LoadConfig(root)
 	if err != nil {
 		return nil, err
 	}
-	scope, file, err := declared(config)
+	return openDeclared(root, config)
+}
+
+// openDeclared is Open on the loaded `.okf.toml`.
+func openDeclared(root string, config map[string]any) (*Register, error) {
+	scope, file, ok, err := declaration(config)
 	if err != nil {
 		return nil, err
 	}
-	if file == "" {
+	if !ok {
 		return &Register{Notes: []string{noRegisterNote}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
@@ -60,26 +94,6 @@ func Open(root string) (*Register, error) {
 	return reg, nil
 }
 
-const noRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
-
-// declared is the scope and the file (relative to the root) of the `[register]` table of a loaded
-// `.okf.toml`; both are empty when the table is absent. A malformed table is an error.
-func declared(config map[string]any) (scope, file string, err error) {
-	table, _ := config["register"].(map[string]any)
-	if table == nil {
-		return "", "", nil
-	}
-	scope, _ = table["scope"].(string)
-	file, _ = table["file"].(string)
-	if !scopePattern.MatchString(scope) {
-		return "", "", okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
-	}
-	if file == "" || !filepath.IsLocal(file) {
-		return "", "", okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
-	}
-	return scope, file, nil
-}
-
 // Read parses register data: one record per line, blank lines skipped. The records come out sorted
 // by ID, equal IDs in file order. A repeated ID is no error here, so that validation can report
 // it; a line that is no record of a known kind is.
@@ -93,7 +107,7 @@ func Read(scope string, data []byte) (*Register, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", n+1, err)
 		}
-		rec.Line = n + 1
+		rec.Line, rec.Scope = n+1, scope
 		reg.Records = append(reg.Records, rec)
 	}
 	slices.SortStableFunc(reg.Records, func(a, b Record) int { return strings.Compare(a.ID, b.ID) })
