@@ -2,6 +2,7 @@ package check
 
 import (
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -11,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/history"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
@@ -36,6 +38,7 @@ type fileCtx struct {
 	fmError                   string
 	hasFM                     bool
 	isReserved                bool
+	info                      bundleInfo
 	run                       *runState
 
 	ctxFindings []ctxfile.CtxFinding
@@ -44,8 +47,21 @@ type fileCtx struct {
 	syncLoaded  bool
 }
 
-// bundleCtx is what a bundle rule reads: the bundle label and the directory scanned.
-type bundleCtx struct{ root, bundle, bp string }
+// bundleInfo is what the engine knows of the bundle a rule runs on: the declared okf_version, whether
+// the bundle counts as legacy (0.2 or older, undeclared or not a version), and the profile. The
+// local profile (a catalogue root, a bundle that is not external) is the only one that runs kc/ rules;
+// okf/ rules run in every profile.
+type bundleInfo struct {
+	Version          string
+	Declared, Legacy bool
+	LocalProfile     bool
+}
+
+// bundleCtx is what a bundle rule reads: the bundle label, the bundle root and the directory scanned.
+type bundleCtx struct {
+	root, bundle, bundleRoot, bp string
+	info                         bundleInfo
+}
 
 func gatherFileContext(root, bundle, ap string, run *runState) (*fileCtx, error) {
 	text, err := catalogue.ReadFile(ap)
@@ -75,7 +91,11 @@ func gatherFileContext(root, bundle, ap string, run *runState) (*fileCtx, error)
 // scope needs them: an unconfigured catalogue, or a scan of a bundle that did not opt in, pays
 // nothing. A reason the drift check could not run is announced once as a call note.
 func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
-	scopes, err := catalogue.ResolveScopes(root, target, false, false)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	scopes, err := checkScopes(root, target, layout)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +145,7 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 		return canon, nil
 	}
 	run.history = history.New(root)
-	findings, err := runScopes(root, scopes, run)
+	findings, err := runScopes(root, layout, scopes, run)
 	_ = run.history.Close() // ends the git processes; their error changes no finding
 	if err != nil {
 		return nil, err
@@ -136,28 +156,73 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 	return findings, nil
 }
 
-func runScopes(root string, scopes []catalogue.Scope, run *runState) ([]Finding, error) {
+// checkScopes is the directories a check visits: the scopes of the catalogue, or the one bundle of
+// a root that is a bundle itself (target is then a subdirectory of it).
+func checkScopes(root, target string, layout *okflink.Layout) ([]catalogue.Scope, error) {
+	if layout.Kind() == okflink.Catalogue {
+		return catalogue.ResolveScopes(root, target, false, false)
+	}
+	path := root
+	if target != "" {
+		path = catalogue.Join(root, filepath.Clean(target))
+	}
+	return []catalogue.Scope{{Bundle: layout.Bundles()[0].Name, Path: path}}, nil
+}
+
+// infoOf is the root and the context of the bundle a scope belongs to. A scope without a bundle (a
+// target outside the root) has no declared version.
+func infoOf(root string, layout *okflink.Layout, byName map[string]okflink.Bundle, sc catalogue.Scope) (string, bundleInfo) {
+	local := layout.Kind() == okflink.Catalogue
+	b, ok := byName[sc.Bundle]
+	if !ok {
+		return root, bundleInfo{Legacy: true, LocalProfile: local}
+	}
+	return b.Root, bundleInfo{b.Version, b.Declared, b.Legacy, local && !b.External}
+}
+
+// isStaged reports a file below a `_`-prefixed directory or an `assets` directory of its bundle: the
+// okf/ rules read it, the kc/ rules do not.
+func isStaged(bundleRoot, ap string) bool {
+	rel, err := filepath.Rel(bundleRoot, filepath.Dir(ap))
+	if err != nil {
+		return false
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		if seg == "assets" || strings.HasPrefix(seg, "_") {
+			return true
+		}
+	}
+	return false
+}
+
+// runs reports whether rule r runs on a bundle with info: kc/ rules only in the local profile.
+func (r *Rule) runs(info bundleInfo) bool {
+	return info.LocalProfile || !strings.HasPrefix(r.ID, "kc/")
+}
+
+func runScopes(root string, layout *okflink.Layout, scopes []catalogue.Scope, run *runState) ([]Finding, error) {
+	byName := map[string]okflink.Bundle{}
+	for _, b := range layout.Bundles() {
+		byName[b.Name] = b
+	}
 	var findings []Finding
 	for _, sc := range scopes {
-		// The version gate reads the bundle-ROOT index.md, never an index.md under a scoped path,
-		// once per bundle; an empty bundle name is a target outside the catalogue and has no root.
-		version, declared := "", false
-		if sc.Bundle != "" {
-			version, declared = spec.DeclaredOkfVersion(catalogue.Join(root, sc.Bundle))
-		}
-		gated := func(r *Rule) bool { return r.OkfVersion == "" || (declared && r.OkfVersion == version) }
-		for ap := range catalogue.IterAllMd(sc.Path, true) {
+		bundleRoot, info := infoOf(root, layout, byName, sc)
+		for ap := range catalogue.IterAllMd(sc.Path, false) {
+			if strings.HasPrefix(filepath.Base(ap), ".") {
+				continue
+			}
 			c, err := gatherFileContext(root, sc.Bundle, ap, run)
 			if err != nil {
 				return nil, err
 			}
+			c.info = info
+			staged := isStaged(bundleRoot, ap)
 			for i := range rules {
 				r := &rules[i]
-				if r.Scope != ScopeFile || !gated(r) {
+				if r.Scope != ScopeFile || !r.runs(info) || (staged && strings.HasPrefix(r.ID, "kc/")) ||
+					(r.skipReserved && c.isReserved) {
 					continue
-				}
-				if r.OkfVersion != "" && c.isReserved {
-					continue // a gated entry never sees a reserved file
 				}
 				msgs, err := r.file(c)
 				if err != nil {
@@ -170,10 +235,10 @@ func runScopes(root string, scopes []catalogue.Scope, run *runState) ([]Finding,
 		}
 		for i := range rules {
 			r := &rules[i]
-			if r.Scope != ScopeBundle || !gated(r) {
+			if r.Scope != ScopeBundle || !r.runs(info) {
 				continue
 			}
-			found, err := r.bundle(&bundleCtx{root, sc.Bundle, sc.Path})
+			found, err := r.bundle(&bundleCtx{root, sc.Bundle, bundleRoot, sc.Path, info})
 			if err != nil {
 				return nil, err
 			}

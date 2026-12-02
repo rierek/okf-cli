@@ -156,21 +156,28 @@ func newBundle(name, root string, external bool) Bundle {
 		Legacy: !declared || isLegacy(version), External: external}
 }
 
-// isLegacy reports a version whose major.minor is 0.2 or earlier, or that is not dotted numbers.
-// Further parts are ignored: 0.2.1 is legacy, 0.3.1 is not.
-func isLegacy(version string) bool {
+// MajorMinor is the major and minor number of a dotted version; a missing minor is 0. ok is false for
+// a value that is not dotted non-negative numbers.
+func MajorMinor(version string) (major, minor int, ok bool) {
 	var nums []int
 	for _, part := range strings.Split(version, ".") {
 		n, err := strconv.Atoi(part)
 		if err != nil || n < 0 || part[0] == '+' {
-			return true
+			return 0, 0, false
 		}
 		nums = append(nums, n)
 	}
 	for len(nums) < 2 {
 		nums = append(nums, 0)
 	}
-	return slices.Compare(nums[:2], []int{0, 2}) <= 0
+	return nums[0], nums[1], true
+}
+
+// isLegacy reports a version whose major.minor is 0.2 or earlier, or that is not dotted numbers.
+// Further parts are ignored: 0.2.1 is legacy, 0.3.1 is not.
+func isLegacy(version string) bool {
+	major, minor, ok := MajorMinor(version)
+	return !ok || major == 0 && minor <= 2
 }
 
 // hasRootFrontmatter reports a root index.md that opens a frontmatter block.

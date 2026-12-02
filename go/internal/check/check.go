@@ -3,11 +3,11 @@
 // finding report and the commands `check` and `verify`.
 //
 // The registry holds the rules in the order the engine runs them: Python RULES, with each rule's ID,
-// severity, scope and OKF-version gate. The other command packages build on what this one exports
+// severity, scope and texts. The other command packages build on what this one exports
 // instead of copying it: Finding, FindingOf and ReportFindings (ctx check), RunChecks and Rules,
 // FilenameForbiddenChars and ForbiddenFilenameChars (the new-filename guard of rename and
 // archive), MaskCodeSpans and Unmask, XMLTagChainRE, IsIgnorableChain and FindXMLLikeTags
-// (fix-crosslinks and fix-xml-tags).
+// (fix-xml-tags).
 package check
 
 import (
@@ -25,7 +25,7 @@ func Register(app *cli.App) {
 		Args: []cli.Arg{
 			{Dest: "target", Nargs: cli.Optional, Help: "<bundle> or <bundle>/<subdir> (default: whole catalogue)"},
 			{Flags: []string{"--strict"}, Action: cli.StoreTrue,
-				Help: "count warnings toward the exit code; each finding keeps its severity"},
+				Help: "count warnings toward the exit code; each finding keeps its severity, info never counts"},
 			{Flags: []string{"--ignore"}, Action: cli.Append, Metavar: []string{"PATTERN"},
 				Help: "suppress rules: an exact rule ID, or a prefix ending in `*` (kc/*, okf/link/*); " +
 					"repeatable, added to .okf.toml ignore_rules; suppressed findings neither print nor count"},

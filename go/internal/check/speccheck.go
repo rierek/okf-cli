@@ -10,9 +10,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
-// The 11 OKF v0.2 rules (Python okf.spec_check). Each is registered with the gate OkfV02: the engine
-// runs it only on non-reserved files of a bundle that declares v0.2. Each reads the frontmatter
-// mapping of the file context and returns messages.
+// The 11 OKF concept-field rules (Python okf.spec_check). Each is registered with conceptRule: the
+// engine runs it on non-reserved files of every bundle. Each reads the frontmatter mapping of the
+// file context and returns messages.
 
 var statuses = []string{"draft", "stable", "deprecated"}
 

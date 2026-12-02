@@ -1,0 +1,256 @@
+package check_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/commands"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+// testApp is the full command tree, built once: the completers register in a process-wide table.
+var testApp = sync.OnceValue(func() *cli.App {
+	app := cli.NewApp()
+	commands.Register(app)
+	return app
+})
+
+// run is `okf check <args>` against the root, as cmd/okf runs it: stdout and the exit code.
+func run(t *testing.T, root string, args ...string) (string, int) {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"check"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	call := func() (any, error) { return parsed.Handler(root, parsed.Args) }
+	if parsed.Args.JSON {
+		code := envelope.Run(parsed.Args.Name(), call)
+		return out.String(), code
+	}
+	if _, err := call(); err != nil {
+		return out.String(), okferr.As(err).Code()
+	}
+	return out.String(), 0
+}
+
+// tree writes the files (path relative to a fresh root, text) and returns the root.
+func tree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for rel, text := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+const (
+	gen    = "generated: { by: human:erik, at: 2026-12-01T00:00:00Z }\n"
+	index3 = "---\nokf_version: \"0.3\"\n---\n"
+)
+
+func concept(extra string) string { return "---\ntype: Note\n" + gen + extra + "---\nBody.\n" }
+
+// lines of the text report that name a rule, as "RULE path".
+func findings(out string) []string {
+	var got []string
+	for _, l := range strings.Split(out, "\n") {
+		if f := strings.Fields(l); len(f) >= 3 && strings.Contains(f[1], "/") && (f[0] == "ERROR" || f[0] == "WARNING" || f[0] == "INFO") {
+			got = append(got, f[0]+" "+f[1]+" "+f[2])
+		}
+	}
+	return got
+}
+
+func has(got []string, want string) bool {
+	for _, g := range got {
+		if g == want {
+			return true
+		}
+	}
+	return false
+}
+
+func noKC(t *testing.T, got []string) {
+	t.Helper()
+	for _, g := range got {
+		if strings.Contains(g, " kc/") {
+			t.Errorf("kc/ finding %q", g)
+		}
+	}
+}
+
+// Criterion 1: a single bundle without marker gets okf/ findings and no kc/ finding.
+func TestSingleBundleRunsOnlyOKFRules(t *testing.T) {
+	root := tree(t, map[string]string{
+		"index.md": index3,
+		"a.md":     concept("status: bogus\ntags: [x]\n"),
+	})
+	out, code := run(t, root)
+	got := findings(out)
+	if !has(got, "ERROR okf/lifecycle/status a.md") || code == 0 {
+		t.Errorf("exit %d, findings %v\n%s", code, got, out)
+	}
+	noKC(t, got)
+}
+
+// Criterion 2: a 0.2 or undeclared bundle gets one info finding that names okf migrate.
+func TestLegacyBundleGetsOneInfo(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":     "",
+		"old/index.md":  "---\nokf_version: \"0.2\"\n---\n",
+		"old/a.md":      concept(""),
+		"none/index.md": "---\ndescription: d\n---\n",
+		"none/a.md":     concept(""),
+		"cur/index.md":  index3,
+		"cur/a.md":      concept(""),
+	})
+	out, code := run(t, root)
+	got := findings(out)
+	if !has(got, "INFO okf/bundle/version old/index.md") || !has(got, "INFO okf/bundle/version none/index.md") {
+		t.Errorf("findings %v", got)
+	}
+	n := 0
+	for _, g := range got {
+		if strings.HasPrefix(g, "INFO okf/bundle/version") {
+			n++
+		}
+	}
+	if n != 2 || !strings.Contains(out, "okf migrate") || code != 0 {
+		t.Errorf("exit %d, %d version findings\n%s", code, n, out)
+	}
+}
+
+// Criterion 3: a newer version is checked best effort with the same okf/ rules.
+func TestNewerBundleIsCheckedBestEffort(t *testing.T) {
+	root := tree(t, map[string]string{
+		"index.md": "---\nokf_version: \"0.4\"\n---\n",
+		"a.md":     concept("status: bogus\n"),
+	})
+	out, _ := run(t, root)
+	got := findings(out)
+	if !has(got, "INFO okf/bundle/version index.md") || !strings.Contains(out, "best effort") ||
+		!has(got, "ERROR okf/lifecycle/status a.md") {
+		t.Errorf("findings %v\n%s", got, out)
+	}
+}
+
+// Criterion 4: an external bundle of a catalogue gets no kc/ finding, a local one does.
+func TestExternalBundleGetsNoKCFindings(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":    "external = [\"ext\"]\n",
+		"own/index.md": index3,
+		"own/a.md":     concept("tags: [x]\n"),
+		"ext/index.md": index3,
+		"ext/a.md":     concept("tags: [x]\n"),
+	})
+	out, _ := run(t, root)
+	got := findings(out)
+	if !has(got, "WARNING kc/frontmatter/tags-block-form own/a.md") {
+		t.Errorf("no kc/ finding for the local bundle: %v", got)
+	}
+	for _, g := range got {
+		if strings.Contains(g, " ext/") && strings.Contains(g, " kc/") {
+			t.Errorf("kc/ finding for the external bundle: %q", g)
+		}
+	}
+}
+
+// Criterion 5: files under _ and assets/ get okf/ findings but no kc/ finding.
+func TestStagingFilesGetOnlyOKFFindings(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":        "",
+		"b/index.md":       index3,
+		"b/_inbox/bad.md":  "---\nkey: [unclosed\n---\nBody\n",
+		"b/assets/bad.md":  "---\nkey: [unclosed\n---\nBody\n",
+		"b/_inbox/tags.md": concept("tags: [x]\n"),
+		"b/.dot/hidden.md": "---\nkey: [unclosed\n---\n",
+	})
+	out, _ := run(t, root)
+	got := findings(out)
+	for _, want := range []string{"ERROR okf/frontmatter/parseable b/_inbox/bad.md", "ERROR okf/frontmatter/parseable b/assets/bad.md"} {
+		if !has(got, want) {
+			t.Errorf("missing %q in %v", want, got)
+		}
+	}
+	for _, g := range got {
+		if strings.Contains(g, "/_inbox/") && strings.Contains(g, " kc/") || strings.Contains(g, "/assets/") && strings.Contains(g, " kc/") {
+			t.Errorf("kc/ finding on a staging file: %q", g)
+		}
+		if strings.Contains(g, ".dot") {
+			t.Errorf("finding on a dot path: %q", g)
+		}
+	}
+}
+
+// Criterion 6: info never counts, also under --strict, and sorts after the warnings.
+func TestInfoNeverCountsAndSortsLast(t *testing.T) {
+	clean := tree(t, map[string]string{
+		"index.md": "---\ndescription: d\n---\n",
+		"a.md":     concept(""),
+	})
+	out, code := run(t, clean, "--strict")
+	if code != 0 || !strings.Contains(out, "INFO") || !strings.Contains(out, "0 violations") {
+		t.Errorf("only info: exit %d\n%s", code, out)
+	}
+	mixed := tree(t, map[string]string{
+		".okf.toml":  "",
+		"a/index.md": "---\ndescription: d\n---\n",
+		"a/x.md":     concept(""),
+		"z/index.md": index3,
+		"z/y.md":     concept("tags: [t]\n"),
+	})
+	out, code = run(t, mixed)
+	got := findings(out)
+	if code != 0 || len(got) < 2 || !strings.HasPrefix(got[len(got)-1], "INFO") || !strings.HasPrefix(got[0], "WARNING") {
+		t.Errorf("exit %d, findings %v", code, got)
+	}
+	_, code = run(t, mixed, "--strict")
+	if code == 0 {
+		t.Error("--strict ignored the warning")
+	}
+}
+
+// Criterion 7: a JSON row carries the spec section and fix hint of its rule.
+func TestJSONRowsCarrySpecAndFix(t *testing.T) {
+	root := tree(t, map[string]string{
+		"index.md": index3,
+		"a.md":     concept("status: bogus\n"),
+	})
+	out, _ := run(t, root, "--json")
+	var env struct {
+		Data struct {
+			Findings []map[string]string
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, f := range env.Data.Findings {
+		if f["rule"] == "okf/lifecycle/status" {
+			if f["spec"] != "§5.4" || f["fix"] == "" {
+				t.Errorf("row %v", f)
+			}
+			return
+		}
+	}
+	t.Errorf("no status finding in %s", fmt.Sprint(env.Data.Findings))
+}

@@ -13,6 +13,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
@@ -304,7 +305,7 @@ func checkCanonBlocks(c *fileCtx) []string {
 // ctxRule is one ctx sub-rule: the ctx findings of a file are read once, and this rule keeps the
 // ones that carry its own ID.
 func ctxRule(id, severity string) Rule {
-	return fileRuleErr(id, severity, "", func(c *fileCtx) ([]string, error) {
+	return fileRuleErr(id, severity, func(c *fileCtx) ([]string, error) {
 		if c.bundle != catalogue.CtxDir || c.isReserved {
 			return nil, nil
 		}
@@ -391,4 +392,32 @@ func checkEntryFileDescriptionRule(b *bundleCtx) ([]pathMessage, error) {
 		out[i] = pathMessage{b.bundle, m}
 	}
 	return out, err
+}
+
+// currentSpec is the OKF version the rules implement.
+const currentSpec = "0.3"
+
+// checkBundleVersion is the info finding of a bundle that does not declare the current spec version:
+// a legacy bundle is pointed at `okf migrate`, a newer one is checked best effort. The ctx
+// directory is no OKF bundle and has no version.
+func checkBundleVersion(b *bundleCtx) ([]pathMessage, error) {
+	if b.bundle == catalogue.CtxDir {
+		return nil, nil
+	}
+	path := catalogue.Join(b.bundleRoot, "index.md")
+	if rel, err := filepath.Rel(b.root, path); err == nil {
+		path = filepath.ToSlash(rel)
+	}
+	if b.info.Legacy {
+		declares := "declares no okf_version"
+		if b.info.Declared {
+			declares = fmt.Sprintf("declares okf_version %q (0.2 or older, or not a version)", b.info.Version)
+		}
+		return []pathMessage{{path, "bundle " + declares + "; run `okf migrate` to bring it to " + currentSpec}}, nil
+	}
+	if major, minor, ok := okflink.MajorMinor(b.info.Version); ok && (major > 0 || minor > 3) {
+		return []pathMessage{{path, fmt.Sprintf("bundle declares okf_version %q, newer than %s; checked best effort with the %s rules",
+			b.info.Version, currentSpec, currentSpec)}}, nil
+	}
+	return nil, nil
 }
