@@ -15,16 +15,24 @@ const ReachTerm = "term"
 // when the chain breaks: missing is then the scope of the register the set does not hold, empty
 // when the register has no such term or the chain loops.
 func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing string) {
-	return s.termOriginIn(ref, false)
+	return s.origin(ref, KindTerm, KindTermRef)
 }
 
-// termOriginIn is termOrigin where withOwn lets the chain pass through the own register: the
-// hierarchy check follows a reference of another register back to an own term.
-func (s *Set) termOriginIn(ref *Record, withOwn bool) (rec *Record, reg *Register, missing string) {
-	registers := s.Others
-	if withOwn {
-		registers = append([]*Register{s.Own}, s.Others...)
+// register is the register of the set with this scope, the own one included (a register may
+// point back into the own register); nil when the set does not hold it.
+func (s *Set) register(scope string) *Register {
+	if scope == s.Own.Scope {
+		return s.Own
 	}
+	if i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == scope }); i >= 0 {
+		return s.Others[i]
+	}
+	return nil
+}
+
+// origin follows a reference of kind via through the registers of the set to the entry of kind
+// plain it finally names (D61: a collection reference works like a term reference).
+func (s *Set) origin(ref *Record, plain, via Kind) (rec *Record, reg *Register, missing string) {
 	seen := map[*Record]bool{}
 	for cur := ref; !seen[cur]; {
 		seen[cur] = true
@@ -32,14 +40,13 @@ func (s *Set) termOriginIn(ref *Record, withOwn bool) (rec *Record, reg *Registe
 		if m == nil {
 			return nil, nil, ""
 		}
-		i := slices.IndexFunc(registers, func(r *Register) bool { return r.Scope == m[1] })
-		if i < 0 {
+		reg = s.register(m[1])
+		if reg == nil {
 			return nil, nil, m[1]
 		}
-		reg = registers[i]
 		var next *Record
 		for _, r := range reg.ByID(m[2]) {
-			if r.Kind == KindTerm || r.Kind == KindTermRef {
+			if r.Kind == plain || r.Kind == via {
 				next = r
 				break
 			}
@@ -47,7 +54,7 @@ func (s *Set) termOriginIn(ref *Record, withOwn bool) (rec *Record, reg *Registe
 		switch {
 		case next == nil:
 			return nil, nil, ""
-		case next.Kind == KindTerm:
+		case next.Kind == plain:
 			return next, reg, ""
 		}
 		cur = next
@@ -73,53 +80,67 @@ func (s *Set) pointsAt(reg *Register, id string, term *Record) bool {
 	return false
 }
 
-// referencedChildren are the term references of the own register whose origin term is a child of
-// the term in its own register: child and parent are both referenced (D58). Parent and child
-// must be in view (foreignOrigin): a foreign draft brings nothing (R5, D62).
-func (s *Set) referencedChildren(parent *Record) []*Record {
-	if parent == nil {
-		return nil
+// inView reports whether a term shows to the own root: an own term in any status, a term of
+// another register unless foreignOrigin keeps it out (never a draft, R5, D62).
+func (s *Set) inView(rec *Record) bool {
+	if rec.Scope == s.Own.Scope {
+		return true
 	}
-	if _, ok := s.foreignOrigin(parent, true); !ok {
+	_, ok := s.foreignOrigin(rec, true)
+	return ok
+}
+
+// referencedChildren are the term references of register reg whose origin term is a child of the
+// term in its own register: child and parent are both referenced (D58). Parent and child must be
+// in view (inView): a foreign draft brings nothing (R5, D62).
+func (s *Set) referencedChildren(reg *Register, parent *Record) []*Record {
+	if parent == nil || !s.inView(parent) {
 		return nil
 	}
 	var out []*Record
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if own.Kind != KindTermRef {
+	for i := range reg.Records {
+		ref := &reg.Records[i]
+		if ref.Kind != KindTermRef {
 			continue
 		}
-		child, reg, _ := s.termOrigin(own)
-		if child == nil || child == parent {
+		child, creg, _ := s.termOrigin(ref)
+		if child == nil || child == parent || !s.inView(child) {
 			continue
 		}
-		if _, ok := s.foreignOrigin(child, true); !ok {
-			continue
-		}
-		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(reg, id, parent) }) {
-			out = append(out, own)
+		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(creg, id, parent) }) {
+			out = append(out, ref)
 		}
 	}
 	return out
 }
 
-// chainChildren is what a term reference of a collection brings besides its own children: the
-// referenced children of reach `term`, each walked on by take, and for reach `subtree` the term
-// references of the own register to any term of the subtree, whose own children come along (R44).
-func (s *Set) chainChildren(ref *Record) []*Record {
-	parent, reg, _ := s.termOrigin(ref)
-	out := s.referencedChildren(parent)
-	if ref.Reach == ReachSubtree && parent != nil {
-		for _, d := range s.visibleSubtree(parent, reg) {
-			out = append(out, s.ownRefsTo(d)...)
+// chainChildren is what a term reference of a collection of register reg brings besides its own
+// children: the referenced children of reach `term` among the term references of reg, each walked
+// on by take, and for reach `subtree` the term references of reg to any term of the subtree, whose
+// own children come along (R44).
+func (s *Set) chainChildren(reg *Register) func(ref *Record) []*Record {
+	return func(ref *Record) []*Record {
+		parent, preg, _ := s.termOrigin(ref)
+		out := s.referencedChildren(reg, parent)
+		if ref.Reach == ReachSubtree && parent != nil {
+			for _, d := range s.visibleSubtree(parent, preg) {
+				out = append(out, s.refsTo(reg, d)...)
+			}
 		}
+		return out
 	}
-	return out
 }
 
-// Resolve resolves a collection of the own register (see resolve) and follows the
-// unbroken chains of referenced terms below a term reference (R44, D58).
-func (s *Set) Resolve(col *Record) Resolution { return s.Own.resolve(col, s.chainChildren) }
+// Resolve resolves a collection of the own register (see resolve), follows the unbroken chains of
+// referenced terms below a term reference (R44, D58) and adds what its collection references
+// bring (R21, D70). col may be a collection reference itself.
+func (s *Set) Resolve(col *Record) Resolution {
+	res := s.Own.resolve(col, s.chainChildren(s.Own))
+	if len(res.colrefs) > 0 {
+		s.addColRefs(col, &res)
+	}
+	return res
+}
 
 // brought are the handles of the terms a reference to the term brings: the term, the referenced
 // descendants in an unbroken chain and, for reach `subtree`, every descendant in view; the term
@@ -128,7 +149,7 @@ func (s *Set) brought(term *Record, reg *Register, reach string) []string {
 	seen := map[*Record]bool{term: true}
 	out := []string{reg.HandleOf(term)}
 	for queue := []*Record{term}; len(queue) > 0; queue = queue[1:] {
-		for _, ref := range s.referencedChildren(queue[0]) {
+		for _, ref := range s.referencedChildren(s.Own, queue[0]) {
 			if child, creg, _ := s.termOrigin(ref); !seen[child] {
 				seen[child] = true
 				out = append(out, creg.HandleOf(child))
@@ -160,15 +181,16 @@ func hitNames(hits []Hit) []string {
 	return names
 }
 
-// PlanReference plans `reference` (R15): the own register gets a term reference to the term of
-// another register that the query names: an entry of its own ID, the target `handle#id`, the reach
-// and nothing else. The reach is `term` or `subtree` (R44); empty means `term` for a new entry and
-// the reach it has for an existing one. The query reaches every available register (an ID or
-// handle anywhere, a name in any included one) and must name exactly one entry, a term of another
-// register; several hits are listed. A target the register already references, compared by ID,
-// stays one entry: only a reach that differs changes its line. The plan's Terms are the terms the
-// reference brings.
-func (s *Set) PlanReference(query, reach string, check DependentCheck) *Plan {
+// PlanReference plans `reference` (R15, R20): the own register gets a term reference to the term
+// of another register that the query names: an entry of its own ID, the target `handle#id`, the
+// reach and nothing else. The reach is `term` or `subtree` (R44); empty means `term` for a new
+// entry and the reach it has for an existing one. The query reaches every available register (an
+// ID or handle anywhere, a name in any included one) and must name exactly one entry, a term or
+// collection of another register; several hits are listed. A collection gets a collection
+// reference named `name` (see planColRef). A target the register already references, compared by
+// ID, stays one entry: only a reach that differs changes its line. The plan's Terms are the terms
+// the reference brings.
+func (s *Set) PlanReference(query, name, reach string, check DependentCheck) *Plan {
 	p := s.Own.newPlan("reference")
 	if reach != "" && reach != ReachTerm && reach != ReachSubtree {
 		p.refuse(fmt.Sprintf("reach %q: %s or %s", reach, ReachTerm, ReachSubtree), "")
@@ -178,6 +200,7 @@ func (s *Set) PlanReference(query, reach string, check DependentCheck) *Plan {
 		return p
 	}
 	res := s.Lookup(query, true)
+	res.Hits = s.mergeReferencePairs(res.Hits, false)
 	switch {
 	case len(res.Hits) == 0 && len(res.Removed) > 0:
 		p.refuse(fmt.Sprintf("term %q is a removed entry", query), "")
@@ -193,8 +216,14 @@ func (s *Set) PlanReference(query, reach string, check DependentCheck) *Plan {
 	switch {
 	case h.Origin == OriginOwn:
 		p.refuse(fmt.Sprintf("%s is an entry of the own register: reference a term of another register", hitNames(res.Hits)[0]), "")
+	case h.Record.Kind == KindCollection && reach != "":
+		p.refuse(fmt.Sprintf("--reach %q: only a term reference has a reach, %s is a collection", reach, hitNames(res.Hits)[0]), "")
+	case h.Record.Kind == KindCollection:
+		return s.planColRef(p, h, name, check)
 	case h.Record.Kind != KindTerm:
-		p.refuse(fmt.Sprintf("%s is a %s, not a term", hitNames(res.Hits)[0], kindWords([]Kind{h.Record.Kind})), "")
+		p.refuse(fmt.Sprintf("%s is a %s, not a term or collection", hitNames(res.Hits)[0], kindWords([]Kind{h.Record.Kind})), "")
+	case name != "":
+		p.refuse(fmt.Sprintf("--name %q: only a collection reference has a name, %s is a term", name, hitNames(res.Hits)[0]), "")
 	}
 	if len(p.Refusals) > 0 {
 		return p
@@ -251,7 +280,7 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	terms, ambiguous := s.ambiguousHits(p, term, KindTerm, KindTermRef)
+	terms, ambiguous := s.ambiguousHits(p, "term", term, KindTerm, KindTermRef)
 	if ambiguous {
 		return p
 	}

@@ -170,15 +170,35 @@ func ApplyUpdate(root string, heal *Plan, edits []*DocEdit) error {
 // ambiguousHits is the entries of the given kinds that the query finds over the registers of the
 // set (an ID, a handle or a name, as Lookup reaches them), own and foreign. Several hits refuse
 // the plan and list every hit (R1); ambiguous is then true.
-func (s *Set) ambiguousHits(p *Plan, query string, kinds ...Kind) (hits []Hit, ambiguous bool) {
+func (s *Set) ambiguousHits(p *Plan, role, query string, kinds ...Kind) (hits []Hit, ambiguous bool) {
 	for _, h := range s.Lookup(query, false).Hits {
 		if slices.Contains(kinds, h.Record.Kind) {
 			hits = append(hits, h)
 		}
 	}
+	hits = s.mergeReferencePairs(hits, true)
 	if len(hits) > 1 {
-		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", query, strings.Join(hitNames(hits), ", ")), "")
+		p.refuse(fmt.Sprintf("%s %q is ambiguous: %s", role, query, strings.Join(hitNames(hits), ", ")), "")
 		return hits, true
 	}
 	return hits, false
+}
+
+// mergeReferencePairs merges the two hits of one entry: an own term or collection reference and
+// the foreign entry it points at straight, both found by a query that fits what they share (an ID,
+// the name of a collection reference). A write that needs an own entry keeps the reference
+// (keepOwn); `reference` keeps the target.
+func (s *Set) mergeReferencePairs(hits []Hit, keepOwn bool) []Hit {
+	found := slices.Clone(hits)
+	pair := func(foreign, ref Hit) bool {
+		return foreign.Register != s.Own && ref.Register == s.Own && s.directReference(foreign.Record) == ref.Record
+	}
+	return slices.DeleteFunc(hits, func(h Hit) bool {
+		return slices.ContainsFunc(found, func(o Hit) bool {
+			if keepOwn {
+				return pair(h, o)
+			}
+			return pair(o, h)
+		})
+	})
 }
