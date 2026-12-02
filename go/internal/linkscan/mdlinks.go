@@ -17,7 +17,8 @@ type MdLink struct {
 
 // MdLinks is the link destinations of text in file order, read like CommonMark: inline links
 // `[text](dest "title")` (also with an empty or bracketed text, `<dest>`, balanced parentheses),
-// images and reference definitions. Code spans and blocks, comments and sync spans are dead
+// images and reference definitions. A definition is lenient on purpose: it may follow paragraph
+// text, which CommonMark would read as text. Code spans and blocks, comments and sync spans are dead
 // zones (WikilinkScanText), so a link there is none. An empty destination and one that touches a
 // dead zone are no link.
 func MdLinks(text string) []MdLink {
@@ -27,36 +28,54 @@ func MdLinks(text string) []MdLink {
 	return links
 }
 
+// opener is an unclosed `[` of the inline scan. A link inside link text deactivates the openers of
+// the links around it, as in CommonMark; an image opener stays active.
+type opener struct {
+	pos             int
+	image, inactive bool
+}
+
 // inlineLinks scans for `]` followed by `(`, pairs it with its `[` and parses the destination.
 func inlineLinks(text, m string) []MdLink {
 	var links []MdLink
-	var opens []int // positions of unclosed `[`
+	var opens []opener
 	for i := 0; i < len(m); i++ {
 		switch m[i] {
 		case '\\':
 			i++
 		case '[':
-			opens = append(opens, i)
+			opens = append(opens, opener{pos: i, image: i > 0 && m[i-1] == '!' && !escaped(m, i-1)})
 		case ']':
 			if len(opens) == 0 {
 				continue
 			}
 			open := opens[len(opens)-1]
 			opens = opens[:len(opens)-1]
-			if i+1 >= len(m) || m[i+1] != '(' {
+			if open.inactive || i+1 >= len(m) || m[i+1] != '(' {
 				continue
 			}
 			start, end, ok := inlineDest(m, i+2)
 			if !ok {
 				continue
 			}
-			links = append(links, MdLink{
-				Target: text[start:end], Start: start, End: end,
-				Image: open > 0 && m[open-1] == '!',
-			})
+			links = append(links, MdLink{Target: text[start:end], Start: start, End: end, Image: open.image})
+			if !open.image {
+				for j := range opens {
+					opens[j].inactive = opens[j].inactive || !opens[j].image
+				}
+			}
 		}
 	}
 	return links
+}
+
+// escaped reports whether the byte at i is escaped by an odd run of backslashes in front of it.
+func escaped(m string, i int) bool {
+	n := 0
+	for i-n-1 >= 0 && m[i-n-1] == '\\' {
+		n++
+	}
+	return n%2 == 1
 }
 
 // inlineDest parses `dest "title" )` after an opening parenthesis at i-1 and returns the
