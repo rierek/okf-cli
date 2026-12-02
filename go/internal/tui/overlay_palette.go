@@ -61,6 +61,13 @@ func paletteCommands() []command {
 		{"view: types", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTypes() }},
 		{"view: tags", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTags() }},
 		{"view: glossary", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openGlossary() }},
+		{"rename: entry", k.GlossaryRename, func(m model) (tea.Model, tea.Cmd) {
+			return m.pressInGlossary("rename: entry", k.GlossaryRename)
+		}},
+		{"remove: register entry", k.GlossaryRemove, func(m model) (tea.Model, tea.Cmd) {
+			return m.pressInGlossary("remove: register entry", k.GlossaryRemove)
+		}},
+		{"add: block marker", k.GlossaryMarker, func(m model) (tea.Model, tea.Cmd) { return m.pressInGlossary("add: block marker", k.GlossaryMarker) }},
 		{"remove: entry", k.BufferDrop, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("remove: entry", k.BufferDrop) }},
 		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},
 		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }},

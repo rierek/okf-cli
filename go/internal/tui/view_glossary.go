@@ -171,6 +171,12 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		g.f.allRegisters = !g.f.allRegisters
 		m.gloss = g
 		return m.rebuildGlossary(), nil
+	case keybind.Matches(msg, keys.GlossaryRename):
+		return m.openRenameDialog()
+	case keybind.Matches(msg, keys.GlossaryRemove):
+		return m.openRemoveDialog()
+	case keybind.Matches(msg, keys.GlossaryMarker):
+		return m.addMarker()
 	default:
 		_, dw, innerH := m.geometry()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryDetailRows(max(dw-4, 1))), innerH); ok {
@@ -230,6 +236,9 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
 		{keys.GlossaryShow, !m.inInput()},
 		{keys.GlossaryAll, !m.inInput()},
+		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
+		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
+		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
 		{keys.Search, !m.inInput()},
 		{keys.BufferBack, !m.inInput()},
 	})

@@ -199,9 +199,17 @@ func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 	rows = append(rows, detailField("provenance", e.Provenance, w)...)
 	rows = append(rows, detailField("tier", or(e.Tier, "-"), w)...)
 	rows = append(rows, detailField("stale", stale, w)...)
-	rows = append(rows, detailField("path", e.Abs, w)...)
+	if e.Abs != "" {
+		rows = append(rows, detailField("path", e.Abs, w)...)
+	}
 	rows = append(rows, detailField("description", or(e.Description, "-"), w)...)
 	rows = append(rows, detailField("snippet", or(e.Snippet, "-"), w)...)
+	if e.Export != "" {
+		rows = append(rows, detailField("marker", strings.TrimRight(e.Export, "\n"), w)...)
+	}
+	if e.Abs == "" { // no file, no table of contents
+		return rows
+	}
 	rows = append(rows, "", theme.Muted.Render("Contents"))
 	if len(headings) == 0 {
 		rows = append(rows, theme.Muted.Render("(no H2 or H3 headings)"))
