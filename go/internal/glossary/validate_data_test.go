@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -34,7 +33,7 @@ func rec(kind string, fields map[string]any) string {
 	return string(line)
 }
 
-func term(id, name string, more ...map[string]any) string {
+func dterm(id, name string, more ...map[string]any) string {
 	fields := map[string]any{"id": id, "name": name}
 	for _, m := range more {
 		maps.Copy(fields, m)
@@ -86,8 +85,8 @@ func wantFindings(t *testing.T, report *Report, severity Severity, want ...strin
 
 func TestDataCleanRegisterHasNoFinding(t *testing.T) {
 	report := validateData(t, "",
-		term("0a01", "Root", F{"status": "approved"}),
-		term("0a02", "Leaf", F{"parents": []string{"0a01"}, "aliases": []Alias{{Name: "Blatt", Lang: "de"}}, "avoid": []string{"Twig"},
+		dterm("0a01", "Root", F{"status": "approved"}),
+		dterm("0a02", "Leaf", F{"parents": []string{"0a01"}, "aliases": []Alias{{Name: "Blatt", Lang: "de"}}, "avoid": []string{"Twig"},
 			"references": []Reference{{Type: "documentation", Target: "https://example.org/x"}}}),
 		rec("collection", F{"id": "0b01", "name": "Set", "members": []string{"0a01", "0a02"}}),
 		rec("collection", F{"id": "0b02", "name": "Empty set", "members": nil}),
@@ -106,18 +105,18 @@ func TestDataFieldFaults(t *testing.T) {
 		lines []string
 		errs  []string
 	}{
-		{"term without name", []string{term("0a01", "x", F{"name": nil, "handle": "demo.trm.x"})}, []string{"0a01 | name: required field is missing"}},
-		{"term without summary", []string{term("0a01", "Root", F{"summary": nil})}, []string{"demo.trm.root | summary: required field is missing"}},
-		{"collection without name and summary", []string{rec("collection", F{"id": "0b01", "handle": "demo.col.x", "summary": nil}), term("0a01", "Root")},
+		{"term without name", []string{dterm("0a01", "x", F{"name": nil, "handle": "demo.trm.x"})}, []string{"0a01 | name: required field is missing"}},
+		{"term without summary", []string{dterm("0a01", "Root", F{"summary": nil})}, []string{"demo.trm.root | summary: required field is missing"}},
+		{"collection without name and summary", []string{rec("collection", F{"id": "0b01", "handle": "demo.col.x", "summary": nil}), dterm("0a01", "Root")},
 			[]string{"0b01 | name: required", "0b01 | summary: required"}},
-		{"collection without form", []string{rec("collection", F{"id": "0b01", "name": "Set", "form": nil}), term("0a01", "Root")}, []string{"form: required"}},
-		{"status outside the choice", []string{term("0a01", "Root", F{"status": "5547"})}, []string{`demo.trm.root | status: "5547" is not one of draft, approved`}},
-		{"status deprecated", []string{term("0a01", "Root", F{"status": "deprecated"})}, []string{"demo.trm.root | status: deprecated does not exist"}},
-		{"term without status", []string{term("0a01", "Root", F{"status": nil})}, []string{"status: required"}},
-		{"bad form", []string{rec("collection", F{"id": "0b01", "name": "Set", "form": "grid"}), term("0a01", "Root")}, []string{`form: "grid"`}},
-		{"ID not four hex digits", []string{term("0A01", "Root"), term("12345", "Two")}, []string{`ID "0A01" is not four hex`, `ID "12345" is not four hex`}},
-		{"unknown field", []string{term("0a01", "Root", F{"colour": "red"})}, []string{"demo.trm.root | colour: unknown field"}},
-		{"core field of another kind", []string{rec("collection", F{"id": "0b01", "name": "Set", "status": "draft"}), term("0a01", "Root")}, []string{"status: not a field of a collection"}},
+		{"collection without form", []string{rec("collection", F{"id": "0b01", "name": "Set", "form": nil}), dterm("0a01", "Root")}, []string{"form: required"}},
+		{"status outside the choice", []string{dterm("0a01", "Root", F{"status": "5547"})}, []string{`demo.trm.root | status: "5547" is not one of draft, approved`}},
+		{"status deprecated", []string{dterm("0a01", "Root", F{"status": "deprecated"})}, []string{"demo.trm.root | status: deprecated does not exist"}},
+		{"term without status", []string{dterm("0a01", "Root", F{"status": nil})}, []string{"status: required"}},
+		{"bad form", []string{rec("collection", F{"id": "0b01", "name": "Set", "form": "grid"}), dterm("0a01", "Root")}, []string{`form: "grid"`}},
+		{"ID not four hex digits", []string{dterm("0A01", "Root"), dterm("12345", "Two")}, []string{`ID "0A01" is not four hex`, `ID "12345" is not four hex`}},
+		{"unknown field", []string{dterm("0a01", "Root", F{"colour": "red"})}, []string{"demo.trm.root | colour: unknown field"}},
+		{"core field of another kind", []string{rec("collection", F{"id": "0b01", "name": "Set", "status": "draft"}), dterm("0a01", "Root")}, []string{"status: not a field of a collection"}},
 		{"field on a tombstone", []string{rec("removed", F{"id": "0c01", "name": "Old"})}, []string{"0c01 | name: not a field of a removed"}},
 		{"termref without target", []string{rec("termref", F{"id": "0d01"})}, []string{"target: required"}},
 	} {
@@ -126,7 +125,7 @@ func TestDataFieldFaults(t *testing.T) {
 		})
 	}
 	t.Run("long summary warns only", func(t *testing.T) {
-		report := validateData(t, "", term("0a01", "Root", F{"summary": long}), term("0a02", "Fine", F{"summary": "One! Two? Three."}))
+		report := validateData(t, "", dterm("0a01", "Root", F{"summary": long}), dterm("0a02", "Fine", F{"summary": "One! Two? Three."}))
 		wantFindings(t, report, SeverityError)
 		wantFindings(t, report, SeverityWarning, "demo.trm.root | summary: 4 sentences, more than 3")
 	})
@@ -142,16 +141,16 @@ func TestSentenceCount(t *testing.T) {
 
 func TestDataHandEditedRegisterReportsOneErrorPerFault(t *testing.T) {
 	report := validateData(t, "",
-		term("0a01", "Alpha", F{"status": "5547"}),
-		term("0a02", "Beta"),
-		term("0a02", "Gamma"),
-		term("0a03", "Delta", F{"summary": nil}),
+		dterm("0a01", "Alpha", F{"status": "5547"}),
+		dterm("0a02", "Beta"),
+		dterm("0a02", "Gamma"),
+		dterm("0a03", "Delta", F{"summary": nil}),
 	)
 	wantFindings(t, report, SeverityError, `status: "5547"`, "duplicate ID 0a02 on lines 2, 3", "demo.trm.delta | summary: required")
 }
 
 func TestDataBadValueLeavesSchemaCleanAndBadExtensionLeavesDataUnaffected(t *testing.T) {
-	root := dataRoot(t, "[term.fields]\nowner = { type = \"string\" }\n", term("0a01", "Root", F{"status": "5547", "owner": "x"}))
+	root := dataRoot(t, "[term.fields]\nowner = { type = \"string\" }\n", dterm("0a01", "Root", F{"status": "5547", "owner": "x"}))
 	if report, err := Validate(root, "schema"); err != nil || len(report.Findings) != 0 {
 		t.Errorf("validate schema with a bad value: %v, %v", report, err)
 	}
@@ -162,11 +161,11 @@ func TestDataBadValueLeavesSchemaCleanAndBadExtensionLeavesDataUnaffected(t *tes
 
 func TestDataExtensionFieldsAreTypedAndKnown(t *testing.T) {
 	ext := "[term.fields]\nowner = { type = \"string\" }\nlevel = { type = \"choice\", values = [\"a\", \"b\"] }\nflag = { type = \"bool\" }\ntags = { type = \"strings\" }\nsee = { type = \"pointer\", scope = \"register\", target_kind = [\"term\"] }\nsees = { type = \"pointers\", scope = \"register\", target_kind = [\"term\"] }\nreq = { type = \"string\", required = true }\n"
-	good := term("0a01", "Root", F{"owner": "x", "level": "a", "flag": true, "tags": []string{"x"}, "see": "0a02", "sees": []string{"0a02"}, "req": "y"})
-	if report := validateData(t, ext, good, term("0a02", "Two", F{"req": "z"})); len(report.Findings) != 0 {
+	good := dterm("0a01", "Root", F{"owner": "x", "level": "a", "flag": true, "tags": []string{"x"}, "see": "0a02", "sees": []string{"0a02"}, "req": "y"})
+	if report := validateData(t, ext, good, dterm("0a02", "Two", F{"req": "z"})); len(report.Findings) != 0 {
 		t.Errorf("good extension values: %v", report.Findings)
 	}
-	bad := term("0a01", "Root", F{"owner": 3, "level": "c", "flag": "yes", "tags": []any{"x", 1}, "see": "0b01", "sees": []string{"0a09"}})
+	bad := dterm("0a01", "Root", F{"owner": 3, "level": "c", "flag": "yes", "tags": []any{"x", 1}, "see": "0b01", "sees": []string{"0a09"}})
 	wantFindings(t, validateData(t, ext, bad, rec("collection", F{"id": "0b01", "name": "Set"})), SeverityError,
 		"owner: must be a string", `level: "c" is not one of a, b`, "flag: must be true or false", "tags: must be a list of strings",
 		"see: 0b01 points to a collection", "sees: 0a09 points to no entry", "req: required field is missing")
@@ -178,19 +177,19 @@ func TestDataPointers(t *testing.T) {
 		lines []string
 		errs  []string
 	}{
-		{"missing parent", []string{term("0a01", "Root", F{"parents": []string{"0a09"}})}, []string{"demo.trm.root | parents: 0a09 points to no entry"}},
-		{"parent of the wrong kind", []string{term("0a01", "Root", F{"parents": []string{"0b01"}}), rec("collection", F{"id": "0b01", "name": "Set"})},
+		{"missing parent", []string{dterm("0a01", "Root", F{"parents": []string{"0a09"}})}, []string{"demo.trm.root | parents: 0a09 points to no entry"}},
+		{"parent of the wrong kind", []string{dterm("0a01", "Root", F{"parents": []string{"0b01"}}), rec("collection", F{"id": "0b01", "name": "Set"})},
 			[]string{"parents: 0b01 points to a collection; allowed: term, termref"}},
-		{"parent is a colref", []string{term("0a01", "Root", F{"parents": []string{"0b01"}}), rec("colref", F{"id": "0b01", "name": "Far", "target": "x.col.far#2222"})},
+		{"parent is a colref", []string{dterm("0a01", "Root", F{"parents": []string{"0b01"}}), rec("colref", F{"id": "0b01", "name": "Far", "target": "x.col.far#2222"})},
 			[]string{"parents: 0b01 points to a colref"}},
 		{"member missing", []string{rec("collection", F{"id": "0b01", "name": "Set", "members": []string{"0a09"}})}, []string{"members: 0a09 points to no entry"}},
 		{"member is a tombstone", []string{rec("collection", F{"id": "0b01", "name": "Set", "members": []string{"0c01"}}), rec("removed", F{"id": "0c01"})},
 			[]string{"members: 0c01 points to a removed entry"}},
-		{"parent is a tombstone", []string{term("0a01", "Root", F{"parents": []string{"0c01"}}), rec("removed", F{"id": "0c01"})},
+		{"parent is a tombstone", []string{dterm("0a01", "Root", F{"parents": []string{"0c01"}}), rec("removed", F{"id": "0c01"})},
 			[]string{"parents: 0c01 points to a removed entry"}},
-		{"tombstone without pointer", []string{term("0a01", "Root"), rec("removed", F{"id": "0c01"})}, nil},
-		{"term reference is a parent", []string{term("0a01", "Root", F{"parents": []string{"0d01"}}), rec("termref", F{"id": "0d01", "target": "x.trm.far#2222"})}, nil},
-		{"parent ID is no ID", []string{term("0a01", "Root", F{"parents": []string{"root"}})}, []string{"parents: root points to no entry"}},
+		{"tombstone without pointer", []string{dterm("0a01", "Root"), rec("removed", F{"id": "0c01"})}, nil},
+		{"term reference is a parent", []string{dterm("0a01", "Root", F{"parents": []string{"0d01"}}), rec("termref", F{"id": "0d01", "target": "x.trm.far#2222"})}, nil},
+		{"parent ID is no ID", []string{dterm("0a01", "Root", F{"parents": []string{"root"}})}, []string{"parents: root points to no entry"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wantFindings(t, validateData(t, "", c.lines...), SeverityError, c.errs...)
@@ -199,7 +198,7 @@ func TestDataPointers(t *testing.T) {
 }
 
 func TestDataTombstoneIDIsNotGivenOutAgain(t *testing.T) {
-	report := validateData(t, "", rec("removed", F{"id": "0c01"}), term("0c01", "Back"))
+	report := validateData(t, "", rec("removed", F{"id": "0c01"}), dterm("0c01", "Back"))
 	wantFindings(t, report, SeverityError, "ID 0c01 is the ID of a removed entry (lines 1, 2)")
 	// two tombstones of one ID are a plain duplicate
 	wantFindings(t, validateData(t, "", rec("removed", F{"id": "0c01"}), rec("removed", F{"id": "0c01"})), SeverityError, "duplicate ID 0c01")
@@ -209,22 +208,22 @@ func TestDataHierarchy(t *testing.T) {
 	approved, draft := F{"status": "approved"}, F{"status": "draft"}
 	t.Run("approved term under a draft parent", func(t *testing.T) {
 		report := validateData(t, "",
-			term("0a01", "Parent", draft),
-			term("0a02", "Child", approved, F{"parents": []string{"0a01"}}),
-			term("0a03", "Draft child", draft, F{"parents": []string{"0a01"}}),
-			term("0a04", "Approved parent", approved),
-			term("0a05", "Fine", approved, F{"parents": []string{"0a04"}}),
+			dterm("0a01", "Parent", draft),
+			dterm("0a02", "Child", approved, F{"parents": []string{"0a01"}}),
+			dterm("0a03", "Draft child", draft, F{"parents": []string{"0a01"}}),
+			dterm("0a04", "Approved parent", approved),
+			dterm("0a05", "Fine", approved, F{"parents": []string{"0a04"}}),
 		)
 		wantFindings(t, report, SeverityError, "demo.trm.child | approved but its parent demo.trm.parent is draft")
 	})
 	t.Run("cycles", func(t *testing.T) {
 		report := validateData(t, "",
-			term("0a01", "A", F{"parents": []string{"0a02"}}),
-			term("0a02", "B", F{"parents": []string{"0a03"}}),
-			term("0a03", "C", F{"parents": []string{"0a01", "0a04"}}),
-			term("0a04", "D"),
-			term("0a05", "Self", F{"parents": []string{"0a05"}}),
-			term("0a06", "Child of cycle", F{"parents": []string{"0a01"}}),
+			dterm("0a01", "A", F{"parents": []string{"0a02"}}),
+			dterm("0a02", "B", F{"parents": []string{"0a03"}}),
+			dterm("0a03", "C", F{"parents": []string{"0a01", "0a04"}}),
+			dterm("0a04", "D"),
+			dterm("0a05", "Self", F{"parents": []string{"0a05"}}),
+			dterm("0a06", "Child of cycle", F{"parents": []string{"0a01"}}),
 		)
 		wantFindings(t, report, SeverityError,
 			"hierarchy cycle: demo.trm.a -> demo.trm.b -> demo.trm.c -> demo.trm.a",
@@ -232,10 +231,10 @@ func TestDataHierarchy(t *testing.T) {
 	})
 	t.Run("a diamond is no cycle", func(t *testing.T) {
 		report := validateData(t, "",
-			term("0a01", "Top"),
-			term("0a02", "Left", F{"parents": []string{"0a01"}}),
-			term("0a03", "Right", F{"parents": []string{"0a01"}}),
-			term("0a04", "Bottom", F{"parents": []string{"0a02", "0a03"}}),
+			dterm("0a01", "Top"),
+			dterm("0a02", "Left", F{"parents": []string{"0a01"}}),
+			dterm("0a03", "Right", F{"parents": []string{"0a01"}}),
+			dterm("0a04", "Bottom", F{"parents": []string{"0a02", "0a03"}}),
 		)
 		wantFindings(t, report, SeverityError)
 	})
@@ -247,21 +246,21 @@ func TestDataWordsAreUniqueOverNamesAliasesAndAvoid(t *testing.T) {
 		lines []string
 		want  string
 	}{
-		{"name and alias", []string{term("0a01", "Capability"), term("0a02", "Other", F{"aliases": []Alias{{Name: "capability"}}})}, "name \"Capability\" of demo.trm.capability; alias \"capability\" of demo.trm.other"},
-		{"two terms avoid one word", []string{term("0a01", "A", F{"avoid": []string{"Zq"}}), term("0a02", "B", F{"avoid": []string{"zq"}})}, "avoid \"Zq\" of demo.trm.a; avoid \"zq\" of demo.trm.b"},
-		{"name and avoid", []string{term("0a01", "A"), term("0a02", "B", F{"avoid": []string{"A"}})}, "name \"A\" of demo.trm.a; avoid \"A\" of demo.trm.b"},
-		{"same slug", []string{term("0a01", "Core Schema"), term("0a02", "B", F{"aliases": []Alias{{Name: "core-schema"}}})}, "alias \"core-schema\""},
-		{"umlaut slug", []string{term("0a01", "Aktivität"), term("0a02", "B", F{"avoid": []string{"Aktivitaet"}})}, "avoid \"Aktivitaet\""},
-		{"own alias spelled like the name", []string{term("0a01", "Bar", F{"aliases": []Alias{{Name: "bar", Lang: "de"}}})}, "name \"Bar\" of demo.trm.bar; alias \"bar\" of demo.trm.bar"},
-		{"one alias in two languages", []string{term("0a01", "Bar", F{"aliases": []Alias{{Name: "Baz", Lang: "de"}, {Name: "Baz", Lang: "fr"}}})}, "alias \"Baz\" of demo.trm.bar; alias \"Baz\" of demo.trm.bar"},
-		{"words without letters", []string{term("0a01", "!!", F{"handle": "demo.trm.x"}), term("0a02", "B", F{"avoid": []string{"!!"}})}, "name \"!!\""},
+		{"name and alias", []string{dterm("0a01", "Capability"), dterm("0a02", "Other", F{"aliases": []Alias{{Name: "capability"}}})}, "name \"Capability\" of demo.trm.capability; alias \"capability\" of demo.trm.other"},
+		{"two terms avoid one word", []string{dterm("0a01", "A", F{"avoid": []string{"Zq"}}), dterm("0a02", "B", F{"avoid": []string{"zq"}})}, "avoid \"Zq\" of demo.trm.a; avoid \"zq\" of demo.trm.b"},
+		{"name and avoid", []string{dterm("0a01", "A"), dterm("0a02", "B", F{"avoid": []string{"A"}})}, "name \"A\" of demo.trm.a; avoid \"A\" of demo.trm.b"},
+		{"same slug", []string{dterm("0a01", "Core Schema"), dterm("0a02", "B", F{"aliases": []Alias{{Name: "core-schema"}}})}, "alias \"core-schema\""},
+		{"umlaut slug", []string{dterm("0a01", "Aktivität"), dterm("0a02", "B", F{"avoid": []string{"Aktivitaet"}})}, "avoid \"Aktivitaet\""},
+		{"own alias spelled like the name", []string{dterm("0a01", "Bar", F{"aliases": []Alias{{Name: "bar", Lang: "de"}}})}, "name \"Bar\" of demo.trm.bar; alias \"bar\" of demo.trm.bar"},
+		{"one alias in two languages", []string{dterm("0a01", "Bar", F{"aliases": []Alias{{Name: "Baz", Lang: "de"}, {Name: "Baz", Lang: "fr"}}})}, "alias \"Baz\" of demo.trm.bar; alias \"Baz\" of demo.trm.bar"},
+		{"words without letters", []string{dterm("0a01", "!!", F{"handle": "demo.trm.x"}), dterm("0a02", "B", F{"avoid": []string{"!!"}})}, "name \"!!\""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wantFindings(t, validateData(t, "", c.lines...), SeverityError, c.want)
 		})
 	}
 	t.Run("different words and a collection of the same name are no clash", func(t *testing.T) {
-		report := validateData(t, "", term("0a01", "Alpha"), term("0a02", "Beta", F{"aliases": []Alias{{Name: "B"}}, "avoid": []string{"Bet"}}),
+		report := validateData(t, "", dterm("0a01", "Alpha"), dterm("0a02", "Beta", F{"aliases": []Alias{{Name: "B"}}, "avoid": []string{"Bet"}}),
 			rec("collection", F{"id": "0b01", "name": "Alpha"}))
 		wantFindings(t, report, SeverityError)
 	})
@@ -286,7 +285,7 @@ func TestDataReferences(t *testing.T) {
 	os.WriteFile(filepath.Join(config, "okf", "config.toml"), []byte("root = "+`"`+catalogue+`"`+"\n"), 0o644)
 
 	refs := func(extension string, rs ...Reference) *Report {
-		writeRoot(t, root, registerToml, map[string]string{"b/demo.jsonl": term("0a01", "Root", F{"references": rs}) + "\n", "b/demo.schema.toml": extension})
+		writeRoot(t, root, registerToml, map[string]string{"b/demo.jsonl": dterm("0a01", "Root", F{"references": rs}) + "\n", "b/demo.schema.toml": extension})
 		report, err := Validate(root, "data")
 		if err != nil {
 			t.Fatal(err)
@@ -305,7 +304,7 @@ func TestDataReferences(t *testing.T) {
 		os.WriteFile(filepath.Join(config, "okf", "config.toml"), nil, 0o644)
 		defer os.WriteFile(filepath.Join(config, "okf", "config.toml"), []byte("root = \""+catalogue+"\"\n"), 0o644)
 		kc := writeRoot(t, t.TempDir(), registerToml+"[published]\nother = \"p/other.jsonl\"\n", map[string]string{
-			"b/demo.jsonl": term("0a01", "Root", F{"references": []Reference{{"documentation", "/a/b.md"}}}) + "\n", "a/b.md": ""})
+			"b/demo.jsonl": dterm("0a01", "Root", F{"references": []Reference{{"documentation", "/a/b.md"}}}) + "\n", "a/b.md": ""})
 		report, err := Validate(kc, "data")
 		if err != nil || len(report.Findings) != 0 {
 			t.Errorf("%v, %v", report, err)
@@ -323,12 +322,12 @@ func TestDataReferences(t *testing.T) {
 
 func TestDataFaultyExtensionSilencesUnknownFieldsAndSaysSo(t *testing.T) {
 	ext := "[tem.fields]\nowner = { type = \"string\" }\n" // misspelled table: owner is lost
-	report := validateData(t, ext, term("0a01", "Root", F{"owner": "x", "colour": "red"}), term("0a02", "Two", F{"status": "5547"}))
+	report := validateData(t, ext, dterm("0a01", "Root", F{"owner": "x", "colour": "red"}), dterm("0a02", "Two", F{"status": "5547"}))
 	wantFindings(t, report, SeverityError, `status: "5547"`)
 	if len(report.Notes) != 1 || !strings.Contains(report.Notes[0], "b/demo.schema.toml has faults") {
 		t.Errorf("notes = %v", report.Notes)
 	}
-	if report := validateData(t, "", term("0a01", "Root", F{"colour": "red"})); len(report.Notes) != 0 {
+	if report := validateData(t, "", dterm("0a01", "Root", F{"colour": "red"})); len(report.Notes) != 0 {
 		t.Errorf("a good schema gave notes: %v", report.Notes)
 	}
 }
@@ -340,33 +339,19 @@ func TestDataWithoutRegisterOrFileChecksNothing(t *testing.T) {
 	}
 }
 
-// The core schema names the same fields as the JSON keys of Record, so a record cannot hold a field
-// the schema does not know or the other way round.
-func TestCoreSchemaFieldsAreTheJSONKeysOfRecord(t *testing.T) {
-	var tags []string
-	rt := reflect.TypeFor[Record]()
-	for i := range rt.NumField() {
-		if name, _, _ := strings.Cut(rt.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
-			tags = append(tags, name)
-		}
-	}
+// fieldOrder (form_test.go ties it to the Record fields and to the order of the schema) holds no
+// field that the core schema lacks.
+func TestFieldOrderHoldsNoFieldTheCoreSchemaLacks(t *testing.T) {
 	var names []string
 	for _, kind := range kinds {
 		for _, f := range core().Fields[kind] {
-			if !slices.Contains(names, f.Name) {
-				names = append(names, f.Name)
-			}
+			names = append(names, f.Name)
 		}
 	}
-	slices.Sort(tags)
-	slices.Sort(names)
-	if !slices.Equal(tags, names) {
-		t.Errorf("Record json keys %v\ncore schema fields %v", tags, names)
-	}
-	want := slices.Clone(coreFields)
-	slices.Sort(want)
-	if !slices.Equal(tags, want) {
-		t.Errorf("coreFields %v differs from the json keys %v", want, tags)
+	for _, name := range fieldOrder {
+		if !slices.Contains(names, name) {
+			t.Errorf("fieldOrder has %q, no kind of the core schema has it", name)
+		}
 	}
 }
 

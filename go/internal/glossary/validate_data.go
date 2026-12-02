@@ -107,7 +107,7 @@ func (d *dataCheck) record(rec *Record) error {
 			if _, ok := d.env.Schema.Field(rec.Kind, name); ok {
 				continue
 			}
-			if slices.Contains(coreFields, name) {
+			if slices.Contains(fieldOrder, name) {
 				d.err(rec, "%s: not a field of a %s", name, rec.Kind)
 			} else {
 				d.err(rec, "%s: unknown field, neither in the core schema nor in the extension", name)
