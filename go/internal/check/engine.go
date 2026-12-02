@@ -55,6 +55,7 @@ type bundleInfo struct {
 	Version          string
 	Declared, Legacy bool
 	LocalProfile     bool
+	Known            bool // the scope lies in a bundle of the layout; else Version and Legacy mean nothing
 }
 
 // bundleCtx is what a bundle rule reads: the bundle label, the bundle root and the directory scanned.
@@ -95,6 +96,7 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 	if err != nil {
 		return nil, err
 	}
+	root = layout.Root() // absolute, like the bundle roots the scopes are matched against
 	scopes, err := checkScopes(root, target, layout)
 	if err != nil {
 		return nil, err
@@ -169,15 +171,16 @@ func checkScopes(root, target string, layout *okflink.Layout) ([]catalogue.Scope
 	return []catalogue.Scope{{Bundle: layout.Bundles()[0].Name, Path: path}}, nil
 }
 
-// infoOf is the root and the context of the bundle a scope belongs to. A scope without a bundle (a
-// target outside the root) has no declared version.
-func infoOf(root string, layout *okflink.Layout, byName map[string]okflink.Bundle, sc catalogue.Scope) (string, bundleInfo) {
+// infoOf is the root and the context of the bundle a scope lies in, found by its path (a target
+// `_archive/<name>` or `<bundle>/<subdir>` belongs to the bundle that holds it). A scope in no bundle
+// of the layout is not Known and has no declared version.
+func infoOf(root string, layout *okflink.Layout, sc catalogue.Scope) (string, bundleInfo) {
 	local := layout.Kind() == okflink.Catalogue
-	b, ok := byName[sc.Bundle]
+	b, ok := layout.BundleOf(sc.Path)
 	if !ok {
-		return root, bundleInfo{Legacy: true, LocalProfile: local}
+		return root, bundleInfo{LocalProfile: local}
 	}
-	return b.Root, bundleInfo{b.Version, b.Declared, b.Legacy, local && !b.External}
+	return b.Root, bundleInfo{b.Version, b.Declared, b.Legacy, local && !b.External, true}
 }
 
 // isStaged reports a file below a `_`-prefixed directory or an `assets` directory of its bundle: the
@@ -201,13 +204,9 @@ func (r *Rule) runs(info bundleInfo) bool {
 }
 
 func runScopes(root string, layout *okflink.Layout, scopes []catalogue.Scope, run *runState) ([]Finding, error) {
-	byName := map[string]okflink.Bundle{}
-	for _, b := range layout.Bundles() {
-		byName[b.Name] = b
-	}
 	var findings []Finding
 	for _, sc := range scopes {
-		bundleRoot, info := infoOf(root, layout, byName, sc)
+		bundleRoot, info := infoOf(root, layout, sc)
 		for ap := range catalogue.IterAllMd(sc.Path, false) {
 			if strings.HasPrefix(filepath.Base(ap), ".") {
 				continue

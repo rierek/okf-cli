@@ -361,28 +361,25 @@ func checkAssetPlacementRule(b *bundleCtx) ([]pathMessage, error) {
 }
 
 // entryFileDescription is Python check_entry_file_description: the entry file of a bundle
-// (INDEX-MAP.md preferred, else index.md) must carry an H1 and a real intro paragraph, which
-// `index --full` surfaces as the bundle's `description`. It returns 0 to 2 messages.
+// (INDEX-MAP.md preferred, else index.md) must carry an H1 and a bundle description, from its
+// frontmatter or a real intro paragraph, which `index --full` surfaces as the bundle's
+// `description`. It returns 0 to 2 messages.
 func entryFileDescription(bundlePath string) ([]string, error) {
-	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
-		fp := catalogue.Join(bundlePath, fn)
-		if !catalogue.RealFS.IsFile(fp) {
-			continue
-		}
-		h1, desc, err := catalogue.IndexH1AndDesc(fp, catalogue.RealFS)
-		if err != nil {
-			return nil, err
-		}
-		var msgs []string
-		if h1 == "" {
-			msgs = append(msgs, fn+" missing H1")
-		}
-		if pytext.Strip(desc) == "" {
-			msgs = append(msgs, fn+" missing intro paragraph (used as bundle description)")
-		}
-		return msgs, nil
+	m, err := catalogue.ReadBundleMeta(bundlePath, "")
+	if err != nil {
+		return nil, err
 	}
-	return []string{"no entry file (INDEX-MAP.md/index.md) found"}, nil
+	if m.Entry == "" {
+		return []string{"no entry file (INDEX-MAP.md/index.md) found"}, nil
+	}
+	var msgs []string
+	if m.H1 == "" {
+		msgs = append(msgs, m.Entry+" missing H1")
+	}
+	if m.Description == "" {
+		msgs = append(msgs, m.Entry+" missing intro paragraph (used as bundle description)")
+	}
+	return msgs, nil
 }
 
 func checkEntryFileDescriptionRule(b *bundleCtx) ([]pathMessage, error) {
@@ -401,7 +398,7 @@ const currentSpec = "0.3"
 // a legacy bundle is pointed at `okf migrate`, a newer one is checked best effort. The ctx
 // directory is no OKF bundle and has no version.
 func checkBundleVersion(b *bundleCtx) ([]pathMessage, error) {
-	if b.bundle == catalogue.CtxDir {
+	if b.bundle == catalogue.CtxDir || !b.info.Known {
 		return nil, nil
 	}
 	path := catalogue.Join(b.bundleRoot, "index.md")

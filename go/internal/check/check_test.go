@@ -254,3 +254,53 @@ func TestJSONRowsCarrySpecAndFix(t *testing.T) {
 	}
 	t.Errorf("no status finding in %s", fmt.Sprint(env.Data.Findings))
 }
+
+// A target in `_archive/<name>` belongs to that bundle: its version decides the info finding, and a
+// 0.3 bundle gets none (no false "declares no okf_version").
+func TestArchiveTargetUsesItsBundle(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":             "",
+		"_archive/cur/index.md": index3,
+		"_archive/cur/a.md":     concept(""),
+		"_archive/old/index.md": "---\nokf_version: \"0.2\"\n---\n",
+		"_archive/old/a.md":     concept(""),
+		"live/index.md":         index3,
+		"live/a.md":             concept(""),
+	})
+	versions := func(target string) []string {
+		out, _ := run(t, root, target)
+		var got []string
+		for _, g := range findings(out) {
+			if strings.Contains(g, "okf/bundle/version") {
+				got = append(got, g)
+			}
+		}
+		return got
+	}
+	if got := versions("_archive/cur"); len(got) != 0 {
+		t.Errorf("0.3 archived bundle: %v", got)
+	}
+	if got := versions("_archive/old"); len(got) != 1 || got[0] != "INFO okf/bundle/version _archive/old/index.md" {
+		t.Errorf("0.2 archived bundle: %v", got)
+	}
+	if got := versions("_archive"); len(got) != 0 {
+		t.Errorf("the archive directory is no bundle: %v", got)
+	}
+}
+
+// A relative root gives the same findings as an absolute one.
+func TestRelativeRoot(t *testing.T) {
+	parent := tree(t, map[string]string{
+		"cat/.okf.toml":    "",
+		"cat/old/index.md": "---\nokf_version: \"0.2\"\n---\n",
+		"cat/old/a.md":     concept("status: bogus\n"),
+		"cat/cur/index.md": index3,
+		"cat/cur/a.md":     concept(""),
+	})
+	want, _ := run(t, filepath.Join(parent, "cat"))
+	t.Chdir(parent)
+	got, _ := run(t, "cat")
+	if got != want || !strings.Contains(got, "INFO") || !strings.Contains(got, "okf/lifecycle/status") {
+		t.Errorf("relative root:\n%s\nabsolute root:\n%s", got, want)
+	}
+}
