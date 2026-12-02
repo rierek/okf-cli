@@ -151,8 +151,7 @@ func (m model) bufferPreviewRows(w int) []string {
 	if m.bufCursor >= len(m.buf.entries) {
 		return []string{theme.Muted.Render("(no entry selected)")}
 	}
-	hit := m.buf.entries[m.bufCursor].hit()
-	return previewRows(&hit, m.bufHeadings, w)
+	return previewRows(&m.buf.entries[m.bufCursor], m.bufHeadings, w)
 }
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.

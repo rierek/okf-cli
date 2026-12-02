@@ -148,7 +148,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, m.openInEditor(m.search.focused().Abs)
 		}
 		if keybind.Matches(msg, keys.Task) && m.search.focused() != nil {
-			return m.openTask(*m.search.focused())
+			return m.openTask(entryOf(*m.search.focused()))
 		}
 		if next, cmd, ok := m.keyBufferHit(msg); ok {
 			return next, cmd
