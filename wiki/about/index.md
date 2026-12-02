@@ -5,12 +5,12 @@ description: "What okf is, where it comes from and how it relates to the Open Kn
 
 ## About okf, an Open Knowledge Format tool
 
-**okf is a command line tool and MCP server for catalogues of Open Knowledge Format (OKF) v0.2 bundles.** It searches, navigates, validates and refactors markdown files with YAML frontmatter, for people and for AI agents. It is a single Go binary.
+**okf-cli is a command line tool and MCP server for catalogues of Open Knowledge Format (OKF) 0.3 bundles.** Its command is `okf`. It searches, navigates, validates and refactors markdown files with YAML frontmatter, for people and for AI agents. It is a single Go binary.
 
 ## Specification tool
 
 :::note[Specification first]
-okf exists to work with the OKF specification. okf follows the specification and is adapted when the specification changes. There is no release date and no release per specification version.
+okf-cli exists to work with the OKF specification. It implements version 0.3, follows the specification and is adapted when the specification changes.
 :::
 
 ## Origin
@@ -19,7 +19,7 @@ okf is a catalogue-aware fork inspired by Cole Medin's single-bundle `okf-cli.py
 
 ## The OKF format
 
-The normative text is the [OKF specification](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md). [okf.md](https://okf.md/) is a community guide. For the terms okf uses, see the [glossary](/okf-cli/reference/glossary/). For a short tour of the model, see [Concepts](/okf-cli/overview/concepts/).
+The normative text is the [OKF specification](https://github.com/open-knowledge-format/open-knowledge-format). [okf.md](https://okf.md/) is a community guide. For the terms okf uses, see the [glossary](/okf-cli/reference/glossary/). For a short tour of the model, see [Concepts](/okf-cli/overview/concepts/).
 
 ## Scope
 

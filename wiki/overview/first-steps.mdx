@@ -9,7 +9,7 @@ import { Steps, LinkCard, CardGrid, Aside } from '@astrojs/starlight/components'
 
 **After these five steps you have found a concept with `okf find`, read it with `okf read` and run a conformance check with `okf check`.**
 
-The output below comes from okf 0.2.5. It was run against a throwaway copy of the test catalogue of the okf repository (`tests/catalogue`). Use that copy, or your own catalogue, so that you never run your first experiments on live content. Install okf first: see [Installation](/okf-cli/overview/installation/).
+The output below comes from okf 0.3. It was run with the `okft` test binary against a throwaway copy of the test catalogue of the okf repository (`tests/catalogue`). Use that copy, or your own catalogue, so that you never run your first experiments on live content. Install okf first: see [Installation](/okf-cli/overview/installation/).
 
 <Steps>
 
@@ -37,13 +37,13 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
    ```text title="okf index"
    $ okf index
    _ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-   handbook: Welcome to the handbook.
-   kc-gov:
-   recipes:
+   handbook: Team handbook: onboarding, operations, security
+   kc-gov: Governance rules (canon owners)
+   recipes: A few recipes in German and English
    [exit 0]
    ```
 
-   Three bundles hold concepts. `_ctx` holds [context bundles](/okf-cli/features/context-bundles/). Bundles with no description print an empty text after the colon.
+   Three bundles hold concepts. `_ctx` holds [context bundles](/okf-cli/features/context-bundles/). Each line is the bundle name and the description of its `index.md`.
 
 3. **Search with `okf build-index` and `okf find`.**
 
@@ -66,7 +66,7 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
    type: Context
    path: _ctx/cooking
    description: Cooking basics
-   body-snippet: …comment | |---|---|---|---| | 1 | pflicht | [bread](/okf-cli/recipes/bread.md) | | | 2 | pflicht | [pasta](/okf-cli/recipes/pasta.md) | | | 3 | pflicht |…
+   body-snippet: …comment | |---|---|---|---| | 1 | pflicht | [bread](/recipes/bread.md) | | | 2 | pflicht | [pasta](/recipes/pasta.md) | | | 3 | pflicht |…
    provenance: lexical
    ------
    [exit 0]
@@ -94,7 +94,7 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
    type: Concept
    path: recipes/overview
    description: Overview of the recipes
-   body-snippet: # Overview See [pasta](pasta.md), [bread](/okf-cli/recipes/bread.md), [soup](soup.md) and [[salad]].…
+   body-snippet: # Overview See [pasta](pasta.md), [bread](/recipes/bread.md), [soup](soup.md) and [[salad]].…
    provenance: lexical
    ------
    [exit 0]
@@ -130,30 +130,45 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
 
 5. **Check the catalogue with `okf check`.**
 
-   `check` scans against the format rules. Name a bundle to narrow the scan. The test catalogue breaks rules on purpose, so the exit code is 4:
+   `check` scans against the format rules. Name a bundle to narrow the scan. The test catalogue breaks rules on purpose and is an older, 0.2-style catalogue, so the output also tells what `okf migrate` would bring to 0.3. The sample switches off the `kc/link/*` rules with `--ignore`, so that it stays short. The exit code is 4:
 
-   ```text title="okf check recipes"
-   $ okf check recipes
-   ERROR    okf/reserved/index-frontmatter recipes/soups/index.md  (an index.md below the bundle root has no frontmatter)
+   ```text title="okf check recipes --ignore 'kc/link/*'"
+   $ okf check recipes --ignore 'kc/link/*'
    ERROR    kc/supersede/resolves recipes/salad.md  (superseded_by target does not resolve: recipes/soup)
    ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
    ERROR    kc/supersede/resolves recipes/stew.md  (superseded_by target does not resolve: handbook/ops/deploy)
-   WARNING  kc/link/crosslink-format recipes/bread.md  (non catalogue-absolute link(s) (use /bundle/…): pasta.md)
-   WARNING  kc/link/crosslink-format recipes/drafts/ideas.md  (non catalogue-absolute link(s) (use /bundle/…): pie.md)
-   WARNING  kc/link/crosslink-format recipes/overview.md  (non catalogue-absolute link(s) (use /bundle/…): pasta.md, soup.md)
+   WARNING  okf/lifecycle/status recipes/bread.md  (`status` is 'todo', not draft, stable or deprecated; consumers treat it as not current)
+   WARNING  okf/bundle/root-index recipes/index.md  (add okf_version: "0.3" to the root index.md)
    WARNING  kc/frontmatter/tags-block-form recipes/overview.md  (tags field uses inline form — local convention requires YAML block-list)
-   WARNING  kc/link/crosslink-format recipes/salad.md  (non catalogue-absolute link(s) (use /bundle/…): soup.md)
+   WARNING  okf/lifecycle/status recipes/pasta.md  (`status` is 'active', not draft, stable or deprecated; consumers treat it as not current)
    WARNING  kc/supersede/scope   recipes/salad.md  (superseded_by used on non-Decision concept (type=Recipe))
+   WARNING  okf/lifecycle/superseded-by recipes/salad.md  (`superseded_by` has a meaning only with `status: deprecated`)
    WARNING  kc/frontmatter/tags-block-form recipes/soup.md  (tags field uses inline form — local convention requires YAML block-list)
    WARNING  kc/markup/xml-like-tags recipes/soup.md  (angle-bracket placeholder(s) not in code-fence: <size>)
+   WARNING  okf/lifecycle/status recipes/soup.md  (`status` is 'obsolete', not draft, stable or deprecated; consumers treat it as not current)
    WARNING  kc/tag/registered    recipes/stew.md  (tag `misc` not registered in TAGS.md)
    WARNING  kc/frontmatter/english-keys recipes/stew.md  (German frontmatter key(s): beschreibung, titel)
    WARNING  kc/supersede/scope   recipes/stew.md  (superseded_by used on non-Decision concept (type=Recipe))
-   4 VIOLATIONS
+   WARNING  okf/lifecycle/superseded-by recipes/stew.md  (`superseded_by` has a meaning only with `status: deprecated`)
+   INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate` to bring it to 0.3)
+   INFO     okf/frontmatter/extension-prefix recipes/stew.md  (extension keys without the `x-` prefix: beschreibung, titel)
+   FIX kc/supersede/resolves: Point `superseded_by` at an existing concept.
+   FIX kc/asset/placement: Move the asset into `assets/`.
+   FIX okf/lifecycle/status (§5.4): Set `status` to draft, stable or deprecated.
+   FIX okf/bundle/root-index (§8.1): Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
+   FIX kc/frontmatter/tags-block-form: Rewrite `tags` as a block list.
+   FIX kc/supersede/scope: Remove `superseded_by` or change the type.
+   FIX okf/lifecycle/superseded-by (§5.4): Set `status: deprecated`, or remove `superseded_by`.
+   FIX kc/markup/xml-like-tags: Run `okf fix-xml-tags` or wrap the placeholder in backticks.
+   FIX kc/tag/registered: Add the tag to TAGS.md or use a registered one.
+   FIX kc/frontmatter/english-keys: Rename the German key to its English form.
+   FIX okf/bundle/version (§12.1): Run `okf migrate` for a 0.2 or undeclared bundle; a newer version is checked best effort.
+   FIX okf/frontmatter/extension-prefix (§4.1): Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
+   3 VIOLATIONS
    [exit 4]
    ```
 
-   The summary counts the `ERROR` lines. Warnings print but do not count, unless you add `--strict`. Exit codes: [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
+   The summary counts the `ERROR` lines. Warnings and `INFO` lines print but do not count, unless you add `--strict`. Each `FIX` line gives the remedy of a rule. Rules that start with `okf/` come from the specification, rules that start with `kc/` are local conventions of the catalogue. Exit codes: [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
 
 </Steps>
 
@@ -165,9 +180,9 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
 $ cd /tmp
 $ okf --root /tmp/okf-try index
 _ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Welcome to the handbook.
-kc-gov:
-recipes:
+handbook: Team handbook: onboarding, operations, security
+kc-gov: Governance rules (canon owners)
+recipes: A few recipes in German and English
 [exit 0]
 ```
 
