@@ -1,0 +1,9 @@
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: data: demo.trm.root: status: "5547" is not one of draft, approved
+error: data: demo.trm.stem: summary: required field is missing
+warning: data: demo.trm.long: summary: 4 sentences, more than 3
+error: data: demo.trm.leaf: duplicate ID 0a02 on lines 2, 3
+validate data: 3 errors, 1 warnings
+--- stderr
