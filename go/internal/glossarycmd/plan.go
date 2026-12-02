@@ -62,6 +62,13 @@ func planText(plan *glossary.Plan, dry bool) string {
 	for _, c := range plan.Changes {
 		fmt.Fprintln(&sb, changeText(c, dry))
 	}
+	word := map[string]string{"assign": "joins", "unassign": "leaves"}[plan.Verb]
+	for _, term := range plan.Terms {
+		fmt.Fprintf(&sb, "  %s: %s\n", word, term)
+	}
+	if plan.Terms != nil && len(plan.Terms) == 0 && len(plan.Changes) > 0 {
+		fmt.Fprintf(&sb, "  no term %s\n", word)
+	}
 	if dry {
 		sb.WriteString("dry run: the register file stays unchanged\n")
 		sb.WriteString(plan.Diff())

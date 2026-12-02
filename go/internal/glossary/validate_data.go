@@ -1,7 +1,277 @@
 package glossary
 
+import (
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+)
+
 func init() { RegisterCheck("data", checkData) }
 
-// checkData is `validate data`: the frame entry only; the field, identity, pointer, word and
-// reference checks come with OKFT-3n7b.
-func checkData(e *Env) ([]Finding, error) { return nil, nil }
+var (
+	sentenceEnd  = regexp.MustCompile(`[.!?](?:\s|$)`)
+	schemeTarget = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]+:`) // a URL or mailto:, not a path
+)
+
+// dataCheck is one run of `validate data` over the own register.
+type dataCheck struct {
+	env      *Env
+	reg      *Register
+	findings []Finding
+
+	catalogue    string // base of the catalogue paths of reference targets; read on first use
+	catalogueSet bool
+}
+
+// checkData is `validate data`: the faults a hand edit can make in the records of the register, one
+// finding per fault. Fields and references come first record by record, then the checks that need
+// the whole register: identity, hierarchy and words. Checks across registers are not made here.
+func checkData(e *Env) ([]Finding, error) {
+	reg, err := e.Register()
+	if err != nil {
+		return nil, err
+	}
+	d := &dataCheck{env: e, reg: reg}
+	if len(e.Schema.Findings) > 0 {
+		e.Note("the extension file " + e.Schema.ExtFile + " has faults (see validate schema): fields of the register that no schema defines are not reported")
+	}
+	for i := range reg.Records {
+		if err := d.record(&reg.Records[i]); err != nil {
+			return nil, err
+		}
+	}
+	d.identity()
+	d.hierarchy()
+	d.words()
+	return d.findings, nil
+}
+
+func (d *dataCheck) report(severity Severity, rec *Record, format string, a ...any) {
+	d.findings = append(d.findings, Finding{Severity: severity, Subject: d.label(rec), Message: fmt.Sprintf(format, a...)})
+}
+
+func (d *dataCheck) err(rec *Record, format string, a ...any) {
+	d.report(SeverityError, rec, format, a...)
+}
+
+// label names an entry in a finding: its handle, or its ID when it has no name to form one.
+func (d *dataCheck) label(rec *Record) string {
+	if h := d.reg.HandleOf(rec); h != "" && Slug(rec.Name) != "" {
+		return h
+	}
+	return rec.ID
+}
+
+// held lists the fields a record holds by name, from the ordered form of the record (empty core
+// fields are absent) and the extension fields. The one exception is `members`: an empty list
+// is a held field, read from the record as `"members": []`, and no key at all is not.
+func held(rec *Record) map[string]any {
+	out := map[string]any{}
+	for _, f := range rec.Obj() {
+		out[f.Key] = f.Value
+	}
+	if rec.Members != nil {
+		out["members"] = rec.Members
+	}
+	return out
+}
+
+// record checks one record against the merged schema of its kind.
+func (d *dataCheck) record(rec *Record) error {
+	if !idPattern.MatchString(rec.ID) {
+		d.err(rec, "ID %q is not four hex digits", rec.ID)
+	}
+	fields := held(rec)
+	// A faulty extension may have lost fields in the reading (a misspelled table): every field of
+	// the data would then look unknown, so none is reported.
+	if len(d.env.Schema.Findings) == 0 {
+		for _, name := range slices.Sorted(maps.Keys(fields)) {
+			if _, ok := d.env.Schema.Field(rec.Kind, name); ok {
+				continue
+			}
+			if slices.Contains(fieldOrder, name) {
+				d.err(rec, "%s: not a field of a %s", name, rec.Kind)
+			} else {
+				d.err(rec, "%s: unknown field, neither in the core schema nor in the extension", name)
+			}
+		}
+	}
+	for _, f := range d.env.Schema.Kinds[rec.Kind] {
+		v, ok := fields[f.Name]
+		switch {
+		case ok && v != "": // an empty text is as good as none
+			d.value(rec, f, v)
+		case f.Required:
+			d.err(rec, "%s: required field is missing", f.Name)
+		}
+	}
+	if rec.Kind == KindTerm {
+		return d.references(rec)
+	}
+	return nil
+}
+
+var typeNames = map[string]string{
+	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string",
+	"bool": "true or false", "strings": "a list of strings", "pointers": "a list of strings",
+}
+
+// value checks the value of one field by the type the schema gives it. Enumerations, aliases and
+// references are checked where their meaning is: enumerations against the origin register, the
+// other two in the references check and by the reader.
+func (d *dataCheck) value(rec *Record, f Field, v any) {
+	ids, isIDs := v.([]string)
+	if list, ok := v.([]any); ok { // the extension fields come as decoded JSON
+		isIDs = true
+		for _, item := range list {
+			s, ok := item.(string)
+			isIDs = isIDs && ok
+			ids = append(ids, s)
+		}
+	}
+	s, isString := v.(string)
+	_, isBool := v.(bool)
+	ok := true
+	switch f.Type {
+	case "id", "handle", "string", "text", "choice", "pointer":
+		ok = isString
+	case "bool":
+		ok = isBool
+	case "strings", "pointers":
+		ok = isIDs
+	}
+	if !ok {
+		d.err(rec, "%s: must be %s", f.Name, typeNames[f.Type])
+		return
+	}
+	switch f.Type {
+	case "choice":
+		d.choice(rec, f, s)
+	case "text":
+		if n := sentences(s); f.MaxSentences > 0 && n > f.MaxSentences {
+			d.report(SeverityWarning, rec, "%s: %d sentences, more than %d", f.Name, n, f.MaxSentences)
+		}
+	case "pointer":
+		d.pointer(rec, f, s)
+	case "pointers":
+		for _, id := range ids {
+			d.pointer(rec, f, id)
+		}
+	}
+}
+
+func (d *dataCheck) choice(rec *Record, f Field, s string) {
+	switch {
+	case f.Name == "status" && s == "deprecated":
+		d.err(rec, "status: deprecated does not exist; remove the entry or keep it approved (allowed: %s)", strings.Join(f.Values, ", "))
+	case len(f.Values) > 0 && !slices.Contains(f.Values, s):
+		d.err(rec, "%s: %q is not one of %s", f.Name, s, strings.Join(f.Values, ", "))
+	}
+}
+
+// sentences counts the sentences of a text: a full stop, question or exclamation mark before a
+// space or the end ends one. ponytail: an abbreviation such as "e.g. " counts as an end; a smarter
+// split if real summaries trip over it.
+func sentences(text string) int {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return 0
+	}
+	n := len(sentenceEnd.FindAllStringIndex(text, -1))
+	if !strings.ContainsAny(text[len(text)-1:], ".!?") {
+		n++
+	}
+	return n
+}
+
+// pointer checks the target of an in-register pointer. A pointer across registers
+// (`handle#id`) is not resolved here.
+func (d *dataCheck) pointer(rec *Record, f Field, id string) {
+	if f.Scope != "register" || len(f.TargetKind) == 0 {
+		return
+	}
+	var live []*Record
+	removed := false
+	for _, target := range d.reg.ByID(id) {
+		if target.Kind == KindRemoved {
+			removed = true
+		} else {
+			live = append(live, target)
+		}
+	}
+	switch {
+	case slices.ContainsFunc(live, func(t *Record) bool { return slices.Contains(f.TargetKind, string(t.Kind)) }):
+	case len(live) > 0:
+		d.err(rec, "%s: %s points to a %s; allowed: %s", f.Name, id, live[0].Kind, strings.Join(f.TargetKind, ", "))
+	case removed:
+		d.err(rec, "%s: %s points to a removed entry", f.Name, id)
+	default:
+		d.err(rec, "%s: %s points to no entry of the register", f.Name, id)
+	}
+}
+
+// references checks the type and the target of every reference of a term. A target with a scheme
+// (https://, mailto:) is not checked. Any other target is a path inside the root: with a leading
+// slash in the catalogue, else in the repository, which is the root.
+func (d *dataCheck) references(rec *Record) error {
+	field, _ := d.env.Schema.Field(KindTerm, "references")
+	for i, ref := range rec.References {
+		where := fmt.Sprintf("references[%d]", i+1)
+		if !slices.Contains(field.Values, ref.Type) {
+			d.err(rec, "%s: unknown type %q (types: %s)", where, ref.Type, strings.Join(field.Values, ", "))
+		}
+		if ref.Target == "" {
+			d.err(rec, "%s: no target", where)
+			continue
+		}
+		if schemeTarget.MatchString(ref.Target) {
+			continue
+		}
+		path, _, _ := strings.Cut(ref.Target, "#")
+		base, what := d.env.Root, "repository"
+		if strings.HasPrefix(path, "/") {
+			var err error
+			if base, err = d.catalogueRoot(); err != nil {
+				return err
+			}
+			if base == "" {
+				d.env.Note("references: no catalogue known (the root has no [published] table and the user config no root): catalogue paths are not checked")
+				continue
+			}
+			what = "catalogue"
+		}
+		rel := strings.TrimPrefix(path, "/")
+		if rel == "" {
+			rel = "."
+		}
+		if !filepath.IsLocal(rel) {
+			d.err(rec, "%s: target %q leaves the %s", where, ref.Target, what)
+		} else if _, err := os.Stat(filepath.Join(base, rel)); err != nil {
+			d.err(rec, "%s: target %q does not exist in the %s", where, ref.Target, what)
+		}
+	}
+	return nil
+}
+
+// catalogueRoot is the base of catalogue paths: the root itself when it is a catalogue (it
+// declares `[published]`), else the `root` of the user config; "" when neither exists.
+func (d *dataCheck) catalogueRoot() (string, error) {
+	if !d.catalogueSet {
+		d.catalogueSet = true
+		if _, published := d.env.Config["published"]; published {
+			d.catalogue = d.env.Root
+			return d.catalogue, nil
+		}
+		var err error
+		if d.catalogue, err = catalogue.ConfiguredRoot(); err != nil {
+			return "", err
+		}
+	}
+	return d.catalogue, nil
+}

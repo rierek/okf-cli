@@ -8,6 +8,7 @@ demo.trm.root#0a01  term  [own]
   alias: Wurzel (de)
   avoid: base dir
   reference: documentation /okf-cli/reference/configuration/
+  collection: demo.col.configuration
   aos_part: other.trm.part#abcd
 --- stderr
 note: "base dir" is a discouraged name: use Root (demo.trm.root)

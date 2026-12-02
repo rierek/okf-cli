@@ -1,5 +1,6 @@
-`okf glossary show NAME` finds an entry of the own register, and of the registers it includes, by its name, an alias, its handle or its ID. `handle#id` works too; the ID decides and the slug is a hint. It prints the handle, ID, status, summary, description, aliases, discouraged names, parents and typed references.
+`okf glossary show NAME` finds an entry of the own register, and of the registers it includes, by its name, an alias, its handle or its ID. `handle#id` works too; the ID decides and the slug is a hint. It prints the handle, ID, status, summary, description, aliases, discouraged names, parents, typed references and the collections that hold the term.
 
+- The **collections** of a term are a computed view: `show` reads the members of the collections, nothing is stored at the term. A collection holds a term that is its member, a descendant of a member, or a term reached through a nested collection. A term of another register is held through the term reference the own register keeps to it.
 - A **discouraged name** (`avoid`) finds the term that avoids it and warns.
 - **Several hits** are all listed.
 - The ID of a **removed** entry is reported as removed; its ID is never given out again.
@@ -45,12 +46,13 @@ demo.trm.okf-toml#3d04  term  [own]
   status: draft
   parent: demo.trm.root
   parent: other.trm.capability#9dc1
+  collection: demo.col.configuration
 ```
 
 ## JSON output
 
-`--json` prints one envelope `{command, ok, data, warnings, error}`. `data.hits[]` holds `handle`, `id`, `kind`, `scope`, `origin` (`own`, `referenced`, `available` or `published`), `match` (how the query found the entry: `id`, `handle`, `name`, `alias` or `avoid`), the full `entry` as the register stores it, and for a term the `parents` as handles. `data.removed[]` holds `scope` and `id` of a removed entry. Notes (among them the skip notes) and the warning for a discouraged name go to `warnings`. With no hit `ok` is `false`, `error` is set and the exit code is 3.
+`--json` prints one envelope `{command, ok, data, warnings, error}`. `data.hits[]` holds `handle`, `id`, `kind`, `scope`, `origin` (`own`, `referenced`, `available` or `published`), `match` (how the query found the entry: `id`, `handle`, `name`, `alias` or `avoid`), the full `entry` as the register stores it, and for a term the `parents` and the `collections` that hold it, both as handles. `data.removed[]` holds `scope` and `id` of a removed entry. Notes (among them the skip notes) and the warning for a discouraged name go to `warnings`. With no hit `ok` is `false`, `error` is set and the exit code is 3.
 
 ```json
-{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "demo.trm.okf-toml", "id": "3d04", "kind": "term", "scope": "demo", "origin": "own", "match": "handle", "entry": {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}, "parents": ["demo.trm.root", "other.trm.capability#9dc1"]}], "removed": []}, "warnings": [], "error": null}
+{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "demo.trm.okf-toml", "id": "3d04", "kind": "term", "scope": "demo", "origin": "own", "match": "handle", "entry": {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}, "parents": ["demo.trm.root", "other.trm.capability#9dc1"], "collections": ["demo.col.configuration"]}], "removed": []}, "warnings": [], "error": null}
 ```

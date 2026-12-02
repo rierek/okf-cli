@@ -8,8 +8,8 @@ import (
 )
 
 // fieldOrder is the one order of the core fields in a record: the field lists of the core schema
-// (core-schema.toml of the glossary lab) read in sequence, each key at its first place. The
-// ordered form, `show` and the register lines all follow it; coreFields is the same list.
+// (core-schema.toml, embedded in the binary) read in sequence, each key at its first place. The
+// ordered form, `show` and the register lines all follow it; `Record` reads exactly these keys.
 var fieldOrder = []string{"id", "handle", "kind", "name", "aliases", "language_neutral", "summary", "description",
 	"status", "parents", "avoid", "references", "members", "form", "names_lang", "target", "reach"}
 
@@ -43,7 +43,7 @@ func (rec *Record) Obj() pyjson.Obj {
 		"parents":          {rec.Parents, len(rec.Parents) > 0},
 		"avoid":            {rec.Avoid, len(rec.Avoid) > 0},
 		"references":       {references, len(references) > 0},
-		"members":          {rec.Members, len(rec.Members) > 0},
+		"members":          {rec.Members, rec.Members != nil}, // a held `[]` is kept: an empty collection must not lose the required key
 		"form":             {rec.Form, rec.Form != ""},
 		"names_lang":       {rec.NamesLang, rec.NamesLang != ""},
 		"target":           {rec.Target, rec.Target != ""},

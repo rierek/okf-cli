@@ -17,7 +17,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "import": runImport}
+var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd,
+	"assign": runAssign, "unassign": runUnassign, "import": runImport}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -43,7 +44,7 @@ func verbs() []cli.Verb {
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
 			cli.JSON(),
 		},
-	}, exportVerb(), listVerb(), validateVerb(), addVerb(), importVerb()}
+	}, exportVerb(), listVerb(), validateVerb(), addVerb(), assignVerb(), unassignVerb(), importVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -57,7 +58,7 @@ func runShow(root string, a *cli.Args) (any, error) {
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes, res.Notes) {
 		envelope.Note(note)
 	}
-	data := showData(res)
+	data := showData(set, res)
 	if len(res.Hits) == 0 && len(res.Removed) == 0 {
 		where := "the own register"
 		switch {
@@ -73,17 +74,18 @@ func runShow(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return data, nil
 	}
-	stdio.Print(showText(res))
+	stdio.Print(showText(set, res))
 	return nil, nil
 }
 
-func showData(res glossary.Result) pyjson.Obj {
+func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
 	hits := make([]pyjson.Obj, 0, len(res.Hits))
 	for _, h := range res.Hits {
 		hit := pyjson.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
 			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", h.Record.Obj())
 		if h.Record.Kind == glossary.KindTerm {
 			hit.Set("parents", h.Register.Pointers(h.Record.Parents))
+			hit.Set("collections", collectionHandles(set, h))
 		}
 		hits = append(hits, hit)
 	}
@@ -94,15 +96,25 @@ func showData(res glossary.Result) pyjson.Obj {
 	return pyjson.O("hits", hits, "removed", removed)
 }
 
+// collectionHandles are the handles of the own collections that hold the term of a hit: the
+// computed view of R1, nothing of it is stored at the term.
+func collectionHandles(set *glossary.Set, h glossary.Hit) []string {
+	handles := []string{}
+	for _, c := range set.CollectionsOf(h) {
+		handles = append(handles, set.Own.HandleOf(c))
+	}
+	return handles
+}
+
 // showText is the text answer: one block per hit, or the removed IDs.
-func showText(res glossary.Result) string {
+func showText(set *glossary.Set, res glossary.Result) string {
 	var sb strings.Builder
 	for _, rec := range res.Removed {
 		fmt.Fprintf(&sb, "%s:%s  removed (tombstone): the entry left register %s; its ID is never given out again\n", rec.Scope, rec.ID, rec.Scope)
 	}
 	blocks := make([]string, len(res.Hits))
 	for i, h := range res.Hits {
-		blocks[i] = hitText(h.Register, h)
+		blocks[i] = hitText(h.Register, h, collectionHandles(set, h))
 	}
 	if len(blocks) > 1 {
 		fmt.Fprintf(&sb, "%d hits:\n\n", len(blocks))
@@ -114,7 +126,7 @@ func showText(res glossary.Result) string {
 	return sb.String()
 }
 
-func hitText(reg *glossary.Register, h glossary.Hit) string {
+func hitText(reg *glossary.Register, h glossary.Hit, collections []string) string {
 	rec := h.Record
 	var lines []string
 	add := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
@@ -164,6 +176,9 @@ func hitText(reg *glossary.Register, h glossary.Hit) string {
 		}
 		for _, p := range reg.Pointers(rec.Parents) {
 			add("  parent: %s", p)
+		}
+		for _, c := range collections {
+			add("  collection: %s", c)
 		}
 		for _, key := range slices.Sorted(maps.Keys(rec.Extra)) {
 			add("  %s: %s", key, extraText(rec.Extra[key]))

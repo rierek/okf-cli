@@ -4,6 +4,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 )
 
 func addVerb() cli.Verb {
@@ -11,12 +12,14 @@ func addVerb() cli.Verb {
 		return cli.Arg{Flags: []string{flag}, Action: cli.Append, Metavar: []string{metavar}, Help: help}
 	}
 	return cli.Verb{
-		Name: "add", Help: "add a term to the own register",
+		Name: "add", Help: "add a term or, with --collection, a collection to the own register",
 		Description: "add a term with a generated ID to the own register: status draft, handle " +
 			"<scope>.trm.<slug>, one new line in the register file, kept sorted by ID. A name, alias " +
 			"or avoid entry that another term of the register holds (case-blind, by slug) is refused " +
-			"and names that term. --dry-run prints the plan and writes nothing; --json prints the plan, " +
-			"refusals included.",
+			"and names that term. With --collection the entry is a collection with handle " +
+			"<scope>.col.<slug>: --member, --form and --names-lang apply to it; --alias, --avoid, " +
+			"--parent, --ref, --status and --language-neutral apply to a term. --dry-run prints the " +
+			"plan and writes nothing; --json prints the plan, refusals included.",
 		Args: []cli.Arg{
 			{Flags: []string{"--name"}, Required: true, Metavar: []string{"NAME"}, Help: "the term's name"},
 			{Flags: []string{"--summary"}, Required: true, Metavar: []string{"TEXT"}, Help: "short definition, at most three sentences"},
@@ -27,6 +30,10 @@ func addVerb() cli.Verb {
 			list("--ref", "TYPE=TARGET", "typed reference: documentation, architecture or code (repeatable)"),
 			{Flags: []string{"--status"}, Metavar: []string{"STATUS"}, Help: "draft (default) or approved"},
 			{Flags: []string{"--language-neutral"}, Action: cli.StoreTrue, Help: "the name is valid in all languages"},
+			{Flags: []string{"--collection"}, Action: cli.StoreTrue, Help: "add a collection instead of a term"},
+			list("--member", "ENTRY", "collection: name, alias, handle or ID of a member term or collection (repeatable)"),
+			{Flags: []string{"--form"}, Metavar: []string{"FORM"}, Help: "collection: list (default) or table"},
+			{Flags: []string{"--names-lang"}, Metavar: []string{"LANG"}, Help: "collection: show names in this language"},
 			dryRunFlag(), cli.JSON(),
 		},
 	}
@@ -34,12 +41,34 @@ func addVerb() cli.Verb {
 
 // runAdd is `glossary add`: the core plans, answer applies and prints.
 func runAdd(root string, a *cli.Args) (any, error) {
+	collection := a.Bool("collection")
+	for _, o := range []struct {
+		flag        string
+		set, ofTerm bool
+	}{
+		{"--alias", len(a.Strings("alias")) > 0, true}, {"--avoid", len(a.Strings("avoid")) > 0, true},
+		{"--parent", len(a.Strings("parent")) > 0, true}, {"--ref", len(a.Strings("ref")) > 0, true},
+		{"--status", a.String("status") != "", true}, {"--language-neutral", a.Bool("language_neutral"), true},
+		{"--member", len(a.Strings("member")) > 0, false}, {"--form", a.String("form") != "", false},
+		{"--names-lang", a.String("names_lang") != "", false},
+	} {
+		if o.set && o.ofTerm == collection {
+			what := map[bool]string{true: "a collection", false: "a term"}[collection]
+			return nil, okferr.Newf(okferr.InvalidInput, "%s does not apply to %s", o.flag, what)
+		}
+	}
 	reg, err := glossary.Open(root)
 	if err != nil {
 		return nil, err
 	}
 	for _, note := range reg.Notes {
 		envelope.Note(note)
+	}
+	if collection {
+		return answer(root, reg.PlanAddCollection(glossary.NewCollection{
+			Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
+			Form: a.String("form"), NamesLang: a.String("names_lang"), Members: a.Strings("member"),
+		}, dependentCheck), a)
 	}
 	return answer(root, reg.PlanAdd(glossary.NewTerm{
 		Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
