@@ -31,25 +31,38 @@ type Register struct {
 	Notes   []string
 }
 
-// Open reads the own register of the root: the scope and the file come from the `[register]`
-// table of the root's `.okf.toml` (`scope`, `file` relative to the root). No table, or no file
-// yet, gives an empty register and a note; a malformed table or record is an error.
-func Open(root string) (*Register, error) {
+// Declaration reads the `[register]` table of the root's `.okf.toml`: the scope and the file
+// (relative to the root). ok is false when the root declares no register; a malformed table is an
+// error. It reads no register file.
+func Declaration(root string) (scope, file string, ok bool, err error) {
 	config, err := catalogue.LoadConfig(root)
 	if err != nil {
-		return nil, err
+		return "", "", false, err
 	}
 	table, _ := config["register"].(map[string]any)
 	if table == nil {
-		return &Register{Notes: []string{"no register declared: the .okf.toml of the root has no [register] table"}}, nil
+		return "", "", false, nil
 	}
-	scope, _ := table["scope"].(string)
-	file, _ := table["file"].(string)
+	scope, _ = table["scope"].(string)
+	file, _ = table["file"].(string)
 	if !scopePattern.MatchString(scope) {
-		return nil, okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
+		return "", "", false, okferr.Newf(okferr.InvalidInput, "[register] scope %q: lowercase letters, digits and hyphens, starting with a letter", scope)
 	}
 	if file == "" || !filepath.IsLocal(file) {
-		return nil, okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
+		return "", "", false, okferr.Newf(okferr.InvalidInput, "[register] file %q: a path inside the root is required", file)
+	}
+	return scope, file, true, nil
+}
+
+// Open reads the own register of the root, as declared (see Declaration). No table, or no file
+// yet, gives an empty register and a note; a malformed table or record is an error.
+func Open(root string) (*Register, error) {
+	scope, file, ok, err := Declaration(root)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return &Register{Notes: []string{"no register declared: the .okf.toml of the root has no [register] table"}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {

@@ -7,6 +7,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
 	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
@@ -126,6 +127,13 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	language, err := renderProjectLanguage(root)
+	if err != nil {
+		return nil, err
+	}
+	if language != "" {
+		language += "\n\n"
+	}
 	bundles := make([]string, len(bundleNames))
 	for i, b := range bundleNames {
 		if compact {
@@ -135,11 +143,16 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		return envelope.O("guide", guide, "commands", commands, "find", find, "state", state, "bundles", bundles), nil
+		data := envelope.O("guide", guide, "commands", commands, "find", find, "state", state)
+		if language != "" {
+			data.Set("language", strings.TrimSuffix(language, "\n\n"))
+		}
+		data.Set("bundles", bundles)
+		return data, nil
 	}
 	w := newOut()
 	defer w.Flush()
-	printf(w, "%s\n%s\n\n%s\n\n%s\n\n", guide, commands, find, state)
+	printf(w, "%s\n%s\n\n%s\n\n%s\n\n%s", guide, commands, find, state, language)
 	printf(w, "## Bundles\n\n")
 	printf(w, "The catalogue TOC, as `index` renders it. Each name is a path: `toc <bundle>`,\n"+
 		"`index <bundle>`, `--where \"path ~ <bundle>/\"` on find and list.\n\n")
@@ -157,4 +170,18 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		printf(w, "(types+tags per bundle: `prime --full`; name+count only: `prime --compact`)\n")
 	}
 	return nil, nil
+}
+
+// renderProjectLanguage is the part "Project language": the own register of the root, its scope and
+// the lookup command. It is empty for a root that declares no register. It names the declaration
+// only and reads no register file, so it lists no term.
+func renderProjectLanguage(root string) (string, error) {
+	scope, file, ok, err := glossary.Declaration(root)
+	if err != nil || !ok {
+		return "", err
+	}
+	return "## Project language\n\n" +
+		"This root holds a glossary register: scope `" + scope + "`, file `" + file + "`.\n" +
+		"Look a term up before you use or coin one: `okf glossary show <name>`\n" +
+		"(name, alias, handle or ID).", nil
 }
