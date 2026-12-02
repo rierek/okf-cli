@@ -72,10 +72,11 @@ func (r *Register) newPlan(verb string) *Plan {
 
 func (p *Plan) refuse(message, term string) { p.Refusals = append(p.Refusals, Refusal{message, term}) }
 
-// check runs the dependent check on a plan that has changes and no refusal.
+// check runs the dependent check on a plan that has changes and no refusal; its findings join the
+// warnings the plan already holds.
 func (p *Plan) check(c DependentCheck) {
 	if c != nil && len(p.Changes) > 0 && len(p.Refusals) == 0 {
-		p.Findings = c(p)
+		p.Findings = append(p.Findings, c(p)...)
 	}
 }
 

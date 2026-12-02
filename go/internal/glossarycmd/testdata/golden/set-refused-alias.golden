@@ -1,0 +1,5 @@
+$ okf glossary set Root aliases=Template
+exit: 2
+--- stdout
+--- stderr
+alias "Template" is taken: name "Template" of demo.trm.template#7b08

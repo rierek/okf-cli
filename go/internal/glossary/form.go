@@ -7,9 +7,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
-// fieldOrder is the one order of the core fields in a record: the field lists of the core schema
-// (core-schema.toml of the glossary lab) read in sequence, each key at its first place. The
-// ordered form, `show` and the register lines all follow it; coreFields is the same list.
+// fieldOrder is the one order of the core fields in a record: the field lists of the embedded
+// core schema (core-schema.toml) read in sequence, each key at its first place. The ordered form,
+// `show` and the register lines all follow it.
 var fieldOrder = []string{"id", "handle", "kind", "name", "aliases", "language_neutral", "summary", "description",
 	"status", "parents", "avoid", "references", "members", "form", "names_lang", "target", "reach"}
 

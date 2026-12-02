@@ -34,6 +34,7 @@ const NoRegisterNote = "no register declared: the .okf.toml of the root has no [
 // (nil when the file does not exist yet): a write plan edits these lines and no others.
 type Register struct {
 	Scope    string
+	Schema   *Schema // the core schema and the extension beside the register file; nil means the core alone
 	Declared bool
 	File     string
 	Data     []byte
@@ -88,9 +89,13 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 	if !ok {
 		return &Register{Notes: []string{NoRegisterNote}}, nil
 	}
+	schema, err := LoadSchema(root, file)
+	if err != nil {
+		return nil, err
+	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Register{Scope: scope, Declared: true, File: file, Notes: []string{"register file " + file + " does not exist yet"}}, nil
+		return &Register{Scope: scope, Declared: true, File: file, Schema: schema, Notes: []string{"register file " + file + " does not exist yet"}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -101,6 +106,7 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 	}
 	reg.Declared = true
 	reg.File = file
+	reg.Schema = schema
 	return reg, nil
 }
 

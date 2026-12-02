@@ -14,9 +14,6 @@ const (
 	StatusApproved = "approved"
 )
 
-// ReferenceTypes are the core types of a typed reference (R9).
-var ReferenceTypes = []string{"documentation", "architecture", "code"}
-
 // langTag is what an alias suffix after `@` must look like to count as a language.
 var langTag = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
 
@@ -46,14 +43,8 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	rec := Record{Kind: KindTerm, Name: strings.TrimSpace(in.Name), Summary: strings.TrimSpace(in.Summary),
-		Description: in.Description, Status: in.Status, LanguageNeutral: in.LanguageNeutral}
-	if Slug(rec.Name) == "" {
-		p.refuse("name: required, with at least one letter or digit", "")
-	}
-	if rec.Summary == "" {
-		p.refuse("summary: required", "")
-	}
+	rec := Record{Kind: KindTerm, Name: p.normName(in.Name), Summary: p.normSummary(in.Summary),
+		Description: normDescription(in.Description), Status: in.Status, LanguageNeutral: in.LanguageNeutral}
 	switch rec.Status {
 	case "":
 		rec.Status = StatusDraft
@@ -61,37 +52,11 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 	default:
 		p.refuse(fmt.Sprintf("status %q: draft or approved", rec.Status), "")
 	}
-	for _, text := range in.Aliases {
-		a := ParseAlias(text)
-		if Slug(a.Name) == "" {
-			p.refuse(fmt.Sprintf("alias %q: required, with at least one letter or digit", text), "")
-		}
-		rec.Aliases = append(rec.Aliases, a)
-	}
-	for _, text := range in.Avoid {
-		text = strings.TrimSpace(text)
-		if Slug(text) == "" {
-			p.refuse(fmt.Sprintf("avoid entry %q: required, with at least one letter or digit", text), "")
-		}
-		rec.Avoid = append(rec.Avoid, text)
-	}
-	for _, ref := range in.References {
-		if reference, problem := ParseReference(ref); problem != "" {
-			p.refuse(problem, "")
-		} else {
-			rec.References = append(rec.References, reference)
-		}
-	}
-	for _, q := range in.Parents {
-		id, problem := r.parent(q, rec.Status)
-		switch {
-		case problem != "":
-			p.refuse(problem, "")
-		case !slices.Contains(rec.Parents, id):
-			rec.Parents = append(rec.Parents, id)
-		}
-	}
-	p.wordRefusals(&rec)
+	rec.Aliases = p.normAliases(in.Aliases)
+	rec.Avoid = p.normAvoid(in.Avoid)
+	rec.References = p.normReferences(in.References)
+	rec.Parents = p.normParents(in.Parents, rec.Status, "")
+	p.wordRefusals(&rec, nil)
 	id, ok := p.freeID()
 	if !ok {
 		p.refuse("the register has no free ID left", "")
@@ -99,6 +64,7 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 	if len(p.Refusals) == 0 {
 		rec.ID = id
 		rec.Handle = r.HandleOf(&rec)
+		p.warnSummary(&rec)
 		p.Changes = append(p.Changes, Change{Op: OpAdd, ID: id, Entry: &rec})
 	}
 	p.check(check)
@@ -115,14 +81,17 @@ func ParseAlias(s string) Alias {
 	return Alias{Name: s}
 }
 
-// ParseReference reads `type=target`. problem is empty when it is a reference of a core type.
-func ParseReference(s string) (ref Reference, problem string) {
+// ParseReference reads `type=target`. problem is empty when the type is one of the register's
+// reference types: the core types and those its schema extension adds (R9, D79).
+func (r *Register) ParseReference(s string) (ref Reference, problem string) {
 	typ, target, found := strings.Cut(s, "=")
+	field, _ := r.schema().Field(KindTerm, "references")
+	types := field.Values
 	switch {
 	case !found || typ == "" || target == "":
 		return ref, fmt.Sprintf("reference %q: use type=target", s)
-	case !slices.Contains(ReferenceTypes, typ):
-		return ref, fmt.Sprintf("reference %q: type %q is none of %s", s, typ, strings.Join(ReferenceTypes, ", "))
+	case !slices.Contains(types, typ):
+		return ref, fmt.Sprintf("reference %q: type %q is none of %s", s, typ, strings.Join(types, ", "))
 	}
 	return Reference{Type: typ, Target: target}, ""
 }
@@ -171,11 +140,17 @@ func sameWord(a, b string) bool {
 	return strings.EqualFold(a, b) || (Slug(a) != "" && Slug(a) == Slug(b))
 }
 
-// wordRefusals refuses every word of rec that it lists twice or that another term holds.
-func (p *Plan) wordRefusals(rec *Record) {
-	mine := wordsOf(rec)
+// wordRefusals refuses every word of rec that it lists twice or that another term holds. A word
+// without a letter or digit is skipped: its own refusal says so. Other terms are compared with
+// rec's words by ID, so rec itself is no clash. fresh says which words a write brings; the others
+// stay as stored and are not refused again. Nil means every word is new.
+func (p *Plan) wordRefusals(rec *Record, fresh func(word) bool) {
+	if fresh == nil {
+		fresh = func(word) bool { return true }
+	}
+	mine := slices.DeleteFunc(wordsOf(rec), func(w word) bool { return Slug(w.text) == "" })
 	for i, w := range mine {
-		if j := slices.IndexFunc(mine[:i], func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 {
+		if j := slices.IndexFunc(mine[:i], func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 && (fresh(w) || fresh(mine[j])) {
 			msg := fmt.Sprintf("%s %q repeats %s %q of the same term", w.kind, w.text, mine[j].kind, mine[j].text)
 			if w.kind == "avoid entry" || mine[j].kind == "avoid entry" {
 				msg += "; a term's own name or alias is no avoid entry"
@@ -185,12 +160,12 @@ func (p *Plan) wordRefusals(rec *Record) {
 	}
 	for i := range p.reg.Records {
 		other := &p.reg.Records[i]
-		if other.Kind != KindTerm {
+		if other.Kind != KindTerm || other.ID == rec.ID {
 			continue
 		}
 		theirs := wordsOf(other)
 		for _, w := range mine {
-			if j := slices.IndexFunc(theirs, func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 {
+			if j := slices.IndexFunc(theirs, func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 && fresh(w) {
 				term := p.reg.HandleOf(other) + "#" + other.ID
 				p.refuse(fmt.Sprintf("%s %q is taken: %s %q of %s", w.kind, w.text, theirs[j].kind, theirs[j].text, term), term)
 			}

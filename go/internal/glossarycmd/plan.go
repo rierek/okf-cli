@@ -51,6 +51,9 @@ func planText(plan *glossary.Plan, dry bool) string {
 	for _, c := range plan.Changes {
 		fmt.Fprintln(&sb, changeText(c, dry))
 	}
+	if len(plan.Changes) == 0 {
+		sb.WriteString("no change: the register already holds these values\n")
+	}
 	if dry {
 		sb.WriteString("dry run: the register file stays unchanged\n")
 		sb.WriteString(plan.Diff())
