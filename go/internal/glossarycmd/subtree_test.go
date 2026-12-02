@@ -271,3 +271,82 @@ func TestExportAndShowOmitAParentThatIsAForeignDraft(t *testing.T) {
 		t.Error("the register keeps both pointers: only the views leave the draft out")
 	}
 }
+
+// A collection that holds only the reference to Grand (reach subtree) still brings an own child
+// of a term below Grand that the register references directly: the child hangs below the
+// reference to Kid, which the subtree of Grand reaches.
+func TestSubtreeReferenceBringsOwnChildrenOfADirectlyReferencedDescendant(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister, nil)
+	run(t, a, "reference", "c.trm.grand", "--reach", "subtree")
+	grand := termRefID(t, a, "a.jsonl", "c.trm.grand#c1a1")
+	run(t, a, "reference", "c.trm.kid")
+	if out := run(t, a, "add", "--name", "Child", "--summary", "Mine below Kid.", "--parent", "c.trm.kid"); !ok(out) {
+		t.Fatalf("add: %s", out)
+	}
+	run(t, a, "add", "--collection", "--name", "Wiring", "--summary", "Only Grand.", "--member", grand)
+	out := run(t, a, "render", "Wiring")
+	if !ok(out) || !strings.Contains(out, "**Child**") || !strings.Contains(out, "**Kid** _(c)_") {
+		t.Errorf("render lists the own child below the referenced descendant: %s", out)
+	}
+	if out := run(t, a, "show", "Child"); !strings.Contains(out, "collection: a.col.wiring") {
+		t.Errorf("show names the collection that holds the child: %s", out)
+	}
+}
+
+// A foreign term shows its parents as the own register sees them: a parent that is a draft of its
+// register stays out, even though the parent is a term and no reference.
+func TestShowLeavesOutAForeignDraftParentOfAForeignTerm(t *testing.T) {
+	a, _, c := refHost(t, ownRegister, nil)
+	run(t, a, "reference", "c.trm.kid")
+	if out := run(t, a, "show", "Kid"); !strings.Contains(out, "  parent: c.trm.parent\n") {
+		t.Fatalf("an approved parent is shown: %s", out)
+	}
+	draft := strings.Replace(readFile(t, c, "c.jsonl"), `"summary": "Middle.", "status": "approved"`, `"summary": "Middle.", "status": "draft"`, 1)
+	if err := os.WriteFile(filepath.Join(c, "c.jsonl"), []byte(draft), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := run(t, a, "show", "Kid")
+	if !ok(out) || strings.Contains(out, "c.trm.parent") {
+		t.Errorf("the draft parent is not printed: %s", out)
+	}
+	if out := run(t, a, "show", "Kid", "--json"); strings.Contains(out, "c.trm.parent") || !strings.Contains(out, `"parents": []`) {
+		t.Errorf("nor in --json: %s", out)
+	}
+}
+
+// A parent entry that is a reference chain back to the term itself closes a cycle at once.
+func TestSetRefusesAParentThatLeadsBackToTheTermItself(t *testing.T) {
+	a := crossHost(t, crossTop+`{"id": "0a0a", "kind": "termref", "target": "b#4444", "reach": "term"}`+"\n",
+		`{"id": "4444", "kind": "termref", "target": "a#0001", "reach": "term"}`+"\n", "")
+	before := readFile(t, a, "a.jsonl")
+	if out := run(t, a, "set", "Top", "parents=0a0a"); ok(out) || !strings.Contains(out, "would form a cycle") || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("Top cannot sit below a reference that names Top: %s", out)
+	}
+}
+
+// When the other registers cannot be opened at all, validate data keeps the findings of the own
+// register and says that the hierarchy across registers was not checked.
+func TestValidateDataKeepsOwnFindingsWhenTheSetCannotBeOpened(t *testing.T) {
+	own := `{"id": "0001", "handle": "a.trm.x", "kind": "term", "name": "X", "summary": "S.", "status": "draft", "parents": ["0002"]}
+{"id": "0002", "handle": "a.trm.y", "kind": "term", "name": "Y", "summary": "S.", "status": "draft", "parents": ["0001"]}
+`
+	a := crossHost(t, own, "", ", 7")
+	out := run(t, a, "validate", "data")
+	if !strings.Contains(out, "hierarchy cycle: a.trm.x -> a.trm.y -> a.trm.x") || !strings.Contains(out, "hierarchy across registers not checked: ") {
+		t.Errorf("own cycle reported, the unchecked hierarchy named: %s", out)
+	}
+}
+
+func TestAddCollectionTakesAForeignHandleLikeAssign(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister, nil)
+	run(t, a, "reference", "c.trm.grand")
+	id := termRefID(t, a, "a.jsonl", "c.trm.grand#c1a1")
+	out := run(t, a, "add", "--collection", "--name", "Wiring", "--summary", "S.", "--member", "c.trm.kid")
+	if ok(out) || !strings.Contains(out, "reference it first") {
+		t.Errorf("a term the register does not reference is no member: %s", out)
+	}
+	out = run(t, a, "add", "--collection", "--name", "Wiring", "--summary", "S.", "--member", "c.trm.grand")
+	if !ok(out) || countLines(t, a, "a.jsonl", `"members": ["`+id+`"]`) != 1 {
+		t.Errorf("the foreign handle of a referenced term stores the reference ID: %s", out)
+	}
+}

@@ -18,7 +18,7 @@ The slug turns `ä`, `ö`, `ü`, `ß` into `ae`, `oe`, `ue`, `ss` and reduces ev
 
 `okf glossary add --collection --name NAME --summary TEXT` adds a collection instead of a term. The collection gets its own ID and the handle `<scope>.col.<slug>`. It defines its members and how it is presented; a term shows its collections only as a computed view (`okf glossary show`), so the register line of a term never changes when a collection takes it in. A collection holds terms and other collections, a term may be in several collections, and membership never makes a term the parent of another.
 
-- `--member ENTRY`: a member, by name, alias, handle or ID of a term, term reference or collection of this register. Repeatable. A member term brings all its descendants. Later members enter with `okf glossary assign`.
+- `--member ENTRY`: a member, by name, alias, handle or ID of a term, term reference or collection of this register, or the handle of a foreign term the register references directly (as for `assign`). Repeatable. A member term brings all its descendants. Later members enter with `okf glossary assign`.
 - `--form list|table`: how a document presents the collection; `list` is the default.
 - `--names-lang LANG`: show the names in this language.
 - `--description TEXT`: a longer explanation.

@@ -169,8 +169,10 @@ func (p *Plan) refuseCollectionSlug(name, selfID string) {
 // PlanAddCollection plans a new collection (R16): a generated ID, the handle `<scope>.col.<slug>`,
 // form list unless asked. The plan lists every refusal at once: a missing field, a name that
 // another collection already holds (by slug, as its handle would repeat), a form that is none of
-// list and table, a member that is none or many.
-func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
+// list and table, a member that is none or many. A member may be the foreign handle of a term the
+// register references directly, as for assign.
+func (s *Set) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan("add")
 	if len(p.Refusals) > 0 {
 		return p
@@ -185,7 +187,7 @@ func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Pl
 		p.refuse(fmt.Sprintf("form %q: list or table", rec.Form), "")
 	}
 	for _, q := range in.Members {
-		if m, problem := r.pick("member", q, memberKinds); problem != "" {
+		if m, problem := s.pickDirect("member", q, memberKinds); problem != "" {
 			p.refuse(problem, "")
 		} else if !slices.Contains(rec.Members, m.ID) {
 			rec.Members = append(rec.Members, m.ID)
@@ -278,7 +280,7 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if problem != "" {
 		p.refuse(problem, "")
 	}
-	m, problem := s.pickOwn("member", member, memberKinds)
+	m, problem := s.pickDirect("member", member, memberKinds)
 	if problem != "" {
 		p.refuse(problem, "")
 	}

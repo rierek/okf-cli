@@ -35,7 +35,7 @@ func TestSubtreeOfFollowsParentsThroughReferencesAndEndsOnACycle(t *testing.T) {
 `)
 	set := &Set{Own: readRegister(t, "a", ""), Others: []*Register{origin}}
 	root := &origin.Records[0]
-	if got := names(set.subtreeOf(root, origin)); !slices.Equal(got, []string{"Kid", "Loop", "ViaRef"}) {
+	if got := names(set.branchOf(root, origin).all); !slices.Equal(got, []string{"Kid", "Loop", "ViaRef"}) {
 		t.Errorf("descendants, the cycle member and the child of the reference included, the term itself not: %v", got)
 	}
 }
@@ -88,5 +88,29 @@ func TestPointersLeaveOutAForeignDraft(t *testing.T) {
 	got := set.Pointers(a, []string{"0a01", "0a02", "0a03"})
 	if !slices.Equal(got, []string{"b#0003", "a.trm.mine"}) {
 		t.Errorf("the draft of b is out, the own draft stays: %v", got)
+	}
+}
+
+// solo is a Set of one register: the plans of the own register without any other.
+func solo(r *Register) *Set { return &Set{Own: r} }
+
+// a.A has the parents a.B and (through a reference) b.C; a.B has the parent a.A; b.C has the parent
+// a.B through a reference. A walk that enters at A sees the loop A-B and marks C finished, so only
+// the strongly connected group {A, B, C} is the whole cycle.
+func TestHierarchyCyclesFindsTheWholeGroupOfAnEntangledCycle(t *testing.T) {
+	a := readRegister(t, "a", `{"id": "0001", "kind": "term", "name": "A", "parents": ["0002", "0a0c"]}
+{"id": "0002", "kind": "term", "name": "B", "parents": ["0001"]}
+{"id": "0a0c", "kind": "termref", "target": "b#c001", "reach": "term"}
+`)
+	b := readRegister(t, "b", `{"id": "c001", "kind": "term", "name": "C", "parents": ["4444"]}
+{"id": "4444", "kind": "termref", "target": "a#0002", "reach": "term"}
+`)
+	set := &Set{Own: a, Others: []*Register{b}}
+	groups, _ := set.hierarchyCycles()
+	if len(groups) != 1 || len(groups[0]) != 3 {
+		t.Fatalf("one group of the three terms: %v", groups)
+	}
+	if path := set.cyclePath(groups[0]); len(path) < 3 || path[0].rec != path[len(path)-1].rec || path[0].rec.Name != "A" {
+		t.Errorf("a closed path through A: %v", path)
 	}
 }

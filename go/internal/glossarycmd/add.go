@@ -67,7 +67,7 @@ func runAdd(root string, a *cli.Args) (any, error) {
 		envelope.Note(note)
 	}
 	if collection {
-		return answer(root, set.Own.PlanAddCollection(glossary.NewCollection{
+		return answer(root, set.PlanAddCollection(glossary.NewCollection{
 			Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
 			Form: a.String("form"), NamesLang: a.String("names_lang"), Members: a.Strings("member"),
 		}, dependentCheck), a)

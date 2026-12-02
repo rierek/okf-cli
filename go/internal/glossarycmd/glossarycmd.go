@@ -113,7 +113,7 @@ func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
 			hit.Set("collections", collectionHandles(set, h))
 		}
 		if h.Via != nil {
-			hit.Set("via", pyjson.O("reference", h.Via.ID, "reach", cmp.Or(h.Via.Reach, glossary.ReachTerm), "branch", h.Branch))
+			hit.Set("via", viaData(h))
 		}
 		hits = append(hits, hit)
 	}
@@ -174,11 +174,7 @@ func hitText(set *glossary.Set, h glossary.Hit, collections []string) string {
 	}
 	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))
 	if h.Via != nil { // the direct reference, else the branch that brings the entry (R44)
-		if h.Branch {
-			add("  via reference %s (reach %s, branch of %s)", h.Via.ID, h.Via.Reach, h.Via.Target)
-		} else {
-			add("  via reference %s (reach %s)", h.Via.ID, cmp.Or(h.Via.Reach, glossary.ReachTerm))
-		}
+		add("  %s", viaText(h))
 	}
 	if rec.Summary != "" {
 		add("  %s — %s", rec.Name, rec.Summary)
@@ -229,6 +225,27 @@ func hitText(set *glossary.Set, h glossary.Hit, collections []string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// viaText names the reference that brings a referenced entry. Only a term reference has a reach.
+func viaText(h glossary.Hit) string {
+	switch {
+	case h.Via.Kind != glossary.KindTermRef:
+		return fmt.Sprintf("via collection reference %s", h.Via.ID)
+	case h.Branch:
+		return fmt.Sprintf("via reference %s (reach %s, branch of %s)", h.Via.ID, h.Via.Reach, h.Via.Target)
+	}
+	return fmt.Sprintf("via reference %s (reach %s)", h.Via.ID, cmp.Or(h.Via.Reach, glossary.ReachTerm))
+}
+
+// viaData is the `via` object of a hit in --json: the reach is a term reference's alone.
+func viaData(h glossary.Hit) pyjson.Obj {
+	via := pyjson.O("reference", h.Via.ID)
+	if h.Via.Kind == glossary.KindTermRef {
+		via.Set("reach", cmp.Or(h.Via.Reach, glossary.ReachTerm))
+	}
+	via.Set("branch", h.Branch)
+	return via
 }
 
 // extraText is the value of an extension field: a string as it is, anything else as JSON.

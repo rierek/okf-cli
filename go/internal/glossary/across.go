@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -20,6 +19,11 @@ type Set struct {
 	Others    []*Register
 	Notes     []string
 	Published bool // a KC root: Others are the published copies, all of them in view
+
+	// The registers do not change while a Set lives (one command), so what is computed from them
+	// is kept: the parent index of each register and the subtree of each referenced term.
+	indexes  map[*Register]*parentIndex
+	subtrees map[*Record]*subtree
 }
 
 // OpenAll reads the own register and the other registers available to the root (R41).
@@ -38,6 +42,12 @@ func OpenAll(root string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
+	return OpenAllWith(root, config, own)
+}
+
+// OpenAllWith is OpenAll for a caller that has read the config and the own register already: it
+// reads the other registers only.
+func OpenAllWith(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true
@@ -215,7 +225,7 @@ func (s *Set) referenceTo(rec *Record) (ref *Record, branch bool) {
 		if own.Kind != KindTermRef || own.Reach != ReachSubtree {
 			continue
 		}
-		if origin, reg, _ := s.termOrigin(own); origin != nil && slices.Contains(s.subtreeOf(origin, reg), rec) {
+		if origin, reg, _ := s.termOrigin(own); origin != nil && s.inSubtree(origin, reg, rec) {
 			return own, true
 		}
 	}

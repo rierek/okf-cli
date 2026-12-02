@@ -47,9 +47,7 @@ func checkData(e *Env) ([]Finding, error) {
 	}
 	d.identity()
 	d.hierarchy()
-	if err := d.crossHierarchy(); err != nil {
-		return nil, err
-	}
+	d.crossHierarchy()
 	d.words()
 	return d.findings, nil
 }
