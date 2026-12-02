@@ -4,6 +4,7 @@
 package glossarycmd
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -108,8 +109,11 @@ func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
 		hit := pyjson.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
 			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", h.Record.Obj())
 		if h.Record.Kind == glossary.KindTerm {
-			hit.Set("parents", h.Register.Pointers(h.Record.Parents))
+			hit.Set("parents", set.Pointers(h.Register, h.Record.Parents))
 			hit.Set("collections", collectionHandles(set, h))
+		}
+		if h.Via != nil {
+			hit.Set("via", pyjson.O("reference", h.Via.ID, "reach", cmp.Or(h.Via.Reach, glossary.ReachTerm), "branch", h.Branch))
 		}
 		hits = append(hits, hit)
 	}
@@ -138,7 +142,7 @@ func showText(set *glossary.Set, res glossary.Result) string {
 	}
 	blocks := make([]string, len(res.Hits))
 	for i, h := range res.Hits {
-		blocks[i] = hitText(h.Register, h, collectionHandles(set, h))
+		blocks[i] = hitText(set, h, collectionHandles(set, h))
 	}
 	if len(blocks) > 1 {
 		fmt.Fprintf(&sb, "%d hits:\n\n", len(blocks))
@@ -159,8 +163,8 @@ func originMark(h glossary.Hit) string {
 	return h.Origin
 }
 
-func hitText(reg *glossary.Register, h glossary.Hit, collections []string) string {
-	rec := h.Record
+func hitText(set *glossary.Set, h glossary.Hit, collections []string) string {
+	reg, rec := h.Register, h.Record
 	var lines []string
 	add := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
 	if rec.Kind == glossary.KindTermRef {
@@ -169,6 +173,13 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		return strings.Join(lines, "\n")
 	}
 	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))
+	if h.Via != nil { // the direct reference, else the branch that brings the entry (R44)
+		if h.Branch {
+			add("  via reference %s (reach %s, branch of %s)", h.Via.ID, h.Via.Reach, h.Via.Target)
+		} else {
+			add("  via reference %s (reach %s)", h.Via.ID, cmp.Or(h.Via.Reach, glossary.ReachTerm))
+		}
+	}
 	if rec.Summary != "" {
 		add("  %s — %s", rec.Name, rec.Summary)
 	} else {
@@ -207,7 +218,7 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		for _, r := range rec.References {
 			add("  reference: %s %s", r.Type, r.Target)
 		}
-		for _, p := range reg.Pointers(rec.Parents) {
+		for _, p := range set.Pointers(reg, rec.Parents) {
 			add("  parent: %s", p)
 		}
 		for _, c := range collections {

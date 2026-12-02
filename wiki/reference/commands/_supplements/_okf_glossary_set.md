@@ -24,6 +24,10 @@ A TERM that names entries of several registers (an ID that two registers hold) i
 
 A word that another term holds is refused and names that term: a new alias or `avoid` entry (compared case-blind and by slug) that equals a name, alias or `avoid` entry of another term, or an `avoid` entry that equals the term's own name or alias. Words the term already holds are not checked again. A parent that is the term itself or descends from it (a cycle in the own register) is refused. A refused run writes nothing. A run that would write the values the term already has changes nothing and says so.
 
+## Cross-register parents and cycles
+
+`parents=` takes own terms, own term references and the handle of a foreign term that the own register references directly (stored as the ID of the term reference). A parent is refused when it descends from the term, also when the path runs through other registers: the check follows every parent link and every term reference over all registers available on the host, at a KC root over every published register (R42). A cycle that exists already elsewhere blocks no write and is reported by `okf glossary validate data`. A register the check could not enter is named in the warnings; an included register without a host mapping appears as `skip register '<scope>'`.
+
 ## Example
 
 ```text

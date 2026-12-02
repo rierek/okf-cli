@@ -40,9 +40,9 @@ type shownKey struct{ scope, id string }
 
 // shownTerms are the terms a resolution shows, in the order of the resolution: an own term in any
 // status, a term reference as the term it points at, once by origin and only when foreignOrigin
-// lets it into view (never a foreign draft, R5, D62). missing lists, sorted, the scopes of the
-// registers a term reference needs and the set does not hold. Render and the membership plans
-// both count through it, so they agree.
+// lets it into view (never a foreign draft, R5, D62), with its branch for reach `subtree`.
+// missing lists, sorted, the scopes of the registers a term reference needs and the set does not
+// hold. Render and the membership plans both count through it, so they agree.
 func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 	seen := map[shownKey]bool{} // two term references may point at one term
 	for _, rec := range res.Terms {
@@ -57,9 +57,18 @@ func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 		if target == nil {
 			continue
 		}
-		if _, ok := s.foreignOrigin(target, true); ok && !seen[shownKey{reg.Scope, target.ID}] {
-			seen[shownKey{reg.Scope, target.ID}] = true
-			shown = append(shown, shownTerm{target, reg})
+		if _, ok := s.foreignOrigin(target, true); !ok {
+			continue
+		}
+		brought := []*Record{target}
+		if rec.Reach == ReachSubtree { // the branch below the term, as far as it is in view (R44)
+			brought = append(brought, s.visibleSubtree(target, reg)...)
+		}
+		for _, term := range brought {
+			if key := (shownKey{reg.Scope, term.ID}); !seen[key] {
+				seen[key] = true
+				shown = append(shown, shownTerm{term, reg})
+			}
 		}
 	}
 	slices.Sort(missing)

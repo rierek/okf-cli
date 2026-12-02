@@ -43,6 +43,8 @@ tem.trm.aktivitaet#1b01  term  [available]
 
 A term that is a `draft` in its register is listed in that register and in no other root, referenced or not, by name, ID or handle; `okf glossary set <term> status=approved` in the origin publishes it. A term of an included register that the own register does not reference is not found without `--available`.
 
+A referenced term names the reference that brings it: `via reference <id> (reach term)` for the direct one, `via reference <id> (reach subtree, branch of <target>)` when it is reached only through the subtree of a term reference. `--json` gives `via` with `reference`, `reach` and `branch` for it.
+
 ## Example
 
 ```text

@@ -25,6 +25,12 @@ The slug turns `ä`, `ö`, `ü`, `ß` into `ae`, `oe`, `ue`, `ss` and reduces ev
 
 A collection name is unique among the collections of the register, compared by slug. `--alias`, `--avoid`, `--parent`, `--ref`, `--status` and `--language-neutral` belong to a term; `--member`, `--form` and `--names-lang` belong to a collection. `add` exits non-zero when a flag is used for the other kind.
 
+## Cross-register parents
+
+`--parent` also takes the handle (or `handle#id`) of a term of another register that the own register references directly with `okf glossary reference`. The new term stores the pointer to the term reference by ID, so it sits below the foreign term: a collection that holds the reference holds the new term too, and `okf glossary render` lists it. A foreign term that the register reaches only through the `subtree` of another reference, or does not reference at all, is refused with the way to go: reference it first. A parent never makes a cycle (R42); `add` writes a new term that has no children, so a cycle that exists already in other registers does not block it.
+
+The registers the host does not give (an included register without an entry in `okf.config.toml`) are named in the warnings.
+
 ## Refusals
 
 Every word of the register, compared case-blind and by slug, occurs once over the names, aliases and `avoid` entries of all its terms. `add` exits non-zero and names the term that holds the word when a name, alias or `avoid` entry repeats one. It refuses the same way when the term lists a word twice: an `avoid` entry that equals its name, an alias that equals its name, or one alias in two languages. The language does not matter. A missing name or summary, an unknown status, an unknown reference type and a parent that is none or several are refused too. A refused run writes nothing.

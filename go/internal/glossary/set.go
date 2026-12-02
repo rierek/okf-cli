@@ -19,7 +19,12 @@ var settable = []string{"summary", "description", "status", "aliases", "language
 // parents may not make a cycle, and an approved term needs approved parents (R11). A summary of
 // more than three sentences is written with a warning (D76).
 func (r *Register) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
+	return r.planSet(nil, term, assignments, check)
+}
+
+func (r *Register) planSet(s *Set, term string, assignments []string, check DependentCheck) *Plan {
 	p := r.newPlan("set")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}

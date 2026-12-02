@@ -1,6 +1,7 @@
 package glossary
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,6 +15,16 @@ const ReachTerm = "term"
 // when the chain breaks: missing is then the scope of the register the set does not hold, empty
 // when the register has no such term or the chain loops.
 func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing string) {
+	return s.termOriginIn(ref, false)
+}
+
+// termOriginIn is termOrigin where withOwn lets the chain pass through the own register: the
+// hierarchy check follows a reference of another register back to an own term.
+func (s *Set) termOriginIn(ref *Record, withOwn bool) (rec *Record, reg *Register, missing string) {
+	registers := s.Others
+	if withOwn {
+		registers = append([]*Register{s.Own}, s.Others...)
+	}
 	seen := map[*Record]bool{}
 	for cur := ref; !seen[cur]; {
 		seen[cur] = true
@@ -21,11 +32,11 @@ func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing strin
 		if m == nil {
 			return nil, nil, ""
 		}
-		i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == m[1] })
+		i := slices.IndexFunc(registers, func(r *Register) bool { return r.Scope == m[1] })
 		if i < 0 {
 			return nil, nil, m[1]
 		}
-		reg = s.Others[i]
+		reg = registers[i]
 		var next *Record
 		for _, r := range reg.ByID(m[2]) {
 			if r.Kind == KindTerm || r.Kind == KindTermRef {
@@ -92,20 +103,28 @@ func (s *Set) referencedChildren(parent *Record) []*Record {
 	return out
 }
 
-// chainChildren is what reach `term` adds below a term reference of a collection: the referenced
-// children, each walked on by take.
+// chainChildren is what a term reference of a collection brings besides its own children: the
+// referenced children of reach `term`, each walked on by take, and for reach `subtree` the term
+// references of the own register to any term of the subtree, whose own children come along (R44).
 func (s *Set) chainChildren(ref *Record) []*Record {
-	parent, _, _ := s.termOrigin(ref)
-	return s.referencedChildren(parent)
+	parent, reg, _ := s.termOrigin(ref)
+	out := s.referencedChildren(parent)
+	if ref.Reach == ReachSubtree && parent != nil {
+		for _, d := range s.visibleSubtree(parent, reg) {
+			out = append(out, s.ownRefsTo(d)...)
+		}
+	}
+	return out
 }
 
 // Resolve resolves a collection of the own register (see resolve) and follows the
 // unbroken chains of referenced terms below a term reference (R44, D58).
 func (s *Set) Resolve(col *Record) Resolution { return s.Own.resolve(col, s.chainChildren) }
 
-// brought are the handles of the terms a reference to the term brings: the term and the referenced
-// descendants in an unbroken chain, the term first.
-func (s *Set) brought(term *Record, reg *Register) []string {
+// brought are the handles of the terms a reference to the term brings: the term, the referenced
+// descendants in an unbroken chain and, for reach `subtree`, every descendant in view; the term
+// first.
+func (s *Set) brought(term *Record, reg *Register, reach string) []string {
 	seen := map[*Record]bool{term: true}
 	out := []string{reg.HandleOf(term)}
 	for queue := []*Record{term}; len(queue) > 0; queue = queue[1:] {
@@ -114,6 +133,14 @@ func (s *Set) brought(term *Record, reg *Register) []string {
 				seen[child] = true
 				out = append(out, creg.HandleOf(child))
 				queue = append(queue, child)
+			}
+		}
+	}
+	if reach == ReachSubtree {
+		for _, d := range s.visibleSubtree(term, reg) {
+			if !seen[d] {
+				seen[d] = true
+				out = append(out, reg.HandleOf(d))
 			}
 		}
 	}
@@ -134,13 +161,18 @@ func hitNames(hits []Hit) []string {
 }
 
 // PlanReference plans `reference` (R15): the own register gets a term reference to the term of
-// another register that the query names, with reach `term`: an entry of its own ID, the target
-// `handle#id` and nothing else. The query reaches every available register (an ID or handle
-// anywhere, a name in any included one) and must name exactly one entry, a term of another
+// another register that the query names: an entry of its own ID, the target `handle#id`, the reach
+// and nothing else. The reach is `term` or `subtree` (R44); empty means `term` for a new entry and
+// the reach it has for an existing one. The query reaches every available register (an ID or
+// handle anywhere, a name in any included one) and must name exactly one entry, a term of another
 // register; several hits are listed. A target the register already references, compared by ID,
-// leaves the register unchanged. The plan's Terms are the terms the reference brings.
-func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
+// stays one entry: only a reach that differs changes its line. The plan's Terms are the terms the
+// reference brings.
+func (s *Set) PlanReference(query, reach string, check DependentCheck) *Plan {
 	p := s.Own.newPlan("reference")
+	if reach != "" && reach != ReachTerm && reach != ReachSubtree {
+		p.refuse(fmt.Sprintf("reach %q: %s or %s", reach, ReachTerm, ReachSubtree), "")
+	}
 	p.Terms = []string{}
 	if len(p.Refusals) > 0 {
 		return p
@@ -167,8 +199,19 @@ func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	p.Terms = s.brought(h.Record, h.Register)
-	if s.directReference(h.Record) != nil {
+	existing := s.directReference(h.Record)
+	want := cmp.Or(reach, ReachTerm)
+	if existing != nil {
+		want = cmp.Or(reach, existing.Reach, ReachTerm)
+	}
+	p.Terms = s.brought(h.Record, h.Register, want)
+	if existing != nil {
+		if want != cmp.Or(existing.Reach, ReachTerm) {
+			changed := *existing
+			changed.Reach = want
+			p.Changes = append(p.Changes, Change{Op: OpReplace, ID: existing.ID, Entry: &changed, at: existing.Line})
+			p.check(check)
+		}
 		return p
 	}
 	id, ok := p.freeID()
@@ -176,7 +219,7 @@ func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
 		p.refuse("the register has no free ID left", "")
 		return p
 	}
-	rec := Record{ID: id, Kind: KindTermRef, Target: h.Handle + "#" + h.Record.ID, Reach: ReachTerm}
+	rec := Record{ID: id, Kind: KindTermRef, Target: h.Handle + "#" + h.Record.ID, Reach: want}
 	p.Changes = append(p.Changes, Change{Op: OpAdd, ID: id, Entry: &rec})
 	p.check(check)
 	return p
@@ -238,5 +281,5 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 			return p
 		}
 	}
-	return s.Own.PlanSet(term, assignments, check)
+	return s.Own.planSet(s, term, assignments, check)
 }

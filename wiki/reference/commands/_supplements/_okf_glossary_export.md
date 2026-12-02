@@ -9,6 +9,10 @@ A removed entry (tombstone) is not listed. The export is the register only: it t
 
 `--out FILE` writes the Markdown to FILE and prints one line `wrote FILE`. A root whose `.okf.toml` declares no `[register]` table is an error: nothing on stdout, the message on stderr, exit 3. A declared register whose file does not exist yet exports an empty register and says so in a note.
 
+## Cross-register parents
+
+A term reference that stands as a parent of an own term shows as the `handle#id` of its target. When that target is a foreign term in status `draft`, the parent line is left out, in the Markdown and in `--json` (`parents`): a draft is invisible outside its register. The register file keeps the pointer; the draft stays out of the view only, and `okf glossary show` leaves it out of `parent:` the same way.
+
 ## Example
 
 ```text

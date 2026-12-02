@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -172,6 +173,9 @@ func (s *Set) Lookup(query string, available bool) Result {
 				continue
 			}
 			h.Origin = origin
+			if origin == OriginReferenced {
+				h.Via, h.Branch = s.referenceTo(h.Record)
+			}
 			res.Hits = append(res.Hits, h)
 			if h.Match == MatchAvoid {
 				res.Notes = append(res.Notes, discouragedNote(query, reg, h.Record))
@@ -182,15 +186,20 @@ func (s *Set) Lookup(query string, available bool) Result {
 	return res
 }
 
-// references reports whether the own register holds a term or collection reference to the record.
-func (s *Set) references(rec *Record) bool { return s.referenceTo(rec) != nil }
+// references reports whether the own register holds a term or collection reference to the record,
+// or reaches it through the subtree of a term reference.
+func (s *Set) references(rec *Record) bool {
+	ref, _ := s.referenceTo(rec)
+	return ref != nil
+}
 
-// referenceTo is the term or collection reference of the own register that points at the record,
+// referenceTo is the term or collection reference of the own register that brings the record,
 // nil when there is none. A direct reference wins (D60: show names the direct reference); else a
-// term reference counts whose origin, through a chain of references, is the record.
-func (s *Set) referenceTo(rec *Record) *Record {
+// term reference counts whose origin, through a chain of references, is the record; else the
+// reference whose reach `subtree` takes in a branch that holds the record, and branch is true.
+func (s *Set) referenceTo(rec *Record) (ref *Record, branch bool) {
 	if direct := s.directReference(rec); direct != nil || rec.Kind != KindTerm {
-		return direct
+		return direct, false
 	}
 	for i := range s.Own.Records {
 		own := &s.Own.Records[i]
@@ -198,10 +207,19 @@ func (s *Set) referenceTo(rec *Record) *Record {
 			continue
 		}
 		if origin, _, _ := s.termOrigin(own); origin == rec {
-			return own
+			return own, false
 		}
 	}
-	return nil
+	for i := range s.Own.Records {
+		own := &s.Own.Records[i]
+		if own.Kind != KindTermRef || own.Reach != ReachSubtree {
+			continue
+		}
+		if origin, reg, _ := s.termOrigin(own); origin != nil && slices.Contains(s.subtreeOf(origin, reg), rec) {
+			return own, true
+		}
+	}
+	return nil, false
 }
 
 // foreignOrigin decides whether a term or collection of another register is in view, and with which

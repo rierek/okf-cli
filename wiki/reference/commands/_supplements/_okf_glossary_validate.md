@@ -39,7 +39,7 @@ A bad extension file never changes the field set that `validate data` reads: eve
 
 ## validate data
 
-`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file and does not look at other registers: pointers to other registers, stale handles and cycles across registers are no part of it.
+`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file. It looks at other registers only for the hierarchy: cycles of parent links across the registers available on the host (the included ones, at a KC root the published ones) are reported. Pointers to other registers and stale handles are no part of it.
 
 | Fault | Severity |
 | --- | --- |
@@ -57,13 +57,14 @@ A bad extension file never changes the field set that `validate data` reads: eve
 | A choice field holds a value outside its `values`, or an extension field holds a value of the wrong type | error |
 | A word occurs twice over the names, aliases and `avoid` entries of the terms, compared case-blind and by slug, whatever the language, within one term too (names both places) | error |
 | The `parents` links hold a cycle (the message lists the terms of the cycle) | error |
+| The `parents` links hold a cycle that runs through more than one available register (`hierarchy cycle across registers: a.trm.x#0001 -> b.trm.y#0002 -> a.trm.x#0001`) | error |
 | A reference has a type that is neither a core type (`documentation`, `architecture`, `code`) nor added by the extension | error |
 | A reference has no target | error |
 | A reference target is a path that does not exist, or one that leaves the root (`..`) | error |
 
 A reference target with a scheme (`https://…`, `mailto:…`, any case) is not a path: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
 
-A cycle in the register does not block a write: the write verbs never run this check.
+A cycle in the register does not block a write: the write verbs never run this check. Registers the hierarchy check could not read or enter are named in the notes (`skip register '<scope>'`, `hierarchy: register '<scope>' not checked`).
 
 ## Obsolete `.okf.toml` keys
 

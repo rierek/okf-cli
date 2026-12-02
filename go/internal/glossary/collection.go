@@ -124,8 +124,8 @@ func (res Resolution) has(id string) (*Record, bool) {
 }
 
 // CollectionsOf lists the own collections that hold the entry of a hit. An entry of another
-// register is held through every term reference that the own register keeps to it, a direct one or
-// one through a chain. Only terms have collections.
+// register is held through every term reference that the own register keeps to it, a direct one,
+// one through a chain or one whose subtree reach holds it. Only terms have collections.
 func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Record.Kind != KindTerm {
 		return nil
@@ -133,14 +133,12 @@ func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Register == s.Own {
 		return s.Own.collectionsOf(h.Record.ID, s.chainChildren)
 	}
-	// every own reference to the term counts: two may reach it, one direct and one through a chain
+	// every own reference that brings the term counts: two may reach it, one direct and one through
+	// a chain or the subtree of another term
 	var out []*Record
 	for i := range s.Own.Records {
 		ref := &s.Own.Records[i]
-		if ref.Kind != KindTermRef {
-			continue
-		}
-		if origin, _, _ := s.termOrigin(ref); origin != h.Record {
+		if ref.Kind != KindTermRef || !s.brings(ref, h.Record) {
 			continue
 		}
 		for _, col := range s.Own.collectionsOf(ref.ID, s.chainChildren) {
@@ -280,7 +278,7 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if problem != "" {
 		p.refuse(problem, "")
 	}
-	m, problem := r.pick("member", member, memberKinds)
+	m, problem := s.pickOwn("member", member, memberKinds)
 	if problem != "" {
 		p.refuse(problem, "")
 	}

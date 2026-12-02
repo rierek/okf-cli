@@ -63,6 +63,7 @@ type Plan struct {
 	Terms []string
 
 	reg *Register
+	set *Set // the registers a hierarchy check reaches; nil when the plan sees the own register only
 }
 
 func (r *Register) newPlan(verb string) *Plan {
