@@ -196,7 +196,7 @@ root docs: SPEC.md · TYPES.md · PROPERTIES.md · TAGS.md
 
 - `--compact` lists bundles as name and count. `--full` adds types and tags per bundle. `--check-semantic` runs the exact semantic coverage check instead of only reporting whether the index exists.
 - `--json` prints an envelope whose `data` holds `guide`, `commands`, `find`, `state` and `bundles`. Over MCP the same call is `okf_prime`.
-- When the semantic index is partial, the state text names `cli/embeddings/build_tagvec.py`, which a Go install does not ship (known issue `erpf`). Ignore the script name; `okf build-tagvec --produce` is the Go command.
+- When the semantic index is partial, the state text names `okf build-semantic-index` as the remedy.
 
 ## llms.txt and llms-full.txt
 
@@ -211,5 +211,5 @@ The site publishes two plain-text files for agents that read the web:
   <LinkCard title="okf install" href="/okf-cli/reference/commands/okf-install/" description="Plan, apply, uninstall, --only." />
   <LinkCard title="okf prime" href="/okf-cli/reference/commands/okf-prime/" description="Options and output shape." />
   <LinkCard title="JSON output and exit codes" href="/okf-cli/reference/json-output-and-exit-codes/" description="The envelope the MCP tools return." />
-  <LinkCard title="Known limitations" href="/okf-cli/known-limitations/" description="fs8c, erpf and more." />
+  <LinkCard title="Known limitations" href="/okf-cli/known-limitations/" description="fs8c and more." />
 </CardGrid>

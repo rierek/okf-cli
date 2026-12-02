@@ -127,7 +127,7 @@ func autoEmbedNewTags(root string, tags []string) {
 	rows, err := embedNewTags(root, tags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "warning: auto-embed skipped for new tag(s) (%s) \u2014 "+
-			"run cli/embeddings/build_tagvec.py --produce manually later\n", err)
+			"run okf build-tagvec --produce manually later\n", err)
 		return
 	}
 	if rows > 0 {

@@ -13,8 +13,7 @@ This file alone is not enough for any task except search: the flags, previews an
 
 | Need | Check | Used for |
 |---|---|---|
-| okf, or a checkout of it | `okf --help` | Everything |
-| uv, when you start okf from a checkout | `uv --version` | `uv run --script` resolves the dependencies in the header of `okf-cli.py`, Python 3.11 or newer included |
+| okf | `okf --help` | Everything |
 | git | `git --version` | `recent`, staged moves in `rename` and `archive`, commits |
 | POSIX tools | `command -v grep find ls ln rm rmdir test date` | Steps in the reference files that call them |
 | Network | none | Optional: semantic search (hard rule 12); opening `visualize` output loads scripts from public CDNs |
@@ -22,7 +21,7 @@ This file alone is not enough for any task except search: the flags, previews an
 
 ## First step, every session
 
-1. Run `okf --help`. Not found: run `uv run --script <okf checkout>/cli/okf-cli.py --help` and use that form in every command. No shell but `okf_*` tools: call `okf_prime` and follow "CLI or MCP". Neither works: tell the user that okf is not installed and stop.
+1. Run `okf --help`. Not found: with `okf_*` tools, call `okf_prime` and follow "CLI or MCP"; without them, point the user to the installation page (https://rierek.github.io/okf-cli/overview/installation/) and stop.
 2. Find the catalogue root. The user names it, or okf detects it: the current directory, an ancestor, or the `docs/` child of either, holding `.okf.toml` or `SPEC.md` plus `TYPES.md`. If nothing is found there, the `root` in `~/.config/okf/config.toml` applies; `--global` (MCP: `use_global=true`) takes that root directly, even when a local catalogue is found, and excludes `--root`. Nothing found (`ERROR: no catalogue found`): ask the user for the path. The user wants a new catalogue: follow create-bundle.md, step 2.
 3. Before your first `find`, `read` or `index` call, run `okf --root <catalogue> prime --compact`. Read the `root:` line, the index state (`fts index`, `semantic index`), the tag vocabulary (`open` or `closed`) and the bundle list. Without `--compact`, `prime` adds a usage guide; if that guide points to another skill for writing, use write-concepts.md instead.
 4. Pass `--root <catalogue>` on every later call. A stderr note `carries no catalogue marker` means `--root` is wrong: fix it before writing anything.

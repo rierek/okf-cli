@@ -69,6 +69,6 @@ okf --root /path find git     # right
 
 The line patcher of the frontmatter writer refused a file it cannot patch safely. It wrote nothing, also in a dry run. Edit the file by hand or repair its frontmatter, then run the command again. See [Safe edits](/okf-cli/features/safe-edits/) and [Known limitations](/okf-cli/known-limitations/).
 
-## A tag registration warns about `build_tagvec.py`
+## A tag registration warns that auto-embed was skipped
 
-The warning names a script the Go binary does not ship [erpf]. Ignore it, or run `okf build-tagvec --produce`.
+The embedding server did not answer. The tag is registered anyway. Start the server, then run `okf build-tagvec --produce`.

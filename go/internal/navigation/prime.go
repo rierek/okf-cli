@@ -52,8 +52,7 @@ func semanticCoverageLine(root string, paths []string, thorough bool) (string, e
 		return "semantic index: complete — all " + strconv.Itoa(cov.Total) + " concept(s) embedded", nil
 	}
 	return "semantic index: partial — " + strconv.Itoa(cov.Embedded) + " of " + strconv.Itoa(cov.Total) +
-		" concept(s) embedded; the rest is invisible to the semantic arm (rebuild: cli/embeddings/" +
-		"build_tagvec.py --target concepts)", nil
+		" concept(s) embedded; the rest is invisible to the semantic arm (rebuild: okf build-semantic-index)", nil
 }
 
 // renderCatalogueState is Python render_catalogue_state: the live half of the onboarding, facts

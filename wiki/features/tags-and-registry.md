@@ -114,7 +114,7 @@ Register every tag in `TAGS.md`. Run `okf tags --validate` in CI: an unregistere
 ## Limits
 
 - `tags --validate` exits 4. The `--help` text says 1 [irxe].
-- `tags --register` then tries to embed the new tag with a local Ollama `bge-m3` at `http://localhost:11434/api/embed`. Without that server it warns `auto-embed skipped for new tag(s) (connection refused)` and names `cli/embeddings/build_tagvec.py`, a script a Go install does not contain [erpf]. The tag is registered anyway. The endpoint is fixed today; a configurable endpoint is planned [76eb].
+- `tags --register` then tries to embed the new tag with a local Ollama `bge-m3` at `http://localhost:11434/api/embed`. Without that server it warns `auto-embed skipped for new tag(s) (connection refused)` and names `okf build-tagvec --produce` as the remedy. The tag is registered anyway. The endpoint is fixed today; a configurable endpoint is planned [76eb].
 
 ## Reference
 

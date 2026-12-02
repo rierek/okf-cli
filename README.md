@@ -55,29 +55,13 @@ rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambigu
 | | okf | single-bundle tools |
 |---|---|---|
 | scope | catalogue of many bundles | one bundle |
-| dependencies | declared inline (PEP 723), installed by `uv run --script` | varies |
+| dependencies | one static binary, no runtime | varies |
 | link-safe move/rename | yes | rarely |
 | search | BM25 + semantic, local index | varies |
 
 Catalogue-aware fork inspired by Cole Medin's single-bundle `okf-cli.py`. Related OKF projects: [open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
 
-## Differences from the Python CLI
-
-As of this release. The behaviour decisions below are still open for the product owner; the evidence is in [Known limitations](https://rierek.github.io/okf-cli/known-limitations/).
-
-**Same:** the 33 commands, the 14 `ctx` verbs, their options, the `--json` envelope, the exit codes, the `--where` grammar, the output formats and the dry-run defaults. The golden suite of 314 cases runs both CLIs: the Go binary matches the Python CLI byte for byte in 293 cases; the 21 others differ only in the wording of one YAML parse error (see below). `--root` and `--global` go before the command in both CLIs (`okf --root /path find git`).
-
-**Different:**
-
-- **No Python.** The binary needs no Python and no `uv`; `okf find` runs with an empty `PATH`. Only the MCP server (`mcp/okf_mcp.py`) still runs through `uv`; it now calls the Go binary (`$OKF_BIN`, else the binary next to `mcp/`, else `okf` on `PATH`).
-- **Speed.** Median over 30 runs, Linux amd64, Knowledge-Catalogue with a 26 MB tag-vector file: `okf --help` 1.3 ms (Python: 47 ms), `okf find git` 17 ms (Python: 146 ms); peak memory of `find` 55 MiB (Python: 212 MiB).
-- **YAML parse errors read differently.** `check`, the tag verbs and `verify` name the same file under the same rule and exit with the same code, but the parser's own sentence and position differ: Python `expected ',' or ']', but got ':' (line 4, column 12)`, Go `did not find expected ',' or ']' (line 3, column 9)`.
-- **Frontmatter writes keep your formatting.** The Python CLI re-serialised the frontmatter it edited; the Go binary patches only the edited lines, so comments, quoting and indentation stay and the diff is minimal.
-- **Some frontmatter is refused instead of rewritten.** When the line patcher cannot patch a shape safely, the command exits 2 with `<path>: <reason>` and leaves the file untouched; the Python CLI writes such files. The shapes: a lone CR as line ending inside an LF frontmatter, a flow mapping or `null` as the frontmatter root, an anchor, alias or explicit tag on the edited value, a comment inside a multi-line flow list, and a few list layouts (null or folded item, value after the dash, complex key). One refused file ends the whole run of `merge-tags`, `remove-tags`, `normalize-tags` and `migrate` (a dry run too), and also a `ctx` edit of such a file. `verify` and `normalize-tags` stop on a frontmatter key that is not a scalar.
-- **Rare YAML and TOML edge cases are validated differently.** The Python parser reads some frontmatter that Go refuses (a `\/` escape, odd anchor names, empty keys) and the other way round (impossible dates in a custom key). The report lists them as D-26 to D-30; they are open for the product owner.
-- **Shell completion** is answered by the binary itself, without Python or `argcomplete`.
-
-The same report has the full list of 77 entries, each with a reproduction line.
+The Go binary replaced the Python CLI in 0.2.5; the [0.2.5 release page](https://rierek.github.io/okf-cli/releases/v0-2-5/) lists what differs.
 
 ## Learn more
 
