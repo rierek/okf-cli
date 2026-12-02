@@ -119,6 +119,9 @@ func (p *Plan) Text() string {
 			lines[c.at-1] = ""
 		}
 	}
+	for _, adds := range before {
+		slices.Sort(adds) // the lines start with the ID: several adds before one line come out in ID order
+	}
 	if n := len(lines); n > 0 && len(before[n]) > 0 && !strings.HasSuffix(lines[n-1], "\n") {
 		lines[n-1] += "\n"
 	}

@@ -21,15 +21,16 @@ Every word of the register, compared case-blind and by slug, occurs once over th
 
 ```text
 $ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
-would add demo.trm.facet#e33b  term  draft
+would add demo.trm.facet#83f7  term  draft
 dry run: the register file stays unchanged
 --- a/b/register.jsonl
 +++ b/b/register.jsonl
-@@ -7,4 +7,5 @@
- {"id": "7b08", ...}
- {"id": "8d09", ...}
-+{"id": "e33b", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
- {"id": "fd1c", ...}
+@@ -6,4 +6,5 @@
+ {"id": "5f06", "kind": "removed"}
+ {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}
+ {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
++{"id": "83f7", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
+ {"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
 ```
 
 ## JSON output

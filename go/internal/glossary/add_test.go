@@ -230,11 +230,42 @@ func TestPlanTextReplacesAndRemovesByLine(t *testing.T) {
 func TestRecordJSONIsTheLineFormOfTheFixture(t *testing.T) {
 	reg, data := fixture(t)
 	lines := strings.Split(string(data), "\n")
-	for _, id := range []string{"0a01", "1b02", "2c03", "3d04", "4e05", "5f06"} {
-		rec := reg.ByID(id)[0]
+	for _, rec := range reg.Records {
 		if got := rec.JSON(); got != lines[rec.Line-1] {
-			t.Errorf("%s: got  %s\nwant %s", id, got, lines[rec.Line-1])
+			t.Errorf("%s: got  %s\nwant %s", rec.ID, got, lines[rec.Line-1])
 		}
+	}
+}
+
+func TestSeveralAddsBeforeOneLineComeOutInIDOrder(t *testing.T) {
+	reg, data := fixture(t)
+	reg.File = "b/register.jsonl"
+	add := func(id string) Change {
+		return Change{Op: OpAdd, ID: id, Entry: &Record{ID: id, Kind: KindTerm, Name: "N" + id}}
+	}
+	// 6a07 is the first record after 5f06; the three go in front of it, handed over unordered
+	p := &Plan{reg: reg, Changes: []Change{add("6000"), add("5f90"), add("5f07")}}
+	got := strings.Split(strings.TrimSuffix(p.Text(), "\n"), "\n")
+	if len(got) != len(strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"))+3 || !slices.IsSorted(got) {
+		t.Errorf("lines must be sorted (sort -c):\n%s", p.Text())
+	}
+}
+
+func TestAddRefusesBlankAliasAndAvoidAndTrimsThem(t *testing.T) {
+	for _, in := range []NewTerm{
+		{Name: "X", Summary: "S.", Aliases: []string{"  "}},
+		{Name: "X", Summary: "S.", Aliases: []string{"—"}},
+		{Name: "X", Summary: "S.", Avoid: []string{" "}},
+		{Name: "X", Summary: "S.", Avoid: []string{"…"}},
+	} {
+		if p, _, _ := planned(t, 0x3000, in); !p.Refused() {
+			t.Errorf("%+v must be refused: a word without a letter or digit has no slug", in)
+		}
+	}
+	p, _, _ := planned(t, 0x3000, NewTerm{Name: " X ", Summary: " S. ", Aliases: []string{" Y @de", " Z "}, Avoid: []string{" w "}})
+	want := `{"id": "3000", "handle": "demo.trm.x", "kind": "term", "name": "X", "aliases": [{"name": "Y", "lang": "de"}, {"name": "Z"}], "summary": "S.", "status": "draft", "avoid": ["w"]}`
+	if p.Refused() || p.Changes[0].Entry.JSON() != want {
+		t.Errorf("values are trimmed: %+v", p)
 	}
 }
 

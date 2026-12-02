@@ -47,7 +47,7 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 		return p
 	}
 	rec := Record{Kind: KindTerm, Name: strings.TrimSpace(in.Name), Summary: strings.TrimSpace(in.Summary),
-		Description: in.Description, Status: in.Status, Avoid: in.Avoid, LanguageNeutral: in.LanguageNeutral}
+		Description: in.Description, Status: in.Status, LanguageNeutral: in.LanguageNeutral}
 	if Slug(rec.Name) == "" {
 		p.refuse("name: required, with at least one letter or digit", "")
 	}
@@ -61,8 +61,19 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 	default:
 		p.refuse(fmt.Sprintf("status %q: draft or approved", rec.Status), "")
 	}
-	for _, a := range in.Aliases {
-		rec.Aliases = append(rec.Aliases, ParseAlias(a))
+	for _, text := range in.Aliases {
+		a := ParseAlias(text)
+		if Slug(a.Name) == "" {
+			p.refuse(fmt.Sprintf("alias %q: required, with at least one letter or digit", text), "")
+		}
+		rec.Aliases = append(rec.Aliases, a)
+	}
+	for _, text := range in.Avoid {
+		text = strings.TrimSpace(text)
+		if Slug(text) == "" {
+			p.refuse(fmt.Sprintf("avoid entry %q: required, with at least one letter or digit", text), "")
+		}
+		rec.Avoid = append(rec.Avoid, text)
 	}
 	for _, ref := range in.References {
 		if reference, problem := ParseReference(ref); problem != "" {
@@ -85,7 +96,7 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 	if !ok {
 		p.refuse("the register has no free ID left", "")
 	}
-	if len(p.Refusals) == 0 && ok {
+	if len(p.Refusals) == 0 {
 		rec.ID = id
 		rec.Handle = r.HandleOf(&rec)
 		p.Changes = append(p.Changes, Change{Op: OpAdd, ID: id, Entry: &rec})
@@ -95,10 +106,11 @@ func (r *Register) PlanAdd(in NewTerm, check DependentCheck) *Plan {
 }
 
 // ParseAlias reads `name@lang`: the part after the last `@` is the language when it looks like a
-// language tag, otherwise the whole text is the name.
+// language tag, otherwise the whole text is the name. Surrounding white space is dropped.
 func ParseAlias(s string) Alias {
+	s = strings.TrimSpace(s)
 	if i := strings.LastIndex(s, "@"); i > 0 && langTag.MatchString(s[i+1:]) {
-		return Alias{Name: s[:i], Lang: s[i+1:]}
+		return Alias{Name: strings.TrimSpace(s[:i]), Lang: s[i+1:]}
 	}
 	return Alias{Name: s}
 }
