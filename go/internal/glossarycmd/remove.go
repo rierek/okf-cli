@@ -34,11 +34,7 @@ func removeVerb() cli.Verb {
 // runRemove is `glossary remove`: the core opens the host, asks the impact core and plans the
 // tombstone; this applies the plan unless the run is dry and prints it.
 func runRemove(root string, a *cli.Args) (any, error) {
-	set, err := glossary.OpenHost(root)
-	if err != nil {
-		return nil, err
-	}
-	plan, err := set.PlanRemove(root, a.String("target"))
+	plan, err := glossary.PlanRemoveAt(root, a.String("target"))
 	if err != nil {
 		return nil, err
 	}

@@ -16,6 +16,12 @@ const (
 	blockClose      = "<!-- /okf:glossary -->"
 )
 
+// MarkerPair is the empty marker pair of a block for the collection with this handle, one marker
+// per line: what an author places in a document so that `update` fills the block.
+func MarkerPair(handle string) string {
+	return fmt.Sprintf(blockOpenFormat, handle) + "\n" + blockClose + "\n"
+}
+
 var (
 	blockOpenRE  = regexp.MustCompile(`^ {0,3}<!--[ \t]+okf:glossary[ \t]+(\S+)[ \t]+-->[ \t]*$`)
 	blockCloseRE = regexp.MustCompile(`^ {0,3}<!--[ \t]+/okf:glossary[ \t]+-->[ \t]*$`)

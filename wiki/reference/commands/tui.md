@@ -134,7 +134,7 @@ type: note · bundle: handbook
 
 - The line under the path holds type, bundle and tags; a field the entry lacks is left out, so is the description line.
 - The note stands verbatim under a `## Notes` heading after a blank line. An entry without a note has no Notes heading.
-- The path is absolute (`@<path>`), so an agent opens the file from any directory.
+- The path is absolute (`@<path>`), so an agent opens the file from any directory. A glossary marker entry has no file: it has no `@` line, and the two marker lines stand where the description would.
 
 `ctrl+s` picks the target from what herdr reports:
 
@@ -200,7 +200,7 @@ One overlay is open at a time and takes every key until it closes. The help over
 
 `ctrl+k` opens a floating list of every action of the key map and every view, named `<verb>: <object>` (`add: note`, `add: task`, `view: buffer`, `view: types`, `view: tags`, `refresh: index`, `copy: buffer`, `send: buffer`, `help`, `quit`, ...). The key of an action stands at the right of its row. Type to filter fuzzily (the letters of the filter must appear in the name in order), `↑`/`↓` select, `enter` runs the entry, `esc` or `ctrl+k` closes the list. An open overlay keeps `ctrl+k`: no second overlay opens on top of it.
 
-An entry runs what its key runs, wherever the focus was: `add: note` opens the note box of the focused hit, `help` opens the help. An entry that needs a hit says so in a message when there is none; the buffer-view entries `remove: entry` and `clear: buffer` say that they work in the buffer view.
+An entry runs what its key runs, wherever the focus was: `add: note` opens the note box of the focused hit, `help` opens the help. An entry that needs a hit says so in a message when there is none; the buffer-view entries `remove: entry` and `clear: buffer` say that they work in the buffer view. The glossary entries `rename: entry`, `remove: register entry` and `add: block marker` press `R`, `D` and `m` and say that they work in the glossary view when it is not open; like the keys, they act only on the entry under the cursor.
 
 The two views `view: types` and `view: tags` open only from the command center. `view: types` lists the types of the catalogue's `TYPES.md` with their descriptions, read as `okf info` reads the file. `view: tags` lists the tags with their usage counts, most used first, as `okf tags` lists them. Each view is one pane, titled `Types` or `Tags`, in the same frame as the other panes. `j`/`k` move, `g`/`G` jump, `esc` goes back to the search.
 
@@ -222,10 +222,19 @@ The two views `view: types` and `view: tags` open only from the command center. 
 | `f` | Step the filter `Show`: All, Own only, Referenced only. |
 | `a` | Set or unset the search filter `all registers` (only with `Show: All`). |
 | `/` | Focus the query field of the view; `enter` applies it, `esc` drops it, `tab` leaves it. |
+| `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. |
+| `D` | Remove the own entry under the cursor: the plan, then confirm, or the refusal with every place. |
+| `e` | Edit the own term under the cursor in a form. |
+| `m` | Put the marker pair of the own collection or collection reference under the cursor into the buffer. |
 | `ctrl+d`, `ctrl+u` | Scroll the detail pane. |
 | `b`, `esc` | Back to the search. |
 
 - `all registers` lists the terms of included projects that the own project does not reference, as `available` under `Hierarchy (all terms)`. A foreign draft never shows.
+- **Edit** (`e`): a form with one row per field that `okf glossary set` changes (summary, description, status, aliases, language_neutral, parents, avoid, references, and the enumeration fields of the schema extension); the name is not a field, rename changes it. `ctrl+s` sends the changed fields as one `set` through the same plan and write as the CLI. A plan that changes something in another register is held: the form lists those places, and a second `ctrl+s` with the same fields writes. Any other warning, of the own register or about what could not be checked, is written at once and shown in the notice. A refusal stays in the form with its reasons. `tab`, `shift+tab` move between the rows; a value longer than its row scrolls while the row has no focus. The description opens in the text box on `enter`, so it keeps its line breaks. The text box shows a tab as four spaces: a description you open and save without a change keeps its tabs, an edited one loses them.
+- **Rename** (`R`): the dialog asks for the new name, filled with the current one. `enter` shows the plan of `okf glossary rename`: the new and the old handle (the ID stays) and the files the rename rewrites, the register and every document or schema extension of the root that holds the old handle. `enter` or `y` writes it, the same changes as `okf glossary rename <entry> <name>`; `esc` or `n` goes back to the name field and `esc` there closes the dialog. A name the core refuses (a name another term holds, a collection slug in use) shows its reasons and writes nothing. The dialog plans on `enter`, not per keystroke, because the plan reads every Markdown file of the root.
+- **Remove** (`D`): the dialog shows the plan of `okf glossary remove` and always asks before it writes: `enter` or `y` leaves the tombstone `{id, kind: removed}` in the register, `esc` or `n` writes nothing. While `impact` lists a use of the entry (a child, a membership, a document block, a reference in another project), the dialog shows the refusal instead, with every place and what was not checked, and nothing is written; there is no force. `↑`/`↓` scroll a long list. After a write, or when the register changed since the plan (the core then writes nothing and a message says so), the tree is read again.
+- **Marker** (`m`): the collection under the cursor puts its empty marker pair, `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->`, into the buffer as an entry without a file. The TUI offers no document picker: place the pair in a Markdown document, from the buffer (`y`, `ctrl+s`) or by hand, then run `okf glossary update`, which fills the block with what `okf glossary render <collection>` prints. A second `m` on the same collection adds nothing.
+- `R` and `D` act on entries of the own project only (`R` on a term or collection, `D` on any own entry); the footer shows them only there, and the core still decides.
 - The query field of the glossary view is its own; the search screen keeps its text. Applied, the query keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` drops text that was not applied.
 
 ## Index dots and refresh

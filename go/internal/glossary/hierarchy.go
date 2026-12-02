@@ -89,7 +89,7 @@ func (p *Plan) descends(m *Record, self string) bool {
 	for _, scope := range uncheckedScopes(unchecked) {
 		msg := uncheckedNote(scope)
 		if !slices.ContainsFunc(p.Findings, func(f ImpactFinding) bool { return f.Message == msg }) {
-			p.Findings = append(p.Findings, ImpactFinding{Message: msg})
+			p.Findings = append(p.Findings, ImpactFinding{Message: msg, Kind: FindingNotChecked})
 		}
 	}
 	return found

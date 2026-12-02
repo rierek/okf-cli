@@ -2,7 +2,6 @@ package glossarycmd
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
@@ -34,14 +33,10 @@ func renameVerb() cli.Verb {
 // runRename is `glossary rename`: the core plans the register, the extension and the documents,
 // this applies the plan unless the run is dry and prints it.
 func runRename(root string, a *cli.Args) (any, error) {
-	set, err := glossary.OpenAll(root)
-	if err != nil {
-		return nil, err
-	}
-	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
+	plan, notes, err := glossary.PlanRenameAt(root, a.String("term"), a.String("name"))
+	for _, note := range notes {
 		envelope.Note(note)
 	}
-	plan, err := set.PlanRename(root, a.String("term"), a.String("name"), glossary.NewDependentCheck(root))
 	if err != nil {
 		return nil, err
 	}

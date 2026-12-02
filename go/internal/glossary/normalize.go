@@ -96,7 +96,7 @@ func (p *Plan) warnSummary(rec *Record) {
 	if n := sentences(rec.Summary); f.MaxSentences > 0 && n > f.MaxSentences {
 		handle := p.reg.HandleOf(rec)
 		p.Findings = append(p.Findings, ImpactFinding{
-			Message: fmt.Sprintf("%s: summary has %d sentences, more than %d", handle, n, f.MaxSentences), Handle: handle})
+			Message: fmt.Sprintf("%s: summary has %d sentences, more than %d", handle, n, f.MaxSentences), Handle: handle, Kind: FindingOwn})
 	}
 }
 

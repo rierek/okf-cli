@@ -171,6 +171,14 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		g.f.allRegisters = !g.f.allRegisters
 		m.gloss = g
 		return m.rebuildGlossary(), nil
+	case keybind.Matches(msg, keys.GlossaryEdit):
+		return m.openTermForm()
+	case keybind.Matches(msg, keys.GlossaryRename):
+		return m.openRenameDialog()
+	case keybind.Matches(msg, keys.GlossaryRemove):
+		return m.openRemoveDialog()
+	case keybind.Matches(msg, keys.GlossaryMarker):
+		return m.addMarker()
 	default:
 		_, dw, innerH := m.geometry()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryDetailRows(max(dw-4, 1))), innerH); ok {
@@ -230,6 +238,10 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
 		{keys.GlossaryShow, !m.inInput()},
 		{keys.GlossaryAll, !m.inInput()},
+		{keys.GlossaryEdit, !m.inInput() && n != nil && n.kind == nodeTerm && n.reg == m.gloss.set.Own},
+		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
+		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
+		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
 		{keys.Search, !m.inInput()},
 		{keys.BufferBack, !m.inInput()},
 	})
@@ -446,7 +458,7 @@ func (m model) termRows(n *gnode, w int) []string {
 			field("via", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
 		}
 		if n.via != "" {
-			rows = append(rows, wrapText(theme.Muted.Render("stands under")+" collection reference "+n.via, w)) // the label fills its column
+			rows = append(rows, detailField("stands under", " collection reference "+n.via, w)...)
 		}
 	} else {
 		field("origin", "own")
