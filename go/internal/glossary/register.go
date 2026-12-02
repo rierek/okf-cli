@@ -23,12 +23,18 @@ var (
 	nonSlug      = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// Register is the own register of a root: its records sorted by ID. Notes tell what the read
-// found worth saying (no register declared, file missing); the core prints none.
+// NoRegisterNote is the note of a root whose `.okf.toml` declares no register.
+const NoRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+
+// Register is the own register of a root: its records sorted by ID. Declared is set when the root
+// declares it (its file may not exist yet). Notes tell what the read found worth saying (file
+// missing); the core prints none. A root without a declaration has the note NoRegisterNote on the
+// register it opens; OpenAll drops it at a KC root, which needs no register of its own.
 type Register struct {
-	Scope   string
-	Records []Record
-	Notes   []string
+	Scope    string
+	Declared bool
+	Records  []Record
+	Notes    []string
 }
 
 // Declaration reads the `[register]` table of the root's `.okf.toml`: the scope and the file
@@ -76,11 +82,11 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 		return nil, err
 	}
 	if !ok {
-		return &Register{Notes: []string{"no register declared: the .okf.toml of the root has no [register] table"}}, nil
+		return &Register{Notes: []string{NoRegisterNote}}, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Register{Scope: scope, Notes: []string{"register file " + file + " does not exist yet"}}, nil
+		return &Register{Scope: scope, Declared: true, Notes: []string{"register file " + file + " does not exist yet"}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -89,6 +95,7 @@ func openDeclared(root string, config map[string]any) (*Register, error) {
 	if err != nil {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s: %v", file, err)
 	}
+	reg.Declared = true
 	return reg, nil
 }
 

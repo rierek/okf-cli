@@ -76,6 +76,10 @@ func TestListGoldens(t *testing.T) {
 		{"list-across", "config-full", "root", []string{"list"}},
 		{"list-across-json", "config-full", "root", []string{"list", "--json"}},
 		{"list-across-unmapped", "config-no-tem", "root", []string{"list"}},
+		// US 7: a KC root has no register of its own, though it reads published copies
+		{"list-kc", "config-full", "kc", []string{"list"}},
+		{"list-kc-json", "config-full", "kc", []string{"list", "--json"}},
+		{"export-kc", "config-full", "kc", []string{"export"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			golden(t, c.name, acrossRun(t, c.config, c.root, c.args...))

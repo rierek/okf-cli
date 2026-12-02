@@ -32,8 +32,8 @@ func runList(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if set.Own.Scope == "" {
-		return nil, okferr.Newf(okferr.NotFound, "%s", set.Own.Notes[0])
+	if !set.Own.Declared {
+		return nil, okferr.Newf(okferr.NotFound, "%s", glossary.NoRegisterNote)
 	}
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)

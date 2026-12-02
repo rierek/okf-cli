@@ -40,7 +40,7 @@ func OpenAll(root string) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true
-		if own.Scope == "" { // a KC root needs no register of its own
+		if !own.Declared { // a KC root needs no register of its own
 			own.Notes = nil
 		}
 		return set, set.addPublished(root, published)
