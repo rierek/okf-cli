@@ -36,3 +36,6 @@ func DeclaredOkfVersion(bundleRoot string) (version string, ok bool) {
 	}
 	return frontmatter.ScalarText(value), true
 }
+
+// CurrentVersion is the OKF specification version the tools implement and write.
+const CurrentVersion = "0.3"

@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
@@ -73,6 +74,7 @@ func dropReadOnly(layout *okflink.Layout, root string, plan []diffs.PlanEntry, i
 	info.Stale = slices.DeleteFunc(slices.Clone(info.Stale), readOnly)
 	info.Skipped = slices.DeleteFunc(slices.Clone(info.Skipped), readOnly)
 	info.Init = slices.DeleteFunc(slices.Clone(info.Init), func(r InitResult) bool { return readOnly(r.Rel) })
+	info.NoVersion = slices.DeleteFunc(slices.Clone(info.NoVersion), readOnly)
 	return kept, info, counts
 }
 
@@ -98,6 +100,11 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	plan, info, readOnly := dropReadOnly(layout, root, plan, info)
+	if !check {
+		for _, rel := range info.NoVersion {
+			envelope.Note(rel + " got frontmatter without okf_version; run `okf migrate` to declare the version")
+		}
+	}
 	files := diffs.UnifiedDiffs(plan, nil)
 	if !check {
 		if err := diffs.WritePlan(root, plan); err != nil {

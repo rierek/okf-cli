@@ -29,12 +29,20 @@ func ReadBundleMeta(bp, name string) (BundleMeta, error) {
 		if err != nil {
 			return BundleMeta{}, err
 		}
-		doc := frontmatter.Read(text)
-		h1, intro := bodyH1AndDesc(doc.Body)
-		m := BundleMeta{Entry: fn, H1: h1}
-		m.Title = cmp.Or(pytext.Strip(frontmatter.Text(doc.Data(), "title", "")), h1, name)
-		m.Description = cmp.Or(pytext.Strip(frontmatter.Text(doc.Data(), "description", "")), intro)
+		m := ParseBundleMeta(text, name)
+		m.Entry = fn
 		return m, nil
 	}
 	return BundleMeta{Title: name}, nil
+}
+
+// ParseBundleMeta is the metadata of an entry file text; Entry is left empty.
+func ParseBundleMeta(text, name string) BundleMeta {
+	doc := frontmatter.Read(text)
+	h1, intro := bodyH1AndDesc(doc.Body)
+	return BundleMeta{
+		H1:          h1,
+		Title:       cmp.Or(pytext.Strip(frontmatter.Text(doc.Data(), "title", "")), h1, name),
+		Description: cmp.Or(pytext.Strip(frontmatter.Text(doc.Data(), "description", "")), intro),
+	}
 }
