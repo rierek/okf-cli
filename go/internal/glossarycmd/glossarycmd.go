@@ -17,7 +17,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
-var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd,
+var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
 	"assign": runAssign, "unassign": runUnassign}
 
 // Register attaches `glossary` with its verbs.
@@ -44,7 +44,7 @@ func verbs() []cli.Verb {
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
 			cli.JSON(),
 		},
-	}, exportVerb(), listVerb(), validateVerb(), addVerb(), assignVerb(), unassignVerb()}
+	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the

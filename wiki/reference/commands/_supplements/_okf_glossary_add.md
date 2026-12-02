@@ -9,7 +9,7 @@ The slug turns `ä`, `ö`, `ü`, `ß` into `ae`, `oe`, `ue`, `ss` and reduces ev
 - `--alias NAME[@LANG]`: another name; the text after the last `@` is the language when it looks like a language tag (`Funktion@de`). Repeatable.
 - `--avoid WORD`: a discouraged name that finds this term. Repeatable.
 - `--parent TERM`: the parent, by name, alias, handle or ID; it must be a term or term reference of this register. Repeatable.
-- `--ref TYPE=TARGET`: a typed reference; the type is `documentation`, `architecture` or `code`. Repeatable.
+- `--ref TYPE=TARGET`: a typed reference; the type is `documentation`, `architecture`, `code` or one that the schema extension of the register adds. Repeatable.
 - `--status approved`: create the term as approved. An approved term needs approved parents.
 - `--language-neutral`: the name is valid in all languages.
 - `--dry-run`: print the plan and the diff of the register file; write nothing.
