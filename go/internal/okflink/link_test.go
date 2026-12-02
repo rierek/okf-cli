@@ -44,8 +44,8 @@ func TestEncodePath(t *testing.T) {
 		"u\u0308.md":          "\u00fc.md", // NFD in, NFC out
 		"[a]|b\\c\"<>^`{}.md": "%5Ba%5D%7Cb%5Cc%22%3C%3E%5E%60%7B%7D.md",
 	} {
-		if got := encodePath(in); got != want {
-			t.Errorf("encodePath(%q) = %q, want %q", in, got, want)
+		if got := EncodePath(in); got != want {
+			t.Errorf("EncodePath(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

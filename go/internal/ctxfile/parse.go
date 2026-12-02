@@ -1,13 +1,16 @@
 package ctxfile
 
 import (
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -20,6 +23,17 @@ var (
 	// codeCellRE is the path cell of an entry outside it: a code span.
 	codeCellRE = regexp.MustCompile("^`([^`]+)`$")
 )
+
+// cellPath is the catalogue-relative member path of a link cell destination. A destination is read
+// percent-decoded; a leading `/` is the legacy catalogue-absolute form, anything else is relative to
+// the `_ctx/` directory that holds the file (`../b/x.md` is `b/x.md`).
+func cellPath(dest string) string {
+	dest = okflink.UnescapePath(dest)
+	if rooted, ok := strings.CutPrefix(dest, "/"); ok {
+		return rooted
+	}
+	return path.Clean(path.Join(catalogue.CtxDir, dest))
+}
 
 // ctxCells is Python _ctx_cells: the stripped cells of a table row. A `|` splits unless a
 // backslash precedes it, and one closing `|` that is not escaped ends the row.
@@ -157,7 +171,7 @@ func parseCtx(doc frontmatter.Doc) (string, []CtxEntry, []string) {
 		}
 		var path string
 		if m := linkCellRE.FindStringSubmatch(pathCell); m != nil {
-			path = strings.TrimPrefix(m[1], "/")
+			path = cellPath(m[1])
 		} else if m := codeCellRE.FindStringSubmatch(pathCell); m != nil {
 			path = m[1]
 		} else {

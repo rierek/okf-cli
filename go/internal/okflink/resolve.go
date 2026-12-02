@@ -80,7 +80,7 @@ func (l *Layout) Resolve(srcAbs, raw string, form Form) Target {
 	if i := strings.IndexAny(raw, "?#"); i >= 0 {
 		path, suffix = raw[:i], raw[i:]
 	}
-	path = unescape(path)
+	path = UnescapePath(path)
 	if path == "" {
 		return Target{Kind: Empty, Suffix: suffix}
 	}
@@ -240,7 +240,7 @@ func swapPrefix(p, from, to string) string {
 
 // unescape is the percent-decoding of a path: a valid %XX becomes its byte, an invalid escape stays
 // literal, `+` stays a plus.
-func unescape(s string) string {
+func UnescapePath(s string) string {
 	if !strings.Contains(s, "%") {
 		return s
 	}
