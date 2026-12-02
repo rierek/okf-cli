@@ -23,7 +23,8 @@ func pickCmd(m model, filter string) model {
 // center cannot drift apart.
 func TestPaletteCoversKeyMap(t *testing.T) {
 	notCommands := []string{"Up", "Down", "FocusIn", "FocusOut", "Palette", "Back", "Confirm", "Cancel", "QuitNow",
-		"FieldPrev", "FieldNext", "Open", "Toggle", "TextSave", "TextEdit"}
+		"FieldPrev", "FieldNext", "Open", "Toggle", "TextSave", "TextEdit",
+		"NodeToggle", "NodeOpen", "NodeClose", "GlossaryShow", "GlossaryAll"}
 	id := func(b keybind.Binding) string { return strings.Join(b.Keys(), ",") + "|" + b.Help().Desc }
 	listed := map[string]bool{}
 	for _, c := range paletteCommands() {

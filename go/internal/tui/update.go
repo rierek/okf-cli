@@ -129,7 +129,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.stepFocus(1)
 	case keybind.Matches(msg, keys.FocusOut) && m.screen == screenSearch:
 		return m.stepFocus(-1)
-	case keybind.Matches(msg, keys.Search) && m.screen == screenSearch:
+	case keybind.Matches(msg, keys.Search) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.setFocus(focusQuery)
 	case keybind.Matches(msg, keys.Back) && m.escDismissesToast():
 		return m.dismissToast()
@@ -139,6 +139,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.screen == screenTypes || m.screen == screenTags {
 		return m.keyCatalogue(msg)
+	}
+	if m.screen == screenGlossary {
+		return m.keyGlossary(msg)
 	}
 	if m.focus == focusFilter {
 		return m.keyFilterBar(msg)
@@ -162,13 +165,16 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // keyQuery handles a key while the query field has the focus: enter runs the search, esc leaves
 // the field, tab and shift+tab step the focus ring; every other key goes to the field. Typing never starts a search.
 func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	glossary := m.screen == screenGlossary // no filter bar to step to: tab leaves the field
 	switch {
-	case keybind.Matches(msg, keys.Back):
+	case keybind.Matches(msg, keys.Back), glossary && (keybind.Matches(msg, keys.FocusIn) || keybind.Matches(msg, keys.FocusOut)):
 		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
 	case keybind.Matches(msg, keys.FocusOut):
 		return m.stepFocus(-1)
+	case keybind.Matches(msg, keys.Run) && glossary:
+		return m.applyGlossaryQuery()
 	case keybind.Matches(msg, keys.Run):
 		return m.startSearch()
 	}

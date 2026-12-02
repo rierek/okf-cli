@@ -26,6 +26,9 @@ func (m model) View() string {
 	if m.screen == screenTypes || m.screen == screenTags {
 		screen = m.viewCatalogue(w, h)
 	}
+	if m.screen == screenGlossary {
+		screen = m.viewGlossary(w, h)
+	}
 	return m.renderToast(m.composeOverlays(screen, w, h))
 }
 
@@ -54,6 +57,9 @@ func (m model) composeOverlays(out string, w, h int) string {
 
 // footerBindings are the key hints of the footer: the keys that act in the current state.
 func (m model) footerBindings() []keybind.Binding {
+	if m.screen == screenGlossary {
+		return m.glossaryFooter()
+	}
 	if m.screen == screenTypes || m.screen == screenTags {
 		return pick([]binding{
 			{toastDismissHint, m.escDismissesToast()},
@@ -120,7 +126,7 @@ func pick(cands []binding) []keybind.Binding {
 // the index dots and the global key hints at the right. A root too long for the line shows its
 // tail behind "…", so the header never wraps.
 func (m model) header(innerW int) string {
-	title := map[screenKind]string{screenSearch: "Search", screenBuffer: "Buffer", screenTypes: "Types", screenTags: "Tags"}[m.screen]
+	title := map[screenKind]string{screenSearch: "Search", screenBuffer: "Buffer", screenTypes: "Types", screenTags: "Tags", screenGlossary: "Glossary"}[m.screen]
 	right := m.dots() + "  " + m.bufferCount() + "  " + renderBindings(globalBindings(m.inInput()))
 	// The left side is "> root: title" and one gap cell.
 	room := innerW - lipgloss.Width(right) - lipgloss.Width("> : "+title) - 1

@@ -1,0 +1,30 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
+││/ query                                                                                         ││
+│╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
+│╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
+││ All                                         ▾ │ │ all registers                              ▾ ││
+│╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+││    - Basics  collection · 4         ││Unref                                                    ││
+││      - Alpha                        ││origin      available · project ext                      ││
+││          Beta  inherited            ││write lock  read-only: the term belongs to project ext,  ││
+││      - Shared  [ext] reference      ││            change it there                              ││
+││          Delta  inherited           ││handle      ext.trm.unref#e002                           ││
+││    - Outer  collection · 4          ││status      approved                                     ││
+││      - Basics  collection · 4       ││summary     Nobody references it.                        ││
+││        - Alpha                      ││description -                                            ││
+││            Beta  inherited          ││aliases     -                                            ││
+││        + Shared  [ext] reference    ││avoid       -                                            ││
+││    - Hierarchy (all terms)          ││children    -                                            ││
+││      + Alpha                        ││collections -                                            ││
+││        Gamma  draft                 ││                                                         ││
+││      + Shared  [ext] reference      ││                                                         ││
+││▸       Unref  [ext] available       ││                                                         ││
+│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · / query field ·      │
+│b/esc back to search                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

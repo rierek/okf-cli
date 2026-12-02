@@ -1,0 +1,397 @@
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+)
+
+// The own register of the fixture: terms Alpha (parent of Beta), Gamma (a draft, in no collection),
+// Delta (below the term reference Shared), the reference Shared to the term of project ext, the
+// collections Basics (Alpha, Shared) and Outer (holds Basics).
+const ownRegister = `{"id":"a001","kind":"term","name":"Alpha","summary":"First letter.","status":"approved"}
+{"id":"a002","kind":"term","name":"Beta","summary":"Second letter.","status":"approved","parents":["a001"]}
+{"id":"a003","kind":"term","name":"Gamma","summary":"Third letter.","status":"draft"}
+{"id":"a004","kind":"term","name":"Delta","summary":"Own child of a foreign term.","status":"approved","parents":["a005"]}
+{"id":"a005","kind":"termref","target":"ext.trm.shared#e001","reach":"term"}
+{"id":"a006","kind":"collection","name":"Basics","summary":"The basics.","form":"list","members":["a001","a005"]}
+{"id":"a007","kind":"collection","name":"Outer","form":"list","members":["a006"]}
+`
+
+// The register of the included project ext: Shared (referenced by the own register), Unref (in no
+// reference) and Hidden (a draft).
+const extRegister = `{"id":"e001","kind":"term","name":"Shared","summary":"Used by two projects.","status":"approved"}
+{"id":"e002","kind":"term","name":"Unref","summary":"Nobody references it.","status":"approved"}
+{"id":"e003","kind":"term","name":"Hidden","summary":"A foreign draft.","status":"draft"}
+`
+
+// glossaryFixture writes the own project and the included project ext, points the user config at
+// ext and returns the root of the own project.
+func glossaryFixture(t *testing.T, own string) string {
+	t.Helper()
+	dir := t.TempDir()
+	root := filepath.Join(dir, "own")
+	for path, content := range map[string]string{
+		filepath.Join(root, ".okf.toml"):                   "[register]\nscope = \"demo\"\nfile = \"register.jsonl\"\ninclude = [\"ext\"]\n",
+		filepath.Join(root, "register.jsonl"):              own,
+		filepath.Join(dir, "ext", "register.jsonl"):        extRegister,
+		filepath.Join(dir, "config", "okf", "config.toml"): "[registers]\next = \"" + filepath.Join(dir, "ext", "register.jsonl") + "\"\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	return root
+}
+
+// glossaryModel is the glossary view on the fixture at the golden size. The header shows testRoot,
+// so the frames do not hold the temporary directory.
+func glossaryModel(t *testing.T) model {
+	t.Helper()
+	set, err := glossary.OpenAll(glossaryFixture(t, ownRegister))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := sized(t, nil).showGlossary(set)
+	return m
+}
+
+// labels are the visible rows as "<indent>label".
+func labels(m model) []string {
+	var out []string
+	for _, r := range m.gloss.rows {
+		out = append(out, strings.Repeat(" ", r.depth)+r.n.label)
+	}
+	return out
+}
+
+// walkTo opens every node on the path of labels below the root and puts the cursor on the last.
+func walkTo(t *testing.T, m model, path ...string) model {
+	t.Helper()
+	n := m.gloss.root
+	for _, label := range path {
+		m.gloss.open[n.key] = true
+		i := slices.IndexFunc(n.children, func(c *gnode) bool { return c.label == label })
+		if i < 0 {
+			t.Fatalf("no node %q below %q; children: %v", label, n.label, childLabels(n))
+		}
+		n = n.children[i]
+	}
+	m = m.reflowGlossary()
+	i := slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n == n })
+	if i < 0 {
+		t.Fatalf("node %q is not visible", n.label)
+	}
+	m.gloss.cursor = i
+	return m
+}
+
+func childLabels(n *gnode) []string {
+	var out []string
+	for _, c := range n.children {
+		out = append(out, c.label)
+	}
+	return out
+}
+
+// detailText is the detail pane as text, runs of blanks (the label column) collapsed to one.
+func detailText(m model) string {
+	return regexp.MustCompile(` +`).ReplaceAllString(strings.Join(m.glossaryDetailRows(80), "\n"), " ")
+}
+
+// Criteria 1, 2, 5, 8: the own project is the first and only root; its children are the own
+// collections, then the node "Hierarchy (all terms)" as the last; no node for project ext.
+func TestGlossaryRootAndChildren(t *testing.T) {
+	m := glossaryModel(t)
+	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", " Outer", " Hierarchy (all terms)"}) {
+		t.Fatalf("rows = %q", got)
+	}
+	if m.gloss.root.kind != nodeRoot {
+		t.Errorf("first node kind = %v, want the root", m.gloss.root.kind)
+	}
+	m = walkTo(t, m, "Hierarchy (all terms)")
+	m.gloss.open[m.gloss.root.key] = true
+	var every func(n *gnode)
+	every = func(n *gnode) {
+		if n != m.gloss.root && (n.kind == nodeRoot || n.label == "ext") {
+			t.Errorf("node %q stands for an included project", n.label)
+		}
+		for _, c := range n.children {
+			every(c)
+		}
+	}
+	every(m.gloss.root)
+}
+
+// Criteria 3, 4, 7: a collection lists its members and, below them, the descendants as inherited;
+// a term reference shows at its place with the own child below it; a term shows its own parents
+// apart from its collections.
+func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
+	m := glossaryModel(t)
+	m = walkTo(t, m, "Basics", "Alpha", "Beta")
+	if got := labels(m); !slices.Equal(got, []string{"demo", " Basics", "  Alpha", "   Beta", "  Shared", " Outer", " Hierarchy (all terms)"}) {
+		t.Fatalf("rows = %q", got)
+	}
+	beta := m.gloss.focused()
+	if !beta.inherited {
+		t.Error("Beta is a descendant of the member Alpha: inherited membership")
+	}
+	if alpha := m.gloss.rows[2].n; alpha.inherited {
+		t.Error("Alpha is a member, not inherited")
+	}
+	if !strings.Contains(m.View(), "inherited") {
+		t.Error("the tree row of Beta does not say inherited")
+	}
+	d := detailText(m)
+	for _, want := range []string{"own parents Alpha", "collections Basics, Outer"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
+		}
+	}
+	m = walkTo(t, m, "Basics", "Shared", "Delta")
+	shared := m.gloss.rows[slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n.label == "Shared" })].n
+	if shared.ref == nil || shared.ref.Kind != glossary.KindTermRef {
+		t.Errorf("Shared stands without its term reference: %+v", shared)
+	}
+	if got := childLabels(shared); !slices.Equal(got, []string{"Delta"}) {
+		t.Errorf("own children below Shared = %q, want Delta", got)
+	}
+}
+
+// Criterion 6: a term in no collection stands under "Hierarchy (all terms)", with its place in the
+// parent tree.
+func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
+	m := glossaryModel(t)
+	m = walkTo(t, m, "Hierarchy (all terms)")
+	m.gloss.open["root/hierarchy"] = true
+	m = m.reflowGlossary()
+	got := labels(m)[4:]
+	want := []string{"  Alpha", "  Gamma", "  Shared"}
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("hierarchy lacks %q: %q", w, got)
+		}
+	}
+	h := m.gloss.root.children[2]
+	alpha := h.children[0]
+	if alpha.label != "Alpha" || !slices.Equal(childLabels(alpha), []string{"Beta"}) {
+		t.Errorf("Alpha's branch = %q, want Beta below it", childLabels(alpha))
+	}
+}
+
+// Criterion 9: the detail of a referenced term names its origin project and the write lock; no
+// toast says so.
+func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
+	m := glossaryModel(t)
+	m = walkTo(t, m, "Basics", "Shared")
+	d := detailText(m)
+	for _, want := range []string{"origin", "referenced · project ext", "write lock", "read-only", "change it there", "children Delta"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
+		}
+	}
+	if m.toast != nil {
+		t.Errorf("a toast shows: %+v", m.toast)
+	}
+	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(detailText(own), "write lock") {
+		t.Error("an own term shows a write lock")
+	}
+}
+
+// Criterion 10: the filter steps All, Own only, Referenced only and changes the listed terms.
+func TestGlossaryShowFilter(t *testing.T) {
+	m := glossaryModel(t)
+	termsOf := func(m model) []string {
+		var out []string
+		var walk func(n *gnode)
+		walk = func(n *gnode) {
+			if n.kind == nodeTerm && n.key[:len("root/hierarchy")] == "root/hierarchy" {
+				out = append(out, n.label)
+			}
+			for _, c := range n.children {
+				walk(c)
+			}
+		}
+		walk(m.gloss.root)
+		slices.Sort(out)
+		return out
+	}
+	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma", "Shared"}) {
+		t.Fatalf("All lists %q", got)
+	}
+	m, _ = press(m, "f")
+	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma"}) || !strings.Contains(m.View(), "Own only") {
+		t.Errorf("Own only lists %q", got)
+	}
+	m, _ = press(m, "f")
+	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced only") {
+		t.Errorf("Referenced only lists %q", got)
+	}
+	m, _ = press(m, "f")
+	if got := termsOf(m); len(got) != 5 {
+		t.Errorf("the filter wraps to All, lists %q", got)
+	}
+}
+
+// Criteria 11, 12: foreign unreferenced terms show only with the search filter "all registers",
+// and never a foreign draft.
+func TestGlossaryAllRegisters(t *testing.T) {
+	m := glossaryModel(t)
+	hierarchy := func(m model) []string { return childLabels(m.gloss.root.children[2]) }
+	if got := hierarchy(m); slices.Contains(got, "Unref") {
+		t.Fatalf("Unref shows without the filter: %q", got)
+	}
+	m, _ = press(m, "a")
+	got := hierarchy(m)
+	if !slices.Contains(got, "Unref") {
+		t.Errorf("Unref is not listed with all registers: %q", got)
+	}
+	if slices.Contains(got, "Hidden") {
+		t.Errorf("a foreign draft is listed: %q", got)
+	}
+	m = walkTo(t, m, "Hierarchy (all terms)", "Unref")
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") {
+		t.Errorf("detail of Unref:\n%s", d)
+	}
+	m, _ = press(m, "a")
+	if got := hierarchy(m); slices.Contains(got, "Unref") {
+		t.Errorf("Unref stays after the filter is unset: %q", got)
+	}
+}
+
+// The query field keeps the terms whose name, alias or summary holds the text.
+func TestGlossaryQuery(t *testing.T) {
+	m := glossaryModel(t)
+	m, _ = press(m, "/")
+	m, _ = press(m, "third", "enter")
+	h := m.gloss.root.children[2]
+	if got := childLabels(h); !slices.Equal(got, []string{"Gamma"}) {
+		t.Errorf("query third lists %q", got)
+	}
+	if m.focus != focusList {
+		t.Error("enter leaves the query field")
+	}
+}
+
+// Criterion 13: no queue of the old model: no candidate, usage or undiscussed list and no filter on
+// the statuses gilt and überholt, in the commands, the key help, the filter bar and the frames.
+func TestGlossaryOffersNoOldModelQueues(t *testing.T) {
+	var texts []string
+	for _, c := range paletteCommands() {
+		texts = append(texts, c.name)
+	}
+	for _, g := range keys.helpGroups() {
+		texts = append(texts, g.title)
+		for _, b := range g.bindings {
+			texts = append(texts, b.Help().Desc)
+		}
+	}
+	m := glossaryModel(t)
+	texts = append(texts, m.View(), m.glossaryFilterBar(100), strings.Join(showLabels[:], " "))
+	for _, text := range texts {
+		low := strings.ToLower(text)
+		for _, banned := range []string{"candidate", "usage", "undiscussed", "gilt", "überholt"} {
+			if strings.Contains(low, banned) {
+				t.Errorf("%q offers %q", text, banned)
+			}
+		}
+	}
+}
+
+// Criterion 14: the view reads the register in process; it works with no okf binary on PATH.
+func TestGlossaryReadsInProcess(t *testing.T) {
+	root := glossaryFixture(t, ownRegister)
+	t.Setenv("PATH", "")
+	m := newModel(root, defaultSettings(), nil)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
+	m = next.(model)
+	next, cmd := m.openGlossary()
+	m = next.(model)
+	if cmd != nil || m.toast != nil || m.screen != screenGlossary {
+		t.Fatalf("open: screen %v, toast %+v", m.screen, m.toast)
+	}
+	if got := labels(m); got[0] != "demo" || len(got) != 4 {
+		t.Errorf("rows = %q", got)
+	}
+}
+
+// A root without a register opens the view with its note instead of a toast.
+func TestGlossaryOpenWithoutRegister(t *testing.T) {
+	m := newModel(t.TempDir(), defaultSettings(), nil)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
+	next, _ = next.(model).openGlossary()
+	m = next.(model)
+	if m.screen != screenGlossary || !strings.Contains(detailText(m), "no register declared") {
+		t.Errorf("screen %v, detail:\n%s", m.screen, detailText(m))
+	}
+}
+
+// The command center opens the view; b leaves it.
+func TestGlossaryOpensFromPalette(t *testing.T) {
+	root := glossaryFixture(t, ownRegister)
+	m := newModel(root, defaultSettings(), nil)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
+	m = next.(model)
+	m, _ = press(m, "ctrl+k")
+	m, _ = press(m, "glossary", "enter")
+	if m.screen != screenGlossary {
+		t.Fatalf("screen = %v after view: glossary", m.screen)
+	}
+	m, _ = press(m, "b")
+	if m.screen != screenSearch {
+		t.Errorf("screen = %v after b", m.screen)
+	}
+}
+
+// Key handling: right opens, left closes and then goes to the parent, enter toggles.
+func TestGlossaryNodeKeys(t *testing.T) {
+	m := glossaryModel(t)
+	m, _ = press(m, "j", "l") // Basics opens
+	if got := labels(m); len(got) != 6 {
+		t.Fatalf("rows after open = %q", got)
+	}
+	m, _ = press(m, "h")
+	if got := labels(m); len(got) != 4 {
+		t.Fatalf("rows after close = %q", got)
+	}
+	m, _ = press(m, "h")
+	if m.gloss.cursor != 0 {
+		t.Errorf("cursor = %d, want the parent (root)", m.gloss.cursor)
+	}
+	m, _ = press(m, "j", "enter")
+	if got := labels(m); len(got) != 6 {
+		t.Errorf("rows after enter = %q", got)
+	}
+}
+
+// Goldens: the tree with the nested collection open, the detail of an inherited term, the detail of
+// a referenced term, the filters.
+func TestGlossaryGoldens(t *testing.T) {
+	m := glossaryModel(t)
+	assertGolden(t, "glossary-root", m)
+
+	tree := walkTo(t, m, "Basics", "Shared", "Delta")
+	tree = walkTo(t, tree, "Outer", "Basics", "Alpha", "Beta")
+	assertGolden(t, "glossary-tree", tree)
+
+	assertGolden(t, "glossary-inherited-detail", walkTo(t, m, "Basics", "Alpha", "Beta"))
+	assertGolden(t, "glossary-referenced-detail", walkTo(t, m, "Basics", "Shared"))
+
+	hier := walkTo(t, m, "Hierarchy (all terms)")
+	hier.gloss.open["root/hierarchy"] = true
+	filtered, _ := press(hier, "f", "f")
+	assertGolden(t, "glossary-filter-referenced", filtered)
+	all, _ := press(hier, "a")
+	assertGolden(t, "glossary-all-registers", walkTo(t, all, "Hierarchy (all terms)", "Unref"))
+}

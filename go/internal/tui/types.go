@@ -40,10 +40,11 @@ const (
 type screenKind int
 
 const (
-	screenSearch screenKind = iota // query field, result list, detail pane
-	screenBuffer                   // the session buffer
-	screenTypes                    // the catalogue's types, reached from the command center
-	screenTags                     // the catalogue's tags, reached from the command center
+	screenSearch   screenKind = iota // query field, result list, detail pane
+	screenBuffer                     // the session buffer
+	screenTypes                      // the catalogue's types, reached from the command center
+	screenTags                       // the catalogue's tags, reached from the command center
+	screenGlossary                   // the register of the root as a tree, reached from the command center
 )
 
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
@@ -76,6 +77,7 @@ type model struct {
 	agents  agentPicker   // state of overlayAgents
 	palette paletteState  // state of overlayPalette
 	cat     catalogueView // data and cursor of screenTypes and screenTags
+	gloss   glossaryView  // data and cursor of screenGlossary
 
 	lexical, semantic indexDot // the two index dots of the header
 
