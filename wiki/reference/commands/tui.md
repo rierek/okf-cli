@@ -38,7 +38,7 @@ Type a query and press `enter`. The search runs only on `enter`, never while you
 
 The result list shows title, type and bundle of every hit. The detail pane at the right shows the focused hit:
 
-- type, bundle, tags (from the frontmatter), provenance (`lexical` or `semantic`), trust tier and stale flag;
+- type, bundle, tags (from the frontmatter), provenance (`lexical` or `semantic`), trust tier and stale flag. The tier reads `unverified (verified before the last change)` when every `verified` event is older than `generated.at`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A concept with a `status` shows it, and a deprecated one adds `superseded by <target>` when `superseded_by` is set; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists;
 - the absolute path `<root>/<path>.md`, which identifies the hit;
 - description and snippet;
 - the table of contents: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3.
@@ -62,7 +62,7 @@ The menus list only values that exist in the active root:
 - Bundle: the bundles `okf find` searches (the one named by `bundle` in `.okf.toml`, if set).
 - Type: the types registered in the root's `TYPES.md`.
 - Tag: the tags the root's concepts use.
-- Status: `draft`, `stable`, `deprecated`. Tier: `unverified`, `machine-confirmed`, `human-reviewed`. These values are the same in every root.
+- Status: `draft`, `stable`, `deprecated`, then every other `status` value the concepts of the root hold, as written. Tier: `unverified`, `machine-confirmed`, `human-reviewed`; these three are the same in every root.
 
 ### How the choice becomes a filter
 
@@ -104,7 +104,7 @@ The session buffer collects hits across searches and roots, so that you can carr
 
 - `space` on the focused hit adds it to the buffer; a second `space` removes it. A buffered hit carries a `◆` in the result list. The header shows the number of entries as `buffer N`.
 - A file is one entry. The identity is the absolute path with symlinks resolved, so the same file found by a later search, or under another spelling of the root (a symlink, a trailing slash), shows as buffered and is never added twice.
-- The buffer keeps its entries across new searches, and across a change of the root. Every entry keeps a snapshot of title, absolute path, type, bundle, tags, description, snippet, provenance, tier and stale flag, so it survives a root change. Editing a buffered hit with `e` refreshes its snapshot.
+- The buffer keeps its entries across new searches, and across a change of the root. Every entry keeps a snapshot of title, absolute path, type, bundle, tags, description, snippet, provenance, tier, stale flag, status and `superseded_by`, so it survives a root change. Editing a buffered hit with `e` refreshes its snapshot.
 - `n` opens a text area for the note of the focused hit. A hit that is not buffered yet joins the buffer when you save a note that is not empty. `ctrl+s` saves, `esc` cancels, `ctrl+e` opens the text in the editor and puts the edited text back into the text area when the editor exits. Enter starts a new line. Saving an empty note removes the note and keeps the entry.
 - `b` opens the buffer view. It lists the entries in the order they were added, each with title, type, bundle and a `✎` marker when the entry has a note. At the right, the `Preview` pane shows the entry under the cursor as the search screen shows a hit: type, bundle, tags, provenance, tier, stale flag, the absolute path, description, snippet and the table of contents. Below, the `Note` pane shows only the note of that entry, or `No note, press n to write one.` when it has none. The path does not appear in the `Note` pane.
 - In the buffer view: `j`/`k` move (the preview scrolls back to the top), `ctrl+d` and `ctrl+u` scroll a preview that is taller than its pane, `x` removes the entry under the cursor, `n` writes its note, `c` clears the whole buffer after a red confirm dialog (`enter` or `y` clears, `esc` or `n` keeps the buffer), and `b` or `esc` goes back to the search.

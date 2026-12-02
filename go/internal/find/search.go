@@ -39,6 +39,10 @@ type Hit struct {
 	Provenance  string // "lexical" | "semantic"
 	Tier        string
 	Staleness   string
+	// Status and SupersededBy are the `status` and `superseded_by` values as written ("" when absent);
+	// VerifiedBeforeChange is spec.VerifiedBeforeChange.
+	Status, SupersededBy string
+	VerifiedBeforeChange bool
 }
 
 // NoteSemanticOwns is the note that the semantic arm owns the ranking; the provenance of each hit
@@ -183,5 +187,7 @@ func newHit(root string, h *rank.Hit, now time.Time) Hit {
 		Path: h.Path, Abs: catalogue.Join(root, filepath.FromSlash(h.Path)+".md"), Bundle: bundle,
 		Title: h.Title, Type: h.Type, Description: h.Desc, Snippet: h.Snip,
 		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Staleness: staleness,
+		Status: frontmatter.Text(h.FM, "status", ""), SupersededBy: frontmatter.Text(h.FM, "superseded_by", ""),
+		VerifiedBeforeChange: spec.VerifiedBeforeChange(h.FM),
 	}
 }

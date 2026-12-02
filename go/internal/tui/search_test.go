@@ -497,18 +497,77 @@ func TestSearchWarningToastsOncePerText(t *testing.T) {
 	}
 }
 
-// A malformed stale_after marks like a stale one until the TUI has its own badge (S3).
-func TestPreviewMarksStalenessStateAsStale(t *testing.T) {
-	for state, want := range map[string]string{"fresh": "no", "": "no", "stale": "yes", "malformed": "yes"} {
-		rows := previewRows(&bufferEntry{Title: "T", Staleness: state}, nil, 80)
-		var got string
-		for _, r := range rows {
-			if p := ansi.Strip(r); strings.HasPrefix(p, "stale ") {
-				got = strings.TrimSpace(strings.TrimPrefix(p, "stale"))
-			}
-		}
-		if got != want {
+// The stale row names the three states: a malformed stale_after is no "no".
+func TestPreviewShowsTheStalenessState(t *testing.T) {
+	for state, want := range map[string]string{"fresh": "no", "": "no", "stale": "yes", "malformed": "malformed"} {
+		if got := previewRow(&bufferEntry{Title: "T", Staleness: state}, "stale"); got != want {
 			t.Errorf("staleness %q: stale row %q, want %q", state, got, want)
 		}
+	}
+}
+
+// previewRow is the value of the preview row with the label, "" when it has none.
+func previewRow(e *bufferEntry, label string) string {
+	for _, r := range previewRows(e, nil, 120) {
+		if p := ansi.Strip(r); strings.HasPrefix(p, label+" ") {
+			return strings.TrimSpace(strings.TrimPrefix(p, label))
+		}
+	}
+	return ""
+}
+
+func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
+	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified", VerifiedBeforeChange: true}, "tier"); got != "unverified (verified before the last change)" {
+		t.Errorf("tier row %q", got)
+	}
+	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified"}, "tier"); got != "unverified" {
+		t.Errorf("tier row %q", got)
+	}
+	for _, c := range []struct {
+		e    bufferEntry
+		want string
+	}{
+		{bufferEntry{Title: "T", Status: "deprecated", SupersededBy: "handbook/new.md"}, "deprecated, superseded by handbook/new.md"},
+		{bufferEntry{Title: "T", Status: "deprecated"}, "deprecated"},
+		{bufferEntry{Title: "T", Status: "maybe-later", SupersededBy: "x.md"}, "maybe-later"},
+		{bufferEntry{Title: "T"}, ""},
+	} {
+		if got := previewRow(&c.e, "status"); got != c.want {
+			t.Errorf("%+v: status row %q, want %q", c.e, got, c.want)
+		}
+	}
+}
+
+func TestListRowMarksADeprecatedConcept(t *testing.T) {
+	plain := ansi.Strip(listRow("  ", "Old tool", "Guide", "handbook", false, 60))
+	badge := ansi.Strip(listRow("  ", "Old tool", "Guide", "handbook", true, 60))
+	if strings.Contains(plain, "[deprecated]") || !strings.Contains(badge, "Old tool [deprecated]") {
+		t.Errorf("rows %q and %q", plain, badge)
+	}
+	if ansi.StringWidth(plain) != ansi.StringWidth(badge) {
+		t.Errorf("the badge changes the row width: %d and %d", ansi.StringWidth(plain), ansi.StringWidth(badge))
+	}
+	long := ansi.Strip(listRow("  ", strings.Repeat("x", 80), "Guide", "handbook", true, 60))
+	if !strings.Contains(long, "[deprecated]") || ansi.StringWidth(long) > 60 {
+		t.Errorf("long title row %q", long)
+	}
+}
+
+func TestEntryCarriesTheLifecycleOfTheHit(t *testing.T) {
+	e := previewOf(find.Hit{Status: "deprecated", SupersededBy: "a/b.md", VerifiedBeforeChange: true})
+	if e.Status != "deprecated" || e.SupersededBy != "a/b.md" || !e.VerifiedBeforeChange {
+		t.Errorf("entry %+v", e)
+	}
+}
+
+// The status menu lists the spec values, then every other value the root holds, raw.
+func TestStatusMenuListsTheValuesOfTheRoot(t *testing.T) {
+	opts, err := loadOptions(fixtureRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"draft", "stable", "deprecated", "active", "maybe-later", "obsolete", "todo"}
+	if got := opts[fieldStatus]; !slices.Equal(got, want) {
+		t.Errorf("status menu = %v, want %v", got, want)
 	}
 }

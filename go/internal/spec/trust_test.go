@@ -94,3 +94,25 @@ func TestStaleness(t *testing.T) {
 		})
 	}
 }
+
+func TestVerifiedBeforeChange(t *testing.T) {
+	const gen = "generated: {by: human:a, at: '2026-06-20T00:00:00Z'}\n"
+	for _, c := range []struct {
+		name, fm string
+		want     bool
+	}{
+		{"all events older", gen + "verified: {by: human:a, at: 2026-06-01T00:00:00Z}\n", true},
+		{"two older events", gen + "verified:\n  - {by: human:a, at: 2026-06-01T00:00:00Z}\n  - {by: team:x, at: 2026-06-02T00:00:00Z}\n", true},
+		{"one current event", gen + "verified:\n  - {by: human:a, at: 2026-06-01T00:00:00Z}\n  - {by: team:x, at: 2026-07-01T00:00:00Z}\n", false},
+		{"event at generated.at", gen + "verified: {by: human:a, at: 2026-06-20T00:00:00Z}\n", false},
+		{"no events", gen, false},
+		{"no generated.at", "verified: {by: human:a, at: 2026-06-01T00:00:00Z}\n", false},
+		{"invalid events only", gen + "verified: {by: someone, at: 2026-06-01T00:00:00Z}\n", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := VerifiedBeforeChange(frontmatter.Read("---\n" + c.fm + "---\n").Data()); got != c.want {
+				t.Errorf("VerifiedBeforeChange = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

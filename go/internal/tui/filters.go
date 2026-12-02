@@ -37,9 +37,10 @@ var filterLabels = [filterFieldCount]string{"Root", "Bundle", "Type", "Tag", "St
 // whereFields are the --where fields the value fields map to; a bundle is a `path` prefix.
 var whereFields = [filterFieldCount]string{fieldBundle: "path", fieldType: "type", fieldTag: "tag", fieldStatus: "status", fieldTier: "tier"}
 
-// Values of the two fields whose values are fixed by the OKF spec (frontmatter-and-types).
+// Values the spec fixes (§5.3, §5.4). The status menu lists them first, then every other status value
+// the root holds, raw.
 var (
-	statusValues = []string{"draft", "stable", "deprecated"}
+	statusValues = []string{"draft", "stable", statusDeprecated}
 	tierValues   = []string{"unverified", "machine-confirmed", "human-reviewed"}
 )
 
@@ -65,7 +66,7 @@ func (f filterState) active() bool {
 }
 
 // loadOptions reads the values the menus of root offer: its search bundles, its registered types,
-// the tags its concepts use, and the fixed status and tier values. A value the where grammar
+// the tags its concepts use, and the spec status values, the other status values it holds, and the fixed tier values. A value the where grammar
 // cannot express (one that holds both quote kinds) is left out.
 func loadOptions(root string) (opts [filterFieldCount][]string, err error) {
 	searchBundles, err := catalogue.ListSearchBundles(root, false)
@@ -77,15 +78,26 @@ func loadOptions(root string) (opts [filterFieldCount][]string, err error) {
 	if err != nil {
 		return opts, err
 	}
-	tags, err := catalogue.AllTags(root)
+	tags, statuses, err := catalogue.TagsAndStatuses(root)
 	if err != nil {
 		return opts, err
 	}
 	opts[fieldBundle] = expressible(bundles)
 	opts[fieldType] = expressible(sortedKeys(types))
 	opts[fieldTag] = expressible(tags.Sorted())
-	opts[fieldStatus], opts[fieldTier] = statusValues, tierValues
+	opts[fieldStatus], opts[fieldTier] = expressible(statusOptions(statuses)), tierValues
 	return opts, nil
+}
+
+// statusOptions are the spec status values followed by the other values found, sorted.
+func statusOptions(found map[string]bool) []string {
+	extra := map[string]bool{}
+	for v := range found {
+		if !slices.Contains(statusValues, v) {
+			extra[v] = true
+		}
+	}
+	return append(slices.Clone(statusValues), sortedKeys(extra)...)
 }
 
 func sortedKeys(set map[string]bool) []string {

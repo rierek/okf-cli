@@ -81,6 +81,31 @@ func TrustTier(fm *yaml.Node) string {
 	return tier
 }
 
+// VerifiedBeforeChange reports that the concept has verification events and that every one of them
+// (a valid actor `by` and a parseable `at`) is older than `generated.at`: the content changed after
+// it was verified, so the tier falls back to "unverified" (OKF §5.3). False without a parseable
+// `generated.at`.
+func VerifiedBeforeChange(fm *yaml.Node) bool {
+	entries, _ := VerifiedEntries(fm)
+	generatedAt, hasGenerated := ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(fm, "generated"), "at"))
+	if !hasGenerated {
+		return false
+	}
+	seen := false
+	for _, entry := range entries {
+		_, _, ok := ParseActor(frontmatter.Lookup(entry, "by"))
+		at, parsed := ParseTimestamp(frontmatter.Lookup(entry, "at"))
+		if !ok || !parsed {
+			continue
+		}
+		if !at.Before(generatedAt) {
+			return false
+		}
+		seen = true
+	}
+	return seen
+}
+
 // The states Staleness returns.
 const (
 	Fresh     = "fresh"

@@ -60,6 +60,7 @@ func previewOf(h find.Hit) bufferEntry {
 		Abs: h.Abs, Ref: h.Path, Title: h.Title, Type: h.Type, Bundle: h.Bundle,
 		Tags: slices.Clone(h.Tags), Description: h.Description,
 		Snippet: h.Snippet, Provenance: h.Provenance, Tier: h.Tier, Staleness: h.Staleness,
+		Status: h.Status, SupersededBy: h.SupersededBy, VerifiedBeforeChange: h.VerifiedBeforeChange,
 	}
 }
 
