@@ -41,7 +41,32 @@ func TestRebaseAndNormalize(t *testing.T) {
 	if got := Normalize(layout, "no links here", owner); got != "no links here" {
 		t.Errorf("Normalize = %q", got)
 	}
-	if got := Normalize(layout, "[c](/old/t.md)", consumer); got != "[c](/old/t.md)" {
-		t.Errorf("legacy copy in a 0.3 bundle: %s", got)
+	if got := Normalize(layout, "[c](/old/t.md)", consumer); got != "[c](/cur/old/t.md)" {
+		t.Errorf("rooted link of a 0.3 bundle that misses reads from the bundle root: %s", got)
+	}
+}
+
+// A relative link that misses has a lexical target and is rebased like one that hits; a rooted miss
+// in a legacy bundle is ambiguous and stays as written.
+func TestRebaseMissesAndExternalNormalize(t *testing.T) {
+	files := map[string]string{
+		"old/index.md":  "---\nokf_version: \"0.2\"\n---\n",
+		"old/owner.md":  "x",
+		"cur/index.md":  "---\nokf_version: \"0.3\"\n---\n",
+		"cur/deep/c.md": "x",
+	}
+	root := mkCatalogue(t, files)
+	layout := layoutOf(t, root)
+	owner, consumer := filepath.Join(root, "old/owner.md"), filepath.Join(root, "cur/deep/c.md")
+	text := "[a](gone.md#x) [b](/old/gone.md) [c](../../docs/x.md)"
+	want := "[a](../../old/gone.md#x) [b](/old/gone.md) [c](../../../docs/x.md)"
+	if got := Rebase(layout, text, owner, consumer); got != want {
+		t.Errorf("Rebase =\n%s\nwant\n%s", got, want)
+	}
+	// a target outside the catalogue normalizes to the same text wherever the catalogue lies
+	other := layoutOf(t, mkCatalogue(t, map[string]string{"old/index.md": files["old/index.md"], "old/owner.md": "x"}))
+	otherOwner := filepath.Join(other.Root(), "old/owner.md")
+	if a, b := Normalize(layout, "[c](../../docs/x.md)", owner), Normalize(other, "[c](../../docs/x.md)", otherOwner); a != b || a != "[c](/../docs/x.md)" {
+		t.Errorf("Normalize = %q and %q", a, b)
 	}
 }

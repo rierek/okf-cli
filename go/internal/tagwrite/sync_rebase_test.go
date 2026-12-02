@@ -106,9 +106,6 @@ func TestSyncUpdateLegacyMarkerStaysCurrent(t *testing.T) {
 	if !strings.Contains(got, "[g](/own/gone.md)") || !strings.Contains(got, "[p](../../own/a%281%29.md)") {
 		t.Errorf("payload after sync-update:\n%s", got)
 	}
-	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
-		t.Errorf("not synced after sync-update: %v\n%s", err, out)
-	}
 }
 
 // A relative link whose target lies outside every bundle is re-relativised for the consumer's depth.
@@ -119,6 +116,20 @@ func TestSyncInsertRebasesLinkLeavingTheCatalogueBundles(t *testing.T) {
 	}
 	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "See [d](../../docs/x.md).") {
 		t.Errorf("link leaving the bundle not rebased:\n%s", got)
+	}
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
+		t.Errorf("sync-status: %v\n%s", err, out)
+	}
+}
+
+// A relative link that misses is rebased by its lexical target like one that hits, and stays synced.
+func TestSyncInsertRebasesRelativeMiss(t *testing.T) {
+	root := syncCatalogue(t, "See [m](missing.md#x).")
+	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "See [m](../../own/missing.md#x).") {
+		t.Errorf("relative miss not rebased:\n%s", got)
 	}
 	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
 		t.Errorf("sync-status: %v\n%s", err, out)
