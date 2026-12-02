@@ -39,6 +39,11 @@ func Declaration(root string) (scope, file string, ok bool, err error) {
 	if err != nil {
 		return "", "", false, err
 	}
+	return declaration(config)
+}
+
+// declaration is Declaration on the loaded `.okf.toml`.
+func declaration(config map[string]any) (scope, file string, ok bool, err error) {
 	table, _ := config["register"].(map[string]any)
 	if table == nil {
 		return "", "", false, nil
@@ -57,7 +62,16 @@ func Declaration(root string) (scope, file string, ok bool, err error) {
 // Open reads the own register of the root, as declared (see Declaration). No table, or no file
 // yet, gives an empty register and a note; a malformed table or record is an error.
 func Open(root string) (*Register, error) {
-	scope, file, ok, err := Declaration(root)
+	config, err := catalogue.LoadConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	return openDeclared(root, config)
+}
+
+// openDeclared is Open on the loaded `.okf.toml`.
+func openDeclared(root string, config map[string]any) (*Register, error) {
+	scope, file, ok, err := declaration(config)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +105,7 @@ func Read(scope string, data []byte) (*Register, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", n+1, err)
 		}
-		rec.Line = n + 1
+		rec.Line, rec.Scope = n+1, scope
 		reg.Records = append(reg.Records, rec)
 	}
 	slices.SortStableFunc(reg.Records, func(a, b Record) int { return strings.Compare(a.ID, b.ID) })

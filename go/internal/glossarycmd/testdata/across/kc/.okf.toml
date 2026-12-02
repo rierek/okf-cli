@@ -1,0 +1,5 @@
+# A KC root declares the registers published into it; paths are relative to the root.
+[published]
+ham = "published/ham.jsonl"
+softarch = "published/softarch.jsonl"
+tem = "published/tem.jsonl"

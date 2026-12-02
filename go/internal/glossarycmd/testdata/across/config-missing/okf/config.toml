@@ -1,0 +1,3 @@
+[registers]
+tem = "../../hosts/gone.jsonl"
+softarch = "../../hosts/softarch.jsonl"

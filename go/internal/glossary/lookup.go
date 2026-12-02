@@ -19,16 +19,23 @@ const (
 	MatchAvoid  Match = "avoid" // a discouraged name: the entry is the right one to use
 )
 
-// OriginOwn is the origin of an entry of the own register.
-const OriginOwn = "own"
+// The origins of a hit: an entry of the own register, of a register the own register references
+// (a term or collection reference points at it), or of an included register it does not reference.
+const (
+	OriginOwn        = "own"
+	OriginReferenced = "referenced"
+	OriginAvailable  = "available"
+	OriginPublished  = "published" // an entry of a register published into the KC root
+)
 
 // Hit is one entry a query found.
 type Hit struct {
-	Record *Record
-	Handle string
-	Scope  string
-	Origin string
-	Match  Match
+	Record   *Record
+	Register *Register // the register the entry was read from
+	Handle   string
+	Scope    string
+	Origin   string
+	Match    Match
 }
 
 // Result is the outcome of a lookup. Removed holds the tombstones of a queried ID that no live
@@ -43,6 +50,8 @@ var (
 	idPattern = regexp.MustCompile(`^[0-9a-f]{4}$`)
 	// pointer is the form `handle#id`: inside the scope the ID decides, the slug is a hint.
 	pointer = regexp.MustCompile(`^([a-z][a-z0-9-]*)(?:\.[a-z0-9.-]*)?#([0-9a-f]{4})$`)
+	// handleHead is the scope part of a handle `<scope>.<trm|col>.<slug>`.
+	handleHead = regexp.MustCompile(`^([a-z][a-z0-9-]*)\.(?:trm|col)\.`)
 )
 
 // Lookup finds the entries of the register that a query names: by ID, handle (`handle#id` too),
@@ -68,9 +77,9 @@ func (r *Register) Lookup(query string) Result {
 		if !ok {
 			continue
 		}
-		res.Hits = append(res.Hits, Hit{Record: rec, Handle: r.HandleOf(rec), Scope: r.Scope, Origin: OriginOwn, Match: how})
+		res.Hits = append(res.Hits, Hit{Record: rec, Register: r, Handle: r.HandleOf(rec), Scope: r.Scope, Origin: OriginOwn, Match: how})
 		if how == MatchAvoid {
-			res.Notes = append(res.Notes, fmt.Sprintf("%q is a discouraged name: use %s (%s)", query, rec.Name, r.HandleOf(rec)))
+			res.Notes = append(res.Notes, discouragedNote(query, r, rec))
 		}
 	}
 	if len(res.Hits) == 0 && wantID != "" {
@@ -87,7 +96,7 @@ func (r *Register) match(rec *Record, query, wantID string) (Match, bool) {
 	if wantID != "" && rec.ID == wantID {
 		return MatchID, true
 	}
-	if h := r.HandleOf(rec); h != "" && (query == h || query == rec.Handle) {
+	if h := r.HandleOf(rec); h != "" && (query == h || (query == rec.Handle && queryScope(query) == r.Scope)) {
 		return MatchHandle, true
 	}
 	same := func(name string) bool { return strings.EqualFold(name, query) }
@@ -100,4 +109,20 @@ func (r *Register) match(rec *Record, query, wantID string) (Match, bool) {
 		return MatchAvoid, true
 	}
 	return "", false
+}
+
+// queryScope is the scope a query names, `handle#id` or a bare handle; "" when it names none. Across
+// registers the scope part of a handle is binding (R40).
+func queryScope(query string) string {
+	if m := pointer.FindStringSubmatch(query); m != nil {
+		return m[1]
+	}
+	if m := handleHead.FindStringSubmatch(query); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+func discouragedNote(query string, r *Register, rec *Record) string {
+	return fmt.Sprintf("%q is a discouraged name: use %s (%s)", query, rec.Name, r.HandleOf(rec))
 }

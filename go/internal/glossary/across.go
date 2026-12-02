@@ -1,0 +1,205 @@
+package glossary
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+)
+
+// Set is every register a lookup can read: the own register and the others available on the host.
+// Notes name each register that was skipped and why.
+type Set struct {
+	Own       *Register
+	Others    []*Register
+	Notes     []string
+	Published bool // a KC root: Others are the published copies, all of them in view
+}
+
+// OpenAll reads the own register and the other registers available to the root (R41).
+//
+// A local root includes registers by scope name in `[register] include` of its `.okf.toml`; the
+// `[registers]` table of the user config (`scope = "path"`, a relative path counts from the config
+// file) says where each lies on this host. A KC root declares `[published]` (`scope = "path"`,
+// relative to the root): it reads exactly those published copies and ignores the host mapping.
+// A register without mapping entry or file is skipped with a note, never an error.
+func OpenAll(root string) (*Set, error) {
+	config, err := catalogue.LoadConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	own, err := openDeclared(root, config)
+	if err != nil {
+		return nil, err
+	}
+	set := &Set{Own: own}
+	if published, ok := config["published"].(map[string]any); ok {
+		set.Published = true
+		if own.Scope == "" { // a KC root needs no register of its own
+			own.Notes = nil
+		}
+		return set, set.addPublished(root, published)
+	}
+	return set, set.addIncluded(config)
+}
+
+func (s *Set) addPublished(root string, published map[string]any) error {
+	scopes := make([]string, 0, len(published))
+	for scope := range published {
+		scopes = append(scopes, scope)
+	}
+	sort.Strings(scopes)
+	for _, scope := range scopes {
+		file, _ := published[scope].(string)
+		if !scopePattern.MatchString(scope) || file == "" || !filepath.IsLocal(file) {
+			return okferr.Newf(okferr.InvalidInput, "[published] %s = %q: a lowercase scope name and a path inside the root are required", scope, file)
+		}
+		s.add(scope, filepath.Join(root, file))
+	}
+	return nil
+}
+
+func (s *Set) addIncluded(config map[string]any) error {
+	table, _ := config["register"].(map[string]any)
+	names, _ := table["include"].([]any)
+	if len(names) == 0 {
+		return nil
+	}
+	mapping, err := hostMapping()
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{s.Own.Scope: true}
+	for _, v := range names {
+		scope, _ := v.(string)
+		if !scopePattern.MatchString(scope) {
+			return okferr.Newf(okferr.InvalidInput, "[register] include entry %v: a lowercase scope name is required", v)
+		}
+		if seen[scope] {
+			continue
+		}
+		seen[scope] = true
+		path, mapped := mapping[scope]
+		if !mapped {
+			s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': no entry in okf.config.toml", scope))
+			continue
+		}
+		s.add(scope, path)
+	}
+	return nil
+}
+
+// add reads the register of a scope; a file that is missing or unreadable skips it with a note.
+// The own scope is no other register.
+func (s *Set) add(scope, path string) {
+	if scope == s.Own.Scope {
+		return
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': file %s does not exist", scope, path))
+		return
+	}
+	var reg *Register
+	if err == nil {
+		reg, err = Read(scope, data)
+	}
+	if err != nil {
+		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s: %v", scope, path, err))
+		return
+	}
+	s.Others = append(s.Others, reg)
+}
+
+// hostMapping is the `[registers]` table of the user config: scope name to register path. A missing
+// config file maps nothing. `~` is expanded; a relative path counts from the config file.
+func hostMapping() (map[string]string, error) {
+	path := catalogue.UserConfigPath()
+	table, err := catalogue.ReadTOML(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	entries, _ := table["registers"].(map[string]any)
+	mapping := make(map[string]string, len(entries))
+	for scope, v := range entries {
+		file, ok := v.(string)
+		if !ok || file == "" {
+			return nil, okferr.Newf(okferr.InvalidInput, "ERROR: %s: [registers] %s must be a path", path, scope)
+		}
+		file = catalogue.ExpandUser(file)
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(filepath.Dir(path), file)
+		}
+		mapping[scope] = file
+	}
+	return mapping, nil
+}
+
+// Lookup resolves a query over the registers of the set, the own register first. The own register
+// answers in full. Another register answers with terms and collections only. A name, alias or
+// discouraged name finds there only what the own register references (origin referenced), unless
+// available is set (the unreferenced ones then have origin available, R2). An ID or a handle is
+// exact and finds an entry wherever it lies. At a KC root every published register is in view. A query that names a scope, `handle#id` or a bare
+// handle, reads only the register of that scope: the scope part of a handle is binding (R40).
+func (s *Set) Lookup(query string, available bool) Result {
+	scope := queryScope(query)
+	var res Result
+	for _, reg := range append([]*Register{s.Own}, s.Others...) {
+		if scope != "" && reg.Scope != scope {
+			continue
+		}
+		found := reg.Lookup(query)
+		if reg == s.Own {
+			res.Hits = append(res.Hits, found.Hits...)
+			res.Removed = append(res.Removed, found.Removed...)
+			res.Notes = append(res.Notes, found.Notes...)
+			continue
+		}
+		for _, h := range found.Hits {
+			if h.Record.Kind != KindTerm && h.Record.Kind != KindCollection {
+				continue
+			}
+			switch {
+			case s.Published:
+				h.Origin = OriginPublished
+			case s.references(h.Record):
+				h.Origin = OriginReferenced
+			case available || h.Match == MatchID || h.Match == MatchHandle:
+				h.Origin = OriginAvailable
+			default:
+				continue
+			}
+			res.Hits = append(res.Hits, h)
+			if h.Match == MatchAvoid {
+				res.Notes = append(res.Notes, discouragedNote(query, reg, h.Record))
+			}
+		}
+		res.Removed = append(res.Removed, found.Removed...)
+	}
+	return res
+}
+
+// references reports whether the own register holds a term or collection reference to the record.
+func (s *Set) references(rec *Record) bool {
+	kind := KindTermRef
+	if rec.Kind == KindCollection {
+		kind = KindColRef
+	}
+	for _, own := range s.Own.Records {
+		if own.Kind != kind {
+			continue
+		}
+		if m := pointer.FindStringSubmatch(own.Target); m != nil && m[1] == rec.Scope && m[2] == rec.ID {
+			return true
+		}
+	}
+	return false
+}

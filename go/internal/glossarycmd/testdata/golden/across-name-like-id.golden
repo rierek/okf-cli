@@ -1,0 +1,13 @@
+$ okf glossary show cafe
+exit: 0
+--- stdout
+2 hits:
+
+ham.trm.cafe#3d03  term  [own]
+  Cafe — A name that looks like an ID.
+  status: approved
+
+tem.trm.tea#cafe  term  [available]
+  Tea — An ID that looks like a name.
+  status: approved
+--- stderr

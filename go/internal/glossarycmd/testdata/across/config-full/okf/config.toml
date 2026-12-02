@@ -1,0 +1,4 @@
+# Mapping of scope names to register paths on this host; relative paths count from this file.
+[registers]
+tem = "../../hosts/tem.jsonl"
+softarch = "../../hosts/softarch.jsonl"

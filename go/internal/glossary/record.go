@@ -60,6 +60,8 @@ type Record struct {
 	Extra map[string]any `json:"-"`
 	// Line is the 1-based line of the record in its file.
 	Line int `json:"-"`
+	// Scope is the scope of the register the record was read from.
+	Scope string `json:"-"`
 }
 
 // coreFields are the JSON keys the typed fields of Record take; any other key is Extra.
