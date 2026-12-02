@@ -83,7 +83,7 @@ sources:
 | `status` | `draft`, `stable` (the default when absent) or `deprecated`. |
 | `verified` | Only for a real confirmation against the sources: `{ by: <actor>, at: <time> }`, or a list of such entries. Writing a concept is not verifying it. Record a confirmation with `okf --root <catalogue> verify <bundle>/<concept-id> --by <actor>`: it appends one entry with the current UTC time and changes nothing else. Trust tier: none = unverified, only non-human actors = machine-confirmed, any `human:` actor = human-reviewed. |
 | `stale_after` | Absolute time from which the content counts as stale, for example `2027-01-31T00:00:00Z`. Only for content that expires. |
-| `superseded_by` | Only on `type: Decision`: catalogue-root-absolute path of the replacing decision, for example `/<bundle>/decisions/<new>.md`. Must resolve (error `kc/supersede/resolves`); on another type it is warning `kc/supersede/scope`. |
+| `superseded_by` | Path of the concept that replaces this one, relative to the file or `/`-rooted from the bundle root, for example `/decisions/<new>.md`; valid on every type, meaningful with `status: deprecated` (warning `okf/lifecycle/superseded-by`). Must resolve (warning `okf/link/path-field`). |
 
 - Actors: your own `<agent>/<model>` identifier for text you wrote; `human:<id>` only for a named person who wrote or confirmed it; `process:<id>` for an automated job. Never fill in a person you have not been told about.
 - Times: an RFC 3339 date-time with an offset (`Z` or `+02:00`), or a date (`2026-12-01`, 00:00 UTC).

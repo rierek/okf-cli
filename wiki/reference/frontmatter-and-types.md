@@ -44,7 +44,7 @@ stale_after: 2099-01-01T00:00:00Z
 | `sources` | no | List of `{resource, ...}`. | `okf/provenance/*` |
 | `verified` | no | List of `{by, at}`. | `okf/trust/verified` |
 | `stale_after` | no | Instant after which the concept is stale. | `okf/lifecycle/stale-after` |
-| `superseded_by` | no | Concept that replaces this one. Used on Decision concepts. | `kc/supersede/resolves`, `kc/supersede/scope` |
+| `superseded_by` | no | Path of the concept that replaces this one, on any type; meaningful with `status: deprecated`. | `okf/link/path-field`, `okf/lifecycle/superseded-by` |
 
 `index.md` and `log.md` are reserved files, not concepts. Only the bundle-root `index.md` has frontmatter (`okf_version`, `title`, `description`, `license`): rules `okf/reserved/index-frontmatter`, `okf/reserved/log-frontmatter` and `okf/bundle/root-index`.
 

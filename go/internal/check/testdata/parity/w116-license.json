@@ -1,0 +1,17 @@
+{
+  "bundle": "w116-license",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "index.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W116",
+      "message": "license 'licenses/MIT.txt' is not an SPDX expression or a file in the bundle (section 8.1)"
+    }
+  ]
+}

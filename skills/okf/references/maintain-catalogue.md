@@ -92,7 +92,8 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/format/actor`, `okf/format/timestamp` | warning | `generated.by`, `verified[].by` or `sources[].author` is not `<producer>/<version>` or `<scheme>:<id>`; a timestamp key (including `stale_after`) is not an RFC 3339 date-time with an offset or a date | Fix the value |
 | `okf/format/date-only` | warning | `generated.at` or `verified[].at` is a date, not a date-time | Write a date-time |
 | `okf/computation/runtime` | error | Type `Attested Computation` without a non-empty `runtime`; declaring bundles only | Add `runtime` |
-| `kc/supersede/resolves` | error | `superseded_by` target missing | Fix the path |
+| `okf/link/path-field` | warning | A path field (`resource`, `superseded_by`, `sources[].resource`, the computation family of an Attested Computation, a root `license` that is no SPDX expression) names no file of the bundle, host paths like `~/x` included | Fix the path |
+| `okf/link/path-field-fallback` | warning | A bare path field holds only from the bundle root, in a bundle that declares 0.2 or nothing | Write it with a leading `/` |
 | `kc/sync/block` | error | Consumer copy edited, orphaned or malformed | `sync-status` names the state. Edited: move the change into the canon owner, then `sync-update --apply --force`. Owner gone or markers broken: delete the whole consumer copy, then `sync-insert` again |
 | `kc/sync/canon-block` | error | Unclosed `okf:canon` block or duplicate block id | Fix the canon owner markers |
 | `kc/ctx/type`, `kc/ctx/slug`, `kc/ctx/row-format`, `kc/ctx/mode`, `kc/ctx/required-positions`, `kc/ctx/reference-position`, `kc/ctx/duplicate-entry`, `kc/ctx/dead-entry` | error | One problem kind of a `_ctx/<slug>.md` file each | `ctx check` |
@@ -101,7 +102,6 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `kc/tag/registered` | warning | Tag not in `TAGS.md` (only when `TAGS.md` exists) | Section 6 |
 | `kc/frontmatter/english-keys` | warning | Non-English frontmatter key from a fixed list | Rename the key |
 | `kc/link/crosslink-format` | warning | Relative `.md` link, or `/`-link not resolving from the catalogue root | `fix-crosslinks`; fix the rest by hand |
-| `kc/supersede/scope` | warning | `superseded_by` on a non-Decision | Remove it or change the type |
 | `kc/frontmatter/tags-block-form` | warning | Inline `tags: [a, b]` | `normalize-tags --apply` |
 | `kc/markup/xml-like-tags` | warning | Bare `<placeholder>` outside code | `fix-xml-tags` |
 | `kc/link/wikilink-resolvable` | warning | Unresolved or ambiguous `[[...]]`; only for bundles listed in `.okf.toml` `wikilink_checked_bundles = ["<bundle>"]` | Fix the link |

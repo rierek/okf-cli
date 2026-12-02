@@ -149,39 +149,6 @@ func checkCrosslinkFormat(c *fileCtx) []string {
 	return msgs
 }
 
-// checkSupersededByResolves: `superseded_by` is a pointer, and a pointer to nothing is the same
-// violation class as a dead crosslink: an error, part of the `0 violations` commit gate. The
-// resolution is the catalogue-root-absolute one of the crosslink rule.
-func checkSupersededByResolves(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM {
-		return nil
-	}
-	sb := pytext.Strip(frontmatter.Text(c.fm, "superseded_by", ""))
-	if sb == "" || catalogue.RealFS.IsFile(catalogue.Join(c.root, strings.TrimLeft(sb, "/"))) {
-		return nil
-	}
-	return []string{"superseded_by target does not resolve: " + sb}
-}
-
-// checkSupersededByScope: `superseded_by` is defined only for `type: Decision` concepts. Another
-// type carrying the field is a warning, not an error.
-func checkSupersededByScope(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM {
-		return nil
-	}
-	if pytext.Strip(frontmatter.Text(c.fm, "superseded_by", "")) == "" {
-		return nil
-	}
-	t := typeOf(c)
-	if t == "Decision" {
-		return nil
-	}
-	if t == "" {
-		t = "<empty>"
-	}
-	return []string{"superseded_by used on non-Decision concept (type=" + t + ")"}
-}
-
 func checkXMLLikeTags(c *fileCtx) []string {
 	if c.isReserved {
 		return nil
