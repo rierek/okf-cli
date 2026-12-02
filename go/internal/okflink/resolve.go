@@ -114,6 +114,9 @@ func (l *Layout) Resolve(srcAbs, raw string, form Form) Target {
 	if rooted && l.kind == Catalogue && !src.External {
 		if alt, ok := l.inCatalogue(l.fromVirtual(filepath.Join(l.toVirtual(l.root), rest))); ok && alt.Exists {
 			alt.Suffix, alt.Fallback = suffix, LegacyCatalogue
+			if within(src.Root, alt.Abs) {
+				alt.Kind = InBundle // the catalogue reading names the source's own bundle
+			}
 			return alt
 		}
 	}
@@ -135,7 +138,8 @@ func (l *Layout) classify(src Bundle, p string) Target {
 }
 
 // inCatalogue is the target for a path inside a bundle of the layout or directly in the catalogue
-// root; ok is false for any other path.
+// root; ok is false for any other path. Anything directly in the catalogue root is InCatalogue
+// whatever it is (a file, a directory, a link); callers decide by Exists and Readable.
 func (l *Layout) inCatalogue(p string) (Target, bool) {
 	if b, ok := l.BundleOf(p); ok {
 		return l.onDisk(InCatalogue, b, p), true
@@ -157,7 +161,7 @@ func (l *Layout) onDisk(kind Kind, holder Bundle, p string) Target {
 	}
 	t.Abs, t.Exists = abs, true
 	if holder.Name == "" {
-		info, err := os.Stat(abs)
+		info, err := os.Lstat(abs) // a symbolic link in the catalogue root is no readable file
 		t.Readable = err == nil && info.Mode().IsRegular()
 		return t
 	}

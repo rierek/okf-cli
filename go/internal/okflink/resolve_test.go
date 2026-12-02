@@ -71,7 +71,10 @@ func TestResolveLegacyBundle(t *testing.T) {
 		{"../_archive", want{kind: InCatalogue, rel: "_archive", exists: true}},
 		{"../../outside.md", want{kind: External}},
 		// a legacy bundle reads a `/` value as catalogue-absolute when the bundle-root reading misses
-		{"/alpha/target.md", want{kind: InCatalogue, rel: "alpha/target.md", exists: true, readable: true, bundle: "alpha", fallback: LegacyCatalogue}},
+		{"/alpha/target.md", want{kind: InBundle, rel: "alpha/target.md", exists: true, readable: true, bundle: "alpha", fallback: LegacyCatalogue}},
+		// %2F is decoded before the value is rooted, as validate.py does
+		{"%2Fx.md", want{kind: InBundle, rel: "alpha/x.md", exists: true, readable: true, bundle: "alpha"}},
+		{"%2Falpha/target.md", want{kind: InBundle, rel: "alpha/target.md", exists: true, readable: true, bundle: "alpha", fallback: LegacyCatalogue}},
 		{"/beta/page.md", want{kind: InCatalogue, rel: "beta/page.md", exists: true, readable: true, bundle: "beta", fallback: LegacyCatalogue}},
 		{"/TYPES.md", want{kind: InCatalogue, rel: "TYPES.md", exists: true, readable: true, fallback: LegacyCatalogue}},
 		{"/beta/gone.md", want{kind: InBundle, rel: "alpha/beta/gone.md"}},
@@ -244,7 +247,7 @@ func TestResolveMounted(t *testing.T) {
 		}
 		got := inMount("/alpha/a.md", BodyLink)
 		if version == "0.2" {
-			if got.Kind != InCatalogue || got.Abs != filepath.Join(mount, "a.md") || !got.Exists || got.Fallback != LegacyCatalogue || got.Bundle.Name != "alpha" {
+			if got.Kind != InBundle || got.Abs != filepath.Join(mount, "a.md") || !got.Exists || got.Fallback != LegacyCatalogue || got.Bundle.Name != "alpha" {
 				t.Errorf("0.2: /alpha/a.md = %+v", got)
 			}
 		} else if got.Kind != InBundle || got.Exists || got.Fallback != NoFallback {
@@ -256,4 +259,24 @@ func TestResolveMounted(t *testing.T) {
 			t.Errorf("%s: beta -> alpha = %+v", version, beta)
 		}
 	}
+}
+
+// A symbolic link in the catalogue root exists but is no readable file.
+func TestResolveCatalogueRootSymlink(t *testing.T) {
+	outer := t.TempDir()
+	root := filepath.Join(outer, "cat")
+	write(t, filepath.Join(root, ".okf.toml"), "")
+	write(t, filepath.Join(root, "b", "index.md"), "---\nokf_version: \"0.3\"\n---\n")
+	write(t, filepath.Join(root, "b", "a.md"), "x")
+	write(t, filepath.Join(root, "REAL.md"), "x")
+	write(t, filepath.Join(outer, "outside.md"), "x")
+	if err := os.Symlink(filepath.Join(outer, "outside.md"), filepath.Join(root, "LINK.md")); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, l, root, "b/a.md", "../REAL.md", BodyLink, want{kind: InCatalogue, exists: true, readable: true})
+	check(t, l, root, "b/a.md", "../LINK.md", BodyLink, want{kind: InCatalogue, exists: true})
 }
