@@ -1,0 +1,5 @@
+$ okf glossary set Root status=draft
+exit: 2
+--- stdout
+--- stderr
+status draft: draft is only a start value; a term gets it when it is added and never again

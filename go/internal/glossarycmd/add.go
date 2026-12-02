@@ -27,7 +27,7 @@ func addVerb() cli.Verb {
 			list("--alias", "NAME[@LANG]", "another name, with its language after @ (repeatable)"),
 			list("--avoid", "WORD", "a discouraged name that finds this term (repeatable)"),
 			list("--parent", "TERM", "name, alias, handle or ID of the parent term (repeatable)"),
-			list("--ref", "TYPE=TARGET", "typed reference: documentation, architecture or code (repeatable)"),
+			list("--ref", "TYPE=TARGET", "typed reference: documentation, architecture, code or a type of the register's schema extension (repeatable)"),
 			{Flags: []string{"--status"}, Metavar: []string{"STATUS"}, Help: "draft (default) or approved"},
 			{Flags: []string{"--language-neutral"}, Action: cli.StoreTrue, Help: "the name is valid in all languages"},
 			{Flags: []string{"--collection"}, Action: cli.StoreTrue, Help: "add a collection instead of a term"},

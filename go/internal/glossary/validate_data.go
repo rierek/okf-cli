@@ -15,7 +15,6 @@ import (
 func init() { RegisterCheck("data", checkData) }
 
 var (
-	sentenceEnd  = regexp.MustCompile(`[.!?](?:\s|$)`)
 	schemeTarget = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]+:`) // a URL or mailto:, not a path
 )
 
@@ -173,21 +172,6 @@ func (d *dataCheck) choice(rec *Record, f Field, s string) {
 	case len(f.Values) > 0 && !slices.Contains(f.Values, s):
 		d.err(rec, "%s: %q is not one of %s", f.Name, s, strings.Join(f.Values, ", "))
 	}
-}
-
-// sentences counts the sentences of a text: a full stop, question or exclamation mark before a
-// space or the end ends one. ponytail: an abbreviation such as "e.g. " counts as an end; a smarter
-// split if real summaries trip over it.
-func sentences(text string) int {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return 0
-	}
-	n := len(sentenceEnd.FindAllStringIndex(text, -1))
-	if !strings.ContainsAny(text[len(text)-1:], ".!?") {
-		n++
-	}
-	return n
 }
 
 // pointer checks the target of an in-register pointer. A pointer across registers

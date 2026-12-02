@@ -140,14 +140,8 @@ func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Pl
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	rec := Record{Kind: KindCollection, Name: strings.TrimSpace(in.Name), Summary: strings.TrimSpace(in.Summary),
-		Description: in.Description, Form: in.Form, NamesLang: in.NamesLang, Members: []string{}}
-	if Slug(rec.Name) == "" {
-		p.refuse("name: required, with at least one letter or digit", "")
-	}
-	if rec.Summary == "" {
-		p.refuse("summary: required", "")
-	}
+	rec := Record{Kind: KindCollection, Name: p.normName(in.Name), Summary: p.normSummary(in.Summary),
+		Description: normDescription(in.Description), Form: in.Form, NamesLang: in.NamesLang, Members: []string{}}
 	switch rec.Form {
 	case "":
 		rec.Form = FormList
@@ -185,16 +179,24 @@ func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Pl
 // memberKinds are the records a collection can hold (members of the core schema).
 var memberKinds = []Kind{KindTerm, KindTermRef, KindCollection, KindColRef}
 
-// pick finds the one record of the register that q names and that has one of the kinds.
+// pick finds the one record of the register that q names and that has one of the kinds. A name
+// that only an entry of another kind, or a removed entry, answers to is reported as that.
 func (r *Register) pick(role, q string, of []Kind) (*Record, string) {
+	res := r.Lookup(q)
 	var hits []Hit
-	for _, h := range r.Lookup(q).Hits {
+	for _, h := range res.Hits {
 		if slices.Contains(of, h.Record.Kind) {
 			hits = append(hits, h)
 		}
 	}
 	switch len(hits) {
 	case 0:
+		switch {
+		case len(res.Hits) > 0:
+			return nil, fmt.Sprintf("%s %q is a %s, not a %s", role, q, kindWords([]Kind{res.Hits[0].Record.Kind}), kindWords(of))
+		case len(res.Removed) > 0:
+			return nil, fmt.Sprintf("%s %q is a removed entry", role, q)
+		}
 		hint := ""
 		if slices.Contains(of, KindTermRef) {
 			hint = " (a foreign term is reached through its term reference)"

@@ -160,7 +160,7 @@ func TestAssignRefusals(t *testing.T) {
 		{"Wild", "Fish", "is already a member"},
 		{"Land", "Wild", "a cycle"}, // Wild holds Land
 		{"Land", "Land", "a cycle"},
-		{"Dog", "Fish", "no collection"},
+		{"Dog", "Fish", "is a term, not a collection"},
 		{"Land", "nobody", "no term, term reference, collection or collection reference"},
 	} {
 		if p := reg.PlanAssign(c.collection, c.member, nil); !p.Refused() || !strings.Contains(p.RefusalText(), c.want) || len(p.Changes) != 0 {
