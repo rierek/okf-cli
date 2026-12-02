@@ -81,8 +81,8 @@ func fieldValues(field, path string, load func() *yaml.Node, now time.Time) []st
 		return frontmatter.Tags(load())
 	case "tier":
 		return []string{spec.TrustTier(load())}
-	case "stale":
-		return []string{boolText(spec.IsStale(load(), now))}
+	case "staleness":
+		return []string{spec.Staleness(load(), now)}
 	case "status":
 		if texts := scalarTexts(leaves(load(), "status")); len(texts) > 0 {
 			return texts

@@ -39,7 +39,7 @@ type FindFilters struct {
 	includeArchive bool
 	includeTopics  bool
 	corpusBundles  []string
-	now            time.Time // the one instant of the call, for `stale` and the records
+	now            time.Time // the one instant of the call, for `staleness` and the records
 }
 
 func newFindFilters(tree node, includeTopics bool, corpusBundles []string, now time.Time) *FindFilters {
@@ -86,7 +86,7 @@ func CompileWhere(text *string, includeTopics bool, corpusBundles []string) (*Fi
 	return newFindFilters(tree, includeTopics, corpusBundles, spec.Utcnow()), nil
 }
 
-// Now is the one instant of the call, the clock of `stale` and of the records.
+// Now is the one instant of the call, the clock of `staleness` and of the records.
 func (f *FindFilters) Now() time.Time { return f.now }
 
 // IncludeArchive is true when the expression names `archived`, so every traversal reaches the

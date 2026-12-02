@@ -59,7 +59,7 @@ Archived concepts are hidden unless the expression names `archived`.
 | `path` | `<bundle>/<concept-id>` |
 | `archived` | `true` or `false` |
 | `tier` | `unverified`, `machine-confirmed` or `human-reviewed` |
-| `stale` | `true` or `false` |
+| `staleness` | `fresh`, `stale` or `malformed`. `malformed` is a `stale_after` that is present and no timestamp; it is never `fresh`. |
 | `status` | the status; an absent status counts as `stable` |
 | any frontmatter key | a top-level key such as `title`; nested with `a.b`; through lists with `verified.by` or `sources.resource` |
 
@@ -87,7 +87,7 @@ More runs, result as paths:
 | `type = Guide or type = Runbook` | handbook/ops/deploy, handbook/getting-started, handbook/ops/setup |
 | `path ~ ops/ and not tag = deploy` | handbook/ops/incident-2026, handbook/ops/retired-tool, handbook/ops/setup |
 | `status = deprecated` | handbook/ops/retired-tool |
-| `stale = true` | handbook/ops/incident-2026 |
+| `staleness = stale` | handbook/ops/incident-2026 |
 | `archived = true` | _archive/handbook/old-process |
 | `title = "Getting started"` | handbook/getting-started |
 | `verified.by = human:golden` | handbook/ops/deploy |

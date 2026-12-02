@@ -146,7 +146,7 @@ func checkStatus(c *fileCtx) []string {
 
 // checkStaleAfter (OKF §5.5): a `stale_after` that is an instant at or before the run's `now` has passed.
 func checkStaleAfter(c *fileCtx) []string {
-	if !c.hasFM || !spec.IsStale(c.fm, c.run.now) {
+	if !c.hasFM || spec.Staleness(c.fm, c.run.now) != spec.Stale {
 		return nil
 	}
 	return []string{fmt.Sprintf("`stale_after` %s has passed", frontmatter.ScalarText(frontmatter.Lookup(c.fm, "stale_after")))}

@@ -226,10 +226,10 @@ Wraps bare `<tag>` and `<tag>.<tag2>` placeholders outside code in backticks (wa
 
 ## 12. Stale content
 
-In a bundle declaring `okf_version: "0.2"`, `check` warns `okf/lifecycle/stale-after` for every concept whose `stale_after` has passed, and `list --where "stale = true"` (or `find`, `recent`) selects them in any bundle; `tier` and `stale` are also keys of every concept record in `--json` output. For a bundle without the declaration, list the values with POSIX tools and compare each `stale_after` with the current UTC time; a concept is stale when now is at or past that instant:
+In a bundle declaring `okf_version: "0.2"`, `check` warns `okf/lifecycle/stale-after` for every concept whose `stale_after` has passed, and `list --where "staleness = stale"` (or `find`, `recent`) selects them in any bundle; `tier` and `stale` are also keys of every concept record in `--json` output. For a bundle without the declaration, list the values with POSIX tools and compare each `stale_after` with the current UTC time; a concept is stale when now is at or past that instant:
 
 ```bash
-okf --root <catalogue> list --where "stale = true"
+okf --root <catalogue> list --where "staleness = stale"
 grep -rn --include='*.md' '^stale_after:' <catalogue>/<bundle>
 grep -rln --include='*.md' '^status: deprecated' <catalogue>/<bundle>
 date -u +%Y-%m-%dT%H:%M:%SZ

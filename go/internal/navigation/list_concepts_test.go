@@ -121,3 +121,58 @@ func TestListInstantLiterals(t *testing.T) {
 		t.Errorf("offset-less literal: err = %v, want an input error naming both forms", err)
 	}
 }
+
+// §5.5: a malformed stale_after is never fresh; `staleness` replaces the field `stale`.
+func TestListStaleness(t *testing.T) {
+	root := t.TempDir()
+	for rel, text := range map[string]string{
+		"b/index.md":  "---\ndescription: d\n---\n",
+		"b/fresh.md":  "---\ntype: Note\nstale_after: 2999-01-01T00:00:00Z\n---\n",
+		"b/absent.md": "---\ntype: Note\n---\n",
+		"b/null.md":   "---\ntype: Note\nstale_after:\n---\n",
+		"b/stale.md":  "---\ntype: Note\nstale_after: 2000-01-01\n---\n",
+		"b/soon.md":   "---\ntype: Note\nstale_after: soon\n---\n",
+		"b/nooff.md":  "---\ntype: Note\nstale_after: 2000-01-01T00:00:00\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for where, want := range map[string]map[string]bool{
+		"staleness = fresh":     {"fresh": true, "absent": true, "null": true, "stale": false, "soon": false, "nooff": false},
+		"staleness = stale":     {"fresh": false, "stale": true, "soon": false, "nooff": false},
+		"staleness = malformed": {"fresh": false, "absent": false, "stale": false, "soon": true, "nooff": true},
+	} {
+		got := list(t, root, where)
+		for name, listed := range want {
+			if has := strings.Contains(got, "path: b/"+name+"\n"); has != listed {
+				t.Errorf("--where %q: %s listed = %v, want %v\n%s", where, name, has, listed, got)
+			}
+		}
+	}
+	for where, wantInText := range map[string][]string{
+		"staleness = soonish": {"fresh", "stale", "malformed"},
+		"staleness < fresh":   {"fresh", "stale", "malformed"},
+		"stale = true":        {"staleness"},
+	} {
+		parsed, err := testApp().Parse([]string{"list", "--where", where})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = parsed.Handler(root, parsed.Args)
+		oe := okferr.As(err)
+		if oe == nil || oe.Kind != okferr.InvalidInput {
+			t.Errorf("--where %q: err = %v, want an input error", where, err)
+			continue
+		}
+		for _, w := range wantInText {
+			if !strings.Contains(oe.Message, w) {
+				t.Errorf("--where %q: message %q lacks %q", where, oe.Message, w)
+			}
+		}
+	}
+}

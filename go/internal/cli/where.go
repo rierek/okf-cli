@@ -10,7 +10,7 @@ func WhereArg() Arg {
 		Help: "select concepts by an expression: `field op value` with op one of = != < <= > >= " +
 			"~ (contains), or `field in (a, b)`; combine with and, or, not and parentheses. " +
 			"Fields: type, tag, path (<bundle>/<concept-id>), archived (true or false), tier " +
-			"(unverified, machine-confirmed or human-reviewed), stale (true or false), status " +
+			"(unverified, machine-confirmed or human-reviewed), staleness (fresh, stale or malformed), status " +
 			"(an absent status is stable) and any frontmatter key (nested: a.b; through lists: " +
 			"verified.by, sources.resource). Timestamp keys (generated.at, verified.at, " +
 			"stale_after, usage_window.from/to, sources.last_modified, sources.usage_window.from/to) " +

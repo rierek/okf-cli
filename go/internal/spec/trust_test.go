@@ -67,3 +67,30 @@ func TestTrustTier(t *testing.T) {
 		})
 	}
 }
+
+func TestStaleness(t *testing.T) {
+	now := mustTime(t, "2026-12-01T00:00:00Z")
+	for _, c := range []struct{ name, fm, want string }{
+		{"absent", "type: X\n", Fresh},
+		{"null", "stale_after:\n", Fresh},
+		{"explicit null", "stale_after: null\n", Fresh},
+		{"empty string", "stale_after: ''\n", Fresh},
+		{"past", "stale_after: 2026-11-30T23:59:59Z\n", Stale},
+		{"future", "stale_after: 2026-12-01T00:00:01Z\n", Fresh},
+		{"equal instant", "stale_after: 2026-12-01T00:00:00Z\n", Stale},
+		{"date in the past", "stale_after: 2026-11-30\n", Stale},
+		{"date today is 00:00 UTC", "stale_after: '2026-12-01'\n", Stale},
+		{"date in the future", "stale_after: 2026-12-02\n", Fresh},
+		{"unparseable text", "stale_after: soon\n", Malformed},
+		{"offset-less", "stale_after: 2026-11-01T00:00:00\n", Malformed},
+		{"number", "stale_after: 20261101\n", Malformed},
+		{"list", "stale_after: [2026-11-01]\n", Malformed},
+		{"blank text", "stale_after: ' '\n", Malformed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Staleness(frontmatter.Read("---\n"+c.fm+"---\n").Data(), now); got != c.want {
+				t.Errorf("Staleness = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
