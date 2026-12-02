@@ -41,9 +41,10 @@ type Outbound struct {
 }
 
 // FileMdLinks is the markdown links of the body of one file, in file order, resolved through the
-// layout (§6). The links are those of MdLinks (reference definitions are no links), so a link in
-// code, a comment or a sync span is none, and neither is one in the frontmatter. A value with a URI
-// scheme or without a path names no file and is left out.
+// layout (§6). The links are those of MdLinks, reference definitions included (one link per
+// `[id]: dest`; a usage `[text][id]` is no second one), so a link in code, a comment or a sync span is
+// none, and neither is one in the frontmatter. A value with a URI scheme or without a path names no
+// file and is left out.
 func FileMdLinks(layout *okflink.Layout, ap string) ([]Link, error) {
 	text, err := catalogue.ReadFile(ap)
 	if err != nil {
@@ -51,9 +52,6 @@ func FileMdLinks(layout *okflink.Layout, ap string) ([]Link, error) {
 	}
 	links := []Link{}
 	for _, m := range MdLinks(frontmatter.Read(text).Body) {
-		if m.Definition {
-			continue
-		}
 		t := layout.Resolve(ap, m.Target, okflink.BodyLink)
 		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
 			continue

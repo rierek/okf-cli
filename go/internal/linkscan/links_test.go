@@ -124,15 +124,16 @@ func TestFileMdLinks(t *testing.T) {
 		"[live1](a.md)\n`[inline](b.md)` <!-- [comment](c.md) --> %% [percent](d.md) %%\n\n" +
 		"```\n[fenced](e.md)\n```\n\n    [indented](f.md)\n\n[live2]( g.md#x )\n" +
 		"[ext](https://x.org) [m](mailto:a@b) [t](#top)\n[nested](n<!--c-->.md)\n" +
-		"[angle](<h h.md> \"T\") ![img](p.png) [ref]: r.md\n\n[def]: d.md\n"})
+		"[angle](<h h.md> \"T\") ![img](p.png) [ref]: r.md\n\n[def]: d.md \"T\"\nuse [it][def] and [again][def]\n"})
 	got, err := FileMdLinks(layoutOf(t, root), filepath.Join(root, "b/f.md"))
 	b := filepath.Join(root, "b")
-	// the frontmatter is no body, a definition is no link, a target that touches a masked span is none
+	// the frontmatter is no body, a definition is a link, a target that touches a masked span is none
 	want := []Link{
 		{"a.md", filepath.Join(b, "a.md"), okflink.InBundle, false, okflink.NoFallback},
 		{"g.md#x", filepath.Join(b, "g.md"), okflink.InBundle, false, okflink.NoFallback},
 		{"h h.md", filepath.Join(b, "h h.md"), okflink.InBundle, false, okflink.NoFallback},
 		{"p.png", filepath.Join(b, "p.png"), okflink.InBundle, false, okflink.NoFallback},
+		{"d.md", filepath.Join(b, "d.md"), okflink.InBundle, false, okflink.NoFallback},
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("FileMdLinks = %v, %v; want %v", got, err, want)
