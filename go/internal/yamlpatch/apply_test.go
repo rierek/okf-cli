@@ -124,10 +124,10 @@ func TestNewKey(t *testing.T) {
 		{"list of strings", f("type: X\n"), newKey("tags", List(Str("a"), Str("b c"))), f("type: X\ntags:\n  - a\n  - b c\n")},
 		{"list of mappings as migrate writes sources", f("type: X\n"), newKey("sources", sources),
 			f("type: X\nsources:\n  - resource: https://example.org/pasta\n    title: '[Pasta basics](https://example.org/pasta)'\n" +
-				"  - resource: ~/dev/x/y.md\n    title: Y\n")},
+				"  - resource: ~/dev/x/y.md\n    title: 'Y'\n")},
 		{"empty list and empty mapping", f("type: X\n"), []Edit{NewKey("a", List()), NewKey("b", Map())}, f("type: X\na: []\nb: {}\n")},
 		{"mapping that holds a list", f("type: X\n"), newKey("m", Map("k", List(Str("x"), Str("y")), "j", Str("z"))),
-			f("type: X\nm:\n  k:\n    - x\n    - y\n  j: z\n")},
+			f("type: X\nm:\n  k:\n    - x\n    - 'y'\n  j: z\n")},
 		{"list item mapping that holds a list", f("type: X\n"), newKey("l", List(Map("k", List(Str("x")), "j", Str("z")))),
 			f("type: X\nl:\n  - k:\n      - x\n    j: z\n")},
 		{"string with a line break", f("type: X\n"), newKey("d", Str("a\nb")), f("type: X\nd: \"a\\nb\"\n")},
@@ -171,7 +171,7 @@ func TestAppendItem(t *testing.T) {
 		{"flow list item that needs quotes", f("tags: [a]\n"), app("tags", Str("x, y")), f("tags: [a, 'x, y']\n")},
 		{"flow list item with a hash and no space before it", f("tags: [a#b, c]\n"), app("tags", Str("d")), f("tags: [a#b, c, d]\n")},
 		{"flow list item in quotes with a hash behind a space", f("tags: [\"a # b\", c]\n"), app("tags", Str("d")), f("tags: [\"a # b\", c, d]\n")},
-		{"flow list item with an apostrophe", f("tags: [it's, x]\n"), app("tags", Str("y")), f("tags: [it's, x, y]\n")},
+		{"flow list item with an apostrophe", f("tags: [it's, x]\n"), app("tags", Str("y")), f("tags: [it's, x, 'y']\n")},
 		{"flow list with nested brackets", f("tags: [a, [b, c]]\n"), app("tags", Str("d")), f("tags: [a, [b, c], d]\n")},
 		{"block list item with a tab is double-quoted", f("tags:\n  - a\n"), app("tags", Str("x\ty")), f("tags:\n  - a\n  - \"x\\ty\"\n")},
 		{"flow list item with a tab is double-quoted", f("tags: [a]\n"), app("tags", Str("x\ty")), f("tags: [a, \"x\\ty\"]\n")},
@@ -342,12 +342,12 @@ func TestEditsRunInOrder(t *testing.T) {
 	runApply(t, []applyCase{
 		{"rename then append then set", f("type: X\ntags:\n  - a\n  - b\n"),
 			[]Edit{RenameItem("tags", 0, "x"), AppendItem("tags", Str("c")), SetValue("type", Str("Y")), NewKey("n", Str("1"))},
-			f("type: Y\ntags:\n  - x\n  - b\n  - c\nn: '1'\n")},
+			f("type: 'Y'\ntags:\n  - x\n  - b\n  - c\nn: '1'\n")},
 		{"flow to block, then append", f("tags: [a, b]  # c\n"), []Edit{FlowToBlock("tags"), AppendItem("tags", Str("c"))},
 			f("tags:         # c\n  - a\n  - b\n  - c\n")},
 		{"verified: a mapping, then another entry", f("verified:\n  by: a\n  at: b\n"), []Edit{
 			AppendItem("verified", Map("by", Str("x"), "at", Plain("2026-01-01"))),
 			AppendItem("verified", Map("by", Str("y"), "at", Plain("2026-01-02")))},
-			f("verified:\n  - by: a\n    at: b\n  - by: x\n    at: 2026-01-01\n  - by: y\n    at: 2026-01-02\n")},
+			f("verified:\n  - by: a\n    at: b\n  - by: x\n    at: 2026-01-01\n  - by: 'y'\n    at: 2026-01-02\n")},
 	})
 }

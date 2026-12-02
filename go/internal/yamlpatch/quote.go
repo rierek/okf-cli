@@ -26,7 +26,9 @@ const (
 //  1. plain, when the plain form reads back as exactly this string through yaml.v3 (`true`, `2026-01-29`,
 //     `[x]`, `a: b`, `a #b`, the empty string and the like fail), ruamel's table gives it no other type
 //     (`=`, `2026-02-30`, `1e400`, `+_`, a time without a zone and the like fail), and it holds no tab,
-//     which ruamel cannot read inside a plain scalar;
+//     which ruamel cannot read inside a plain scalar, and it is no YAML 1.1 boolean or null word
+//     (`yes`, `no`, `on`, `off`, `y`, `n`, `~`, ...: PyYAML and validate.py read those values as
+//     non-strings; a mapping key is written as before);
 //  2. else single-quoted, as ruamel writes it (`'it''s'`);
 //  3. else double-quoted, only for a string with a line break, a tab (ruamel writes it so) or a character
 //     that single quotes cannot carry (a control character, NEL, LS, PS, ...).
@@ -45,7 +47,7 @@ func quoteScalar(s string, ctx scalarCtx) string {
 // plainOK reports whether s, written plain in the context, reads back as the same plain string through
 // yaml.v3 and as a string through ruamel.
 func plainOK(s string, ctx scalarCtx) bool {
-	if s == "" || !singleOK(s) || s != trimSpaces(s) || resolvesToOtherType(s) {
+	if s == "" || !singleOK(s) || s != trimSpaces(s) || resolvesToOtherType(s) || ctx != ctxKey && yaml11Word(s) {
 		return false
 	}
 	probe := map[scalarCtx]string{
@@ -73,6 +75,15 @@ func plainOK(s string, ctx scalarCtx) bool {
 	}
 	return scalar.Kind == yaml.ScalarNode && scalar.Anchor == "" &&
 		scalar.ShortTag() == "!!str" && scalar.Value == s
+}
+
+// yaml11Word reports a plain scalar that a YAML 1.1 reader (PyYAML) resolves to a boolean or null.
+func yaml11Word(s string) bool {
+	switch strings.ToLower(s) {
+	case "y", "n", "yes", "no", "on", "off", "true", "false", "null", "~":
+		return true
+	}
+	return false
 }
 
 // singleOK reports whether single quotes, and a plain scalar, can carry s: every character printable, none
