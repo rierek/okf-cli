@@ -119,6 +119,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.copyBuffer()
 	case keybind.Matches(msg, keys.Refresh):
 		m.overlay = overlayRefresh
+		m.refreshKeyVar = missingKeyVar() // read once per opening, not per frame
 		return m, nil
 	case keybind.Matches(msg, keys.Filter) && m.screen == screenSearch:
 		m.filters.field = fieldRoot

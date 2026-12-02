@@ -19,13 +19,7 @@ import (
 
 // embedVectors is the embedding backend of the semantic refresh; tests replace it, so no test
 // reaches the network.
-var embedVectors = func(texts []string) ([][]float32, error) {
-	ep, err := tagvec.LoadEndpoint()
-	if err != nil {
-		return nil, err
-	}
-	return tagvec.Embed(ep, texts)
-}
+var embedVectors = tagvec.Embed
 
 // missingKeyVar is the environment variable the configured embedding endpoint needs and lacks.
 // It is "" when the key is there, none is needed or the settings cannot be read: a check or
@@ -174,7 +168,7 @@ func (m model) handleIndexChecked(msg indexCheckedMsg) (tea.Model, tea.Cmd) {
 // refreshBox is the dialog the `r` key opens: the choice of the index to refresh.
 func (m model) refreshBox() string {
 	sem := theme.Accent.Render("s") + "  semantic index: embed the missing concepts"
-	if v := missingKeyVar(); v != "" {
+	if v := m.refreshKeyVar; v != "" {
 		sem = theme.Dim.Render("s  semantic index: unavailable, " + v + " is not set")
 	}
 	body := "\n" + theme.Accent.Render("l") + "  lexical index: rebuild\n" + sem + "\n\n" +

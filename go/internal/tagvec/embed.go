@@ -151,6 +151,9 @@ func narrow(vecs [][]*float64, texts int) ([][]float32, error) {
 	return out, nil
 }
 
+// maxResponseBytes caps what post reads of an answer; a longer body is a malformed response.
+var maxResponseBytes int64 = 64 << 20
+
 // post sends payload as JSON to url (with a bearer key when key is not empty) and decodes the
 // answer into out. Every failure is an error whose text names the cause in a few lower-case
 // words. The client lives for one call: the binary pays nothing for it unless it embeds.
@@ -167,7 +170,10 @@ func post(url, key string, timeout time.Duration, payload, out any) error {
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	client := &http.Client{Timeout: timeout}
+	// A redirect would carry the bearer key to another host: the 30x answer is the result.
+	client := &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 	resp, err := client.Do(req)
 	if err != nil {
 		return transportError(err, timeout)
@@ -180,7 +186,7 @@ func post(url, key string, timeout time.Duration, payload, out any) error {
 		}
 		return fmt.Errorf("HTTP %d %s", resp.StatusCode, text)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(out); err != nil {
 		var ne net.Error
 		if errors.As(err, &ne) && ne.Timeout() {
 			return timeoutError(timeout)

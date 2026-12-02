@@ -39,15 +39,17 @@ func Pending(root string) (int, error) {
 	return len(delta), err
 }
 
-// Refresh embeds every concept without a current vector with embed and stores the vectors. left
+// Refresh embeds every concept without a current vector with embed and stores the vectors. The
+// endpoint is read once: its model labels the rows and it is the one embed is called with. left
 // counts planned concepts that stayed unembedded because a batch kept failing. A failure of the
 // store or of the backend is returned with its Python class and message, as the command notes it.
-func Refresh(root string, embed func([]string) ([][]float32, error), progress io.Writer) (written, left int, err error) {
+func Refresh(root string, embed func(ep tagvec.Endpoint, texts []string) ([][]float32, error), progress io.Writer) (written, left int, err error) {
 	ep, err := tagvec.LoadEndpoint()
 	if err != nil {
 		return 0, 0, err
 	}
-	written, left, err = fill(root, sqlstore.TagvecPath(root), ep.Model, embed, progress)
+	written, left, err = fill(root, sqlstore.TagvecPath(root), ep.Model,
+		func(texts []string) ([][]float32, error) { return embed(ep, texts) }, progress)
 	if err != nil {
 		err = errors.New(failureText(err))
 	}

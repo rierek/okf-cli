@@ -63,7 +63,7 @@ type fakeEmbedder struct {
 	err   error
 }
 
-func (f *fakeEmbedder) embed(texts []string) ([][]float32, error) {
+func (f *fakeEmbedder) embed(_ tagvec.Endpoint, texts []string) ([][]float32, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++

@@ -3,10 +3,12 @@ package tagvec
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -62,9 +64,25 @@ func LoadEndpoint() (Endpoint, error) {
 				"Never put a key value in a file: name an environment variable in key_env", key)
 		}
 	}
-	ep := Endpoint{URL: text(section, "endpoint"), Model: text(section, "model"), KeyEnv: text(section, "key_env")}
-	if u, err := url.Parse(ep.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	var ep Endpoint
+	for key, dest := range map[string]*string{"endpoint": &ep.URL, "model": &ep.Model, "key_env": &ep.KeyEnv} {
+		if v, present := section[key]; present {
+			s, isString := v.(string)
+			if !isString {
+				return Endpoint{}, configError(path, "[embedding] %s must be a string", key)
+			}
+			*dest = s
+		}
+	}
+	u, err := url.Parse(ep.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return Endpoint{}, configError(path, "[embedding] endpoint must be an http or https URL")
+	}
+	if u.User != nil { // the URL is shown in dialogs and result files
+		return Endpoint{}, configError(path, "[embedding] endpoint must not hold a user name or password; name an environment variable in key_env")
+	}
+	if u.Scheme == "http" && ep.KeyEnv != "" && !isLoopback(u.Hostname()) {
+		return Endpoint{}, configError(path, "[embedding] endpoint: a key_env key is sent over https only, or over http to localhost")
 	}
 	if ep.Model == "" {
 		return Endpoint{}, configError(path, "[embedding] model must not be empty")
@@ -72,16 +90,20 @@ func LoadEndpoint() (Endpoint, error) {
 	return ep, nil
 }
 
+// isLoopback reports whether host is localhost, an address of 127.0.0.0/8 or ::1.
+func isLoopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func readUserConfig(path string) (map[string]any, error) {
 	if !catalogue.RealFS.IsFile(path) {
 		return map[string]any{}, nil
 	}
 	return catalogue.ReadTOML(path)
-}
-
-func text(section map[string]any, key string) string {
-	s, _ := section[key].(string)
-	return s
 }
 
 func configError(path, format string, args ...any) error {

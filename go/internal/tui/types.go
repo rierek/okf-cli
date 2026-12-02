@@ -49,8 +49,9 @@ const (
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
 // and small structs; Update returns the changed copy.
 type model struct {
-	root     string // active catalogue root, absolute
-	settings Settings
+	refreshKeyVar string // variable the semantic endpoint lacks, read when the refresh dialog opens
+	root          string // active catalogue root, absolute
+	settings      Settings
 
 	width, height int
 
