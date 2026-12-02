@@ -97,7 +97,7 @@ func checkGenerated(c *fileCtx) []string {
 	if !frontmatter.IsMap(generated) {
 		return []string{"`generated` is not a mapping"}
 	}
-	if spec.Filled(frontmatter.Lookup(generated, "by")) {
+	if !spec.Absent(frontmatter.Lookup(generated, "by")) {
 		return nil
 	}
 	return []string{"`generated` has no non-empty `by`"}
@@ -119,7 +119,7 @@ func checkVerified(c *fileCtx) []string {
 			continue
 		}
 		for _, key := range []string{"by", "at"} {
-			if !spec.Filled(frontmatter.Lookup(entry, key)) {
+			if spec.Absent(frontmatter.Lookup(entry, key)) {
 				out = append(out, fmt.Sprintf("`verified[%d]` has no non-empty `%s`", i, key))
 			}
 		}
@@ -173,7 +173,7 @@ func actorFields(fm *yaml.Node) []labelled {
 	}
 	out := pairs[:0]
 	for _, p := range pairs {
-		if spec.Filled(p.value) {
+		if !spec.Absent(p.value) {
 			out = append(out, p)
 		}
 	}
@@ -204,7 +204,7 @@ func timestampFields(fm *yaml.Node) []labelled {
 	}
 	entries, _ := spec.VerifiedEntries(fm)
 	for i, entry := range entries {
-		if frontmatter.IsMap(entry) && spec.Filled(frontmatter.Lookup(entry, "at")) {
+		if frontmatter.IsMap(entry) && !spec.Absent(frontmatter.Lookup(entry, "at")) {
 			pairs = append(pairs, labelled{fmt.Sprintf("verified[%d].at", i), frontmatter.Lookup(entry, "at")})
 		}
 	}
@@ -261,7 +261,7 @@ const computationType = "Attested Computation"
 // checkRuntime (OKF §10.2): an Attested Computation names its `runtime`; no other field of the type
 // is required.
 func checkRuntime(c *fileCtx) []string {
-	if !c.hasFM || typeOf(c) != computationType || spec.Filled(frontmatter.Lookup(c.fm, "runtime")) {
+	if !c.hasFM || typeOf(c) != computationType || !spec.Absent(frontmatter.Lookup(c.fm, "runtime")) {
 		return nil
 	}
 	return []string{"`" + computationType + "` has no non-empty `runtime`"}

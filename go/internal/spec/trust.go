@@ -6,38 +6,41 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
-// Filled is Python filled: a value that says something, that is not absent or null, not blank
-// text, not an empty list or mapping. Every other scalar is filled.
-func Filled(n *yaml.Node) bool {
+// Absent reports a value that says nothing (OKF §11.2 rule 1): missing, null, an empty string or an
+// empty list. Blank text such as "  " and an empty mapping are values.
+func Absent(n *yaml.Node) bool {
 	switch {
 	case frontmatter.IsNull(n):
-		return false
+		return true
 	case isStr(n):
-		return pytext.Strip(frontmatter.ScalarText(n)) != ""
+		return frontmatter.ScalarText(n) == ""
 	case frontmatter.IsSeq(n):
-		return len(frontmatter.Elems(n)) > 0
-	case frontmatter.IsMap(n):
-		return len(frontmatter.Items(n)) > 0
+		return len(frontmatter.Elems(n)) == 0
 	}
-	return true
+	return false
 }
 
-// VerifiedEntries is Python verified_entries: the `verified` entries of a frontmatter, a bare
-// mapping counting as one entry (OKF §5.2, §11). ok is false when `verified` is absent or neither
-// a mapping nor a list; an empty list gives no entries and ok true. The items of a list come back
-// as written, so a caller checks them with frontmatter.IsMap. The slice is shared with the tree.
+// AsList reads a value as a list (OKF §11.2 rule 2): the items of a list, one item for any other
+// present value, none for an absent one. The slice may share the tree.
+func AsList(n *yaml.Node) []*yaml.Node {
+	switch {
+	case Absent(n):
+		return nil
+	case frontmatter.IsSeq(n):
+		return frontmatter.Elems(n)
+	}
+	return []*yaml.Node{frontmatter.Deref(n)}
+}
+
+// VerifiedEntries is the `verified` entries of a frontmatter read through AsList, a bare mapping
+// counting as one entry (OKF §5.2, §11.2). ok is false when `verified` is neither a mapping nor a
+// list; an empty list gives no entries and ok true. The items come back as written, so a caller
+// checks them with frontmatter.IsMap. The slice is shared with the tree.
 func VerifiedEntries(fm *yaml.Node) (entries []*yaml.Node, ok bool) {
 	value := frontmatter.Lookup(fm, "verified")
-	switch {
-	case frontmatter.IsMap(value):
-		return []*yaml.Node{frontmatter.Deref(value)}, true
-	case frontmatter.IsSeq(value):
-		return frontmatter.Elems(value), true
-	}
-	return nil, false
+	return AsList(value), frontmatter.IsMap(value) || frontmatter.IsSeq(value)
 }
 
 // VerifiedIsWellFormed is Python verified_is_well_formed: `verified` is a mapping or a list of
@@ -66,7 +69,7 @@ func TrustTier(fm *yaml.Node) string {
 			continue
 		}
 		by := frontmatter.Lookup(entry, "by")
-		if !Filled(by) {
+		if Absent(by) {
 			continue
 		}
 		named = true
