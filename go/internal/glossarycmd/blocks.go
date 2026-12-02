@@ -38,7 +38,7 @@ func insertVerb() cli.Verb {
 		Args: []cli.Arg{
 			{Dest: "doc", Metavar: []string{"DOC"}, Help: "document, relative to the root"},
 			{Dest: "collection", Metavar: []string{"COLLECTION"}, Help: "name, alias, handle or ID of the collection"},
-			docsDryRunFlag(), cli.JSON(),
+			docsDryRunFlag("the documents"), cli.JSON(),
 		},
 	}
 }
@@ -57,15 +57,15 @@ func updateVerb() cli.Verb {
 			"own root is written. --dry-run prints the diffs and writes nothing.",
 		Args: []cli.Arg{
 			{Dest: "docs", Nargs: cli.ZeroOrMore, Metavar: []string{"DOC"}, Help: "documents, relative to the root (default: all)"},
-			docsDryRunFlag(), cli.JSON(),
+			docsDryRunFlag("the documents and the register"), cli.JSON(),
 		},
 	}
 }
 
-// docsDryRunFlag is `--dry-run` of the verbs that write documents, not the register file.
-func docsDryRunFlag() cli.Arg {
+// docsDryRunFlag is `--dry-run` of the verbs that write documents: unchanged names what stays as it is.
+func docsDryRunFlag(unchanged string) cli.Arg {
 	flag := dryRunFlag()
-	flag.Help = "print the diffs and leave the documents unchanged"
+	flag.Help = "print the diffs and leave " + unchanged + " unchanged"
 	return flag
 }
 
@@ -211,7 +211,11 @@ func docsText(edits []*glossary.DocEdit, heal *healing, dry bool) string {
 		}
 	}
 	if dry {
-		sb.WriteString("dry run: the documents stay unchanged\n")
+		if heal != nil {
+			sb.WriteString("dry run: the documents and the register stay unchanged\n")
+		} else {
+			sb.WriteString("dry run: the documents stay unchanged\n")
+		}
 		if heal.changed() {
 			sb.WriteString(heal.plan.Diff())
 		}

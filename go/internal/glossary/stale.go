@@ -5,9 +5,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 )
 
 // StaleHandle is a pointer `handle#id` of the own register to an entry of another register whose
@@ -78,7 +75,8 @@ func (s *Set) pointerNow(value string) (now, unavailable string) {
 		return value, m[1]
 	}
 	for _, rec := range s.Others[i].ByID(m[2]) {
-		if h := s.Others[i].HandleOf(rec); h != "" {
+		h := s.Others[i].HandleOf(rec)
+		if _, shown := s.foreignOrigin(rec, true); h != "" && shown { // a foreign draft stays out of view (R5)
 			return h + "#" + m[2], ""
 		}
 	}
@@ -123,6 +121,8 @@ func (s *Set) SkipNotes(scopes []string) []string {
 	for _, scope := range scopes {
 		switch _, mapped := mapping[scope]; {
 		case slices.ContainsFunc(s.Notes, func(n string) bool { return strings.HasPrefix(n, "skip register '"+scope+"':") }):
+		case s.Published: // a KC root reads only its [published] copies, the host mapping does not count
+			notes = append(notes, fmt.Sprintf("skip register '%s': not in [published]", scope))
 		case mapped:
 			notes = append(notes, fmt.Sprintf("skip register '%s': not in [register] include of .okf.toml", scope))
 		default:
@@ -137,13 +137,23 @@ func (s *Set) SkipNotes(scopes []string) []string {
 // the pointers it changes.
 func (s *Set) PlanHeal() (p *Plan, stale []StaleHandle) {
 	p = s.Own.newPlan("update")
+	stale, _ = s.StaleHandles()
+	now := make(map[string]string, len(stale)) // a pointer reads the same wherever it stands
+	for _, st := range stale {
+		now[st.From] = st.To
+	}
 	for i := range s.Own.Records {
 		rec := &s.Own.Records[i]
-		if healed := s.healed(*rec); healed.JSON() != rec.JSON() {
+		healed := s.Own.mapPointers(*rec, foreignPointer, func(_ Field, v string) string {
+			if to, ok := now[v]; ok {
+				return to
+			}
+			return v
+		})
+		if healed.JSON() != rec.JSON() {
 			p.Changes = append(p.Changes, Change{Op: OpReplace, ID: rec.ID, Entry: &healed, at: rec.Line})
 		}
 	}
-	stale, _ = s.StaleHandles()
 	return p, stale
 }
 
@@ -154,26 +164,12 @@ func ApplyUpdate(root string, heal *Plan, edits []*DocEdit) error {
 	if heal == nil || len(heal.Changes) == 0 {
 		return ApplyDocs(root, edits)
 	}
-	if heal.Refused() {
-		return okferr.New(okferr.InvalidInput, heal.RefusalText())
-	}
-	if err := heal.drift(root); err != nil {
-		return err
-	}
-	files, err := docEntries(root, edits)
-	if err != nil {
-		return err
-	}
-	if err := diffs.WritePlan(root, append([]diffs.PlanEntry{heal.Entry()}, files...)); err != nil {
-		return err
-	}
-	heal.Applied = true
-	return nil
+	return heal.applyWith(root, edits)
 }
 
 // ambiguousHits is the entries of the given kinds that the query finds over the registers of the
 // set (an ID, a handle or a name, as Lookup reaches them), own and foreign. Several hits refuse
-// the plan and list every hit (R7); ambiguous is then true.
+// the plan and list every hit (R1); ambiguous is then true.
 func (s *Set) ambiguousHits(p *Plan, query string, kinds ...Kind) (hits []Hit, ambiguous bool) {
 	for _, h := range s.Lookup(query, false).Hits {
 		if slices.Contains(kinds, h.Record.Kind) {

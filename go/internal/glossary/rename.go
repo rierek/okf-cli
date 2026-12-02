@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
@@ -29,7 +27,7 @@ type RenamePlan struct {
 // document of the root that holds the old handle gets the new handle. Every stale handle of a
 // pointer to another register, held in the own register, becomes the current one (R13). No alias
 // or avoid entry keeps the old name. A query that names entries in several registers is refused
-// and lists every hit (R7). A name that another term holds as name, alias or avoid entry, or that
+// and lists every hit (R1). A name that another term holds as name, alias or avoid entry, or that
 // gives the slug of another collection, is refused and names that entry (D78, D84, D101).
 func (s *Set) PlanRename(root, query, name string, check DependentCheck) (*RenamePlan, error) {
 	r := s.Own
@@ -148,23 +146,7 @@ func (rp *RenamePlan) planFiles(root string, old *Record) error {
 
 // Apply writes the register and every changed file in one write plan: each is checked against the
 // text the plan was made from first, and nothing is written when one has changed (drift).
-func (rp *RenamePlan) Apply(root string) error {
-	if rp.Refused() {
-		return okferr.New(okferr.InvalidInput, rp.RefusalText())
-	}
-	if err := rp.Plan.drift(root); err != nil {
-		return err
-	}
-	files, err := docEntries(root, rp.Files)
-	if err != nil {
-		return err
-	}
-	if err := diffs.WritePlan(root, append([]diffs.PlanEntry{rp.Plan.Entry()}, files...)); err != nil {
-		return err
-	}
-	rp.Applied = true
-	return nil
-}
+func (rp *RenamePlan) Apply(root string) error { return rp.Plan.applyWith(root, rp.Files) }
 
 // Diff is the unified diff of the register and of every changed file.
 func (rp *RenamePlan) Diff() string {

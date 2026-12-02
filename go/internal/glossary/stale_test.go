@@ -1,10 +1,13 @@
 package glossary
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 )
 
 const (
@@ -155,5 +158,66 @@ func TestValidateDataStaleHandleIsAWarningAndAnUnavailableRegisterANote(t *testi
 	}
 	if !slices.Contains(report.Notes, "skip register 'ghost': no entry in okf.config.toml") {
 		t.Errorf("notes %q: want the skip note of ghost", report.Notes)
+	}
+}
+
+func TestApplyUpdateWritesNothingWhenTheRegisterOrADocumentDriftedSincePlan(t *testing.T) {
+	const docOld, docNew = "old\n", "new\n"
+	setup := func(t *testing.T) (root string, heal *Plan, edits []*DocEdit) {
+		set, root := staleSet(t, "orig = \"../../orig.jsonl\"\n")
+		if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "docs/a.md"), []byte(docOld), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		heal, _ = set.PlanHeal()
+		return root, heal, []*DocEdit{{Path: "docs/a.md", Old: docOld, New: docNew}}
+	}
+	read := func(root, name string) string {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+
+	root, heal, edits := setup(t)
+	if err := os.WriteFile(filepath.Join(root, "register.jsonl"), []byte(staleDependent+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyUpdate(root, heal, edits); okferr.As(err).Kind != okferr.Drift || read(root, "docs/a.md") != docOld || heal.Applied {
+		t.Errorf("a register that changed is drift and writes no document: %v", err)
+	}
+
+	root, heal, edits = setup(t)
+	if err := os.WriteFile(filepath.Join(root, "docs/a.md"), []byte("hand edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyUpdate(root, heal, edits); okferr.As(err).Kind != okferr.Drift || read(root, "register.jsonl") != staleDependent || heal.Applied {
+		t.Errorf("a document that changed is drift and writes no register: %v", err)
+	}
+
+	root, heal, edits = setup(t)
+	if err := ApplyUpdate(root, heal, edits); err != nil || read(root, "docs/a.md") != docNew || strings.Contains(read(root, "register.jsonl"), `"target": "orig.trm.old#`) || !heal.Applied {
+		t.Errorf("without drift both are written: %v", err)
+	}
+}
+
+func TestForeignDraftHandleIsNeitherWarnedAboutNorWritten(t *testing.T) {
+	set, _ := staleSet(t, "orig = \"../../orig.jsonl\"\n")
+	set.Others[0].Records[0].Status = StatusDraft // aa11 of the origin is a draft now (R5)
+	stale, _ := set.StaleHandles()
+	plan, _ := set.PlanHeal()
+	if len(stale) != 1 || stale[0].To != "orig.col.group#bb22" || !strings.Contains(plan.Text(), `"target": "orig.trm.old#aa11"`) {
+		t.Errorf("only the collection pointer is stale: %+v, plan:\n%s", stale, plan.Text())
+	}
+}
+
+func TestSkipNotesAtAKCRootNameThePublishedTable(t *testing.T) {
+	set, _ := staleSet(t, "orig = \"../../orig.jsonl\"\nextra = \"../../orig.jsonl\"\n")
+	set.Published = true
+	if got := set.SkipNotes([]string{"extra"}); !slices.Equal(got, []string{"skip register 'extra': not in [published]"}) {
+		t.Errorf("skip notes %q", got)
 	}
 }
