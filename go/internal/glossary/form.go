@@ -25,14 +25,15 @@ func (o *Obj) put(key string, value any, present bool) {
 	}
 }
 
-// Obj is the one ordered form of a record: the core fields in schema order, then the fields of
-// the project extension by name; empty fields are absent. `show` and the writer both use it.
+// fieldOrder is the one order of the core fields in a record: the field lists of the core schema
+// (core-schema.toml of the glossary lab) read in sequence, each key at its first place. The
+// ordered form, `show` and the register lines all follow it; coreFields is the same list.
+var fieldOrder = []string{"id", "handle", "kind", "name", "aliases", "language_neutral", "summary", "description",
+	"status", "parents", "avoid", "references", "members", "form", "names_lang", "target", "reach"}
+
+// Obj is the one ordered form of a record: the core fields in fieldOrder, then the fields of the
+// project extension by name; empty fields are absent. `show` and the writer both use it.
 func (rec *Record) Obj() Obj {
-	var o Obj
-	o.put("id", rec.ID, true)
-	o.put("handle", rec.Handle, rec.Handle != "")
-	o.put("kind", string(rec.Kind), true)
-	o.put("name", rec.Name, rec.Name != "")
 	aliases := make([]Obj, len(rec.Aliases))
 	for i, a := range rec.Aliases {
 		aliases[i] = Obj{{"name", a.Name}}
@@ -40,23 +41,36 @@ func (rec *Record) Obj() Obj {
 			aliases[i] = append(aliases[i], Field{"lang", a.Lang})
 		}
 	}
-	o.put("aliases", aliases, len(aliases) > 0)
-	o.put("language_neutral", true, rec.LanguageNeutral)
-	o.put("summary", rec.Summary, rec.Summary != "")
-	o.put("description", rec.Description, rec.Description != "")
-	o.put("status", rec.Status, rec.Status != "")
-	o.put("parents", rec.Parents, len(rec.Parents) > 0)
-	o.put("avoid", rec.Avoid, len(rec.Avoid) > 0)
 	references := make([]Obj, len(rec.References))
 	for i, r := range rec.References {
 		references[i] = Obj{{"type", r.Type}, {"target", r.Target}}
 	}
-	o.put("references", references, len(references) > 0)
-	o.put("form", rec.Form, rec.Form != "")
-	o.put("names_lang", rec.NamesLang, rec.NamesLang != "")
-	o.put("members", rec.Members, len(rec.Members) > 0)
-	o.put("target", rec.Target, rec.Target != "")
-	o.put("reach", rec.Reach, rec.Reach != "")
+	values := map[string]struct {
+		value   any
+		present bool
+	}{
+		"id":               {rec.ID, true},
+		"handle":           {rec.Handle, rec.Handle != ""},
+		"kind":             {string(rec.Kind), true},
+		"name":             {rec.Name, rec.Name != ""},
+		"aliases":          {aliases, len(aliases) > 0},
+		"language_neutral": {true, rec.LanguageNeutral},
+		"summary":          {rec.Summary, rec.Summary != ""},
+		"description":      {rec.Description, rec.Description != ""},
+		"status":           {rec.Status, rec.Status != ""},
+		"parents":          {rec.Parents, len(rec.Parents) > 0},
+		"avoid":            {rec.Avoid, len(rec.Avoid) > 0},
+		"references":       {references, len(references) > 0},
+		"members":          {rec.Members, len(rec.Members) > 0},
+		"form":             {rec.Form, rec.Form != ""},
+		"names_lang":       {rec.NamesLang, rec.NamesLang != ""},
+		"target":           {rec.Target, rec.Target != ""},
+		"reach":            {rec.Reach, rec.Reach != ""},
+	}
+	var o Obj
+	for _, key := range fieldOrder {
+		o.put(key, values[key].value, values[key].present)
+	}
 	for _, key := range slices.Sorted(maps.Keys(rec.Extra)) {
 		o.put(key, rec.Extra[key], true)
 	}

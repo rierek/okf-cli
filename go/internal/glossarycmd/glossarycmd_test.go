@@ -118,6 +118,7 @@ func TestShowGoldens(t *testing.T) {
 		{"handle", "root", []string{"show", "demo.trm.okf-toml"}},
 		{"id-pointer", "root", []string{"show", "demo.trm.stale-slug#3d04"}},
 		{"language-neutral", "root", []string{"show", "Größe"}},
+		{"language-neutral-json", "root", []string{"show", "Größe", "--json"}},
 		{"avoid", "root", []string{"show", "base dir"}},
 		{"avoid-json", "root", []string{"show", "base dir", "--json"}},
 		{"several", "root", []string{"show", "Schablone"}},
