@@ -41,6 +41,7 @@ func index(t *testing.T, root string, args ...string) string {
 func TestIndexAndPrimeReadBundleMetadata(t *testing.T) {
 	root := t.TempDir()
 	for rel, text := range map[string]string{
+		".okf.toml":      "",
 		"fm/index.md":    "---\ntitle: Fm Title\ndescription: From frontmatter.\n---\n# Heading\n\nIntro text.\n",
 		"intro/index.md": "# Intro Heading\n\nIntro text.\n",
 		"bare/index.md":  "---\nokf_version: \"0.3\"\n---\n",
@@ -71,5 +72,34 @@ func TestIndexAndPrimeReadBundleMetadata(t *testing.T) {
 	}
 	if got := prime(t, root, "--full"); !strings.Contains(got, "description: From frontmatter.") {
 		t.Errorf("prime lacks the frontmatter description:\n%s", got)
+	}
+}
+
+// D80: a root without a catalogue marker whose index.md has frontmatter is one bundle; index and
+// prime list that bundle once instead of its directories.
+func TestIndexListsASingleBundleRootOnce(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "acme")
+	for rel, text := range map[string]string{
+		"index.md":         "---\nokf_version: \"0.3\"\ntitle: Acme Retail\ndescription: Finance for Acme.\n---\n",
+		"tables/orders.md": "---\ntype: Table\n---\n",
+		"metrics/gm.md":    "---\ntype: Metric\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := index(t, root), "acme: Finance for Acme.\n"; got != want {
+		t.Errorf("index = %q, want %q", got, want)
+	}
+	js := index(t, root, "--json")
+	if want := `"bundles": [{"bundle": "acme", "title": "Acme Retail", "description": "Finance for Acme."}]`; !strings.Contains(js, want) {
+		t.Errorf("index --json lacks %s:\n%s", want, js)
+	}
+	if got := prime(t, root, "--compact"); !strings.Contains(got, "acme (2 concepts)") || strings.Contains(got, "tables (") {
+		t.Errorf("prime --compact does not list the root as one bundle:\n%s", got)
 	}
 }
