@@ -1,0 +1,5 @@
+$ okf glossary show softarch.trm.hidden#bb0b --available
+exit: 3
+--- stdout
+--- stderr
+no hit for "softarch.trm.hidden#bb0b" in the available registers

@@ -1,0 +1,5 @@
+$ okf glossary show Hidden
+exit: 3
+--- stdout
+--- stderr
+no hit for "Hidden" in the own and the referenced registers

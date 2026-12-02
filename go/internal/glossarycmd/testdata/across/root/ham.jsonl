@@ -1,3 +1,5 @@
 {"id": "1b01", "handle": "ham.trm.aktivitaet", "kind": "term", "name": "Aktivität", "summary": "What a person does (ham).", "status": "approved"}
 {"id": "2c02", "kind": "termref", "target": "softarch.trm.capability#9dc1", "reach": "term"}
 {"id": "3d03", "handle": "ham.trm.cafe", "kind": "term", "name": "Cafe", "summary": "A name that looks like an ID.", "status": "approved"}
+{"id": "4e04", "kind": "term", "name": "Entwurf", "aliases": [{"name": "Draft", "lang": "en"}, {"name": "Skizze"}], "avoid": ["Konzept"], "summary": "An own draft.", "status": "draft"}
+{"id": "5f05", "kind": "termref", "target": "softarch.trm.hidden#bb0b", "reach": "term"}

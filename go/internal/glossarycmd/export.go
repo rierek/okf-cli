@@ -32,8 +32,8 @@ func runExport(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if reg.Scope == "" {
-		return nil, okferr.Newf(okferr.NotFound, "%s", reg.Notes[0])
+	if !reg.Declared {
+		return nil, okferr.Newf(okferr.NotFound, "%s", glossary.NoRegisterNote)
 	}
 	for _, note := range reg.Notes {
 		envelope.Note(note)
