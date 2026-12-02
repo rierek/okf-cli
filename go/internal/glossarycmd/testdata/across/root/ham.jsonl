@@ -1,0 +1,3 @@
+{"id": "1b01", "handle": "ham.trm.aktivitaet", "kind": "term", "name": "Aktivität", "summary": "What a person does (ham).", "status": "approved"}
+{"id": "2c02", "kind": "termref", "target": "softarch.trm.capability#9dc1", "reach": "term"}
+{"id": "3d03", "handle": "ham.trm.cafe", "kind": "term", "name": "Cafe", "summary": "A name that looks like an ID.", "status": "approved"}

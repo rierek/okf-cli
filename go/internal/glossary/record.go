@@ -60,6 +60,8 @@ type Record struct {
 	Extra map[string]any `json:"-"`
 	// Line is the 1-based line of the record in its file.
 	Line int `json:"-"`
+	// Scope is the scope of the register the record was read from.
+	Scope string `json:"-"`
 }
 
 var kinds = []Kind{KindTerm, KindCollection, KindTermRef, KindColRef, KindRemoved}

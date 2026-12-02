@@ -1,0 +1,5 @@
+$ okf glossary show Vorlage
+exit: 3
+--- stdout
+--- stderr
+no hit for "Vorlage" in the own and the referenced registers

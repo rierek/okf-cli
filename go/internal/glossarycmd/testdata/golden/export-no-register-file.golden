@@ -1,0 +1,16 @@
+$ okf glossary export
+exit: 0
+--- stdout
+# Register demo
+
+0 terms, 0 collections, 0 term references, 0 collection references.
+
+## Terms
+
+## Collections
+
+## Term references
+
+## Collection references
+--- stderr
+note: register file b/register.jsonl does not exist yet

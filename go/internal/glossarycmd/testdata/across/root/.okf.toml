@@ -1,0 +1,5 @@
+[register]
+scope = "ham"
+file = "ham.jsonl"
+# "tem" is included by name only; the host mapping in the user config says where it lies.
+include = ["tem", "softarch"]

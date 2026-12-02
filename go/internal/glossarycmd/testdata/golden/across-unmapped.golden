@@ -1,0 +1,8 @@
+$ okf glossary show Aktivität --available
+exit: 0
+--- stdout
+ham.trm.aktivitaet#1b01  term  [own]
+  Aktivität — What a person does (ham).
+  status: approved
+--- stderr
+note: skip register 'tem': no entry in okf.config.toml
