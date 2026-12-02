@@ -80,7 +80,7 @@ func TestSetRefusals(t *testing.T) {
 		{"blank alias", "Root", []string{"aliases=a, !"}, `alias "!"`, ""},
 		{"unknown reference type", "Root", []string{"references=decision=/x/"}, "documentation, architecture, code", ""},
 		{"no such term", "Nothing", []string{"summary=A."}, "no term", ""},
-		{"a collection", "Configuration", []string{"summary=A."}, "collection", ""},
+		{"a collection", "Configuration", []string{"summary=A."}, "no term", ""},
 		{"ambiguous term", "Schablone", []string{"summary=A."}, "ambiguous", ""},
 	} {
 		p, _ := planSet(t, c.term, c.args...)

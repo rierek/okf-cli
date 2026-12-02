@@ -58,6 +58,9 @@ type Plan struct {
 	Refusals []Refusal
 	Findings []ImpactFinding
 	Applied  bool
+	// Terms are the terms an assign brings into a collection or an unassign takes out, as pointers:
+	// the handle, or `handle#id` for a term reference. Nil for every other verb.
+	Terms []string
 
 	reg *Register
 }
@@ -203,6 +206,12 @@ func (p *Plan) Obj() pyjson.Obj {
 	for i, f := range p.Findings {
 		findings[i] = pyjson.O("message", f.Message, "handle", f.Handle, "blocks", f.Blocks)
 	}
-	return pyjson.O("verb", p.Verb, "scope", p.Scope, "file", p.File, "changes", changes,
-		"refusals", refusals, "findings", findings, "applied", p.Applied)
+	o := pyjson.O("verb", p.Verb, "scope", p.Scope, "file", p.File, "changes", changes)
+	if p.Terms != nil {
+		o.Set("terms", p.Terms)
+	}
+	o.Set("refusals", refusals)
+	o.Set("findings", findings)
+	o.Set("applied", p.Applied)
+	return o
 }

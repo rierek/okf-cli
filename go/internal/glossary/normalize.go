@@ -72,16 +72,18 @@ func (p *Plan) normReferences(in []string) []Reference {
 func (p *Plan) normParents(in []string, status, self string) []string {
 	var out []string
 	for _, q := range in {
-		id, problem := p.reg.parent(q, status)
+		m, problem := p.reg.pick("parent", q, []Kind{KindTerm, KindTermRef})
 		switch {
 		case problem != "":
 			p.refuse(problem, "")
-		case self != "" && id == self:
+		case status == StatusApproved && m.Kind == KindTerm && m.Status != StatusApproved:
+			p.refuse(fmt.Sprintf("parent %q: %s is draft; an approved term needs an approved parent", q, p.reg.HandleOf(m)), "")
+		case self != "" && m.ID == self:
 			p.refuse(fmt.Sprintf("parent %q: a term is not its own parent", q), "")
-		case self != "" && p.reg.hasAncestor(id, self):
+		case self != "" && p.reg.hasAncestor(m.ID, self):
 			p.refuse(fmt.Sprintf("parent %q: it descends from this term, the parents would form a cycle", q), "")
-		case !slices.Contains(out, id):
-			out = append(out, id)
+		case !slices.Contains(out, m.ID):
+			out = append(out, m.ID)
 		}
 	}
 	return out

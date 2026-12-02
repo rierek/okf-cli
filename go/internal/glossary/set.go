@@ -23,7 +23,10 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	old := p.findTerm(term)
+	old, problem := r.pick("term", term, []Kind{KindTerm})
+	if problem != "" {
+		p.refuse(problem, "")
+	}
 	vals := p.parseAssignments(assignments)
 	if old == nil {
 		return p
@@ -79,34 +82,6 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 	}
 	p.check(check)
 	return p
-}
-
-// findTerm finds the one term of the register that q names, or refuses.
-func (p *Plan) findTerm(q string) *Record {
-	res := p.reg.Lookup(q)
-	var terms []Hit
-	for _, h := range res.Hits {
-		if h.Record.Kind == KindTerm {
-			terms = append(terms, h)
-		}
-	}
-	switch {
-	case len(terms) == 1:
-		return terms[0].Record
-	case len(terms) > 1:
-		var shown []string
-		for _, h := range terms {
-			shown = append(shown, h.Handle+"#"+h.Record.ID)
-		}
-		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", q, strings.Join(shown, ", ")), "")
-	case len(res.Hits) > 0:
-		p.refuse(fmt.Sprintf("%q is a %s, set changes terms", q, res.Hits[0].Record.Kind), "")
-	case len(res.Removed) > 0:
-		p.refuse(fmt.Sprintf("%q is a removed entry", q), "")
-	default:
-		p.refuse(fmt.Sprintf("no term %q in this register", q), "")
-	}
-	return nil
 }
 
 // parseAssignments splits `field=value` assignments into a field map and refuses the ones set may
