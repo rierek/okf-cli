@@ -239,6 +239,7 @@ func TestOpenclawOwnershipReadsTheOkfEntryOnly(t *testing.T) {
 		"own entry, json5":       {`{mcp: {servers: {/* ours */ okf: {command: '` + testExe + `', args: ['mcp']}}}}`, "ok", "remove"},
 		"legacy entry":           {`{mcp: {servers: {okf: {command: "uv", args: ` + legacyArgs + `}}}}`, "update", "remove"},
 		"no mcp section":         {`{other: 1}`, "create", "ok"},
+		"duplicate okf keys":     {`{mcp: {servers: {okf: {command: "` + testExe + `", args: ["mcp"]}, okf: {command: "/usr/bin/other"}}}}`, "blocked", "blocked"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := home(t)

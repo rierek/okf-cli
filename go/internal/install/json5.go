@@ -2,6 +2,7 @@ package install
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -120,8 +121,9 @@ func (j *json5) value() (string, bool) {
 	return j.s[start:j.i], true
 }
 
-// member is the text of the value of key in the object text obj; found is false when the object
-// has no such key.
+// json5Member is the text of the value of key in the object text obj; found is false when the object
+// has no such key. A key that occurs twice is an error: JSON5 readers differ in which one wins, so
+// no answer is safe.
 func json5Member(obj, key string) (val string, found bool, err error) {
 	j := &json5{s: obj}
 	if j.skip(); j.i >= len(j.s) || j.s[j.i] != '{' {
@@ -134,7 +136,7 @@ func json5Member(obj, key string) (val string, found bool, err error) {
 			return "", false, errJSON5
 		}
 		if j.s[j.i] == '}' {
-			return "", false, nil
+			return val, found, nil
 		}
 		k, ok := j.key()
 		if !ok {
@@ -149,7 +151,10 @@ func json5Member(obj, key string) (val string, found bool, err error) {
 			return "", false, errJSON5
 		}
 		if k == key {
-			return v, true, nil
+			if found {
+				return "", false, fmt.Errorf("the key %q occurs twice", key)
+			}
+			val, found = v, true
 		}
 		if j.skip(); j.i < len(j.s) && j.s[j.i] == ',' {
 			j.i++
