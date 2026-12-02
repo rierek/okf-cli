@@ -10,6 +10,10 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 )
 
+// renameOver is the rename that puts the synced temp file in place; a variable so tests can fail
+// the write after the temp file exists.
+var renameOver = os.Rename
+
 // WriteFileVerbatim is Python write_file_verbatim: text written as UTF-8 with no newline
 // translation. Python raises UnicodeEncodeError on a str that holds a lone surrogate, after it has
 // truncated the file; text that is not valid UTF-8 is that str here, and is refused before the
@@ -58,7 +62,7 @@ func WriteFileVerbatim(path, text string) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(name, target)
+		err = renameOver(name, target)
 	}
 	if err != nil {
 		os.Remove(name)

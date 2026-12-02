@@ -1,6 +1,7 @@
 package diffs
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -199,4 +200,24 @@ func TestWriteFileVerbatim(t *testing.T) {
 			t.Fatalf("content = %q", got)
 		}
 	})
+}
+
+func TestWritePlanInterruptedKeepsOldContent(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.md")
+	if err := os.WriteFile(p, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orig := renameOver
+	renameOver = func(string, string) error { return errors.New("interrupted") }
+	t.Cleanup(func() { renameOver = orig })
+	oldText, newText := "old", "new"
+	err := WritePlan(dir, []PlanEntry{{Path: "a.md", Old: &oldText, New: &newText}})
+	if err == nil {
+		t.Fatal("want error")
+	}
+	if got := readString(t, p); got != "old" {
+		t.Fatalf("content = %q", got)
+	}
+	onlyEntries(t, dir, "a.md")
 }
