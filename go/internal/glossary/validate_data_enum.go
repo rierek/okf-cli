@@ -20,7 +20,6 @@ func (d *dataCheck) enums() {
 			if set == nil {
 				var err error
 				if set, err = d.others(); err != nil {
-					d.env.Note("enumeration values not checked: " + err.Error())
 					return
 				}
 			}

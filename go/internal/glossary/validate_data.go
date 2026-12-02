@@ -34,8 +34,8 @@ type dataCheck struct {
 
 // others opens the registers around the own one on first use and gives the same set to every check
 // that reads them: the own register is not read again, its notes join the report once. The error is
-// the reason the set could not be opened; each check then says what it left unchecked and the
-// findings of the own register stand.
+// the reason the set could not be opened; the checks across registers then do not run, the findings
+// of the own register stand and checkData adds one error finding that names the reason.
 func (d *dataCheck) others() (*Set, error) {
 	if !d.aroundSet {
 		d.aroundSet = true
@@ -74,6 +74,10 @@ func checkData(e *Env) ([]Finding, error) {
 	d.crossHierarchy()
 	d.words()
 	d.stale()
+	if d.aroundErr != nil {
+		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: reg.Scope,
+			Message: "the registers around this one could not be opened, so the checks across registers did not run (hierarchy, enumeration values, stale handles): " + d.aroundErr.Error()})
+	}
 	return d.findings, nil
 }
 

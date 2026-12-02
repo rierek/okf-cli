@@ -325,15 +325,16 @@ func TestSetRefusesAParentThatLeadsBackToTheTermItself(t *testing.T) {
 }
 
 // When the other registers cannot be opened at all, validate data keeps the findings of the own
-// register and says that the hierarchy across registers was not checked.
+// register and adds one error finding that names why the other registers were not opened.
 func TestValidateDataKeepsOwnFindingsWhenTheSetCannotBeOpened(t *testing.T) {
 	own := `{"id": "0001", "handle": "a.trm.x", "kind": "term", "name": "X", "summary": "S.", "status": "draft", "parents": ["0002"]}
 {"id": "0002", "handle": "a.trm.y", "kind": "term", "name": "Y", "summary": "S.", "status": "draft", "parents": ["0001"]}
 `
 	a := crossHost(t, own, "", ", 7")
 	out := run(t, a, "validate", "data")
-	if !strings.Contains(out, "hierarchy cycle: a.trm.x -> a.trm.y -> a.trm.x") || !strings.Contains(out, "hierarchy across registers not checked: ") {
-		t.Errorf("own cycle reported, the unchecked hierarchy named: %s", out)
+	if !strings.Contains(out, "exit: 4\n") || !strings.Contains(out, "hierarchy cycle: a.trm.x -> a.trm.y -> a.trm.x") ||
+		strings.Count(out, "could not be opened") != 1 || !strings.Contains(out, "[register] include entry 7") {
+		t.Errorf("own cycle reported, one error finding names why the other registers were not opened: %s", out)
 	}
 }
 
@@ -348,5 +349,20 @@ func TestAddCollectionTakesAForeignHandleLikeAssign(t *testing.T) {
 	out = run(t, a, "add", "--collection", "--name", "Wiring", "--summary", "S.", "--member", "c.trm.grand")
 	if !ok(out) || countLines(t, a, "a.jsonl", `"members": ["`+id+`"]`) != 1 {
 		t.Errorf("the foreign handle of a referenced term stores the reference ID: %s", out)
+	}
+}
+
+// Only a term reference has a reach: the entry that brings a referenced collection names the
+// collection reference without one.
+func TestShowOfAReferencedCollectionNamesTheReferenceWithoutReach(t *testing.T) {
+	a, b, _ := refHost(t, ownRegister+`{"id": "0a0c", "kind": "colref", "name": "Shared", "target": "b.col.shared#b0c0"}`+"\n", nil)
+	appendTo(t, b, "b.jsonl", `{"id": "b0c0", "kind": "collection", "name": "Shared", "summary": "A set of b.", "form": "list", "members": ["1111"]}`+"\n")
+	out := run(t, a, "show", "b.col.shared")
+	if !ok(out) || !strings.Contains(out, "via collection reference 0a0c\n") || strings.Contains(out, "reach") {
+		t.Errorf("text names the collection reference, no reach: %s", out)
+	}
+	out = run(t, a, "show", "b.col.shared", "--json")
+	if !ok(out) || !strings.Contains(out, `"via": {"reference": "0a0c", "branch": false}`) || strings.Contains(out, "reach") {
+		t.Errorf("--json has via without reach: %s", out)
 	}
 }

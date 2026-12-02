@@ -68,8 +68,8 @@ func (p *Plan) normReferences(in []string) []Reference {
 }
 
 // normParents finds the parents of a term that has the ID self (empty for a term not yet added) and
-// the status it will have: each query names one term of the register (or, for a plan of a Set, a
-// foreign term it references directly), none that makes a cycle.
+// the status it will have: each query names one term of the register (or a foreign term
+// the register references directly), none that makes a cycle.
 func (p *Plan) normParents(in []string, status, self string) []string {
 	var out []string
 	for _, q := range in {

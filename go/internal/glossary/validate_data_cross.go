@@ -10,11 +10,10 @@ import (
 // KC root the published ones. A cycle in the data never blocks a write; it is reported as long as
 // it exists. The own register is the one the check read already. A register that could not be
 // read, or entered by a term reference, is named in the notes of the report; when the set cannot
-// be opened at all the own findings stand and one note says why.
+// be opened at all the check does not run (checkData reports that once).
 func (d *dataCheck) crossHierarchy() {
 	set, err := d.others()
 	if err != nil {
-		d.env.Note("hierarchy across registers not checked: " + err.Error())
 		return
 	}
 	groups, unchecked := set.hierarchyCycles()

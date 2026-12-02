@@ -174,6 +174,7 @@ func (p *Plan) refuseCollectionSlug(name, selfID string) {
 func (s *Set) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
 	r := s.Own
 	p := r.newPlan("add")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}

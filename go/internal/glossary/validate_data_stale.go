@@ -6,7 +6,6 @@ package glossary
 func (d *dataCheck) stale() {
 	set, err := d.others()
 	if err != nil {
-		d.env.Note("stale handles not checked: " + err.Error())
 		return
 	}
 	stale, unavailable := set.StaleHandles()
