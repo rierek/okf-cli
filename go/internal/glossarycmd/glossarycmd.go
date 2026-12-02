@@ -19,7 +19,7 @@ import (
 
 var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
 	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate,
-	"rename": runRename}
+	"rename": runRename, "reference": runReference}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -43,10 +43,12 @@ func verbs() []cli.Verb {
 		Args: []cli.Arg{
 			{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"},
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
+			{Flags: []string{"--origin"}, Choices: []string{"all", "own", "referenced"}, Default: "all", Metavar: []string{"ORIGIN"},
+				Help: "show all hits (default), only the own ones or only the referenced ones; the hits keep their origin"},
 			cli.JSON(),
 		},
 	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb(),
-		renameVerb()}
+		renameVerb(), referenceVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -57,6 +59,11 @@ func runShow(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	res := set.Lookup(a.String("name"), a.Bool("available"))
+	found := len(res.Hits) + len(res.Removed)
+	origin := a.String("origin")
+	if origin != "all" {
+		res = onlyOrigin(set, res, origin)
+	}
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes, res.Notes) {
 		envelope.Note(note)
 	}
@@ -71,13 +78,28 @@ func runShow(root string, a *cli.Args) (any, error) {
 		case len(set.Others) > 0:
 			where = "the own and the referenced registers"
 		}
-		return nil, okferr.WithResult(okferr.NotFound, fmt.Sprintf("no hit for %q in %s", a.String("name"), where), data)
+		message := fmt.Sprintf("no hit for %q in %s", a.String("name"), where)
+		if found > 0 {
+			message = fmt.Sprintf("no hit for %q with --origin %s: %d hit(s) of other origins are filtered out (--origin all lists them)", a.String("name"), origin, found)
+		}
+		return nil, okferr.WithResult(okferr.NotFound, message, data)
 	}
 	if a.JSON {
 		return data, nil
 	}
 	stdio.Print(showText(set, res))
 	return nil, nil
+}
+
+// onlyOrigin narrows the view to the hits of one origin (R3): the filter changes what is listed,
+// never a hit. A tombstone has no origin of its own except in the own register, so only an own
+// one stays under --origin own; a tombstone of another register is in no filtered view.
+func onlyOrigin(set *glossary.Set, res glossary.Result, origin string) glossary.Result {
+	res.Hits = slices.DeleteFunc(slices.Clone(res.Hits), func(h glossary.Hit) bool { return h.Origin != origin })
+	res.Removed = slices.DeleteFunc(slices.Clone(res.Removed), func(rec *glossary.Record) bool {
+		return origin != glossary.OriginOwn || rec.Scope != set.Own.Scope
+	})
+	return res
 }
 
 func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
@@ -128,6 +150,15 @@ func showText(set *glossary.Set, res glossary.Result) string {
 	return sb.String()
 }
 
+// originMark is the origin as the text answer marks it; a referenced entry names the register it
+// comes from (R3, D60).
+func originMark(h glossary.Hit) string {
+	if h.Origin == glossary.OriginReferenced {
+		return h.Origin + " from " + h.Scope
+	}
+	return h.Origin
+}
+
 func hitText(reg *glossary.Register, h glossary.Hit, collections []string) string {
 	rec := h.Record
 	var lines []string
@@ -137,7 +168,7 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		add("  reference to %s (reach %s)", rec.Target, rec.Reach)
 		return strings.Join(lines, "\n")
 	}
-	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, h.Origin)
+	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))
 	if rec.Summary != "" {
 		add("  %s — %s", rec.Name, rec.Summary)
 	} else {

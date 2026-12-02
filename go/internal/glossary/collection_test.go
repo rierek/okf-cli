@@ -36,7 +36,7 @@ func ids(recs []*Record) []string {
 
 func TestResolveDeduplicatesByIDAndTakesTheOutermostPresentation(t *testing.T) {
 	reg := zooRegister(t, zoo)
-	wild := reg.Resolve(reg.ByID("00a2")[0])
+	wild := reg.resolve(reg.ByID("00a2")[0], nil)
 	// Dog and Puppy come through Land and through Animal: once each
 	if got := ids(wild.Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
 		t.Errorf("terms %v, want each of the four once", got)
@@ -44,7 +44,7 @@ func TestResolveDeduplicatesByIDAndTakesTheOutermostPresentation(t *testing.T) {
 	if wild.Form != "list" || wild.NamesLang != "" {
 		t.Errorf("presentation %q/%q: the outer collection sets it, Land's table and de play no part", wild.Form, wild.NamesLang)
 	}
-	land := reg.Resolve(reg.ByID("00a1")[0])
+	land := reg.resolve(reg.ByID("00a1")[0], nil)
 	if land.Form != "table" || land.NamesLang != "de" || !slices.Equal(ids(land.Terms), []string{"0002", "0003"}) {
 		t.Errorf("Land on its own: %+v", land)
 	}
@@ -54,7 +54,7 @@ func TestResolveEndsOnACycleWrittenByHand(t *testing.T) {
 	reg := zooRegister(t, zoo+`{"id": "00a4", "kind": "collection", "name": "Loop", "summary": "L.", "members": ["00a4", "00a5", "0004"], "form": "list"}
 {"id": "00a5", "kind": "collection", "name": "Back", "summary": "B.", "members": ["00a4", "0001"], "form": "list"}
 `)
-	if got := ids(reg.Resolve(reg.ByID("00a4")[0]).Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
+	if got := ids(reg.resolve(reg.ByID("00a4")[0], nil).Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
 		t.Errorf("terms %v", got)
 	}
 }
@@ -66,7 +66,7 @@ func TestCollectionsOfIsComputedFromMembersAndInheritance(t *testing.T) {
 		"0003": {"00a1", "00a2"}, // descendant of Dog, a member of Land; Wild holds Land and Animal
 		"0004": {"00a2"},
 	} {
-		if got := ids(reg.CollectionsOf(id)); !slices.Equal(got, want) {
+		if got := ids(reg.collectionsOf(id, nil)); !slices.Equal(got, want) {
 			t.Errorf("collections of %s: %v, want %v", id, got, want)
 		}
 	}
@@ -140,7 +140,7 @@ func TestAssignBringsTheTermWithItsDescendantsAndChangesOnlyTheCollectionLine(t 
 		{"Land", "Fish", []string{"zoo.trm.fish"}},
 		{"Empty", "Wild", []string{"zoo.trm.animal", "zoo.trm.dog", "zoo.trm.puppy", "zoo.trm.fish"}}, // a collection as member
 	} {
-		p := reg.PlanAssign(c.collection, c.member, nil)
+		p := (&Set{Own: reg}).PlanAssign(c.collection, c.member, nil)
 		if p.Refused() || !slices.Equal(p.Terms, c.terms) {
 			t.Errorf("assign %s %s: terms %v (refusals %v), want %v", c.collection, c.member, p.Terms, p.Refusals, c.terms)
 		}
@@ -148,7 +148,7 @@ func TestAssignBringsTheTermWithItsDescendantsAndChangesOnlyTheCollectionLine(t 
 			t.Errorf("assign %s %s: only the collection line changes: %v", c.collection, c.member, got)
 		}
 	}
-	p := reg.PlanAssign("Empty", "Animal", nil)
+	p := (&Set{Own: reg}).PlanAssign("Empty", "Animal", nil)
 	if !strings.Contains(p.Text(), `"members": ["0001"], "form": "list"}`) {
 		t.Errorf("only the term itself is stored, the descendants come by inheritance:\n%s", p.Text())
 	}
@@ -163,7 +163,7 @@ func TestAssignRefusals(t *testing.T) {
 		{"Dog", "Fish", "is a term, not a collection"},
 		{"Land", "nobody", "no term, term reference, collection or collection reference"},
 	} {
-		if p := reg.PlanAssign(c.collection, c.member, nil); !p.Refused() || !strings.Contains(p.RefusalText(), c.want) || len(p.Changes) != 0 {
+		if p := (&Set{Own: reg}).PlanAssign(c.collection, c.member, nil); !p.Refused() || !strings.Contains(p.RefusalText(), c.want) || len(p.Changes) != 0 {
 			t.Errorf("assign %s %s: want a refusal with %q: %+v", c.collection, c.member, c.want, p.Refusals)
 		}
 	}
@@ -171,7 +171,7 @@ func TestAssignRefusals(t *testing.T) {
 
 func TestAssignOfAnAlreadyInheritedTermIsAcceptedAndBringsNothing(t *testing.T) {
 	reg := zooRegister(t, zoo)
-	p := reg.PlanAssign("Land", "Puppy", nil) // Land holds Dog, so Puppy is in
+	p := (&Set{Own: reg}).PlanAssign("Land", "Puppy", nil) // Land holds Dog, so Puppy is in
 	if p.Refused() || len(p.Changes) != 1 || !strings.Contains(p.Text(), `"members": ["0002", "0003"]`) {
 		t.Fatalf("plan %+v\n%s", p, p.Text())
 	}
@@ -185,16 +185,16 @@ func TestAssignOfAnAlreadyInheritedTermIsAcceptedAndBringsNothing(t *testing.T) 
 
 func TestUnassignTakesOutADirectMemberAndKeepsWhatAnotherMemberBrings(t *testing.T) {
 	reg := zooRegister(t, zoo)
-	p := reg.PlanUnassign("Wild", "Animal", nil)
+	p := (&Set{Own: reg}).PlanUnassign("Wild", "Animal", nil)
 	// Dog and Puppy stay: Wild still holds Land, which holds Dog
 	if p.Refused() || !slices.Equal(p.Terms, []string{"zoo.trm.animal"}) || !strings.Contains(p.Text(), `"members": ["00a1", "0004"]`) {
 		t.Errorf("unassign Animal: %+v\n%s", p, p.Text())
 	}
-	if p := reg.PlanUnassign("Land", "Dog", nil); p.Refused() || !strings.Contains(p.Text(), `"members": [], "form": "table"`) ||
+	if p := (&Set{Own: reg}).PlanUnassign("Land", "Dog", nil); p.Refused() || !strings.Contains(p.Text(), `"members": [], "form": "table"`) ||
 		!slices.Equal(p.Terms, []string{"zoo.trm.dog", "zoo.trm.puppy"}) {
 		t.Errorf("the last member leaves an empty list, not a missing key: %+v\n%s", p.Terms, p.Text())
 	}
-	if p := reg.PlanUnassign("Wild", "Puppy", nil); !p.Refused() || !strings.Contains(p.RefusalText(), "no direct member") {
+	if p := (&Set{Own: reg}).PlanUnassign("Wild", "Puppy", nil); !p.Refused() || !strings.Contains(p.RefusalText(), "no direct member") {
 		t.Errorf("a term that is only inherited is no direct member: %+v", p.Refusals)
 	}
 }

@@ -63,7 +63,7 @@ func TestShowAcrossRegistersGoldens(t *testing.T) {
 // note names the host path, which differs per machine, so no golden.
 func TestShowSkipsMappedRegisterWithMissingFile(t *testing.T) {
 	got := acrossRun(t, "config-missing", "root", "show", "Capability")
-	for _, want := range []string{"exit: 0\n", "softarch.trm.capability#9dc1  term  [referenced]", "skip register 'tem': file ", "gone.jsonl does not exist"} {
+	for _, want := range []string{"exit: 0\n", "softarch.trm.capability#9dc1  term  [referenced from softarch]", "skip register 'tem': file ", "gone.jsonl does not exist"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}

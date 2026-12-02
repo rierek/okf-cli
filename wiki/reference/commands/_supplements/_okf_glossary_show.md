@@ -16,7 +16,7 @@ tem = "~/dev/tem/b/register.jsonl"
 softarch = "../softarch/register.jsonl"   # a relative path counts from the config file
 ```
 
-- A **name, alias or discouraged name** finds the own entries and the entries the own register references (a term or collection reference), marked `[referenced]`. Other terms of included registers stay out of view. `--available` adds them, marked `[available]`.
+- A **name, alias or discouraged name** finds the own entries and the entries the own register references (a term or collection reference), marked `[referenced from <scope>]`. Other terms of included registers stay out of view. `--available` adds them, marked `[available]`.
 - An **ID** or a **handle** is exact and finds an entry in any available register. A bare ID that exists in several registers lists every hit with its scope.
 - **`handle#id`** reads only the register named by the scope part of the handle; the ID decides and the slug is a hint. `softarch.trm.capability#9dc1`, the target of an own term reference, resolves in `softarch`.
 - A register with **no entry** in the user config, or whose **file is missing** or unreadable, is skipped with a note and exit 0 (`skip register 'tem': no entry in okf.config.toml`); the other registers still answer.
@@ -36,6 +36,12 @@ tem.trm.aktivitaet#1b01  term  [available]
   Aktivität — What happens in a project (tem).
   status: approved
 ```
+
+## `--origin`
+
+`--origin all|own|referenced` narrows the list; the default is `all`. `all` lists the own terms and the terms the own register references, each referenced term marked `[referenced from <scope>]` with the register of its origin (`c.trm.gamma#c001  term  [referenced from c]`). `referenced` lists only the referenced terms, `own` none of them. The filter changes the view only, never the origin or the write rights. The origin is the authoritative register, also through a chain: when register A references a term of B that references a term of C, `show` in A names C.
+
+A term that is a `draft` in its register is listed in that register and in no other root, referenced or not, by name, ID or handle; `okf glossary set <term> status=approved` in the origin publishes it. A term of an included register that the own register does not reference is not found without `--available`.
 
 ## Example
 

@@ -58,8 +58,8 @@ type Plan struct {
 	Refusals []Refusal
 	Findings []ImpactFinding
 	Applied  bool
-	// Terms are the terms an assign brings into a collection or an unassign takes out, as pointers:
-	// the handle, or `handle#id` for a term reference. Nil for every other verb.
+	// Terms are the terms an assign brings into a collection, an unassign takes out, or a reference
+	// brings, as pointers: the handle, or `handle#id` for a term reference. Nil for every other verb.
 	Terms []string
 
 	reg *Register
