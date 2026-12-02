@@ -20,8 +20,8 @@ func impactVerb() cli.Verb {
 			"show a term without holding it (inherited membership, with its route: a member of the origin " +
 			"collection, or an own child of a term it reaches) and the document blocks of this root that show " +
 			"it. A register that only reaches a term through a subtree reference is no use. The last line " +
-			"names what was not checked: registers the host does not give and the documents of other roots. " +
-			"At a KC root every published register is covered. TARGET is a handle, `handle#id`, name or ID; " +
+			"names what was not checked: registers the host does not give, unreadable or faulty extensions, and the documents of other roots. " +
+			"At a KC root every published register is covered. TARGET is a handle, `handle#id`, name or ID of a term, collection or reference (the uses of a term reference are those that run through it); " +
 			"an ID or name that several entries hold exits 2 and lists every hit; no hit exits 3. --json " +
 			"prints the target, the uses and the not-checked list. Nothing is written.",
 		Args: []cli.Arg{

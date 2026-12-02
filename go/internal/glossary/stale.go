@@ -116,20 +116,29 @@ func (s *Set) StaleHandles() (stale []StaleHandle, unavailable []string) {
 // SkipNotes are the notes for the scopes StaleHandles could not check, one per scope. A scope that
 // OpenAll already skipped with a note of its own keeps that note and gets none here.
 func (s *Set) SkipNotes(scopes []string) []string {
-	mapping, _ := hostMapping() // a faulty user config fails the include step of OpenAll already
 	var notes []string
+	for _, sk := range s.unreached(scopes) {
+		notes = append(notes, fmt.Sprintf("skip register '%s': %s", sk.Scope, sk.Reason))
+	}
+	return notes
+}
+
+// unreached says, for each scope the set does not hold, why: the structured form of SkipNotes.
+func (s *Set) unreached(scopes []string) []Skip {
+	mapping, _ := hostMapping() // a faulty user config fails the include step of OpenAll already
+	var out []Skip
 	for _, scope := range scopes {
 		switch _, mapped := mapping[scope]; {
 		case slices.ContainsFunc(s.Notes, func(n string) bool { return strings.HasPrefix(n, "skip register '"+scope+"':") }):
 		case s.Published: // a KC root reads only its [published] copies, the host mapping does not count
-			notes = append(notes, fmt.Sprintf("skip register '%s': not in [published]", scope))
+			out = append(out, Skip{scope, "not in [published]"})
 		case mapped:
-			notes = append(notes, fmt.Sprintf("skip register '%s': not in [register] include of .okf.toml", scope))
+			out = append(out, Skip{scope, "not in [register] include of .okf.toml"})
 		default:
-			notes = append(notes, fmt.Sprintf("skip register '%s': no entry in okf.config.toml", scope))
+			out = append(out, Skip{scope, "no entry in okf.config.toml"})
 		}
 	}
-	return notes
+	return out
 }
 
 // PlanHeal plans the register change of `update` (R13): every stale handle of a pointer to another

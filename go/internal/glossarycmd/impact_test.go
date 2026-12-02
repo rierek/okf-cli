@@ -59,3 +59,14 @@ func TestReferenceLeavesTheOriginUnchangedAndImpactSeesIt(t *testing.T) {
 		t.Errorf("impact does not list the new reference of a:\n%s", out)
 	}
 }
+
+// An ambiguous ID in --json carries every hit in the error data.
+func TestImpactAmbiguityJSONListsTheHits(t *testing.T) {
+	a, _, _ := refHost(t, impactRegister, nil)
+	out := run(t, a, "impact", "9001", "--json")
+	for _, hit := range []string{`"hits": [`, `"handle": "b.trm.dup"`, `"handle": "c.trm.dup-two"`, `"ok": false`} {
+		if !strings.Contains(out, hit) {
+			t.Errorf("lacks %s:\n%s", hit, out)
+		}
+	}
+}

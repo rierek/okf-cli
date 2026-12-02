@@ -1,12 +1,14 @@
 package glossary
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
@@ -28,6 +30,10 @@ const (
 {"id": "1003", "kind": "colref", "name": "Methods", "target": "a.col.methods#0004"}
 {"id": "1004", "kind": "term", "name": "OwnKid", "status": "approved", "parents": ["1002"]}
 {"id": "1005", "kind": "termref", "target": "zed.trm.far#9999", "reach": "term"}
+{"id": "1006", "kind": "collection", "name": "Mine", "members": ["1002"]}
+{"id": "1007", "kind": "termref", "target": "a.trm.beta#0002", "reach": "term"}
+{"id": "1009", "kind": "collection", "name": "Outer", "members": ["1006"]}
+{"id": "1010", "kind": "collection", "name": "Wraps", "members": ["1003"]}
 {"id": "0001", "kind": "term", "name": "Other", "status": "approved"}
 `
 	impactBSchema = `[term.fields]
@@ -38,7 +44,8 @@ part = { type = "enum", enum_from = "a.trm.alpha#0001" }
 	impactD = `{"id": "3001", "kind": "termref", "target": "a.trm.beta#0002", "reach": "subtree"}
 {"id": "3002", "kind": "collection", "name": "Shows", "members": ["3001"]}
 `
-	impactDoc = "# Doc\n\n<!-- okf:glossary a.col.methods -->\n- stale\n<!-- /okf:glossary -->\n"
+	impactBDoc = "<!-- okf:glossary b.col.mine -->\n- x\n<!-- /okf:glossary -->\n<!-- okf:glossary b.col.methods -->\n- x\n<!-- /okf:glossary -->\n"
+	impactDoc  = "# Doc\n\n<!-- okf:glossary a.col.methods -->\n- stale\n<!-- /okf:glossary -->\n"
 )
 
 func impactHost(t *testing.T, mapped string, rootToml string) string {
@@ -47,8 +54,10 @@ func impactHost(t *testing.T, mapped string, rootToml string) string {
 		"a/.okf.toml":      rootToml,
 		"a/a.jsonl":        impactA,
 		"a/docs/doc.md":    impactDoc,
-		"b.jsonl":          impactB,
-		"b.schema.toml":    impactBSchema,
+		"b/.okf.toml":      "[register]\nscope = \"b\"\nfile = \"b.jsonl\"\n",
+		"b/b.jsonl":        impactB,
+		"b/b.schema.toml":  impactBSchema,
+		"b/docs/d.md":      impactBDoc,
 		"c.jsonl":          impactC,
 		"d.jsonl":          impactD,
 		"kc/.okf.toml":     "[published]\na = \"a.jsonl\"\nb = \"b.jsonl\"\n",
@@ -59,7 +68,7 @@ func impactHost(t *testing.T, mapped string, rootToml string) string {
 	return acrossHost(t, mapped, files)
 }
 
-const impactMap = "[registers]\na = \"../../a/a.jsonl\"\nb = \"../../b.jsonl\"\nc = \"../../c.jsonl\"\nd = \"../../d.jsonl\"\n"
+const impactMap = "[registers]\na = \"../../a/a.jsonl\"\nb = \"../../b/b.jsonl\"\nc = \"../../c.jsonl\"\nd = \"../../d.jsonl\"\n"
 const impactRoot = "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\n"
 
 // shown renders the uses as `kind register entry field [route]`.
@@ -69,6 +78,9 @@ func shown(rep *ImpactReport) []string {
 		line := strings.Join([]string{string(u.Kind), u.Register, u.Entry, u.Field}, " ")
 		if u.Route != "" {
 			line += " | " + u.Route
+		}
+		if u.Via != "" {
+			line += " @" + u.Via
 		}
 		out = append(out, line)
 	}
@@ -112,8 +124,8 @@ func TestImpactListsEveryUseOnTheHost(t *testing.T) {
 		"member a a.col.methods#0004 members",
 		"parent a a.trm.beta#0002 parents",
 		"reference b b#1002 target",
-		"parent b b.trm.local#1001 parents | through term reference b#1002",
-		"parent b b.trm.ownkid#1004 parents | through term reference b#1002",
+		"parent b b.trm.local#1001 parents | through term reference b#1002 @b#1002",
+		"parent b b.trm.ownkid#1004 parents | through term reference b#1002 @b#1002",
 		"enum_from b b.schema.toml part",
 		"block a docs/doc.md:3 block | shown by collection a.col.methods#0004",
 	)
@@ -122,7 +134,50 @@ func TestImpactListsEveryUseOnTheHost(t *testing.T) {
 	beta := impactOf(t, root, "a.trm.beta")
 	wantUses(t, beta, "enum b b.trm.local#1001 part")
 	methods := impactOf(t, root, "a.col.methods")
-	wantUses(t, methods, "reference b b.col.methods#1003 target", "block a docs/doc.md:3 block | shown by collection a.col.methods#0004")
+	wantUses(t, methods, "reference b b.col.methods#1003 target", "block a docs/doc.md:3 block | shown by collection a.col.methods#0004",
+		// a collection that holds a collection reference, with the reference as Via
+		"member b b.col.wraps#1010 members | through collection reference b.col.methods#1003 @b#1003")
+}
+
+// The root of a dependent register sees a block on a collection reference as a use of its origin.
+func TestImpactFindsABlockOnACollectionReference(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
+	wantUses(t, impactOf(t, root, "a.col.methods"), "block b docs/d.md:4 block | shown by collection b.col.methods#1003 @b#1003")
+}
+
+// A name that fits the own collection reference and the collection it points at is one entry; a
+// name of a foreign term the root does not reference finds it all the same (available, not R2's view).
+func TestImpactResolvesNamesAsTheDependentRootSeesThem(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
+	rep := impactOf(t, root, "Methods")
+	if rep.Target.Scope != "a" || rep.Target.Record.Kind != KindCollection {
+		t.Errorf("the target is the collection of a, got %+v", rep.Target)
+	}
+	if rep, err := Impact(root, "Gamma"); err != nil || rep.Target.Scope != "a" {
+		t.Errorf("impact asks about every available entry: the name of a term b does not reference finds it: %v", err)
+	}
+}
+
+// The target of a term reference gets the uses of its origin that run through it, each with Via.
+func TestImpactOfATermReferenceListsWhatRunsThroughIt(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
+	mine := impactOf(t, root, "b#1002")
+	wantUses(t, mine,
+		"member b b.col.mine#1006 members",
+		"parent b b.trm.local#1001 parents",
+		"block b docs/d.md:1 block | shown by collection b.col.mine#1006 @b#1002",
+		"inherited b b.col.outer#1009 members | through collection b.col.mine#1006 @b#1002",
+	)
+	for _, u := range mine.Uses {
+		if u.Entry == "b.col.methods#1003" {
+			t.Errorf("the collection reference shows Alpha without reference 1002: %+v", u)
+		}
+	}
+	beta := impactOf(t, root, "b#1007")
+	wantUses(t, beta, "enum b b.trm.local#1001 part | visible only through term reference b#1007 @b#1007")
+	if got := impactOf(t, root, "b#1002"); slices.ContainsFunc(got.Uses, func(u Use) bool { return u.Kind == UseEnum }) {
+		t.Errorf("the enumeration value runs through 1007, not 1002: %v", shown(got))
+	}
 }
 
 // Criterion 3: inherited membership with its route, from every register's view.
@@ -131,11 +186,11 @@ func TestImpactNamesTheRouteOfInheritedMembership(t *testing.T) {
 	leaf := impactOf(t, root, "a.trm.leaf")
 	wantUses(t, leaf,
 		"inherited a a.col.methods#0004 members | descendant of a.trm.alpha#0001",
-		"inherited b b.col.methods#1003 members | member of the origin collection a.col.methods",
-		"inherited d d.col.shows#3002 members | through term reference d#3001 to a.trm.beta#0002 (reach subtree)",
+		"inherited b b.col.methods#1003 target | member of the origin collection a.col.methods @b#1003",
+		"inherited d d.col.shows#3002 members | through term reference d#3001 to a.trm.beta#0002 (reach subtree) @d#3001",
 	)
 	kid := impactOf(t, root, "b.trm.ownkid")
-	wantUses(t, kid, "inherited b b.col.methods#1003 members | own child of a.trm.alpha#0001, reached by the origin collection a.col.methods")
+	wantUses(t, kid, "inherited b b.col.methods#1003 target | own child of a.trm.alpha#0001, reached by the origin collection a.col.methods @b#1003")
 }
 
 // Criteria 8 and 9: reach through `subtree` is no use; what the register does with the term is.
@@ -184,7 +239,7 @@ func TestImpactNamesWhatWasNotChecked(t *testing.T) {
 	}
 
 	// removing the mapping of b: b is not read, its uses are gone, and it is named
-	noB := strings.Replace(impactMap, "b = \"../../b.jsonl\"\n", "", 1)
+	noB := strings.Replace(impactMap, "b = \"../../b/b.jsonl\"\n", "", 1)
 	rep = impactOf(t, filepath.Join(impactHost(t, noB, toml), "a"), "a.trm.alpha")
 	if !slices.Contains(rep.NotChecked, "register 'b': no entry in okf.config.toml") {
 		t.Errorf("a register without mapping is not checked: %q", rep.NotChecked)
@@ -194,7 +249,7 @@ func TestImpactNamesWhatWasNotChecked(t *testing.T) {
 
 // A block that needs a register the host lacks cannot be judged: it is named, not guessed.
 func TestImpactNamesABlockThatNeedsAMissingRegister(t *testing.T) {
-	noB := strings.Replace(impactMap, "b = \"../../b.jsonl\"\n", "", 1)
+	noB := strings.Replace(impactMap, "b = \"../../b/b.jsonl\"\n", "", 1)
 	host := impactHost(t, noB, impactRoot+"include = [\"b\"]\n")
 	root := filepath.Join(host, "a")
 	writeFile(t, filepath.Join(root, "a.jsonl"), impactA+`{"id": "0007", "kind": "term", "name": "Viaref", "status": "approved", "parents": ["0008"]}
@@ -217,10 +272,13 @@ func TestImpactAtAKCRootCoversThePublishedRegisters(t *testing.T) {
 	root := filepath.Join(impactHost(t, impactMap, impactRoot), "kc")
 	rep := impactOf(t, root, "a.trm.alpha")
 	wantUses(t, rep, "reference b b#1002 target", "member a a.col.methods#0004 members", "enum_from b b.schema.toml part")
-	for _, u := range rep.Uses {
+	for _, u := range impactOf(t, root, "a.trm.beta").Uses {
 		if u.Register == "c" || u.Register == "d" {
 			t.Errorf("a register that is not published was read: %+v", u)
 		}
+	}
+	if !slices.Contains(rep.NotChecked, "documents of this root: no register declared, so no block is resolved") {
+		t.Errorf("a KC root without a register of its own resolves no block: %q", rep.NotChecked)
 	}
 	if last := rep.NotChecked[len(rep.NotChecked)-1]; !strings.HasPrefix(last, "documents of other roots") {
 		t.Errorf("documents of other roots are named at a KC root too: %q", rep.NotChecked)
@@ -251,7 +309,7 @@ func TestImpactReportObj(t *testing.T) {
 	rep := impactOf(t, root, "a.trm.gamma")
 	got := string(mustJSON(t, rep.Obj()))
 	for _, want := range []string{`"target": {"handle": "a.trm.gamma", "id": "0005", "scope": "a", "kind": "term"}`,
-		`{"register": "b", "field": "peer", "entry": "b.trm.local#1001", "kind": "pointer", "route": ""}`, `"not_checked": [`} {
+		`{"register": "b", "field": "peer", "entry": "b.trm.local#1001", "kind": "pointer", "route": "", "via": ""}`, `"not_checked": [`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
 		}
@@ -275,4 +333,76 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// A foreign extension that is not valid TOML types no field: its uses cannot be found, so the
+// register's extension is named as not checked (criterion 5).
+func TestImpactNamesAFaultyForeignExtension(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	writeFile(t, filepath.Join(host, "b/b.schema.toml"), "[term.fields\npart = {")
+	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.alpha")
+	if !slices.Contains(rep.NotChecked, "extension b.schema.toml of register 'b': faulty, its fields were not checked") {
+		t.Errorf("the faulty extension is not named: %q", rep.NotChecked)
+	}
+	if slices.ContainsFunc(rep.Uses, func(u Use) bool { return u.Kind == UseEnumOrigin }) {
+		t.Errorf("a field of a faulty extension was found: %v", shown(rep))
+	}
+}
+
+// An extension the host cannot read does not hide the register: it is read with the core schema,
+// and the note and the not-checked list name the extension.
+func TestAnUnreadableForeignExtensionKeepsTheRegister(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	ext := filepath.Join(host, "b/b.schema.toml")
+	if err := os.Remove(ext); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(ext, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set, err := OpenHost(filepath.Join(host, "a"))
+	if err != nil || set.register("b") == nil {
+		t.Fatalf("b stays in the set: %v", err)
+	}
+	if !slices.ContainsFunc(set.Notes, func(n string) bool {
+		return strings.HasPrefix(n, "register 'b': extension ") && strings.Contains(n, "b.schema.toml")
+	}) {
+		t.Errorf("a note names the extension: %q", set.Notes)
+	}
+	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.alpha")
+	wantUses(t, rep, "reference b b#1002 target")
+	if !slices.ContainsFunc(rep.NotChecked, func(n string) bool { return strings.HasPrefix(n, "register 'b': extension ") }) {
+		t.Errorf("not checked lacks the extension: %q", rep.NotChecked)
+	}
+}
+
+// An enumeration field whose origin register the host lacks cannot be judged: that register is named.
+func TestImpactNamesTheOriginRegisterOfAnEnumerationItCannotRead(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	writeFile(t, filepath.Join(host, "b/b.schema.toml"), impactBSchema+"far = { type = \"enum\", enum_from = \"nowhere.trm.x#1111\" }\n")
+	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.alpha")
+	if !slices.Contains(rep.NotChecked, "register 'nowhere': no entry in okf.config.toml") {
+		t.Errorf("the origin register is not named: %q", rep.NotChecked)
+	}
+}
+
+// A collection enum field and a term enum field of one name are two fields.
+func TestImpactKeepsTermAndCollectionEnumFieldsApart(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	writeFile(t, filepath.Join(host, "b/b.schema.toml"), impactBSchema+"[collection.fields]\npart = { type = \"enum\", enum_from = \"a.trm.gamma#0005\" }\n")
+	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.gamma")
+	wantUses(t, rep, "enum_from b b.schema.toml part")
+}
+
+// An ambiguous ID carries its hits in the error result, for --json.
+func TestImpactAmbiguityCarriesTheHits(t *testing.T) {
+	root := filepath.Join(impactHost(t, impactMap, impactRoot), "a")
+	_, err := Impact(root, "0001")
+	var failure *okferr.Error
+	if !errors.As(err, &failure) || failure.Kind != okferr.InvalidInput {
+		t.Fatalf("an invalid-input error, got %v", err)
+	}
+	if got := string(mustJSON(t, failure.Result)); !strings.Contains(got, `"handle": "a.trm.alpha"`) || !strings.Contains(got, `"handle": "b.trm.other"`) {
+		t.Errorf("the result lists the hits: %s", got)
+	}
 }

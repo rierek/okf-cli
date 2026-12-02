@@ -1,10 +1,10 @@
 `okf glossary impact TARGET` answers "who uses this?" before you change or remove a term or collection. It reads, writes nothing, and lists every use of the entry on this host.
 
-`TARGET` is the handle, `handle#id`, name or ID of a term, collection, term reference or collection reference. It must name exactly one entry over the registers of the host. An ID or name that several registers hold exits 2 and lists every hit as `handle#id`; no hit exits 3. A handle names its register, so `a.trm.alpha` never meets the `Alpha` of another register.
+`TARGET` is the handle, `handle#id`, name or ID of a term, collection, term reference or collection reference. It must name exactly one entry over the registers of the host. An ID or name that several registers hold exits 2 and lists every hit as `handle#id` (with `--json` also as `hits` in the error data); no hit exits 3. A handle names its register, so `a.trm.alpha` never meets the `Alpha` of another register.
 
 ## Options
 
-- `--json`: print the target, the uses and the not-checked list in the envelope.
+- `--json`: print the target, the uses (`register`, `field`, `entry`, `kind`, `route`, `via`) and the not-checked list in the envelope.
 
 ## Where it looks
 
@@ -23,10 +23,12 @@ Each use has a register, a field, the entry that holds it and a kind:
 | `pointer` | an extension pointer field that holds the entry |
 | `enum` | an enumeration field of a record that holds the entry as value |
 | `enum_from` | an enumeration field of a schema extension that names the entry as its origin; the entry is the extension file |
-| `inherited` | a collection that shows the term without holding it as member |
+| `inherited` | a collection that shows the term without holding it as member (a collection reference holds `target`) |
 | `block` | a document block (`path:line`) that shows the entry |
 
-A pointer that runs through a reference of that register is a use of the term too; the route says which: `through term reference b#1002`.
+A pointer that runs through a reference of that register is a use of the term too; the route says which: `through term reference b#1002`. `via` holds that reference as `scope#id` (empty when the use runs through none), so a caller can filter by reference without reading the route.
+
+When TARGET is a term reference, the uses of its origin that exist only because of it are listed too, each with `via` naming the reference: the collections that show the term, the document blocks, and the enumeration values that are valid only because this reference makes the term visible. They are the uses that would be gone if the reference were removed.
 
 ## Route
 
@@ -46,7 +48,14 @@ A register that reaches a term only through a `subtree` reference does not use i
 
 ## Not checked
 
-The last line, `not checked: …`, names what the command did not look at: a register the root includes that the host does not map or whose file is missing, a register that a held register points at and the host does not give, a block that needs such a register, and always the documents of other roots. Remove a mapping from `okf.config.toml` and its register moves into that line.
+The last line, `not checked: …`, names what the command did not look at:
+
+- a register the root includes that the host does not map or whose file is missing, and a register that a held register points at, or an enumeration field draws from, that the host does not give;
+- a register whose extension file cannot be read (the register is read with the core schema) or is faulty: its extension fields were not checked;
+- a block that needs such a register;
+- always: registers this host does not map in `okf.config.toml` (at a KC root: registers that are not published) are not known, and the documents of other roots are not scanned.
+
+Removing a mapping from `okf.config.toml` moves a register into that line only where the root includes it or a held register points at it. A register that nothing names and the host does not map is outside what the command can know; the fixed item says so.
 
 ## Example
 
@@ -58,5 +67,5 @@ c.trm.gamma#c001 is used by 5:
   reference  b  b#3333  field target
   parent  b  b.trm.bchild#b0c1  field parents  (through term reference b#3333)
   block  a  docs/x.md:1  field block  (shown by collection a.col.mine#0003)
-not checked: documents of other roots: only the documents of this root are scanned
+not checked: registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned
 ```
