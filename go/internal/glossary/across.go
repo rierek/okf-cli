@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -75,14 +74,16 @@ func (s *Set) addIncluded(config map[string]any) error {
 	if err != nil {
 		return err
 	}
+	seen := map[string]bool{s.Own.Scope: true}
 	for _, v := range names {
 		scope, _ := v.(string)
 		if !scopePattern.MatchString(scope) {
 			return okferr.Newf(okferr.InvalidInput, "[register] include entry %v: a lowercase scope name is required", v)
 		}
-		if scope == s.Own.Scope {
+		if seen[scope] {
 			continue
 		}
+		seen[scope] = true
 		path, mapped := mapping[scope]
 		if !mapped {
 			s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': no entry in okf.config.toml", scope))
@@ -94,9 +95,9 @@ func (s *Set) addIncluded(config map[string]any) error {
 }
 
 // add reads the register of a scope; a file that is missing or unreadable skips it with a note.
-// The own scope and a scope already read are no other register.
+// The own scope is no other register.
 func (s *Set) add(scope, path string) {
-	if scope == s.Own.Scope || slices.ContainsFunc(s.Others, func(r *Register) bool { return r.Scope == scope }) {
+	if scope == s.Own.Scope {
 		return
 	}
 	data, err := os.ReadFile(path)

@@ -58,7 +58,7 @@ func TestLookupStoredHandleOfAnotherScopeIsNoHit(t *testing.T) {
 
 func TestOpenAllSkipsWhatTheHostCannotGive(t *testing.T) {
 	root := acrossHost(t, "[registers]\nsoftarch = \"../../softarch.jsonl\"\nghost = \"../../gone.jsonl\"\ntorn = \"../../torn.jsonl\"\n", map[string]string{
-		"root/.okf.toml": "[register]\nscope = \"ham\"\nfile = \"ham.jsonl\"\ninclude = [\"tem\", \"softarch\", \"ghost\", \"torn\", \"ham\"]\n",
+		"root/.okf.toml": "[register]\nscope = \"ham\"\nfile = \"ham.jsonl\"\ninclude = [\"tem\", \"softarch\", \"ghost\", \"torn\", \"ham\", \"tem\", \"ghost\"]\n",
 		"root/ham.jsonl": hamRegister,
 		"softarch.jsonl": softarchRegister,
 		"torn.jsonl":     "not json\n",
