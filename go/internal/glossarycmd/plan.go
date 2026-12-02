@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -20,11 +21,25 @@ func dryRunFlag() cli.Arg {
 	return cli.Arg{Flags: []string{"--dry-run"}, Action: cli.StoreTrue, Help: "print the plan and leave the register file unchanged"}
 }
 
-// answer ends a write verb: the core has planned; unless the plan is refused or the run is dry
-// the plan is applied, then the plan is printed. A refused plan exits invalid_input with the
-// refusals as message and, in --json, the plan as data. Findings of the dependent check that do
-// not block go out through the call-note path. The data of --json is the plan, as the TUI shows it.
+// answer ends a write verb: settle applies the plan, then the plan is printed. The data of --json
+// is the plan, as the TUI shows it.
 func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
+	data, err := settle(root, plan, a)
+	if err != nil {
+		return nil, err
+	}
+	if a.JSON {
+		return data, nil
+	}
+	stdio.Print(planText(plan, a.Bool("dry_run")))
+	return nil, nil
+}
+
+// settle is the part of a write verb that every answer shares: the core has planned; unless the
+// plan is refused or the run is dry the plan is applied. A refused plan exits invalid_input with
+// the refusals as message and, in --json, the plan as data. Findings of the dependent check that
+// do not block go out through the call-note path. It returns the plan as data.
+func settle(root string, plan *glossary.Plan, a *cli.Args) (pyjson.Obj, error) {
 	dry := a.Bool("dry_run")
 	if !plan.Refused() && !dry {
 		if err := plan.Apply(root); err != nil {
@@ -38,11 +53,7 @@ func answer(root string, plan *glossary.Plan, a *cli.Args) (any, error) {
 	for _, f := range plan.Findings {
 		envelope.Note(f.Message)
 	}
-	if a.JSON {
-		return data, nil
-	}
-	stdio.Print(planText(plan, dry))
-	return nil, nil
+	return data, nil
 }
 
 // planText is the text answer of a plan: a line per change, and for a dry run the diff of the file.
