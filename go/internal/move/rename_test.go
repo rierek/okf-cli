@@ -1,0 +1,206 @@
+package move_test
+
+import (
+	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/commands"
+	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+var testApp = sync.OnceValue(func() *cli.App {
+	app := cli.NewApp()
+	commands.Register(app)
+	return app
+})
+
+// rename is `okf rename <args>` against the root: what it printed.
+func rename(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"rename"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	if _, err := parsed.Handler(root, parsed.Args); err != nil {
+		t.Fatalf("rename %v: %v\n%s", args, err, out.String())
+	}
+	return out.String()
+}
+
+func tree(t *testing.T, marker bool, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	if marker {
+		files[".okf.toml"] = ""
+	}
+	for rel, text := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func read(t *testing.T, root, rel string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// allResolve checks that every markdown link of every file names an existing file, except the links
+// whose text contains `missing` (a dangling link must stay as dangling as it was).
+func allResolve(t *testing.T, root string) {
+	t.Helper()
+	layout, err := okflink.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+		links, err := linkscan.FileMdLinks(layout, p)
+		if err != nil {
+			t.Error(err)
+		}
+		for _, l := range links {
+			if l.Kind == okflink.External {
+				continue
+			}
+			if want := !strings.Contains(l.Raw, "missing"); l.Exists != want {
+				rel, _ := filepath.Rel(root, p)
+				t.Errorf("%s: link %q exists=%v, want %v", rel, l.Raw, l.Exists, want)
+			}
+		}
+		return nil
+	})
+}
+
+const (
+	v02 = "---\nokf_version: \"0.2\"\n---\n"
+	v03 = "---\nokf_version: \"0.3\"\n---\n"
+	fm  = "---\ntype: Note\n---\n"
+)
+
+func matrix(t *testing.T) string {
+	return tree(t, true, map[string]string{
+		"old/index.md": v02,
+		"old/a.md": fm + "[b](b.md) [c](sub/c.md#h) [img](assets/img.png) ![i](assets/img.png) [d](dir/) [miss](missing.md)\n" +
+			"[self](a.md) [selfa](a.md#top) [abs](/old/b.md) [angle](<b.md> \"T\") [out](../cur/p.md) [ext](https://x.org/a)\n",
+		"old/b.md":           fm + "[a](a.md) [a2](./a.md#x) [rooted](/old/a.md) [t](<a.md> \"Title\") [d](a.md \"T2\") `[code](a.md)`\n\n[id]: a.md \"Def\"\n",
+		"old/sub/c.md":       fm + "x\n",
+		"old/assets/img.png": "png",
+		"old/dir/x.md":       fm + "x\n",
+		"cur/index.md":       v03,
+		"cur/p.md":           fm + "[a](../old/a.md) [af](../old/a.md?q=1#frag) [r](q/r.md) [rr](/q/r.md)\n",
+		"cur/q/r.md":         fm + "[p](../p.md) [pr](/p.md)\n",
+	})
+}
+
+// A move inside a bundle, into another directory: inbound links keep their form, own links keep their
+// target, the destination name is percent-encoded, titles and angle brackets stay.
+func TestRenameSameBundleOtherDirectory(t *testing.T) {
+	root := matrix(t)
+	rename(t, root, "old/a.md", "old/sub/a 2.md", "--apply")
+	allResolve(t, root)
+	b := read(t, root, "old/b.md")
+	for _, want := range []string{"[a](sub/a%202.md)", "[a2](sub/a%202.md#x)", "[rooted](sub/a%202.md)", "[t](<sub/a%202.md> \"Title\")",
+		"[d](sub/a%202.md \"T2\")", "`[code](a.md)`", "[id]: sub/a%202.md \"Def\""} {
+		if !strings.Contains(b, want) {
+			t.Errorf("old/b.md lacks %q:\n%s", want, b)
+		}
+	}
+	if p := read(t, root, "cur/p.md"); !strings.Contains(p, "[a](../old/sub/a%202.md)") || !strings.Contains(p, "[af](../old/sub/a%202.md?q=1#frag)") {
+		t.Errorf("cur/p.md:\n%s", p)
+	}
+	own := read(t, root, "old/sub/a 2.md")
+	for _, want := range []string{"[b](../b.md)", "[c](c.md#h)", "[img](../assets/img.png)", "![i](../assets/img.png)", "[d](../dir/)",
+		"[miss](../missing.md)", "[self](a%202.md)", "[selfa](a%202.md#top)", "[abs](/old/b.md)", "[angle](<../b.md> \"T\")",
+		"[out](../../cur/p.md)", "[ext](https://x.org/a)"} {
+		if !strings.Contains(own, want) {
+			t.Errorf("moved file lacks %q:\n%s", want, own)
+		}
+	}
+}
+
+// A move into another bundle: a link across bundles is relative, a link back into the old bundle
+// from the new one is relative too.
+func TestRenameOtherBundle(t *testing.T) {
+	root := matrix(t)
+	rename(t, root, "old/a.md", "cur/a.md", "--apply")
+	allResolve(t, root)
+	if b := read(t, root, "old/b.md"); !strings.Contains(b, "[a](../cur/a.md)") || !strings.Contains(b, "[rooted](../cur/a.md)") {
+		t.Errorf("old/b.md:\n%s", b)
+	}
+	if p := read(t, root, "cur/p.md"); !strings.Contains(p, "[a](a.md)") || !strings.Contains(p, "[af](a.md?q=1#frag)") {
+		t.Errorf("cur/p.md:\n%s", p)
+	}
+	own := read(t, root, "cur/a.md")
+	for _, want := range []string{"[b](../old/b.md)", "[c](../old/sub/c.md#h)", "[img](../old/assets/img.png)", "[d](../old/dir/)",
+		"[abs](../old/b.md)", "[out](../cur/p.md)", "[self](a.md)"} {
+		if !strings.Contains(own, want) {
+			t.Errorf("moved file lacks %q:\n%s", want, own)
+		}
+	}
+}
+
+// In a 0.3 bundle a rooted link stays rooted, and a link that resolves the same from the new
+// location keeps its bytes.
+func TestRenameKeepsRootedAndUnchangedLinks(t *testing.T) {
+	root := matrix(t)
+	rename(t, root, "cur/q/r.md", "cur/q2/r.md", "--apply")
+	allResolve(t, root)
+	if p := read(t, root, "cur/p.md"); !strings.Contains(p, "[r](q2/r.md)") || !strings.Contains(p, "[rr](/q2/r.md)") {
+		t.Errorf("cur/p.md:\n%s", p)
+	}
+	if own := read(t, root, "cur/q2/r.md"); own != fm+"[p](../p.md) [pr](/p.md)\n" {
+		t.Errorf("own links changed although they resolve the same:\n%s", own)
+	}
+	rename(t, root, "cur/q2/r.md", "cur/r2.md", "--apply")
+	allResolve(t, root)
+	if own := read(t, root, "cur/r2.md"); own != fm+"[p](p.md) [pr](/p.md)\n" {
+		t.Errorf("own links after moving up:\n%s", own)
+	}
+}
+
+// A root that is one bundle: a top-level concept moves into a directory.
+func TestRenameTopLevelInSingleBundle(t *testing.T) {
+	root := tree(t, false, map[string]string{
+		"index.md":      v03,
+		"top.md":        fm + "[m](metrics/m.md) [self](top.md) [i](index.md)\n",
+		"metrics/m.md":  fm + "[t](../top.md) [r](/top.md) [x](<../top.md> \"T\")\n",
+		"policies/p.md": fm + "[t](/top.md#a)\n",
+	})
+	rename(t, root, "top.md", "metrics/top.md", "--apply")
+	allResolve(t, root)
+	if m := read(t, root, "metrics/m.md"); !strings.Contains(m, "[t](top.md)") || !strings.Contains(m, "[r](/metrics/top.md)") ||
+		!strings.Contains(m, "[x](<top.md> \"T\")") {
+		t.Errorf("metrics/m.md:\n%s", m)
+	}
+	if p := read(t, root, "policies/p.md"); !strings.Contains(p, "[t](/metrics/top.md#a)") {
+		t.Errorf("policies/p.md:\n%s", p)
+	}
+	if own := read(t, root, "metrics/top.md"); !strings.Contains(own, "[m](m.md)") || !strings.Contains(own, "[self](top.md)") ||
+		!strings.Contains(own, "[i](../index.md)") {
+		t.Errorf("moved file:\n%s", own)
+	}
+}

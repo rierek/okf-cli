@@ -77,8 +77,12 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	if pyCommonpath(oldAbs, root) != root || pyCommonpath(newAbs, root) != root {
 		return nil, die(okferr.InvalidInput, "both paths must live under the catalogue root")
 	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	for _, p := range []string{oldAbs, newAbs} {
-		if strings.Count(pyRelpath(p, root), "/") < 1 {
+		if _, ok := layout.BundleOf(p); !ok {
 			return nil, die(okferr.InvalidInput, "path must be inside a bundle (<bundle>/<concept>.md)")
 		}
 	}

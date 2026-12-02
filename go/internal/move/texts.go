@@ -9,6 +9,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
@@ -39,8 +40,10 @@ func syncSourceText(text, oldSource, newSource string) (string, int) {
 	return b.String(), n
 }
 
-// linkRewriteText is text with its markdown link targets rewritten, spliced by offset over the same
-// dead-zone mask BuildRefMatrix used to find them.
+// linkRewriteText is text with the destination of its markdown links rewritten, spliced by offset
+// over the link spans of the body: only the destination changes, brackets, angle brackets and title
+// stay. A link in a dead zone (code, comment, sync span) and one in the frontmatter was never
+// returned by the scanner, so no offset points at it.
 //
 // A whole-file replace edited bytes the planner never reported: a link inside a code fence was
 // rewritten and not counted, so the run changed a documentation sample while claiming a smaller
@@ -50,17 +53,18 @@ func linkRewriteText(text string, rewrites []LinkRewrite) string {
 	for _, r := range rewrites {
 		mapping[r.Old] = r.New
 	}
+	doc := frontmatter.Read(text)
+	bodyAt := len(text) - len(doc.Body)
 	var b strings.Builder
 	last := 0
-	for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatchIndex(linkscan.WikilinkScanText(text), -1) {
-		a, e := m[4], m[5]
-		newRaw, ok := mapping[text[a:e]]
+	for _, m := range linkscan.MdLinks(doc.Body) {
+		newRaw, ok := mapping[m.Target]
 		if !ok {
 			continue
 		}
-		b.WriteString(text[last:a])
+		b.WriteString(text[last : bodyAt+m.Start])
 		b.WriteString(newRaw)
-		last = e
+		last = bodyAt + m.End
 	}
 	b.WriteString(text[last:])
 	return b.String()
@@ -398,8 +402,8 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 	}
 	fs := &plannedFS{removed: map[string]bool{oldAbs: true}, texts: view}
 	bundleIdx, ctxIdx := newIdxPlan(), newIdxPlan()
-	for _, b := range plan.Bundles {
-		es, _, err := indexwrite.PlanReindex(root, catalogue.Join(root, b), false, false, fs)
+	for _, b := range plan.BundleRoots {
+		es, _, err := indexwrite.PlanReindex(root, b, false, false, fs)
 		if err != nil {
 			return nil, nil, info, err
 		}
