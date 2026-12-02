@@ -17,7 +17,7 @@ Pick one channel:
     brew install okf-cli
     ```
 
-    The formula builds `okf` from source with `just go-build`. `go` and `just` are build dependencies. `uv` is a runtime dependency for the MCP server only. The keg also holds the agent skill and the MCP server script.
+    The formula builds `okf` from source with `just go-build`. `go` and `just` are build dependencies, and the formula has no runtime dependency. The keg also holds the agent skill.
 
     :::caution
     The formula in the repository declares only `head`: it has no `url`, `version` or `sha256`. With that copy a plain `brew install okf-cli` has no stable version. Use `brew install --HEAD okf-cli`. Whether the tap copy differs is not visible from the repository. See [71rn] in [Known limitations](/okf-cli/known-limitations/).
