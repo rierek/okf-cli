@@ -53,19 +53,19 @@ func TestBuildRefMatrix(t *testing.T) {
 			map[string]string{
 				"docs/arch.md": "# Arch\n", "docs/overview.md": "see [arch](arch.md)\n",
 				"README.md": "see [arch](docs/arch.md)\n"},
-			"docs/arch.md", []Ref{{"README.md", "docs/arch.md"}, {"docs/overview.md", "arch.md"}}},
+			"docs/arch.md", []Ref{{"README.md", "docs/arch.md", ""}, {"docs/overview.md", "arch.md", ""}}},
 		{"a legacy bundle reads a leading slash from the catalogue root, one bundle",
 			map[string]string{"docs/arch.md": "# Arch\n", "docs/x.md": "see [a](/docs/arch.md)\n"},
-			"docs/arch.md", []Ref{{"docs/x.md", "/docs/arch.md"}}},
+			"docs/arch.md", []Ref{{"docs/x.md", "/docs/arch.md", ""}}},
 		{"a legacy bundle reads a leading slash from the catalogue root",
 			map[string]string{"b1/x.md": "# X\n", "b1/foo.md": "[x](/b1/x.md)\n", "b2/bar.md": "[x](/b1/x.md)\n"},
-			"b1/x.md", []Ref{{"b1/foo.md", "/b1/x.md"}, {"b2/bar.md", "/b1/x.md"}}},
+			"b1/x.md", []Ref{{"b1/foo.md", "/b1/x.md", ""}, {"b2/bar.md", "/b1/x.md", ""}}},
 		{"URL, mailto and fenced link are ignored, an anchor link counts",
 			map[string]string{
 				"docs/arch.md": "# Arch\n",
 				"docs/x.md": "[ext](https://arch.md)\n[mail](mailto:arch.md)\n[frag](arch.md#top)\n" +
 					"```\n[fenced](arch.md)\n```\n"},
-			"docs/arch.md", []Ref{{"docs/x.md", "arch.md#top"}}},
+			"docs/arch.md", []Ref{{"docs/x.md", "arch.md#top", ""}}},
 		{".git and node_modules are pruned",
 			map[string]string{
 				"docs/arch.md": "# Arch\n", ".git/x.md": "[a](../docs/arch.md)\n",
@@ -74,7 +74,7 @@ func TestBuildRefMatrix(t *testing.T) {
 		{"no inbound link", map[string]string{"docs/arch.md": "# Arch\n"}, "docs/arch.md", []Ref{}},
 		{"a link in a sync span is the owner's, the live one counts",
 			map[string]string{"b/t.md": "# T\n", "b/sync.md": "# S\n\n" + syncBlock + "\n[live](t.md)\n"},
-			"b/t.md", []Ref{{"b/sync.md", "t.md"}}},
+			"b/t.md", []Ref{{"b/sync.md", "t.md", ""}}},
 		{"a link that is only a comment, code or an indented block is no reference",
 			map[string]string{
 				"b/t.md": "# T\n",
@@ -105,7 +105,7 @@ func TestRefMatrixCaseVariants(t *testing.T) {
 		t.Skip("no hard links:", err)
 	}
 	got, err := BuildRefMatrix(layoutOf(t, root), filepath.Join(root, "b/same.md"))
-	want := []Ref{{"b/twin.md", "Same.md"}, {"b/twin.md", "same.md"}}
+	want := []Ref{{"b/twin.md", "Same.md", ""}, {"b/twin.md", "same.md", ""}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("BuildRefMatrix = %v, %v; want %v", got, err, want)
 	}
@@ -129,11 +129,11 @@ func TestFileMdLinks(t *testing.T) {
 	b := filepath.Join(root, "b")
 	// the frontmatter is no body, a definition is a link, a target that touches a masked span is none
 	want := []Link{
-		{"a.md", filepath.Join(b, "a.md"), okflink.InBundle, false, okflink.NoFallback},
-		{"g.md#x", filepath.Join(b, "g.md"), okflink.InBundle, false, okflink.NoFallback},
-		{"h h.md", filepath.Join(b, "h h.md"), okflink.InBundle, false, okflink.NoFallback},
-		{"p.png", filepath.Join(b, "p.png"), okflink.InBundle, false, okflink.NoFallback},
-		{"d.md", filepath.Join(b, "d.md"), okflink.InBundle, false, okflink.NoFallback},
+		{"a.md", filepath.Join(b, "a.md"), okflink.InBundle, false, okflink.NoFallback, ""},
+		{"g.md#x", filepath.Join(b, "g.md"), okflink.InBundle, false, okflink.NoFallback, ""},
+		{"h h.md", filepath.Join(b, "h h.md"), okflink.InBundle, false, okflink.NoFallback, ""},
+		{"p.png", filepath.Join(b, "p.png"), okflink.InBundle, false, okflink.NoFallback, ""},
+		{"d.md", filepath.Join(b, "d.md"), okflink.InBundle, false, okflink.NoFallback, ""},
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("FileMdLinks = %v, %v; want %v", got, err, want)
@@ -147,8 +147,8 @@ func TestOutboundLinks(t *testing.T) {
 	layout := layoutOf(t, root)
 	got, err := OutboundLinks(layout, filepath.Join(root, "d/a.md"))
 	tgt := filepath.Join(root, "e/t.md")
-	want := []Outbound{{"../e/t.md?q", tgt, true, false}, {"gone.md#x", filepath.Join(root, "d/gone.md"), false, false},
-		{"/e/t.md", tgt, true, false}, {"../../outside.md", filepath.Join(filepath.Dir(root), "outside.md"), false, true}}
+	want := []Outbound{{"../e/t.md?q", tgt, "", true, false}, {"gone.md#x", filepath.Join(root, "d/gone.md"), "", false, false},
+		{"/e/t.md", tgt, "", true, false}, {"../../outside.md", filepath.Join(filepath.Dir(root), "outside.md"), "", false, true}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("OutboundLinks = %v, %v; want %v", got, err, want)
 	}
@@ -184,8 +184,8 @@ func TestBuildRefMatrixThroughTheLocator(t *testing.T) {
 		target string
 		want   []Ref
 	}{
-		{"old/a.md", []Ref{{"cur/p.md", "../old/a.md"}, {"cur/p.md", "../old/a.md"}, {"old/q.md", "/old/a.md"}}},
-		{"cur/x.md", []Ref{{"cur/p.md", "/x.md"}, {"cur/p.md", "x.md"}, {"cur/p.md", "x.md"}}},
+		{"old/a.md", []Ref{{"cur/p.md", "../old/a.md", ""}, {"cur/p.md", "../old/a.md", ""}, {"old/q.md", "/old/a.md", ""}}},
+		{"cur/x.md", []Ref{{"cur/p.md", "/x.md", ""}, {"cur/p.md", "x.md", ""}, {"cur/p.md", "x.md", ""}}},
 	} {
 		got, err := BuildRefMatrix(layout, filepath.Join(root, tc.target))
 		if err != nil || !slices.Equal(got, tc.want) {
@@ -211,7 +211,7 @@ func TestBuildRefMatrixSingleBundle(t *testing.T) {
 		"policies/ms.md":       "[gm](/metrics/gm.md)\n",
 	})
 	got, err := BuildRefMatrix(layoutOf(t, root), filepath.Join(root, "metrics/gm.md"))
-	want := []Ref{{"metrics/gm-legacy.md", "./gm.md"}, {"policies/ms.md", "/metrics/gm.md"}}
+	want := []Ref{{"metrics/gm-legacy.md", "./gm.md", ""}, {"policies/ms.md", "/metrics/gm.md", ""}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("BuildRefMatrix = %v, %v; want %v", got, err, want)
 	}
@@ -263,7 +263,7 @@ func TestExternalBundleLinksAreNotInbound(t *testing.T) {
 	})
 	layout := layoutOf(t, root)
 	got, err := BuildRefMatrix(layout, filepath.Join(root, "own/a.md"))
-	want := []Ref{{"cat/c.md", "../own/a.md"}, {"own/b.md", "a.md"}}
+	want := []Ref{{"cat/c.md", "../own/a.md", ""}, {"own/b.md", "a.md", ""}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("BuildRefMatrix = %v, %v; want %v", got, err, want)
 	}

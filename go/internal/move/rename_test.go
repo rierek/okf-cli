@@ -307,3 +307,17 @@ func TestRenameReadOnlyInboundJSON(t *testing.T) {
 		t.Errorf("without read-only bundles: %v\n%s", err, raw)
 	}
 }
+
+// A path field that names the moved file is no body link: the body-link pass leaves it as it is.
+func TestRenameIgnoresPathFieldRows(t *testing.T) {
+	field := "---\ntype: Note\nsuperseded_by: /b.md\n---\n[b](b.md)\n"
+	root := tree(t, true, map[string]string{"cur/index.md": v03, "cur/a.md": field, "cur/b.md": fm + "x\n"})
+	_, raw, err := run(t, root, "rename", "cur/b.md", "cur/c.md", "--json")
+	if err != nil || !strings.Contains(raw, `"inbound": [{"source": "cur/a.md", "old": "b.md", "new": "c.md"}]`) {
+		t.Fatalf("plan: %v\n%s", err, raw)
+	}
+	rename(t, root, "cur/b.md", "cur/c.md", "--apply")
+	if got := read(t, root, "cur/a.md"); got != strings.Replace(field, "[b](b.md)", "[b](c.md)", 1) {
+		t.Errorf("cur/a.md:\n%s", got)
+	}
+}

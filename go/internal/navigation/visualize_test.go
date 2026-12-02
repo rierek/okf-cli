@@ -68,3 +68,16 @@ func TestVisualizeEdgesFromResolvedLinks(t *testing.T) {
 		t.Errorf("cur edges = %v, want %v", got, want)
 	}
 }
+
+// A path field that names a concept of the bundle is an edge (§6.4).
+func TestVisualizeEdgesFromPathFields(t *testing.T) {
+	files := map[string]string{
+		"cur/index.md": "---\nokf_version: \"0.3\"\n---\n",
+		"cur/p.md":     "---\ntype: Note\nsuperseded_by: /dir/q.md\nsources:\n  - resource: dir/r.md\n  - resource: gone.md\n---\nx\n",
+		"cur/dir/q.md": note + "x\n",
+		"cur/dir/r.md": note + "x\n",
+	}
+	if got, want := graph(t, files, "cur"), []string{"p>dir/q", "p>dir/r"}; !slices.Equal(got, want) {
+		t.Errorf("edges = %v, want %v", got, want)
+	}
+}

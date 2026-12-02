@@ -342,8 +342,8 @@ func PlanRename(root, oldAbs, newAbs string) (*RenamePlan, error) {
 	}
 	for _, r := range refs {
 		srcAbs := pyAbspath(catalogue.Join(layout.Root(), r.Source))
-		if srcAbs == oldAbs {
-			continue // self-reference: handled by the outbound pass
+		if srcAbs == oldAbs || r.Field != "" {
+			continue // a self-reference is the outbound pass's; a path field is no body link
 		}
 		_, suffix := splitLinkSuffix(r.Raw)
 		t := layout.Resolve(srcAbs, r.Raw, okflink.BodyLink)

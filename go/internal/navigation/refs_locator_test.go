@@ -115,3 +115,27 @@ func TestRefsOutboundJSONCarriesExternal(t *testing.T) {
 		t.Errorf("outbound json:\n%s", js)
 	}
 }
+
+// A path field is an edge of refs, labelled with its key path in text and JSON.
+func TestRefsListsPathFieldEdges(t *testing.T) {
+	const note = "---\ntype: Note\n"
+	root := refsTree(t, true, map[string]string{
+		"cur/index.md":   v03,
+		"cur/old.md":     note + "superseded_by: /new.md\nsources:\n  - resource: data/t.csv\n---\n[b](new.md)\n",
+		"cur/new.md":     note + "---\nx\n",
+		"cur/data/t.csv": "a,b\n",
+	})
+	in := refs(t, root, "cur/new.md", "--in", "--json")
+	for _, want := range []string{`{"source": "cur/old.md", "link": "new.md", "field": null}`, `{"source": "cur/old.md", "link": "/new.md", "field": "superseded_by"}`} {
+		if !strings.Contains(in, want) {
+			t.Errorf("inbound lacks %s:\n%s", want, in)
+		}
+	}
+	out := refs(t, root, "cur/old.md", "--out", "--json")
+	if want := `"field": "sources[0].resource"`; !strings.Contains(out, want) || !strings.Contains(out, `"field": "superseded_by"`) {
+		t.Errorf("outbound lacks path fields:\n%s", out)
+	}
+	if text := refs(t, root, "cur/new.md", "--in"); !strings.Contains(text, "cur/old.md  ->  /new.md  [superseded_by]") {
+		t.Errorf("text lacks the label:\n%s", text)
+	}
+}

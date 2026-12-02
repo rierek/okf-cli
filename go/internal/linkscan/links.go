@@ -10,16 +10,20 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
 // Link is one markdown link of a file: its target text as written (without angle brackets and
 // title), the absolute path it resolves to and the locator's verdict. Kind is InBundle, InCatalogue
-// or External; Exists is false for External, which is never looked up.
+// or External; Exists is false for External, which is never looked up. Field is empty for a link of
+// the body, else the key path of the frontmatter path field that holds it (`superseded_by`,
+// `sources[0].resource`), §6.4.
 type Link struct {
 	Raw, Resolved string
 	Kind          okflink.Kind
 	Exists        bool
 	Fallback      okflink.FallbackKind
+	Field         string
 }
 
 // SourceLink is a Link together with the file that holds it. Source is that file's path relative
@@ -30,33 +34,45 @@ type SourceLink struct {
 }
 
 // Ref is one row of a reference matrix: the source file (relative to the scan root, slash
-// separated) and the link target text as written there.
-type Ref struct{ Source, Raw string }
+// separated), the link target text as written there and the path field that holds it (empty for a
+// body link).
+type Ref struct{ Source, Raw, Field string }
 
 // Outbound is one outbound link of a file: the target text as written, the absolute path it
-// resolves to, whether that path exists and whether it lies outside what the layout knows.
+// resolves to, whether that path exists, whether it lies outside what the layout knows and the path
+// field that holds it (empty for a body link).
 type Outbound struct {
-	Raw, Target      string
-	Exists, External bool
+	Raw, Target, Field string
+	Exists, External   bool
 }
 
-// FileMdLinks is the markdown links of the body of one file, in file order, resolved through the
-// layout (§6). The links are those of MdLinks, reference definitions included (one link per
-// `[id]: dest`; a usage `[text][id]` is no second one), so a link in code, a comment or a sync span is
-// none, and neither is one in the frontmatter. A value with a URI scheme or without a path names no
-// file and is left out.
+// FileMdLinks is the links of one file, in file order, resolved through the layout (§6): first the
+// markdown links of the body, then, for a concept, the path fields of its frontmatter that name an
+// existing file (§6.4, labelled by Link.Field). The body links are those of MdLinks, reference
+// definitions included (one link per `[id]: dest`; a usage `[text][id]` is no second one), so a link
+// in code, a comment or a sync span is none, and neither is one in the frontmatter. A value with a
+// URI scheme or without a path names no file and is left out.
 func FileMdLinks(layout *okflink.Layout, ap string) ([]Link, error) {
 	text, err := catalogue.ReadFile(ap)
 	if err != nil {
 		return nil, err
 	}
+	doc := frontmatter.Read(text)
 	links := []Link{}
-	for _, m := range MdLinks(frontmatter.Read(text).Body) {
+	for _, m := range MdLinks(doc.Body) {
 		t := layout.Resolve(ap, m.Target, okflink.BodyLink)
 		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
 			continue
 		}
-		links = append(links, Link{m.Target, t.Abs, t.Kind, t.Exists, t.Fallback})
+		links = append(links, Link{m.Target, t.Abs, t.Kind, t.Exists, t.Fallback, ""})
+	}
+	if catalogue.IsConcept(filepath.Base(ap), doc.Data()) {
+		for _, f := range spec.PathFields(doc.Data(), false) {
+			t := layout.Resolve(ap, f.Value.Value, okflink.PathField)
+			if t.Exists && (t.Kind == okflink.InBundle || t.Kind == okflink.InCatalogue) {
+				links = append(links, Link{f.Value.Value, t.Abs, t.Kind, true, t.Fallback, f.Label})
+			}
+		}
 	}
 	return links, nil
 }
@@ -110,7 +126,7 @@ func OutboundLinks(layout *okflink.Layout, srcAbs string) ([]Outbound, error) {
 	}
 	out := make([]Outbound, 0, len(links))
 	for _, l := range links {
-		out = append(out, Outbound{l.Raw, l.Resolved, l.Exists, l.Kind == okflink.External})
+		out = append(out, Outbound{l.Raw, l.Resolved, l.Field, l.Exists, l.Kind == okflink.External})
 	}
 	return out, nil
 }
@@ -148,7 +164,7 @@ func BuildRefMatrix(layout *okflink.Layout, targetAbspath string) ([]Ref, error)
 				continue
 			}
 		}
-		hits = append(hits, Ref{l.Source, l.Raw})
+		hits = append(hits, Ref{l.Source, l.Raw, l.Field})
 	}
 	return hits, nil
 }
