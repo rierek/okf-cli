@@ -340,7 +340,7 @@ func fill(root, dbPath, model string, embed func([]string) ([][]float32, error),
 		return 0, 0, err
 	}
 	incomplete := false
-	for _, batch := range tagvec.Batches(delta, tagvec.ConceptBatchItems, tagvec.ConceptBatchChars) {
+	for _, batch := range tagvec.Batches(delta, tagvec.BatchItems, tagvec.BatchChars) {
 		texts := make([]string, len(batch))
 		for i, t := range batch {
 			texts[i] = t.Text

@@ -27,10 +27,10 @@ var DefaultEndpoint = Endpoint{
 	KeyEnv: "VOYAGE_API_KEY",
 }
 
-// Request limits of the concept embedding: items and code points of one request.
+// Request limits of every embedding call, concepts and tags: items and code points of one request.
 const (
-	ConceptBatchItems = 128
-	ConceptBatchChars = 90000
+	BatchItems = 128
+	BatchChars = 90000
 )
 
 const (

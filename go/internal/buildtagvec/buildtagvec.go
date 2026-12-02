@@ -66,47 +66,46 @@ func run(root string, a *cli.Args) (any, error) {
 		}
 	}
 	totalDelta := 0
-	for _, model := range []string{ep.Model} {
-		if doTags {
-			delta, err := tagvec.PlanDelta(tags, model, output)
+	model := ep.Model
+	if doTags {
+		delta, err := tagvec.PlanDelta(tags, model, output)
+		if err != nil {
+			return nil, err
+		}
+		totalDelta += len(delta)
+		stdio.Printf("%s: %d tag(s) need embedding, %d already cached\n", model, len(delta), len(tags)-len(delta))
+		if produce && len(delta) > 0 {
+			err := embedAll(ep, "tag", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
+				rows := make([]tagvec.TagRow, len(batch))
+				for i, t := range batch {
+					rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: len(vectors[i]),
+						Vec: tagvec.PackVec(vectors[i])}
+				}
+				return tagvec.WriteTagRows(output, rows)
+			})
 			if err != nil {
 				return nil, err
-			}
-			totalDelta += len(delta)
-			stdio.Printf("%s: %d tag(s) need embedding, %d already cached\n", model, len(delta), len(tags)-len(delta))
-			if produce && len(delta) > 0 {
-				err := embedAll(ep, "tag", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
-					rows := make([]tagvec.TagRow, len(batch))
-					for i, t := range batch {
-						rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: len(vectors[i]),
-							Vec: tagvec.PackVec(vectors[i])}
-					}
-					return tagvec.WriteTagRows(output, rows)
-				})
-				if err != nil {
-					return nil, err
-				}
 			}
 		}
-		if doConcepts {
-			delta, err := tagvec.PlanConceptDelta(root, model, output, a.String("concept_path_prefix"), a.Int("concept_limit"))
+	}
+	if doConcepts {
+		delta, err := tagvec.PlanConceptDelta(root, model, output, a.String("concept_path_prefix"), a.Int("concept_limit"))
+		if err != nil {
+			return nil, err
+		}
+		totalDelta += len(delta)
+		stdio.Printf("%s: %d concept(s) need title+body embedding\n", model, len(delta))
+		if produce && len(delta) > 0 {
+			err := embedAll(ep, "concept", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
+				rows := make([]tagvec.ConceptRow, len(batch))
+				for i, t := range batch {
+					rows[i] = tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: model, Dim: len(vectors[i]),
+						Vec: tagvec.PackVec(vectors[i])}
+				}
+				return tagvec.WriteConceptRows(output, rows)
+			})
 			if err != nil {
 				return nil, err
-			}
-			totalDelta += len(delta)
-			stdio.Printf("%s: %d concept(s) need title+body embedding\n", model, len(delta))
-			if produce && len(delta) > 0 {
-				err := embedAll(ep, "concept", delta, func(batch []tagvec.Triple, vectors [][]float32) error {
-					rows := make([]tagvec.ConceptRow, len(batch))
-					for i, t := range batch {
-						rows[i] = tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: model, Dim: len(vectors[i]),
-							Vec: tagvec.PackVec(vectors[i])}
-					}
-					return tagvec.WriteConceptRows(output, rows)
-				})
-				if err != nil {
-					return nil, err
-				}
 			}
 		}
 	}
@@ -124,7 +123,7 @@ func embedAll(ep tagvec.Endpoint, noun string, delta []tagvec.Triple, write func
 	model := ep.Model
 	embed := func(texts []string) ([][]float32, error) { return tagvec.Embed(ep, texts) }
 	written := 0
-	for _, batch := range tagvec.Batches(delta, tagvec.ConceptBatchItems, tagvec.ConceptBatchChars) {
+	for _, batch := range tagvec.Batches(delta, tagvec.BatchItems, tagvec.BatchChars) {
 		texts := make([]string, len(batch))
 		for i, t := range batch {
 			texts[i] = t.Text

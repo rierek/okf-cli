@@ -107,7 +107,9 @@ model = "bge-m3"
 
 Without an `[embedding]` table all three defaults apply, so an existing Voyage setup keeps working. With a table, set `endpoint` and `model`; `key_env` is then empty unless you name it.
 
-A key value never belongs in a file. Another key in the table, such as `api_key`, is exit 2 and the message names the key and says to name an environment variable in `key_env`. An `endpoint` that is not an http or https URL, or an empty `model`, is exit 2. If the variable named in `key_env` is unset or empty, `okf build-semantic-index` writes nothing and notes `semantic index build skipped (<VAR> not set)`, and `okf find` returns lexical results with one note.
+For a local Ollama or LM Studio setup, the commands and what leaves your machine, see [Local embeddings](/okf-cli/features/local-embeddings/).
+
+A key value never belongs in a file. Another key in the table, such as `api_key`, is exit 2 and the message names the key and says to name an environment variable in `key_env`. An `endpoint` that is not an http or https URL, an `endpoint` with a user name or password in it, an empty `model` and a value that is not a string are exit 2. With a `key_env`, a plain `http` endpoint is exit 2 unless the host is `localhost`, an address of `127.0.0.0/8` or `::1`: a key is sent over `https` only, or to your own machine. If the variable named in `key_env` is unset or empty, `okf build-semantic-index` writes nothing and notes `semantic index build skipped (<VAR> not set)`, and `okf find` returns lexical results with one note.
 
 ## Environment variables
 
