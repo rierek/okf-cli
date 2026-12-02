@@ -1,0 +1,79 @@
+package glossarycmd
+
+import (
+	"slices"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+func listVerb() cli.Verb {
+	return cli.Verb{
+		Name: "list", Help: "list the terms of the own register as a compact index",
+		Description: "print one line per term: handle, name and status, in the order of the register " +
+			"file (by ID). The own terms come first, drafts included, then the terms of the included " +
+			"registers that the own register references; a foreign draft and an unreferenced foreign " +
+			"term are left out. Collections, references and removed entries are no terms. --json prints " +
+			"each term with ID, aliases, discouraged names (`avoid`), summary, status, scope and origin, " +
+			"and no description or reference. The register is the file named by [register] in the " +
+			".okf.toml of the root.",
+		Args: []cli.Arg{cli.JSON()},
+	}
+}
+
+// runList is `glossary list`: the core gives the index, this prints it. Notes of the core go out
+// before the answer, as in `show`. A root that declares no register is an error, not an empty list.
+func runList(root string, a *cli.Args) (any, error) {
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		return nil, err
+	}
+	if set.Own.Scope == "" {
+		return nil, okferr.Newf(okferr.NotFound, "%s", set.Own.Notes[0])
+	}
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
+		envelope.Note(note)
+	}
+	index := set.Index()
+	if a.JSON {
+		return listData(index), nil
+	}
+	var text strings.Builder
+	for _, e := range index {
+		text.WriteString(e.Handle + "\t" + e.Record.Name + "\t" + e.Record.Status + "\n")
+	}
+	stdio.Print(text.String())
+	return nil, nil
+}
+
+// listData is the index for the envelope: the compact fields of each term, none of the long ones.
+func listData(index []glossary.IndexEntry) envelope.Obj {
+	terms := make([]envelope.Obj, 0, len(index))
+	for _, e := range index {
+		rec := e.Record
+		avoid := rec.Avoid
+		if avoid == nil {
+			avoid = []string{}
+		}
+		terms = append(terms, envelope.O("handle", e.Handle, "id", rec.ID, "name", rec.Name,
+			"aliases", aliasObjs(rec), "avoid", avoid, "summary", rec.Summary, "status", rec.Status,
+			"scope", e.Scope, "origin", e.Origin))
+	}
+	return envelope.O("terms", terms)
+}
+
+// aliasObjs are the aliases of a record as the envelope shows them: name, and language when set.
+func aliasObjs(rec *glossary.Record) []envelope.Obj {
+	aliases := make([]envelope.Obj, len(rec.Aliases))
+	for i, a := range rec.Aliases {
+		aliases[i] = envelope.O("name", a.Name)
+		if a.Lang != "" {
+			aliases[i].Set("lang", a.Lang)
+		}
+	}
+	return aliases
+}

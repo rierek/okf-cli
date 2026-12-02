@@ -64,3 +64,35 @@ func TestShowSkipsMappedRegisterWithMissingFile(t *testing.T) {
 		}
 	}
 }
+
+func TestListGoldens(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		config, root string
+		args         []string
+	}{
+		// US 7: the own terms, then the foreign terms the own register references; the unreferenced
+		// ones of the included registers stay out
+		{"list-across", "config-full", "root", []string{"list"}},
+		{"list-across-json", "config-full", "root", []string{"list", "--json"}},
+		{"list-across-unmapped", "config-no-tem", "root", []string{"list"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			golden(t, c.name, acrossRun(t, c.config, c.root, c.args...))
+		})
+	}
+}
+
+func TestListWithoutRegisterIsAnError(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args []string
+	}{
+		{"list-no-declaration", []string{"list"}},
+		{"list-no-declaration-json", []string{"list", "--json"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			golden(t, c.name, run(t, filepath.Join("testdata", "root-undeclared"), c.args...))
+		})
+	}
+}

@@ -1,0 +1,7 @@
+$ okf glossary list
+exit: 0
+--- stdout
+ham.trm.aktivitaet	Aktivität	approved
+ham.trm.cafe	Cafe	approved
+softarch.trm.capability	Capability	approved
+--- stderr

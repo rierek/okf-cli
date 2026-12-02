@@ -1,0 +1,5 @@
+$ okf glossary list --json
+exit: 0
+--- stdout
+{"command": "glossary list", "ok": true, "data": {"terms": [{"handle": "ham.trm.aktivitaet", "id": "1b01", "name": "Aktivität", "aliases": [], "avoid": [], "summary": "What a person does (ham).", "status": "approved", "scope": "ham", "origin": "own"}, {"handle": "ham.trm.cafe", "id": "3d03", "name": "Cafe", "aliases": [], "avoid": [], "summary": "A name that looks like an ID.", "status": "approved", "scope": "ham", "origin": "own"}, {"handle": "softarch.trm.capability", "id": "9dc1", "name": "Capability", "aliases": [], "avoid": [], "summary": "What a system can do (softarch).", "status": "approved", "scope": "softarch", "origin": "referenced"}]}, "warnings": [], "error": null}
+--- stderr
