@@ -1,0 +1,253 @@
+package glossary
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/diffs"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+)
+
+// What became of one block of a document.
+const (
+	BlockInserted  = "inserted"
+	BlockUpdated   = "updated"
+	BlockUnchanged = "unchanged"
+	BlockSkipped   = "skipped" // left as it is: the host lacks a register the collection needs
+	BlockError     = "error"   // left as it is: marker or collection is unusable
+)
+
+// BlockReport tells what happened to one block, or marker, of a document. Handle is empty for a
+// marker that is no block.
+type BlockReport struct {
+	Line    int
+	Handle  string
+	Status  string
+	Message string
+}
+
+// DocEdit is the planned change of one document: its text as read and as it becomes. Nothing is
+// written until ApplyDocs.
+type DocEdit struct {
+	Path     string // relative to the root, with slashes
+	Old, New string
+	Blocks   []BlockReport
+}
+
+// Changed reports whether the edit changes the document.
+func (e *DocEdit) Changed() bool { return e.Old != e.New }
+
+// Failed reports whether a block or marker of the document was unusable.
+func (e *DocEdit) Failed() bool {
+	return slices.ContainsFunc(e.Blocks, func(b BlockReport) bool { return b.Status == BlockError })
+}
+
+// Entry is the edit as the write plan of the diffs package holds it.
+func (e *DocEdit) Entry() diffs.PlanEntry {
+	return diffs.PlanEntry{Path: e.Path, Old: &e.Old, New: &e.New}
+}
+
+// Diff is the unified diff of the edit; empty when it changes nothing.
+func (e *DocEdit) Diff() string {
+	var out strings.Builder
+	for _, d := range diffs.UnifiedDiffs([]diffs.PlanEntry{e.Entry()}, nil) {
+		out.WriteString(d.Diff)
+	}
+	return out.String()
+}
+
+// ApplyDocs writes the changed documents through the write plan of the diffs package. It refuses
+// to write anything when one of them is no longer the text the edit was planned from.
+func ApplyDocs(root string, edits []*DocEdit) error {
+	var plan []diffs.PlanEntry
+	for _, e := range edits {
+		if !e.Changed() {
+			continue
+		}
+		now, err := os.ReadFile(catalogue.Join(root, e.Path))
+		if err != nil {
+			return err
+		}
+		if string(now) != e.Old {
+			return okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", e.Path)
+		}
+		plan = append(plan, e.Entry())
+	}
+	return diffs.WritePlan(root, plan)
+}
+
+// PlanInsert plans appending a block for a collection of the own register to a document. query
+// names the collection (name, alias, handle or ID); the marker holds its handle. A block is refused
+// when the host lacks a register the collection needs, as its content would be incomplete.
+func (s *Set) PlanInsert(root, path, query string) (*DocEdit, error) {
+	col, err := s.Own.Collection(query)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := readDoc(root, path)
+	if err != nil {
+		return nil, err
+	}
+	handle := s.Own.HandleOf(col)
+	rendered := s.Render(col)
+	if len(rendered.Missing) > 0 {
+		return nil, okferr.Newf(okferr.InvalidInput, "collection %s needs %s, not available on this host: its block would be incomplete", handle, registers(rendered.Missing))
+	}
+	text, line := insertBlock(doc.text, handle, rendered.Text)
+	return &DocEdit{Path: doc.rel, Old: doc.text, New: text, Blocks: []BlockReport{{Line: line, Handle: handle, Status: BlockInserted}}}, nil
+}
+
+// PlanUpdate plans regenerating every block of the given documents (paths relative to the root);
+// without paths, of every document of the root that holds a marker. Documents without a block are
+// left out of the plan. A block that cannot be regenerated stays as it is and is reported; the
+// other blocks of its document are regenerated all the same (R30).
+func (s *Set) PlanUpdate(root string, paths []string) ([]*DocEdit, error) {
+	var docs []document
+	var err error
+	if len(paths) == 0 {
+		docs, err = marked(root)
+	} else {
+		docs, err = readDocs(root, paths)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var edits []*DocEdit
+	for _, doc := range docs {
+		text, reports := s.updateText(doc.text)
+		if len(reports) > 0 {
+			edits = append(edits, &DocEdit{Path: doc.rel, Old: doc.text, New: text, Blocks: reports})
+		}
+	}
+	return edits, nil
+}
+
+// updateText regenerates the content of every usable block of a text; marker lines and all text
+// outside the markers stay byte for byte. The line ending of a block's content is that of its
+// opening marker.
+func (s *Set) updateText(text string) (string, []BlockReport) {
+	blocks, problems := ScanBlocks(text)
+	var reports []BlockReport
+	for _, p := range problems {
+		reports = append(reports, BlockReport{Line: p.Line, Status: BlockError, Message: p.Message})
+	}
+	var out strings.Builder
+	pos := 0
+	for _, b := range blocks {
+		report := BlockReport{Line: b.Line, Handle: b.Handle}
+		col, problem := s.Own.markerCollection(b.Handle)
+		if problem != "" {
+			report.Status, report.Message = BlockError, problem
+			reports = append(reports, report)
+			continue
+		}
+		rendered := s.Render(col)
+		if len(rendered.Missing) > 0 {
+			report.Status = BlockSkipped
+			report.Message = "needs " + registers(rendered.Missing) + ", not available on this host"
+			reports = append(reports, report)
+			continue
+		}
+		body := strings.ReplaceAll(rendered.Text, "\n", b.EOL)
+		report.Status = BlockUnchanged
+		if body != b.Content(text) {
+			report.Status = BlockUpdated
+			out.WriteString(text[pos:b.Body])
+			out.WriteString(body)
+			pos = b.Close
+		}
+		reports = append(reports, report)
+	}
+	out.WriteString(text[pos:])
+	slices.SortStableFunc(reports, func(a, b BlockReport) int { return a.Line - b.Line })
+	return out.String(), reports
+}
+
+// markerCollection is the collection a marker handle stands for: a collection of this register
+// that the handle names. A problem text says why there is none.
+func (r *Register) markerCollection(handle string) (*Record, string) {
+	var hits []Hit
+	for _, h := range r.Lookup(handle).Hits {
+		if h.Match == MatchHandle {
+			hits = append(hits, h)
+		}
+	}
+	switch {
+	case len(hits) == 0:
+		return nil, fmt.Sprintf("marker %q not resolvable to a collection", handle)
+	case len(hits) > 1:
+		return nil, fmt.Sprintf("marker %q is ambiguous", handle)
+	case hits[0].Record.Kind != KindCollection:
+		return nil, fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind}))
+	}
+	return hits[0].Record, ""
+}
+
+func registers(scopes []string) string {
+	if len(scopes) == 1 {
+		return "register '" + scopes[0] + "'"
+	}
+	return "registers '" + strings.Join(scopes, "', '") + "'"
+}
+
+// document is a text of the root as it lies on disk, read once.
+type document struct{ rel, text string }
+
+// readDoc reads a document named by a path relative to the root (or absolute, inside it).
+func readDoc(root, path string) (document, error) {
+	abs := catalogue.Join(root, path)
+	rel, err := filepath.Rel(root, abs)
+	if err != nil || !filepath.IsLocal(rel) {
+		return document{}, okferr.Newf(okferr.InvalidInput, "%s: the document must lie inside the root", path)
+	}
+	text, ok, err := catalogue.ReadFileVerbatim(abs)
+	switch {
+	case os.IsNotExist(err):
+		return document{}, okferr.Newf(okferr.NotFound, "%s: no such document", path)
+	case err != nil:
+		return document{}, err
+	case !ok:
+		return document{}, okferr.Newf(okferr.InvalidInput, "%s: not valid UTF-8", path)
+	}
+	return document{filepath.ToSlash(rel), text}, nil
+}
+
+// readDocs reads the named documents, each once, in the order given.
+func readDocs(root string, paths []string) ([]document, error) {
+	var docs []document
+	for _, path := range paths {
+		doc, err := readDoc(root, path)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.ContainsFunc(docs, func(d document) bool { return d.rel == doc.rel }) {
+			docs = append(docs, doc)
+		}
+	}
+	return docs, nil
+}
+
+// marked reads every Markdown document of the root that holds the text of a glossary marker; a
+// file that is not valid UTF-8 is no document of ours.
+func marked(root string) ([]document, error) {
+	var docs []document
+	for abs := range catalogue.IterAllMd(root, false) {
+		text, ok, err := catalogue.ReadFileVerbatim(abs)
+		if err != nil {
+			return nil, err
+		}
+		if !ok || !strings.Contains(text, "okf:glossary") {
+			continue
+		}
+		rel, err := filepath.Rel(root, abs)
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, document{filepath.ToSlash(rel), text})
+	}
+	return docs, nil
+}
