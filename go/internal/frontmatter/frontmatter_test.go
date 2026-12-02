@@ -53,3 +53,25 @@ func TestTags(t *testing.T) {
 		})
 	}
 }
+
+func TestReadReportsDuplicateKey(t *testing.T) {
+	for _, c := range []struct{ name, fm, key string }{
+		{"top level", "a: 1\nb: 2\na: 3\n", "a"},
+		{"nested", "m:\n  k: 1\n  k: 2\n", "k"},
+		{"no duplicate", "a: 1\nb: 2\n", ""},
+		{"merge key may repeat", "<<: {a: 1}\n<<: {b: 2}\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := Read("---\n" + c.fm + "---\n")
+			if d.DuplicateKey != c.key {
+				t.Errorf("DuplicateKey = %q, want %q", d.DuplicateKey, c.key)
+			}
+			if (c.key != "") != (d.Err != "" && d.Root == nil) {
+				t.Errorf("Err = %q, Root nil = %v", d.Err, d.Root == nil)
+			}
+		})
+	}
+	if d := Read("---\na: [\n---\n"); d.DuplicateKey != "" || d.Err == "" {
+		t.Errorf("a syntax error is no duplicate key: %+v", d)
+	}
+}

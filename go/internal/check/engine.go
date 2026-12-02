@@ -36,9 +36,12 @@ type fileCtx struct {
 	root, bundle, ap, rel, fn string
 	text, body                string
 	fm                        *yaml.Node // the root mapping, nil without readable frontmatter
-	fmError                   string
+	fmError                   string     // why the block does not read ("" when it does or is absent)
+	dupKey                    string     // the key the block repeats, "" when none
 	hasFM                     bool
 	isReserved                bool
+	isConcept                 bool   // §3.2: a non-reserved .md with a frontmatter mapping and a non-empty string type
+	bundleRoot                string // the root of the bundle the file lies in
 	info                      bundleInfo
 	run                       *runState
 
@@ -76,10 +79,15 @@ func gatherFileContext(root, bundle, ap string, run *runState) (*fileCtx, error)
 		rel = ap
 	}
 	fn := filepath.Base(ap)
+	fmError := doc.Err
+	if doc.Unclosed {
+		fmError = "the closing `---` line is missing"
+	}
 	return &fileCtx{
 		root: root, bundle: bundle, ap: ap, rel: filepath.ToSlash(rel), fn: fn,
-		text: text, body: doc.Body, fm: doc.Data(), fmError: doc.Err, hasFM: doc.Data() != nil,
-		isReserved: catalogue.IsReserved(fn), run: run,
+		text: text, body: doc.Body, fm: doc.Data(), fmError: fmError, dupKey: doc.DuplicateKey,
+		hasFM: doc.Data() != nil, isReserved: catalogue.IsReserved(fn),
+		isConcept: catalogue.IsConcept(fn, doc.Data()), run: run,
 	}, nil
 }
 
@@ -217,11 +225,12 @@ func runScopes(root string, layout *okflink.Layout, scopes []catalogue.Scope, ru
 				return nil, err
 			}
 			c.info = info
+			c.bundleRoot = bundleRoot
 			staged := isStaged(bundleRoot, ap)
 			for i := range rules {
 				r := &rules[i]
 				if r.Scope != ScopeFile || !r.runs(info) || (staged && strings.HasPrefix(r.ID, "kc/")) ||
-					(r.skipReserved && c.isReserved) {
+					(r.conceptOnly && !c.isConcept) {
 					continue
 				}
 				msgs, err := r.file(c)

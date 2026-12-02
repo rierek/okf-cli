@@ -35,7 +35,7 @@ stale_after: 2099-01-01T00:00:00Z
 
 | Field | Required | Content | Check rule |
 |---|---|---|---|
-| `type` | yes | A type registered in `TYPES.md`. Must not be empty. | `okf/frontmatter/type-nonempty`, `kc/type/registered` |
+| `type` | yes | A type registered in `TYPES.md`. Must not be empty; without it the file is no concept. | `okf/concept/not-concept`, `kc/type/registered` |
 | `title` | no | Display title. | |
 | `description` | no | One-line summary. | |
 | `tags` | no | Tags registered in `TAGS.md`, written as a block list. | `kc/tag/registered`, `kc/frontmatter/tags-block-form` |
@@ -104,7 +104,7 @@ It refuses shapes it cannot edit safely:
 A refused file ends the whole run with exit 2 and the message `<path>: <reason>`. okf writes nothing, also in a dry run. Fix the file by hand, then run again.
 
 :::note
-`okf check` reports invalid frontmatter as `okf/frontmatter/parseable`.
+`okf check` reports a block that does not parse or is not closed as `okf/frontmatter/parseable`, and a repeated key as `okf/frontmatter/duplicate-key`.
 :::
 
 Read next: [Conformance checks](/okf-cli/features/conformance-checks/), [Safe edits](/okf-cli/features/safe-edits/).

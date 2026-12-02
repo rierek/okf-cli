@@ -1,0 +1,17 @@
+{
+  "bundle": "e007-duplicate-key",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 1,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 4,
+      "level": "error",
+      "code": "E007",
+      "message": "frontmatter repeats the key 'title'; keys must be unique (section 4)"
+    }
+  ]
+}

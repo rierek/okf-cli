@@ -1,0 +1,17 @@
+{
+  "bundle": "e002-bad-yaml",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 1,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "error",
+      "code": "E002",
+      "message": "frontmatter does not parse as a YAML mapping: invalid YAML (while parsing a flow sequence) (section 4)"
+    }
+  ]
+}

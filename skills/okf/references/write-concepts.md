@@ -74,7 +74,7 @@ sources:
 
 | Key | Rule |
 |---|---|
-| `type` | Required and non-empty (error `okf/frontmatter/type-nonempty`). A value from `TYPES.md`, else warning `kc/type/registered`. |
+| `type` | Required and non-empty; without it the file is no concept (warning `okf/concept/not-concept`). A value from `TYPES.md`, else warning `kc/type/registered`. |
 | `title` | Display name. Feeds listings and search. |
 | `description` | One sentence. Becomes the listing line and the search snippet. Never leave it empty. |
 | `tags` | YAML block list; inline `[a, b]` is warning `kc/frontmatter/tags-block-form`. When `TAGS.md` exists: `tags <candidate>` to find an existing tag, `tags --validate <tag>`, and `tags --register <tag> "<description>"` only for a new tag that will be reused. |
@@ -174,8 +174,9 @@ Commit only when the user asked: the concept, the regenerated `index.md` files a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ERROR okf/frontmatter/type-nonempty` | `type` missing or empty | Set a registered type |
-| `ERROR okf/frontmatter/parseable` | File does not start with a `---` block closed by `---` | Add the frontmatter block |
+| `WARNING okf/concept/not-concept` | No frontmatter, or `type` missing or empty | Set a registered type |
+| `ERROR okf/frontmatter/parseable` | The `---` block does not parse as a YAML mapping or is not closed by a `---` line | Fix the block |
+| `ERROR okf/frontmatter/duplicate-key` | A key occurs twice in the block | Delete or rename it |
 | `ERROR kc/name/filename-chars` | Forbidden character in the file name | `rename` to a kebab-case slug |
 | `WARNING kc/link/crosslink-format ... non catalogue-absolute link(s)` | Relative link | `fix-crosslinks <bundle>` |
 | `WARNING kc/link/crosslink-format ... not resolving from root` | `/`-link to a missing file, or bundle-relative form without the bundle name | Correct the path to `/<bundle>/...` by hand |

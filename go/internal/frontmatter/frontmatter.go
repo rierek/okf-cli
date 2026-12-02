@@ -40,6 +40,9 @@ type Doc struct {
 	// Err is the one-line reason the block does not read: `<problem> (line L, column C)` or
 	// `block is not a mapping`. Empty when the block read or when there is no block.
 	Err string
+	// DuplicateKey is the name of the first key a mapping of the block repeats; Err then holds the
+	// matching reason and Root is nil. Empty for every other outcome.
+	DuplicateKey string
 	// Unclosed is set when the text opens with a `---` line and no later line is exactly `---`;
 	// the whole text is then the Body.
 	Unclosed bool
@@ -58,10 +61,11 @@ func Read(text string) Doc {
 	cut := end + len(Delim) + 1
 	doc := Doc{Head: text[:cut], Block: text[len(Delim) : end+1], Body: text[cut:]}
 	block, swapped := swapBreaks(doc.Block)
-	doc.Document, doc.Root, doc.Err = parseBlock(block)
+	doc.Document, doc.Root, doc.Err, doc.DuplicateKey = parseBlock(block)
 	if swapped {
 		restoreBreaks(doc.Document)
 		doc.Err = breakRestore.Replace(doc.Err)
+		doc.DuplicateKey = breakRestore.Replace(doc.DuplicateKey)
 	}
 	return doc
 }
@@ -100,35 +104,35 @@ const errNotMapping = "block is not a mapping"
 // (docs/topics/okf-go-port/spike/strat_yamlv3.go v3ParseStrict): an empty or comment-only block,
 // or a block of one null, is an empty block-style mapping; a root that is not a mapping, a second
 // document and a mapping that holds a key twice are refused.
-func parseBlock(block string) (doc, root *yaml.Node, reason string) {
+func parseBlock(block string) (doc, root *yaml.Node, reason, duplicateKey string) {
 	dec := yaml.NewDecoder(strings.NewReader(block))
 	var n yaml.Node
 	if err := dec.Decode(&n); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, emptyMapping(), ""
+			return nil, emptyMapping(), "", ""
 		}
-		return nil, nil, syntaxReason(block, err)
+		return nil, nil, syntaxReason(block, err), ""
 	}
 	var second yaml.Node
 	if err := dec.Decode(&second); !errors.Is(err, io.EOF) {
 		if err != nil {
-			return nil, nil, syntaxReason(block, err)
+			return nil, nil, syntaxReason(block, err), ""
 		}
-		return nil, nil, "expected a single document in the stream" + position(second.Line, second.Column)
+		return nil, nil, "expected a single document in the stream" + position(second.Line, second.Column), ""
 	}
 	if n.Kind != yaml.DocumentNode || len(n.Content) != 1 {
-		return nil, nil, errNotMapping
+		return nil, nil, errNotMapping, ""
 	}
 	switch c := n.Content[0]; {
 	case c.Kind == yaml.MappingNode:
-		if key := duplicateKey(c); key != nil {
-			return nil, nil, pytext.Collapse(fmt.Sprintf("found duplicate key %q%s", key.Value, position(key.Line, key.Column)))
+		if key := duplicateKeyOf(c); key != nil {
+			return nil, nil, pytext.Collapse(fmt.Sprintf("found duplicate key %q%s", key.Value, position(key.Line, key.Column))), key.Value
 		}
-		return &n, c, ""
+		return &n, c, "", ""
 	case c.Kind == yaml.ScalarNode && c.ShortTag() == "!!null":
-		return nil, emptyMapping(), ""
+		return nil, emptyMapping(), "", ""
 	}
-	return nil, nil, errNotMapping
+	return nil, nil, errNotMapping, ""
 }
 
 // emptyMapping is the root of an empty block: a block-style mapping without content.
@@ -136,9 +140,9 @@ func emptyMapping() *yaml.Node { return &yaml.Node{Kind: yaml.MappingNode, Tag: 
 
 func position(line, column int) string { return fmt.Sprintf(" (line %d, column %d)", line, column) }
 
-// duplicateKey returns the second occurrence of a key in any mapping below n (the merge key
+// duplicateKeyOf returns the second occurrence of a key in any mapping below n (the merge key
 // `<<` may repeat), or nil.
-func duplicateKey(n *yaml.Node) *yaml.Node {
+func duplicateKeyOf(n *yaml.Node) *yaml.Node {
 	if n.Kind == yaml.AliasNode {
 		return nil // the anchored node is checked where it is defined
 	}
@@ -157,7 +161,7 @@ func duplicateKey(n *yaml.Node) *yaml.Node {
 		}
 	}
 	for _, c := range n.Content {
-		if k := duplicateKey(c); k != nil {
+		if k := duplicateKeyOf(c); k != nil {
 			return k
 		}
 	}

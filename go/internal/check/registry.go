@@ -27,9 +27,9 @@ type Rule struct {
 	Summary  string
 	Fix      string
 
-	skipReserved bool // never runs on a reserved file (index.md, log.md)
-	file         func(*fileCtx) ([]string, error)
-	bundle       func(*bundleCtx) ([]pathMessage, error)
+	conceptOnly bool // runs only on a concept (§3.2): never on a reserved file or a file without a type
+	file        func(*fileCtx) ([]string, error)
+	bundle      func(*bundleCtx) ([]pathMessage, error)
 }
 
 // pathMessage is one finding of a bundle rule: the path it names and the message.
@@ -44,16 +44,16 @@ func fileRuleErr(id, severity string, f func(*fileCtx) ([]string, error)) Rule {
 	return Rule{ID: id, Severity: severity, Scope: ScopeFile, file: f}
 }
 
-// conceptRule is a file rule that skips reserved files: the rules of the §4-§10 concept fields.
+// conceptRule is a file rule that runs on concepts only: the rules of the §4-§10 concept fields.
 func conceptRule(id, severity string, f func(*fileCtx) []string) Rule {
 	r := fileRule(id, severity, f)
-	r.skipReserved = true
+	r.conceptOnly = true
 	return r
 }
 
 func conceptRuleErr(id, severity string, f func(*fileCtx) ([]string, error)) Rule {
 	r := fileRuleErr(id, severity, f)
-	r.skipReserved = true
+	r.conceptOnly = true
 	return r
 }
 
@@ -64,7 +64,11 @@ func bundleRule(id, severity string, f func(*bundleCtx) ([]pathMessage, error)) 
 // rules is the registry, in the order the engine runs it: Python RULES plus the bundle version rule.
 var rules = []Rule{
 	fileRule("okf/frontmatter/parseable", SeverityError, checkFrontmatterParseable),
-	fileRule("okf/frontmatter/type-nonempty", SeverityError, checkTypeNonempty),
+	fileRule("okf/frontmatter/duplicate-key", SeverityError, checkDuplicateKey),
+	fileRule("okf/concept/not-concept", SeverityWarning, checkNotConcept),
+	fileRule("okf/frontmatter/string-value", SeverityWarning, checkStringValue),
+	conceptRule("okf/frontmatter/tags-list", SeverityWarning, checkTagsList),
+	conceptRule("okf/frontmatter/extension-prefix", SeverityInfo, checkExtensionPrefix),
 	fileRule("okf/type/reserved-no-type", SeverityError, checkReservedNoType),
 	fileRule("kc/name/filename-chars", SeverityError, checkFilenameChars),
 	fileRule("kc/type/registered", SeverityWarning, checkTypeRegistered),

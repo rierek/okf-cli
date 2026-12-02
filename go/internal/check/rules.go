@@ -49,23 +49,6 @@ var germanFMKeys = map[string]bool{"titel": true, "beschreibung": true, "typ": t
 // typeOf is the stripped text of the `type` key.
 func typeOf(c *fileCtx) string { return pytext.Strip(frontmatter.Text(c.fm, "type", "")) }
 
-func checkFrontmatterParseable(c *fileCtx) []string {
-	if c.isReserved || c.hasFM {
-		return nil
-	}
-	if c.fmError != "" {
-		return []string{"no parseable frontmatter: " + c.fmError}
-	}
-	return []string{"no parseable frontmatter"}
-}
-
-func checkTypeNonempty(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM || typeOf(c) != "" {
-		return nil
-	}
-	return []string{"missing/empty `type`"}
-}
-
 func checkReservedNoType(c *fileCtx) []string {
 	if !c.isReserved || !c.hasFM || typeOf(c) == "" {
 		return nil

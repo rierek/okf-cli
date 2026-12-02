@@ -6,10 +6,18 @@ type ruleText struct{ spec, code, summary, fix string }
 
 // ruleTexts keys the texts by rule ID; init copies them onto the registry entries.
 var ruleTexts = map[string]ruleText{
-	"okf/frontmatter/parseable": {"§4", "E002", "The frontmatter block parses as a YAML mapping.",
+	"okf/frontmatter/parseable": {"§4", "E002", "The frontmatter block of a file is closed by a `---` line and parses as a YAML mapping.",
 		"Close the block with `---` and write `key: value` lines."},
-	"okf/frontmatter/type-nonempty": {"§3.2", "W120", "A concept has a `type` that is not empty.",
-		"Add `type: <Type>` to the frontmatter, or rename the file if it is no concept."},
+	"okf/frontmatter/duplicate-key": {"§4", "E007", "A key occurs once in each mapping of the frontmatter.",
+		"Delete or rename the repeated key."},
+	"okf/concept/not-concept": {"§3.2", "W120", "A `.md` file that is no reserved file has frontmatter with a non-empty `type`; else it is no concept and the checks skip it.",
+		"Add frontmatter with `type: <Type>`, or accept that the file is a plain document."},
+	"okf/frontmatter/string-value": {"§4", "W117", "`type`, `title`, `description` and `status` of a concept, and `okf_version` of the root index.md, are strings.",
+		"Quote the value, for example `okf_version: \"0.3\"`."},
+	"okf/frontmatter/tags-list": {"§4.1", "W110", "`tags` is a YAML list. A string is read as one tag, never split at commas.",
+		"Write `tags: [a, b]` or a block list."},
+	"okf/frontmatter/extension-prefix": {"§4.1", "I203", "A key outside the spec key set starts with `x-`.",
+		"Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml."},
 	"okf/type/reserved-no-type": {"§3.1", "", "A reserved file (index.md, log.md) carries no `type`.",
 		"Remove `type` from the reserved file."},
 	"okf/provenance/sources-shape": {"§5.1", "W106", "`sources` is a list of mappings.",

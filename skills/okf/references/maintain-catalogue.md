@@ -68,8 +68,12 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 
 | Rule | Severity | Trigger | Fix |
 |---|---|---|---|
-| `okf/frontmatter/parseable` | error | Non-reserved `.md` without a `---` block | Add frontmatter |
-| `okf/frontmatter/type-nonempty` | error | `type` missing or empty | Set a type |
+| `okf/frontmatter/parseable` | error | The `---` block of a non-reserved `.md` does not parse as a YAML mapping, or is not closed | Fix the block |
+| `okf/frontmatter/duplicate-key` | error | A mapping of the block repeats a key | Delete or rename it |
+| `okf/concept/not-concept` | warning | A non-reserved `.md` has no frontmatter or no non-empty `type`, so the checks skip it (`readme.md` and `index-map.md` are exempt in the local profile) | Add `type` |
+| `okf/frontmatter/string-value` | warning | `type`, `title`, `description`, `status` or the root `okf_version` parses as a number, boolean or list | Quote it |
+| `okf/frontmatter/tags-list` | warning | `tags` is a string (read as one tag) or no list | Write a YAML list |
+| `okf/frontmatter/extension-prefix` | info | Keys outside the spec key set without the `x-` prefix | Rename to `x-<name>` |
 | `okf/type/reserved-no-type` | error | `index.md`, `INDEX-MAP.md`, `log.md` or `readme.md` (any letter case) carries `type` | Remove `type` |
 | `kc/name/filename-chars` | error | `# ^ [ ] \| \ : ? * " < > %` in a file name | `rename` |
 | `kc/asset/placement` | error | Non-markdown file outside `<bundle>/assets/` | Move it into `assets/` |
