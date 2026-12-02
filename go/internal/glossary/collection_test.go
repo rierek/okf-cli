@@ -36,7 +36,7 @@ func ids(recs []*Record) []string {
 
 func TestResolveDeduplicatesByIDAndTakesTheOutermostPresentation(t *testing.T) {
 	reg := zooRegister(t, zoo)
-	wild := reg.Resolve(reg.ByID("00a2")[0])
+	wild := reg.resolve(reg.ByID("00a2")[0], nil)
 	// Dog and Puppy come through Land and through Animal: once each
 	if got := ids(wild.Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
 		t.Errorf("terms %v, want each of the four once", got)
@@ -44,7 +44,7 @@ func TestResolveDeduplicatesByIDAndTakesTheOutermostPresentation(t *testing.T) {
 	if wild.Form != "list" || wild.NamesLang != "" {
 		t.Errorf("presentation %q/%q: the outer collection sets it, Land's table and de play no part", wild.Form, wild.NamesLang)
 	}
-	land := reg.Resolve(reg.ByID("00a1")[0])
+	land := reg.resolve(reg.ByID("00a1")[0], nil)
 	if land.Form != "table" || land.NamesLang != "de" || !slices.Equal(ids(land.Terms), []string{"0002", "0003"}) {
 		t.Errorf("Land on its own: %+v", land)
 	}
@@ -54,7 +54,7 @@ func TestResolveEndsOnACycleWrittenByHand(t *testing.T) {
 	reg := zooRegister(t, zoo+`{"id": "00a4", "kind": "collection", "name": "Loop", "summary": "L.", "members": ["00a4", "00a5", "0004"], "form": "list"}
 {"id": "00a5", "kind": "collection", "name": "Back", "summary": "B.", "members": ["00a4", "0001"], "form": "list"}
 `)
-	if got := ids(reg.Resolve(reg.ByID("00a4")[0]).Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
+	if got := ids(reg.resolve(reg.ByID("00a4")[0], nil).Terms); !slices.Equal(got, []string{"0001", "0002", "0003", "0004"}) {
 		t.Errorf("terms %v", got)
 	}
 }

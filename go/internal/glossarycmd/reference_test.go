@@ -374,3 +374,77 @@ func TestAssignCountsTermsThroughReferencedChains(t *testing.T) {
 		}
 	}
 }
+
+// Two own references reach Gamma, one through b's reference, one direct; the collection holds the
+// first. show and render must agree that the collection holds Gamma.
+func TestShowListsTheCollectionOfAnyReferenceToTheTerm(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister+`{"id": "0a01", "kind": "termref", "target": "b#3333", "reach": "term"}
+{"id": "0a02", "kind": "termref", "target": "c.trm.gamma#c001", "reach": "term"}
+{"id": "1c01", "kind": "collection", "name": "Shared", "summary": "S.", "members": ["0a01"], "form": "list"}
+`, nil)
+	if out := stdoutOf(run(t, a, "render", "a.col.shared")); !strings.Contains(out, "Gamma") {
+		t.Fatalf("render lists Gamma: %s", out)
+	}
+	if out := run(t, a, "show", "Gamma"); !strings.Contains(out, "collection: a.col.shared") {
+		t.Errorf("show lists the collection that holds the chain reference: %s", out)
+	}
+}
+
+// An own term below the reference Parent is held by the collection that holds Grand, because the
+// chain Grand, Parent is unbroken.
+func TestShowListsTheCollectionOfAnOwnTermBelowAChainTerm(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister+`{"id": "0a01", "kind": "termref", "target": "c.trm.grand#c1a1", "reach": "term"}
+{"id": "0a02", "kind": "termref", "target": "c.trm.parent#c1a2", "reach": "term"}
+{"id": "0a03", "kind": "term", "name": "Mychild", "summary": "Mine.", "status": "approved", "parents": ["0a02"]}
+{"id": "1c01", "kind": "collection", "name": "Shared", "summary": "S.", "members": ["0a01"], "form": "list"}
+`, nil)
+	if out := run(t, a, "show", "Mychild"); !strings.Contains(out, "collection: a.col.shared") {
+		t.Errorf("the own term is held through the chain: %s", out)
+	}
+}
+
+func TestAssignCountsLikeRender(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister+`{"id": "0a01", "kind": "termref", "target": "b#3333", "reach": "term"}
+{"id": "0a02", "kind": "termref", "target": "c.trm.gamma#c001", "reach": "term"}
+{"id": "0a04", "kind": "termref", "target": "c.trm.secret#c1a4", "reach": "term"}
+{"id": "1c01", "kind": "collection", "name": "Viab", "summary": "V.", "members": ["0a01"], "form": "list"}
+`, nil)
+	out := run(t, a, "assign", "Viab", "0a02", "--dry-run")
+	if !ok(out) || strings.Contains(out, "joins:") || !strings.Contains(out, "no term joins") {
+		t.Errorf("Gamma is shown already through 0a01, so the second reference brings nothing: %s", out)
+	}
+	out = run(t, a, "assign", "Viab", "0a04", "--dry-run")
+	if !ok(out) || strings.Contains(out, "joins:") || !strings.Contains(out, "no term joins") {
+		t.Errorf("a foreign draft is shown nowhere, so it joins nothing: %s", out)
+	}
+	if out := run(t, a, "unassign", "Viab", "0a01", "--dry-run"); !strings.Contains(out, "leaves: c.trm.gamma#c001") {
+		t.Errorf("unassign lists the origin term that leaves: %s", out)
+	}
+}
+
+func TestOriginOwnKeepsAnOwnTombstoneAndDropsAForeignOne(t *testing.T) {
+	a, _, c := refHost(t, ownRegister+`{"id": "dead", "kind": "removed"}`+"\n", nil)
+	appendTo(t, c, "c.jsonl", `{"id": "dead", "kind": "removed"}`+"\n")
+	both := run(t, a, "show", "dead", "--available")
+	if !strings.Contains(both, "a:dead  removed") || !strings.Contains(both, "c:dead  removed") {
+		t.Fatalf("without a filter both tombstones are reported: %s", both)
+	}
+	own := run(t, a, "show", "dead", "--available", "--origin", "own")
+	if !ok(own) || !strings.Contains(own, "a:dead  removed") || strings.Contains(own, "c:dead") {
+		t.Errorf("own keeps the own tombstone only: %s", own)
+	}
+	if out := run(t, a, "show", "dead", "--available", "--origin", "referenced"); ok(out) || strings.Contains(out, "removed (tombstone)") {
+		t.Errorf("referenced reports no tombstone: %s", out)
+	}
+}
+
+func TestAssignListsATermReachedByTwoReferencesOnce(t *testing.T) {
+	a, _, _ := refHost(t, ownRegister+`{"id": "0a01", "kind": "termref", "target": "b#3333", "reach": "term"}
+{"id": "0a02", "kind": "termref", "target": "c.trm.gamma#c001", "reach": "term"}
+{"id": "1c01", "kind": "collection", "name": "Viab", "summary": "V.", "members": [], "form": "list"}
+{"id": "1c02", "kind": "collection", "name": "Pair", "summary": "P.", "members": ["0a01", "0a02"], "form": "list"}
+`, nil)
+	if out := run(t, a, "assign", "Viab", "Pair", "--dry-run"); strings.Count(out, "joins: c.trm.gamma#c001") != 1 {
+		t.Errorf("one origin term joins once: %s", out)
+	}
+}

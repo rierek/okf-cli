@@ -31,15 +31,12 @@ type Resolution struct {
 	Terms     []*Record
 }
 
-// Resolve resolves a collection of the register. A member term brings all its descendants (D26);
+// resolve resolves a collection of the register. A member term brings all its descendants (D26);
 // a nested collection brings its members the same way; a term reached twice appears once, by ID;
 // the presentation of a nested collection plays no part (D5). A member that points at no entry,
 // and a collection reference (another register), bring nothing. A term reference brings its own
-// children only; Set.Resolve adds the referenced children of the origin.
-func (r *Register) Resolve(col *Record) Resolution { return r.resolve(col, nil) }
-
-// resolve is Resolve with the children a term reference brings besides the own terms below it:
-// more(ref) lists them, nil when there are none.
+// children only; more(ref) lists the children it brings besides (the referenced children of the
+// origin, see Set.Resolve), nil when there are none.
 func (r *Register) resolve(col *Record, more func(ref *Record) []*Record) Resolution {
 	_, terms := r.reach(col, more)
 	res := Resolution{Form: col.Form, NamesLang: col.NamesLang, Terms: make([]*Record, 0, len(terms))}
@@ -136,10 +133,24 @@ func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Register == s.Own {
 		return s.Own.collectionsOf(h.Record.ID, s.chainChildren)
 	}
-	if ref := s.referenceTo(h.Record); ref != nil {
-		return s.Own.collectionsOf(ref.ID, s.chainChildren)
+	// every own reference to the term counts: two may reach it, one direct and one through a chain
+	var out []*Record
+	for i := range s.Own.Records {
+		ref := &s.Own.Records[i]
+		if ref.Kind != KindTermRef {
+			continue
+		}
+		if origin, _, _ := s.termOrigin(ref); origin != h.Record {
+			continue
+		}
+		for _, col := range s.Own.collectionsOf(ref.ID, s.chainChildren) {
+			if !slices.Contains(out, col) {
+				out = append(out, col)
+			}
+		}
 	}
-	return nil
+	slices.SortFunc(out, func(a, b *Record) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // refuseCollectionSlug refuses a collection name whose slug another collection or collection
@@ -297,14 +308,26 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 		changed.Members = slices.DeleteFunc(slices.Clone(col.Members), func(id string) bool { return id == m.ID })
 	}
 	p.Changes = append(p.Changes, Change{Op: OpReplace, ID: col.ID, Entry: &changed, at: col.Line})
-	before, after := s.Resolve(col), s.Resolve(&changed)
+	// the terms are counted as a block shows them: a term reached by two references counts once,
+	// by origin, and a foreign draft or a register the host does not give counts not at all
+	before, _ := s.shownTerms(s.Resolve(col))
+	after, _ := s.shownTerms(s.Resolve(&changed))
 	if verb == "unassign" {
 		before, after = after, before
 	}
-	for _, rec := range after.Terms {
-		if _, was := before.has(rec.ID); !was {
-			shown, _ := r.Pointer(rec.ID)
+	was := map[shownKey]bool{}
+	for _, t := range before {
+		was[shownKey{t.reg.Scope, t.rec.ID}] = true
+	}
+	for _, t := range after {
+		if was[shownKey{t.reg.Scope, t.rec.ID}] {
+			continue
+		}
+		if t.reg == r {
+			shown, _ := r.Pointer(t.rec.ID)
 			p.Terms = append(p.Terms, shown)
+		} else {
+			p.Terms = append(p.Terms, t.reg.HandleOf(t.rec)+"#"+t.rec.ID)
 		}
 	}
 	p.check(check)

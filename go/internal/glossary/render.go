@@ -38,6 +38,34 @@ func (r *Register) Collection(query string) (*Record, error) {
 
 type shownKey struct{ scope, id string }
 
+// shownTerms are the terms a resolution shows, in the order of the resolution: an own term in any
+// status, a term reference as the term it points at, once by origin and only when foreignOrigin
+// lets it into view (never a foreign draft, R5, D62). missing lists, sorted, the scopes of the
+// registers a term reference needs and the set does not hold. Render and the membership plans
+// both count through it, so they agree.
+func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
+	seen := map[shownKey]bool{} // two term references may point at one term
+	for _, rec := range res.Terms {
+		if rec.Kind != KindTermRef {
+			shown = append(shown, shownTerm{rec, s.Own})
+			continue
+		}
+		target, reg, gone := s.termOrigin(rec)
+		if gone != "" && !slices.Contains(missing, gone) {
+			missing = append(missing, gone)
+		}
+		if target == nil {
+			continue
+		}
+		if _, ok := s.foreignOrigin(target, true); ok && !seen[shownKey{reg.Scope, target.ID}] {
+			seen[shownKey{reg.Scope, target.ID}] = true
+			shown = append(shown, shownTerm{target, reg})
+		}
+	}
+	slices.Sort(missing)
+	return shown, missing
+}
+
 // Render renders a collection of the own register as the content of a block: its terms (nested
 // collections and descendants resolved, each term once), in the form of the outermost collection,
 // sorted by shown name. An own term shows in any status; a term of another register shows only
@@ -48,25 +76,7 @@ func (s *Set) Render(col *Record) Rendered {
 	res := s.Resolve(col)
 	var out Rendered
 	var shown []shownTerm
-	seen := map[shownKey]bool{} // two term references may point at one term
-	for _, rec := range res.Terms {
-		if rec.Kind != KindTermRef {
-			shown = append(shown, shownTerm{rec, s.Own})
-			continue
-		}
-		target, reg, missing := s.termOrigin(rec)
-		if missing != "" && !slices.Contains(out.Missing, missing) {
-			out.Missing = append(out.Missing, missing)
-		}
-		if target == nil {
-			continue
-		}
-		if _, ok := s.foreignOrigin(target, true); ok && !seen[shownKey{reg.Scope, target.ID}] {
-			seen[shownKey{reg.Scope, target.ID}] = true
-			shown = append(shown, shownTerm{target, reg})
-		}
-	}
-	slices.Sort(out.Missing)
+	shown, out.Missing = s.shownTerms(res)
 	label := func(t shownTerm) string { return nameIn(t.rec, res.NamesLang) }
 	slices.SortStableFunc(shown, func(a, b shownTerm) int {
 		return cmp.Compare(strings.ToLower(label(a)), strings.ToLower(label(b)))
