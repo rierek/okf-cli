@@ -2,7 +2,6 @@ package glossary
 
 import (
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,17 +22,23 @@ type RenamePlan struct {
 	Files []*DocEdit
 }
 
-// PlanRename plans giving a term or a collection of the register a new name (R12, D48, D50): the
-// name and, from the slug, the handle change, the ID never. Every `handle#id` that points to the
-// entry through a field of the schema extension (the ID decides, so a stale handle is healed too),
-// every such pointer in the extension file (`enum_from`) and every block marker of a Markdown
-// document of the root that holds the old handle gets the new handle. No alias or avoid entry
-// keeps the old name. A name that another term holds as name, alias or avoid entry, or that gives
-// the slug of another collection, is refused and names that entry (D78, D84, D101).
-func (r *Register) PlanRename(root, query, name string, check DependentCheck) (*RenamePlan, error) {
+// PlanRename plans giving a term or a collection of the own register a new name (R12, D48, D50):
+// the name and, from the slug, the handle change, the ID never. Every `handle#id` that points to
+// the entry through a field of the schema extension (the ID decides, so a stale handle is healed
+// too), every such pointer in the extension file (`enum_from`) and every block marker of a Markdown
+// document of the root that holds the old handle gets the new handle. Every stale handle of a
+// pointer to another register, held in the own register, becomes the current one (R13). No alias
+// or avoid entry keeps the old name. A query that names entries in several registers is refused
+// and lists every hit (R7). A name that another term holds as name, alias or avoid entry, or that
+// gives the slug of another collection, is refused and names that entry (D78, D84, D101).
+func (s *Set) PlanRename(root, query, name string, check DependentCheck) (*RenamePlan, error) {
+	r := s.Own
 	rp := &RenamePlan{Plan: r.newPlan("rename")}
 	p := rp.Plan
 	if len(p.Refusals) > 0 {
+		return rp, nil
+	}
+	if _, ambiguous := s.ambiguousHits(p, query, KindTerm, KindCollection); ambiguous {
 		return rp, nil
 	}
 	old, problem := r.pick("term", query, []Kind{KindTerm, KindCollection})
@@ -55,7 +60,7 @@ func (r *Register) PlanRename(root, query, name string, check DependentCheck) (*
 		if rec == old {
 			rec = &renamed
 		}
-		updated := r.repointed(rec, old, renamed.Handle)
+		updated := s.healed(r.repointed(rec, old, renamed.Handle))
 		if rec == &renamed || updated.JSON() != rec.JSON() {
 			p.Changes = append(p.Changes, Change{Op: OpReplace, ID: rec.ID, Entry: &updated, at: r.Records[i].Line})
 		}
@@ -84,41 +89,11 @@ func (p *Plan) refuseTakenName(old, renamed *Record) {
 }
 
 // repointed is rec with every `handle#id` of an extension pointer field that points to target
-// holding the new handle. The extra fields are copied before the first change, so the register
-// as read stays as it was.
+// holding the new handle.
 func (r *Register) repointed(rec, target *Record, handle string) Record {
-	out := *rec
-	cloned := false
-	for _, f := range r.schema().Kinds[rec.Kind] {
-		v, ok := rec.Extra[f.Name]
-		if !ok || !f.Ext || (f.Type != "pointer" && f.Type != "pointers") {
-			continue
-		}
-		var nv any
-		changed := false
-		switch val := v.(type) {
-		case string:
-			s := r.repoint(val, target.ID, handle)
-			nv, changed = s, s != val
-		case []any:
-			items := slices.Clone(val)
-			for i, item := range items {
-				if s, ok := item.(string); ok {
-					items[i] = r.repoint(s, target.ID, handle)
-					changed = changed || items[i] != item
-				}
-			}
-			nv = items
-		}
-		if !changed {
-			continue
-		}
-		if !cloned {
-			out.Extra, cloned = maps.Clone(rec.Extra), true
-		}
-		out.Extra[f.Name] = nv
-	}
-	return out
+	return r.mapPointers(*rec, func(f Field) bool { return f.Ext }, func(_ Field, v string) string {
+		return r.repoint(v, target.ID, handle)
+	})
 }
 
 // repoint is a pointer `handle#id` of this register to the entry with this ID, now with the new

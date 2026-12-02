@@ -65,6 +65,19 @@ A reference target with a scheme (`https://…`, `mailto:…`, any case) is not 
 
 A cycle in the register does not block a write: the write verbs never run this check.
 
+## Stale handles
+
+`validate data` also checks the pointers of the own register to other registers: the `target` of term references and collection references and the extension fields with `scope = "foreign"` (`handle#id`). When the origin renamed an entry, the ID still finds it but the handle of the pointer is old. `validate data` prints one warning for each such pointer and names the current handle:
+
+```text
+warning: data: 3333: target: stale handle orig.trm.old-name#aa11, the entry is now orig.trm.new-name#aa11 (okf glossary update heals it)
+```
+
+- A stale handle is a warning, never an error. `okf glossary update` and `okf glossary rename` replace it with the current handle.
+- A register the host does not give is no finding. The pointers to it are not checked, and one note per register goes to stderr: `skip register 'orig': no entry in okf.config.toml`. A register that is mapped but missing or unreadable has its own `skip register` note.
+- A pointer to an ID that the other register does not hold is not reported here.
+- Two registers may hold the same name or the same ID: `validate data` reads the own register only and reports no duplicate across registers.
+
 ## Obsolete `.okf.toml` keys
 
 The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged to the former Markdown glossary and have no effect. `validate schema` reports each one that the `.okf.toml` still holds as one warning (`glossary.scopes.<name>.sources: obsolete key …`); other keys give no finding. Declare the register with `[register]` instead.
