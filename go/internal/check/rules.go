@@ -15,6 +15,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
 
@@ -368,7 +369,7 @@ func checkEntryFileDescriptionRule(b *bundleCtx) ([]pathMessage, error) {
 }
 
 // currentSpec is the OKF version the rules implement.
-const currentSpec = "0.3"
+const currentSpec = spec.CurrentVersion
 
 // checkBundleVersion is the info finding of a bundle that does not declare the current spec version:
 // a legacy bundle is pointed at `okf migrate`, a newer one is checked best effort. The ctx

@@ -39,7 +39,7 @@ func TestRuleShowsOneEntry(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	for _, want := range []string{"id:       okf/lifecycle/status", "severity: error", "profile:  OKF", "spec:     §5.4", "code:     W105", "summary:  ", "fix:      "} {
+	for _, want := range []string{"id:       okf/lifecycle/status", "severity: warning", "profile:  OKF", "spec:     §5.4", "code:     W105", "summary:  ", "fix:      "} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -102,11 +102,11 @@ func TestRuleUnknownID(t *testing.T) {
 func TestCheckTextPrintsFixLines(t *testing.T) {
 	root := tree(t, map[string]string{
 		"index.md": index3,
-		"a.md":     concept("status: bogus\n"),
-		"b.md":     concept("status: odd\n"),
+		"a.md":     "---\ntype: Note\ntype: Note\n---\n",
+		"b.md":     "---\ntype: Note\ntitle: A\ntitle: B\n---\n",
 	})
 	out, _ := run(t, root)
-	fix := "FIX okf/lifecycle/status (§5.4): "
+	fix := "FIX okf/frontmatter/duplicate-key (§4): "
 	if strings.Count(out, fix) != 1 {
 		t.Fatalf("want one fix line:\n%s", out)
 	}

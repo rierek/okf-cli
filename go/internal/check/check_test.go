@@ -103,10 +103,11 @@ func TestSingleBundleRunsOnlyOKFRules(t *testing.T) {
 	root := tree(t, map[string]string{
 		"index.md": index3,
 		"a.md":     concept("status: bogus\ntags: [x]\n"),
+		"b.md":     "---\ntype: Note\ntype: Note\n---\n",
 	})
 	out, code := run(t, root)
 	got := findings(out)
-	if !has(got, "ERROR okf/lifecycle/status a.md") || code == 0 {
+	if !has(got, "WARNING okf/lifecycle/status a.md") || !has(got, "ERROR okf/frontmatter/duplicate-key b.md") || code == 0 {
 		t.Errorf("exit %d, findings %v\n%s", code, got, out)
 	}
 	noKC(t, got)
@@ -148,7 +149,7 @@ func TestNewerBundleIsCheckedBestEffort(t *testing.T) {
 	out, _ := run(t, root)
 	got := findings(out)
 	if !has(got, "INFO okf/bundle/version index.md") || !strings.Contains(out, "best effort") ||
-		!has(got, "ERROR okf/lifecycle/status a.md") {
+		!has(got, "WARNING okf/lifecycle/status a.md") {
 		t.Errorf("findings %v\n%s", got, out)
 	}
 }

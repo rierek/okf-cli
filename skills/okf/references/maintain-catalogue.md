@@ -82,9 +82,11 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `kc/name/filename-chars` | error | `# ^ [ ] \| \ : ? * " < > %` in a file name | `rename` |
 | `kc/asset/placement` | error | Non-markdown file outside `<bundle>/assets/` | Move it into `assets/` |
 | `okf/provenance/sources-shape`, `okf/provenance/source-resource`, `okf/provenance/usage-window` | error | `sources` is not a list of mappings, an entry lacks a non-empty `resource`, or a `usage_window` is not a mapping with `from` and `to`; declaring bundles only | Fix the field |
-| `okf/trust/generated`, `okf/trust/verified` | error | `generated` is not a mapping with a non-empty `by`; `verified` is not a mapping or list of mappings each with non-empty `by` and `at`; declaring bundles only | Fix the field |
-| `okf/lifecycle/status` | error | `status` is not `draft`, `stable` or `deprecated`; declaring bundles only | Use one of the three |
-| `okf/format/actor`, `okf/format/timestamp` | error | `generated.by` or `verified[].by` is not `<producer>/<version>` or `<scheme>:<id>`; a timestamp key is not an RFC 3339 date-time with an offset or a date; declaring bundles only | Fix the value |
+| `okf/trust/generated`, `okf/trust/verified` | warning | `generated` is not a mapping with a non-empty `by`; a `verified` entry is not a mapping with non-empty `by` and `at` | Fix the field |
+| `okf/lifecycle/status` | warning | `status` is set and is not `draft`, `stable` or `deprecated` | Use one of the three |
+| `okf/lifecycle/superseded-by` | warning | `superseded_by` is set and `status` is not `deprecated` | Set the status or drop the key |
+| `okf/format/actor`, `okf/format/timestamp` | warning | `generated.by`, `verified[].by` or `sources[].author` is not `<producer>/<version>` or `<scheme>:<id>`; a timestamp key (including `stale_after`) is not an RFC 3339 date-time with an offset or a date | Fix the value |
+| `okf/format/date-only` | warning | `generated.at` or `verified[].at` is a date, not a date-time | Write a date-time |
 | `okf/computation/runtime` | error | Type `Attested Computation` without a non-empty `runtime`; declaring bundles only | Add `runtime` |
 | `kc/supersede/resolves` | error | `superseded_by` target missing | Fix the path |
 | `kc/sync/block` | error | Consumer copy edited, orphaned or malformed | `sync-status` names the state. Edited: move the change into the canon owner, then `sync-update --apply --force`. Owner gone or markers broken: delete the whole consumer copy, then `sync-insert` again |
@@ -101,8 +103,9 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `kc/link/wikilink-resolvable` | warning | Unresolved or ambiguous `[[...]]`; only for bundles listed in `.okf.toml` `wikilink_checked_bundles = ["<bundle>"]` | Fix the link |
 | `kc/sync/stale` | warning | Canon owner changed | `sync-update --apply` |
 | `kc/asset/entry-file-description` | warning | Bundle entry file (`INDEX-MAP.md`, else `index.md`) without H1, or a bundle with neither a `description` in the frontmatter of `index.md` nor an intro paragraph | Add them |
-| `okf/lifecycle/stale-after` | warning | `stale_after` has passed (compared as an instant against one UTC `now` per run); declaring bundles only | Re-check the concept, then set a new `stale_after` or `status: deprecated` |
-| `okf/trust/drift` | warning | The body changed in a commit after `generated.at` that did not change `generated.at`; frontmatter-only commits and renames do not count; declaring bundles only; needs git, else one note | Regenerate or review the concept, then set a new `generated.at` |
+| `okf/lifecycle/stale-after` | info | `stale_after` has passed (compared as an instant against one UTC `now` per run; `--as-of` pins it) | Re-check the concept, then set a new `stale_after` or `status: deprecated` |
+| `okf/trust/current` | info | Every valid `verified` event is older than `generated.at`, so the concept reads as unverified | Verify it again |
+| `kc/trust/drift` | warning | The body changed in a commit after `generated.at` that did not change `generated.at`; frontmatter-only commits and renames do not count; local profile only; needs git, else one note | Regenerate or review the concept, then set a new `generated.at` |
 
 Limits: `check` does not parse YAML (only the delimiters), does not see wikilinks unless opted in, does not report directories without `index.md`, and reports the OKF v0.2 rules (`okf/provenance/*`, `okf/trust/*`, `okf/lifecycle/*`, `okf/format/*`, `okf/computation/*`) only in a bundle whose root `index.md` declares `okf_version: "0.2"`, quoted: an unquoted `0.2` is a number and declares nothing. `check` never writes; record a confirmation with `verify`, never by editing `verified` for the sake of a clean `check`. `kc/link/crosslink-format` skips bundles that are symlinks.
 

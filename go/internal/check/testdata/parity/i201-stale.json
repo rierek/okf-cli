@@ -1,0 +1,24 @@
+{
+  "bundle": "i201-stale",
+  "okf_version": "0.3",
+  "files_checked": 4,
+  "errors": 0,
+  "warnings": 0,
+  "info": 2,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "info",
+      "code": "I201",
+      "message": "the concept is stale: stale_after 2026-11-30T00:00:00Z has passed (section 5.5)"
+    },
+    {
+      "path": "other.md",
+      "line": 1,
+      "level": "info",
+      "code": "I201",
+      "message": "the concept is stale: stale_after 2026-12-01 has passed (section 5.5)"
+    }
+  ]
+}
