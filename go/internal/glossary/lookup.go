@@ -36,6 +36,10 @@ type Hit struct {
 	Scope    string
 	Origin   string
 	Match    Match
+	// Via is the own term reference that brings a referenced entry into view: the direct one, else
+	// the one whose subtree reach holds it (Branch is true).
+	Via    *Record
+	Branch bool
 }
 
 // Result is the outcome of a lookup. Removed holds the tombstones of a queried ID that no live

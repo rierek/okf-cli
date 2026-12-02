@@ -7,7 +7,7 @@ import "fmt"
 // filters out, and a value on a foreign term this register does not reference are errors. A
 // status change of the origin term is no finding. An origin register the host does not give is a
 // note; its values stay unchecked.
-func (d *dataCheck) enums() error {
+func (d *dataCheck) enums() {
 	var set *Set
 	spaces := map[string]enumSpace{}
 	for i := range d.reg.Records {
@@ -19,11 +19,8 @@ func (d *dataCheck) enums() error {
 			}
 			if set == nil {
 				var err error
-				if set, err = OpenAll(d.env.Root); err != nil {
-					return err
-				}
-				for _, n := range set.Notes {
-					d.env.Note(n)
+				if set, err = d.others(); err != nil {
+					return
 				}
 			}
 			key := string(rec.Kind) + "." + f.Name
@@ -43,5 +40,4 @@ func (d *dataCheck) enums() error {
 			}
 		}
 	}
-	return nil
 }

@@ -174,7 +174,7 @@ func TestEnumValueOnAForeignTermNeedsTheReference(t *testing.T) {
 	if p := set.PlanSet("Thing", []string{"part=" + refA}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "does not reference") {
 		t.Errorf("set refuses a value on a term without the reference: %+v", p.Refusals)
 	}
-	ref := set.PlanReference(refB, nil)
+	ref := set.PlanReference(refB, "", nil)
 	if ref.Refused() {
 		t.Fatalf("%+v", ref.Refusals)
 	}

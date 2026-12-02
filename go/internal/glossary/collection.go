@@ -124,8 +124,8 @@ func (res Resolution) has(id string) (*Record, bool) {
 }
 
 // CollectionsOf lists the own collections that hold the entry of a hit. An entry of another
-// register is held through every term reference that the own register keeps to it, a direct one or
-// one through a chain. Only terms have collections.
+// register is held through every term reference that the own register keeps to it, a direct one,
+// one through a chain or one whose subtree reach holds it. Only terms have collections.
 func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Record.Kind != KindTerm {
 		return nil
@@ -133,14 +133,12 @@ func (s *Set) CollectionsOf(h Hit) []*Record {
 	if h.Register == s.Own {
 		return s.Own.collectionsOf(h.Record.ID, s.chainChildren)
 	}
-	// every own reference to the term counts: two may reach it, one direct and one through a chain
+	// every own reference that brings the term counts: two may reach it, one direct and one through
+	// a chain or the subtree of another term
 	var out []*Record
 	for i := range s.Own.Records {
 		ref := &s.Own.Records[i]
-		if ref.Kind != KindTermRef {
-			continue
-		}
-		if origin, _, _ := s.termOrigin(ref); origin != h.Record {
+		if ref.Kind != KindTermRef || !s.brings(ref, h.Record) {
 			continue
 		}
 		for _, col := range s.Own.collectionsOf(ref.ID, s.chainChildren) {
@@ -171,9 +169,12 @@ func (p *Plan) refuseCollectionSlug(name, selfID string) {
 // PlanAddCollection plans a new collection (R16): a generated ID, the handle `<scope>.col.<slug>`,
 // form list unless asked. The plan lists every refusal at once: a missing field, a name that
 // another collection already holds (by slug, as its handle would repeat), a form that is none of
-// list and table, a member that is none or many.
-func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
+// list and table, a member that is none or many. A member may be the foreign handle of a term the
+// register references directly, as for assign.
+func (s *Set) PlanAddCollection(in NewCollection, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan("add")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}
@@ -187,7 +188,7 @@ func (r *Register) PlanAddCollection(in NewCollection, check DependentCheck) *Pl
 		p.refuse(fmt.Sprintf("form %q: list or table", rec.Form), "")
 	}
 	for _, q := range in.Members {
-		if m, problem := r.pick("member", q, memberKinds); problem != "" {
+		if m, problem := s.pickDirect("member", q, memberKinds); problem != "" {
 			p.refuse(problem, "")
 		} else if !slices.Contains(rec.Members, m.ID) {
 			rec.Members = append(rec.Members, m.ID)
@@ -280,7 +281,7 @@ func (s *Set) planMembership(verb, collection, member string, check DependentChe
 	if problem != "" {
 		p.refuse(problem, "")
 	}
-	m, problem := r.pick("member", member, memberKinds)
+	m, problem := s.pickDirect("member", member, memberKinds)
 	if problem != "" {
 		p.refuse(problem, "")
 	}
