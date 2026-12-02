@@ -64,6 +64,9 @@ func run(okf, goldenPath, root, out string) (err error) {
 	if err := refuseConfiguredRoot(root); err != nil {
 		return err
 	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return usageError(root + " is not an existing directory")
+	}
 	ep, err := tagvec.LoadEndpoint()
 	if err != nil {
 		return err
@@ -72,15 +75,16 @@ func run(okf, goldenPath, root, out string) (err error) {
 	if err != nil {
 		return err
 	}
-	if _, err := evalfixture.Seed(root); err != nil {
-		return err
-	}
 	// ponytail: a signal skips the teardown; rerun Seed/Teardown or discard the copy.
+	// Registered before Seed: a Seed that fails halfway leaves files, and Teardown is idempotent.
 	defer func() {
 		if _, terr := evalfixture.Teardown(root); terr != nil {
 			err = errors.Join(err, terr)
 		}
 	}()
+	if _, err := evalfixture.Seed(root); err != nil {
+		return err
+	}
 	// The lexical arm is index-backed; the semantic build is a note without the key of the endpoint.
 	for _, cmd := range []string{"build-index", "build-semantic-index"} {
 		if _, err := runOkf(okf, root, cmd); err != nil {
