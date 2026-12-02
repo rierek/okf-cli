@@ -176,15 +176,31 @@ func (s *Set) ambiguousHits(p *Plan, query string, kinds ...Kind) (hits []Hit, a
 			hits = append(hits, h)
 		}
 	}
-	// a collection that an own collection reference of the same query points at is that entry, not another
-	found := slices.Clone(hits)
-	hits = slices.DeleteFunc(hits, func(h Hit) bool {
-		ref := s.directReference(h.Record)
-		return h.Register != s.Own && h.Record.Kind == KindCollection && ref != nil && slices.ContainsFunc(found, func(o Hit) bool { return o.Record == ref })
-	})
+	hits = s.mergeColRefPairs(hits, true)
 	if len(hits) > 1 {
 		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", query, strings.Join(hitNames(hits), ", ")), "")
 		return hits, true
 	}
 	return hits, false
+}
+
+// mergeColRefPairs merges the two hits of one entry: an own collection reference and the foreign
+// collection it points at, both found by a query that fits the name they share. A write that
+// needs an own entry keeps the collection reference (keepOwn); `reference` keeps the target.
+func (s *Set) mergeColRefPairs(hits []Hit, keepOwn bool) []Hit {
+	found := slices.Clone(hits)
+	return slices.DeleteFunc(hits, func(h Hit) bool {
+		pair := func(foreign, ref *Record) bool {
+			return foreign.Kind == KindCollection && ref != nil && s.directReference(foreign) == ref
+		}
+		for _, o := range found {
+			switch {
+			case keepOwn && h.Register != s.Own && o.Register == s.Own && pair(h.Record, o.Record):
+				return true
+			case !keepOwn && h.Register == s.Own && h.Record.Kind == KindColRef && o.Register != s.Own && pair(o.Record, h.Record):
+				return true
+			}
+		}
+		return false
+	})
 }

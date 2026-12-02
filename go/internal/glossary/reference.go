@@ -79,48 +79,54 @@ func (s *Set) pointsAt(reg *Register, id string, term *Record) bool {
 	return false
 }
 
-// referencedChildren are the term references of the own register whose origin term is a child of
-// the term in its own register: child and parent are both referenced (D58). Parent and child
-// must be in view (foreignOrigin): a foreign draft brings nothing (R5, D62).
-func (s *Set) referencedChildren(parent *Record) []*Record {
-	if parent == nil {
-		return nil
+// inView reports whether a term shows to the own root: an own term in any status, a term of
+// another register unless foreignOrigin keeps it out (never a draft, R5, D62).
+func (s *Set) inView(rec *Record) bool {
+	if rec.Scope == s.Own.Scope {
+		return true
 	}
-	if _, ok := s.foreignOrigin(parent, true); !ok {
+	_, ok := s.foreignOrigin(rec, true)
+	return ok
+}
+
+// referencedChildren are the term references of register reg whose origin term is a child of the
+// term in its own register: child and parent are both referenced (D58). Parent and child must be
+// in view (inView): a foreign draft brings nothing (R5, D62).
+func (s *Set) referencedChildren(reg *Register, parent *Record) []*Record {
+	if parent == nil || !s.inView(parent) {
 		return nil
 	}
 	var out []*Record
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if own.Kind != KindTermRef {
+	for i := range reg.Records {
+		ref := &reg.Records[i]
+		if ref.Kind != KindTermRef {
 			continue
 		}
-		child, reg, _ := s.termOrigin(own)
-		if child == nil || child == parent {
+		child, creg, _ := s.termOrigin(ref)
+		if child == nil || child == parent || !s.inView(child) {
 			continue
 		}
-		if _, ok := s.foreignOrigin(child, true); !ok {
-			continue
-		}
-		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(reg, id, parent) }) {
-			out = append(out, own)
+		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(creg, id, parent) }) {
+			out = append(out, ref)
 		}
 	}
 	return out
 }
 
-// chainChildren is what reach `term` adds below a term reference of a collection: the referenced
-// children, each walked on by take.
-func (s *Set) chainChildren(ref *Record) []*Record {
-	parent, _, _ := s.termOrigin(ref)
-	return s.referencedChildren(parent)
+// chainChildren is what reach `term` adds below a term reference of a collection of register reg:
+// the referenced children among reg's own term references, each walked on by take.
+func (s *Set) chainChildren(reg *Register) func(ref *Record) []*Record {
+	return func(ref *Record) []*Record {
+		parent, _, _ := s.termOrigin(ref)
+		return s.referencedChildren(reg, parent)
+	}
 }
 
 // Resolve resolves a collection of the own register (see resolve), follows the unbroken chains of
 // referenced terms below a term reference (R44, D58) and adds what its collection references
 // bring (R21, D70). col may be a collection reference itself.
 func (s *Set) Resolve(col *Record) Resolution {
-	res := s.Own.resolve(col, s.chainChildren)
+	res := s.Own.resolve(col, s.chainChildren(s.Own))
 	if len(res.colrefs) > 0 {
 		s.addColRefs(col, &res)
 	}
@@ -133,7 +139,7 @@ func (s *Set) brought(term *Record, reg *Register) []string {
 	seen := map[*Record]bool{term: true}
 	out := []string{reg.HandleOf(term)}
 	for queue := []*Record{term}; len(queue) > 0; queue = queue[1:] {
-		for _, ref := range s.referencedChildren(queue[0]) {
+		for _, ref := range s.referencedChildren(s.Own, queue[0]) {
 			if child, creg, _ := s.termOrigin(ref); !seen[child] {
 				seen[child] = true
 				out = append(out, creg.HandleOf(child))
@@ -171,6 +177,7 @@ func (s *Set) PlanReference(query, name string, check DependentCheck) *Plan {
 		return p
 	}
 	res := s.Lookup(query, true)
+	res.Hits = s.mergeColRefPairs(res.Hits, false)
 	switch {
 	case len(res.Hits) == 0 && len(res.Removed) > 0:
 		p.refuse(fmt.Sprintf("term %q is a removed entry", query), "")

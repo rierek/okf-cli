@@ -101,10 +101,8 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 		if target == nil || walked[shownKey{reg.Scope, target.ID}] {
 			continue
 		}
-		if reg != s.Own {
-			if _, ok := s.foreignOrigin(target, true); !ok {
-				continue
-			}
+		if !s.inView(target) {
+			continue
 		}
 		walked[shownKey{reg.Scope, target.ID}] = true
 		if ref == col {
@@ -113,11 +111,7 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 				res.Form = FormList
 			}
 		}
-		var more func(*Record) []*Record // the own register walks its term references on
-		if reg == s.Own {
-			more = s.chainChildren
-		}
-		sub := reg.resolve(target, more)
+		sub := reg.resolve(target, s.chainChildren(reg))
 		shown, missing := s.shownIn(reg, sub.Terms, reached)
 		res.foreign = append(res.foreign, shown...)
 		for _, scope := range missing {
@@ -145,7 +139,7 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 	if len(via) == 0 {
 		return
 	}
-	for _, rec := range s.Own.resolve(&Record{Members: via}, s.chainChildren).Terms {
+	for _, rec := range s.Own.resolve(&Record{Members: via}, s.chainChildren(s.Own)).Terms {
 		if !slices.ContainsFunc(res.Terms, func(t *Record) bool { return t.ID == rec.ID }) {
 			res.Terms = append(res.Terms, rec)
 		}

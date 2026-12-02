@@ -154,7 +154,8 @@ func TestAssignOfACollectionReferenceCountsItsTerms(t *testing.T) {
 }
 
 // A collection reference closes no cycle by itself; the write that makes the own collection hold
-// it is refused, and so is the one that closes the cycle from the origin side (R18, D66).
+// it is refused, and so is the one that closes the cycle from the origin side (R18, D66). The
+// reference named `outer` and its target `Outer` are one entry for assign, not an ambiguous name.
 func TestCollectionReferencesAcrossRegistersRefuseTheClosingAssign(t *testing.T) {
 	const back = `{"id": "5002", "kind": "colref", "name": "mine", "handle": "b.col.mine", "target": "a.col.mine#0c01"}
 {"id": "5003", "kind": "collection", "name": "Outer", "summary": "O.", "members": ["5002"], "form": "list"}
@@ -283,8 +284,7 @@ func TestShowNamesTheCollectionReferenceThatShowsTheTerm(t *testing.T) {
 }
 
 // Every query form meets the one ambiguity rule: a name that an own term and a referenced foreign
-// term share lists both, and the plan writes nothing. A collection reference named like its
-// target is that target, not a second hit.
+// term share lists both, and the plan writes nothing.
 func TestAssignRefusesANameOfSeveralEntries(t *testing.T) {
 	a, _ := colHost(t, `{"id": "0001", "kind": "term", "name": "Alpha", "summary": "Own alpha.", "status": "approved"}
 {"id": "0a01", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}
@@ -294,5 +294,53 @@ func TestAssignRefusesANameOfSeveralEntries(t *testing.T) {
 	out := run(t, a, "assign", "Mine", "alpha")
 	if ok(out) || !strings.Contains(out, "a.trm.alpha#0001") || !strings.Contains(out, "b.trm.alpha#1111") || readFile(t, a, "a.jsonl") != before {
 		t.Errorf("assign lists every hit of the name: %s", out)
+	}
+}
+
+// A rerun of the verb by the name that the reference and its target share is the same target: exit 0, no second entry.
+func TestReferenceRerunByTheSharedNameIsIdempotent(t *testing.T) {
+	a, _ := colHost(t, aOwn, "", nil)
+	if out := run(t, a, "reference", "b.col.core"); !ok(out) {
+		t.Fatalf("first run: %s", out)
+	}
+	before := readFile(t, a, "a.jsonl")
+	if out := run(t, a, "reference", "Core"); !ok(out) || readFile(t, a, "a.jsonl") != before {
+		t.Errorf("a rerun by name exits 0 and writes nothing: %s", out)
+	}
+}
+
+// b references c's Parent and Child; its collection Plus holds only Parent. Plus in b shows Child
+// through b's own reference chain, and a collection reference to Plus in a shows it too (R21).
+func TestCollectionReferenceKeepsTheReferenceChainsOfTheOrigin(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"config/okf/config.toml": "[registers]\na = \"../../a/a.jsonl\"\nb = \"../../b/b.jsonl\"\nc = \"../../c/c.jsonl\"\n",
+		"a/.okf.toml":            "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\ninclude = [\"b\", \"c\"]\n",
+		"b/.okf.toml":            "[register]\nscope = \"b\"\nfile = \"b.jsonl\"\ninclude = [\"c\"]\n",
+		"a/a.jsonl":              `{"id": "0a03", "kind": "colref", "name": "plus", "handle": "a.col.plus", "target": "b.col.plus#6004"}` + "\n",
+		"b/b.jsonl": `{"id": "6001", "kind": "termref", "target": "c.trm.parent#7001", "reach": "term"}
+{"id": "6002", "kind": "termref", "target": "c.trm.child#7002", "reach": "term"}
+{"id": "6004", "kind": "collection", "name": "Plus", "summary": "P.", "members": ["6001"], "form": "list"}
+`,
+		"c/c.jsonl": `{"id": "7001", "kind": "term", "name": "Parent", "summary": "Top.", "status": "approved"}
+{"id": "7002", "kind": "term", "name": "Child", "summary": "Below.", "status": "approved", "parents": ["7001"]}
+`,
+	}
+	for name, text := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	b := stdoutOf(run(t, filepath.Join(dir, "b"), "render", "Plus"))
+	a := stdoutOf(run(t, filepath.Join(dir, "a"), "render", "a.col.plus"))
+	if !strings.Contains(b, "**Child**") || !strings.Contains(b, "**Parent**") {
+		t.Fatalf("the origin shows the chain: %s", b)
+	}
+	if a != b {
+		t.Errorf("the collection reference shows what the origin shows:\n%s\nvs\n%s", a, b)
 	}
 }

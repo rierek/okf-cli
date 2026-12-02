@@ -10,7 +10,7 @@ import (
 
 // Rendered is the content of one glossary block (R19, R31): one line per term, each ending in
 // "\n", a table behind its header. Missing lists the scopes of the registers that a term reference
-// of the collection needs and the host does not give: Text then lacks their terms, so no caller
+// or collection reference of the collection needs and the host does not give: Text then lacks their terms, so no caller
 // may write it into a document. Fallback lists the names of the shown terms that have no alias in
 // the language of the collection and are not flagged language-neutral: they show in the language
 // of the register (D54, D63); empty when the collection names no language.
@@ -98,8 +98,8 @@ func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (sh
 // collections and descendants resolved, each term once), in the form of the outermost collection,
 // sorted by shown name. An own term shows in any status; a term of another register shows only
 // when foreignOrigin lets it into view, never as a draft (R5, D62). Below a term reference, reach
-// `term` brings the referenced children in an unbroken chain (D58). A term reference whose
-// register the host does not give is not shown and is reported in Missing.
+// `term` brings the referenced children in an unbroken chain (D58). A term reference or
+// collection reference whose register the host does not give shows nothing and is reported in Missing.
 func (s *Set) Render(col *Record) Rendered {
 	res := s.Resolve(col)
 	shown, missing := s.shownTerms(res)
