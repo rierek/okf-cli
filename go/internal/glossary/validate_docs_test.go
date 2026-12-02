@@ -54,6 +54,22 @@ func TestValidateDocsReportsAnUnresolvableHandleWithDocumentAndHandle(t *testing
 	}
 }
 
+func TestValidateDocsReportsAnAmbiguousHandle(t *testing.T) {
+	twin := shelf + `{"id": "1c09", "kind": "collection", "name": "Entrances", "summary": "Twin.", "members": [], "form": "list"}
+`
+	root := docsRoot(t, twin, map[string]string{"a.md": "<!-- okf:glossary demo.col.entrances -->\nx\n" + closeMark + "\n"})
+	if got := messages(validateDocs(t, root), SeverityError); got != `a.md | line 1: marker "demo.col.entrances" is ambiguous` {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestValidateDocsAcceptsACRLFBlockThatEqualsItsRender(t *testing.T) {
+	doc := strings.ReplaceAll("# A\n\n"+blockOf(t, shelf, "1c01"), "\n", "\r\n")
+	if r := validateDocs(t, docsRoot(t, shelf, map[string]string{"a.md": doc})); len(r.Findings) != 0 {
+		t.Errorf("findings %v", r.Findings)
+	}
+}
+
 func TestValidateDocsReportsADamagedMarker(t *testing.T) {
 	root := docsRoot(t, shelf, map[string]string{"a.md": "text\n" + closeMark + "\n"})
 	if got := messages(validateDocs(t, root), SeverityError); !strings.HasPrefix(got, "a.md | line 2: ") {

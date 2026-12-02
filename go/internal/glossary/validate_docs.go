@@ -49,22 +49,20 @@ func (s *Set) checkDoc(e *Env, doc document) []Finding {
 		add(p.Line, SeverityError, "%s", p.Message)
 	}
 	for _, b := range blocks {
-		col, problem := s.Own.markerCollection(b.Handle)
-		if problem != "" {
-			add(b.Line, SeverityError, "%s", problem)
+		ev := s.evalBlock(doc.text, b)
+		switch ev.Status {
+		case BlockError:
+			add(b.Line, SeverityError, "%s", ev.Message)
 			continue
-		}
-		rendered := s.Render(col)
-		if len(rendered.Missing) > 0 {
-			e.Note(fmt.Sprintf("%s: line %d: block %s skipped: needs %s, not available on this host", doc.rel, b.Line, b.Handle, registers(rendered.Missing)))
+		case BlockSkipped:
+			e.Note(fmt.Sprintf("%s: line %d: block %s skipped: %s", doc.rel, b.Line, b.Handle, ev.Message))
 			continue
-		}
-		if strings.ReplaceAll(rendered.Text, "\n", b.EOL) != b.Content(doc.text) {
+		case BlockUpdated:
 			add(b.Line, SeverityError, "block %s is out of date; run `okf glossary update`", b.Handle)
 		}
-		if len(rendered.Fallback) > 0 {
+		if fb := ev.Rendered.Fallback; len(fb) > 0 {
 			add(b.Line, SeverityWarning, "block %s shows names in %q; no %[2]q alias for %d terms, shown in the language of the register: %s",
-				b.Handle, col.NamesLang, len(rendered.Fallback), strings.Join(rendered.Fallback, ", "))
+				b.Handle, ev.Col.NamesLang, len(fb), strings.Join(fb, ", "))
 		}
 	}
 	slices.SortStableFunc(all, func(a, b found) int { return a.line - b.line })

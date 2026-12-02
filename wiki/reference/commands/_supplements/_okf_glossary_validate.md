@@ -73,14 +73,35 @@ The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged t
 
 `validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. The subject of a finding is the document; the message starts with `line N:`, the line of the marker. Nothing is written.
 
-| Finding | Severity | When |
-| --- | --- | --- |
-| `marker "<handle>" not resolvable to a collection` | error | the handle names no collection of the own register |
-| `marker "<handle>" is ambiguous` | error | the handle names more than one record |
-| `marker "<handle>" names a <kind>, not a collection` | error | the handle names a term, a term reference or another kind |
-| a damaged marker (marker without partner, unreadable marker line) | error | the marker line is no valid opening or closing marker |
-| `block <handle> is out of date; run okf glossary update` | error | the content of the block differs from the current render, for instance after a rename in the register or an edit by hand |
-| `block <handle> shows names in "<lang>"; no "<lang>" alias for N terms, shown in the language of the register: …` | warning | the collection has `names_lang` and shown terms lack an alias in that language; one warning per block, listing the terms |
+**`marker "<handle>" not resolvable to a collection`**
+
+- Severity: error
+- When: the handle names no collection of the own register
+
+**`marker "<handle>" is ambiguous`**
+
+- Severity: error
+- When: the handle names more than one record
+
+**`marker "<handle>" names a <kind>, not a collection`**
+
+- Severity: error
+- When: the handle names a term, a term reference or another kind
+
+**A damaged marker**
+
+- Severity: error
+- When: a marker without partner, or a marker line that is no valid opening or closing marker
+
+**`` block <handle> is out of date; run `okf glossary update` ``**
+
+- Severity: error
+- When: the content of the block differs from the current render, for instance after a rename in the register or an edit by hand
+
+**`block <handle> shows names in "<lang>"; no "<lang>" alias for N terms, shown in the language of the register: …`**
+
+- Severity: warning
+- When: the collection has `names_lang` and shown terms lack an alias in that language; one warning per block, listing the terms
 
 A term with the flag `language_neutral` counts as translated and is left out of the language warning. A block that is out of date gets no second finding for the same fault; a block with a language warning that is up to date gets the warning only.
 
