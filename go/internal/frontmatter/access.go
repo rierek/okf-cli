@@ -26,14 +26,21 @@ func IsFlow(n *yaml.Node) bool { n = Deref(n); return n != nil && n.Style&yaml.F
 
 // Tag is the resolved short tag of a scalar (`!!str`, `!!int`, `!!float`, `!!bool`, `!!null`,
 // `!!timestamp`, ...), aliases followed; "" for a nil or non-scalar node. It is the type Python
-// sees after loading: a quoted scalar is always `!!str`, a plain `true` is `!!bool`.
+// sees after loading: a quoted scalar is always `!!str`, a plain `true` or `yes` is `!!bool`.
 func Tag(n *yaml.Node) string {
 	n = Deref(n)
 	if n == nil || n.Kind != yaml.ScalarNode {
 		return ""
 	}
-	return n.ShortTag()
+	if tag := n.ShortTag(); tag != "!!str" || n.Style != 0 || !yaml11Bool[strings.ToLower(n.Value)] {
+		return tag
+	}
+	return "!!bool"
 }
+
+// yaml11Bool are the plain scalars that PyYAML (YAML 1.1) loads as booleans and yaml.v3 as strings; the
+// parity with validate.py wants them typed as it types them. `y` and `n` are left alone.
+var yaml11Bool = map[string]bool{"yes": true, "no": true, "on": true, "off": true}
 
 // IsNull reports whether n is absent or a YAML null (`null`, `~` or no value).
 func IsNull(n *yaml.Node) bool {

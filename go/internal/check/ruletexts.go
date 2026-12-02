@@ -15,7 +15,7 @@ var ruleTexts = map[string]ruleText{
 	"okf/frontmatter/string-value": {"§4", "W117", "`type`, `title`, `description` and `status` of a concept, and `okf_version` of the root index.md, are strings.",
 		"Quote the value, for example `okf_version: \"0.3\"`."},
 	"okf/frontmatter/tags-list": {"§4.1", "W110", "`tags` is a YAML list. A string is read as one tag, never split at commas.",
-		"Write `tags: [a, b]` or a block list."},
+		"Write `tags` as a block list: `tags:` and one `- <tag>` line per tag."},
 	"okf/frontmatter/extension-prefix": {"§4.1", "I203", "A key outside the spec key set starts with `x-`.",
 		"Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml."},
 	"okf/reserved/index-frontmatter": {"§8", "E004", "An index.md below the bundle root has no frontmatter.",

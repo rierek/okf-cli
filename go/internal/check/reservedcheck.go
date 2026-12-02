@@ -15,6 +15,8 @@ import (
 // The reserved-file rules (§8, §8.1, §9): index.md carries frontmatter only at the bundle root, log.md
 // never, and a log groups its entries under date headings, newest first.
 
+// logDateRE is the date of a log heading. validate.py's `\d` takes the digits of every Unicode script;
+// the ASCII digits are what §9 means.
 var logDateRE = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // opensFrontmatter reports a text whose first line is a `---` fence.
@@ -25,7 +27,7 @@ func (c *fileCtx) opensFrontmatter() bool {
 
 // checkIndexFrontmatter (§8): an index.md below the bundle root has no frontmatter.
 func checkIndexFrontmatter(c *fileCtx) []string {
-	if c.fn != "index.md" || c.isBundleRootIndex() || !c.opensFrontmatter() {
+	if !c.info.Known || c.fn != "index.md" || c.isBundleRootIndex() || !c.opensFrontmatter() {
 		return nil
 	}
 	return []string{"an index.md below the bundle root has no frontmatter"}

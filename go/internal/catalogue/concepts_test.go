@@ -190,3 +190,20 @@ func TestIteratorsSkipLinksOutOfTheBundle(t *testing.T) {
 		t.Errorf("ListDirConcepts = %v, want %v", names, want)
 	}
 }
+
+// §3.2 as validate.py reads it: a `type` that is an unquoted date is text and makes a concept; a
+// number or a YAML 1.1 boolean word does not.
+func TestIsConceptTypeKinds(t *testing.T) {
+	for _, c := range []struct {
+		fm   string
+		want bool
+	}{
+		{"type: Note", true}, {"type: 2026-01-01", true}, {"type: '5'", true},
+		{"type: 5", false}, {"type: yes", false}, {"type: true", false}, {"type: ''", false}, {"type: '  '", false},
+		{"type: [a]", false}, {"title: x", false},
+	} {
+		if got := catalogue.IsConcept("a.md", frontmatter.Read("---\n"+c.fm+"\n---\n").Data()); got != c.want {
+			t.Errorf("IsConcept(%q) = %v, want %v", c.fm, got, c.want)
+		}
+	}
+}

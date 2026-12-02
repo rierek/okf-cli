@@ -75,3 +75,15 @@ func TestReadReportsDuplicateKey(t *testing.T) {
 		t.Errorf("a syntax error is no duplicate key: %+v", d)
 	}
 }
+
+func TestTagTypesYAML11BooleansLikePyYAML(t *testing.T) {
+	root := Read("---\na: yes\nb: No\nc: ON\nd: off\ne: 'yes'\nf: y\ng: n\nh: !!str on\ni: true\nj: yesterday\n---\n").Data()
+	for key, want := range map[string]string{
+		"a": "!!bool", "b": "!!bool", "c": "!!bool", "d": "!!bool", "e": "!!str", "f": "!!str", "g": "!!str",
+		"h": "!!str", "i": "!!bool", "j": "!!str",
+	} {
+		if got := Tag(Lookup(root, key)); got != want {
+			t.Errorf("Tag(%s) = %s, want %s", key, got, want)
+		}
+	}
+}

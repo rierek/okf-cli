@@ -34,7 +34,7 @@ func textValue(n *yaml.Node) bool {
 
 // isBundleRootIndex reports the index.md at the root of its bundle.
 func (c *fileCtx) isBundleRootIndex() bool {
-	return c.fn == "index.md" && filepath.Dir(c.ap) == c.bundleRoot
+	return c.info.Known && c.fn == "index.md" && filepath.Dir(c.ap) == c.bundleRoot
 }
 
 // checkFrontmatterParseable (§4): a block that does not parse as a YAML mapping, or is not closed. A
@@ -111,7 +111,7 @@ func checkStringValue(c *fileCtx) []string {
 	var out []string
 	for _, k := range keys {
 		v := frontmatter.Lookup(c.fm, k)
-		if spec.Absent(v) && k == "okf_version" || v == nil || frontmatter.IsNull(v) || textValue(v) {
+		if frontmatter.IsNull(v) || textValue(v) || k == "okf_version" && spec.Absent(v) {
 			continue
 		}
 		out = append(out, fmt.Sprintf("quote `%s`: it parses as %s, not a string", k, pyTypeName(v)))

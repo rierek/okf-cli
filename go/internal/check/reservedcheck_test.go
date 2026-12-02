@@ -73,3 +73,25 @@ func TestRootIndexFindings(t *testing.T) {
 		}
 	}
 }
+
+// A target `_archive` lies in no bundle: the index.md of each archived bundle is a bundle-root index,
+// never an index below the root, and no root-index rule judges it.
+func TestArchiveScopeKeepsItsRootIndexes(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":                 "",
+		"live/index.md":             index3 + "# L\n\nIntro.\n",
+		"live/a.md":                 concept(""),
+		"_archive/one/index.md":     index3 + "# One\n\nIntro.\n",
+		"_archive/one/a.md":         concept(""),
+		"_archive/two/index.md":     index3 + "# Two\n\nIntro.\n",
+		"_archive/two/sub/b.md":     concept(""),
+		"_archive/two/sub/index.md": "# Sub\n",
+	})
+	out, _ := run(t, root, "_archive")
+	for _, g := range findings(out) {
+		if strings.Contains(g, "okf/reserved/index-frontmatter") || strings.Contains(g, "okf/bundle/root-index") ||
+			strings.Contains(g, "okf/frontmatter/") {
+			t.Errorf("unexpected finding %q\n%s", g, out)
+		}
+	}
+}
