@@ -138,7 +138,8 @@ func within(root, abs string) (string, bool) {
 }
 
 // IsConcept is the §3.2 concept test of a file: a `.md` name that is not reserved, a frontmatter
-// mapping (nil when the file has none) and a `type` that is a string with text in it.
+// mapping (nil when the file has none) and a `type` that is a string with text in it. The `type` is
+// stripped on purpose: a blank type is no type here, while spec.Absent (§11.2) keeps "  " as a value.
 func IsConcept(name string, fm *yaml.Node) bool {
 	if !strings.HasSuffix(name, ".md") || IsReserved(name) {
 		return false
@@ -147,14 +148,18 @@ func IsConcept(name string, fm *yaml.Node) bool {
 	return frontmatter.IsString(typ) && pytext.Strip(frontmatter.ScalarText(typ)) != ""
 }
 
-// isConceptFile is IsConcept for the file ap in the bundle bundlePath: a dot file, a symbolic link
-// that leaves the bundle are no concepts. A file that cannot be read counts as one, so the caller
-// that reads it next reports the failure instead of the iterator hiding it.
+// leavesBundle reports a symbolic link that points out of the bundle bundlePath or nowhere (§3.2
+// rule 5). A path that does not exist on disk leaves nothing: a planned file of a virtual tree.
+func leavesBundle(bundlePath, ap string) bool {
+	info, err := os.Lstat(ap)
+	return err == nil && info.Mode()&os.ModeSymlink != 0 && !InBundle(bundlePath, ap)
+}
+
+// isConceptFile is IsConcept for the file ap in the bundle bundlePath: a dot file and a symbolic
+// link that leaves the bundle are no concepts. A file that cannot be read counts as one, so the
+// caller that reads it next reports the failure instead of the iterator hiding it.
 func isConceptFile(bundlePath, ap, name string) bool {
-	if strings.HasPrefix(name, ".") {
-		return false
-	}
-	if info, err := os.Lstat(ap); err != nil || (info.Mode()&os.ModeSymlink != 0 && !InBundle(bundlePath, ap)) {
+	if strings.HasPrefix(name, ".") || leavesBundle(bundlePath, ap) {
 		return false
 	}
 	text, err := ReadFile(ap)
@@ -194,7 +199,7 @@ func IterConcepts(bundlePath string, pruneStaging bool) iter.Seq2[string, string
 
 // IterAllMd is Python iter_all_md: the absolute path of every .md under a bundle, reserved files
 // included, in walk order. Dot-directories are pruned, and with pruneStaging the `_`-prefixed
-// staging directories and `assets`.
+// staging directories and `assets`. A symbolic link that leaves the bundle is skipped.
 func IterAllMd(bundlePath string, pruneStaging bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		stop := false
@@ -203,7 +208,11 @@ func IterAllMd(bundlePath string, pruneStaging bool) iter.Seq[string] {
 				return nil
 			}
 			for _, fn := range filenames {
-				if strings.HasSuffix(fn, ".md") && !yield(Join(dirpath, fn)) {
+				ap := Join(dirpath, fn)
+				if !strings.HasSuffix(fn, ".md") || leavesBundle(bundlePath, ap) {
+					continue
+				}
+				if !yield(ap) {
 					stop = true
 					return nil
 				}

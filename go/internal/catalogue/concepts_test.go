@@ -145,7 +145,7 @@ func TestListDirConceptsAppliesConceptSet(t *testing.T) {
 	put(t, d, "num.md", "---\ntype: 2026\n---\n")
 	put(t, d, "Runbook.md", "---\ntype: Runbook\n---\n")
 	put(t, d, ".hid.md", note)
-	rows, err := catalogue.ListDirConcepts(d, catalogue.RealFS)
+	rows, err := catalogue.ListDirConcepts(d, d, catalogue.RealFS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,5 +155,38 @@ func TestListDirConceptsAppliesConceptSet(t *testing.T) {
 	}
 	if want := []string{"a", "Runbook"}; !slices.Equal(names, want) {
 		t.Errorf("rows %v, want %v", names, want)
+	}
+}
+
+// §3.2 rule 5 holds for every iterator: a symbolic link that leaves the bundle is skipped.
+func TestIteratorsSkipLinksOutOfTheBundle(t *testing.T) {
+	outer := t.TempDir()
+	b := filepath.Join(outer, "bundle")
+	put(t, outer, "outside.md", note)
+	put(t, b, "real.md", note)
+	for link, target := range map[string]string{
+		"in.md": "real.md", "out.md": filepath.Join(outer, "outside.md"), "dangling.md": "none.md",
+	} {
+		if err := os.Symlink(target, filepath.Join(b, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var all []string
+	for ap := range catalogue.IterAllMd(b, true) {
+		all = append(all, filepath.Base(ap))
+	}
+	if want := []string{"in.md", "real.md"}; !slices.Equal(all, want) {
+		t.Errorf("IterAllMd = %v, want %v", all, want)
+	}
+	rows, err := catalogue.ListDirConcepts(b, b, catalogue.RealFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range rows {
+		names = append(names, r.Name)
+	}
+	if want := []string{"in", "real"}; !slices.Equal(names, want) {
+		t.Errorf("ListDirConcepts = %v, want %v", names, want)
 	}
 }

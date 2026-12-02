@@ -24,6 +24,21 @@ const CtxIndexSkeleton = "# Context bundles\n\n" +
 	"Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.\n\n" +
 	"## Contents\n\n" + catalogue.MarkStart + "\n" + catalogue.MarkEnd + "\n"
 
+// bundleRootOf is the root of the bundle that holds dir below the catalogue root: the first path
+// segment, two for `_archive/<bundle>`; dir itself when it lies outside root or is root.
+func bundleRootOf(root, dir string) string {
+	rel := relSlash(root, dir)
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		return dir
+	}
+	n := 1
+	if strings.HasPrefix(rel, "_archive/") {
+		n = 2
+	}
+	segs := strings.SplitN(rel, "/", n+1)
+	return catalogue.Join(root, strings.Join(segs[:min(n, len(segs))], "/"))
+}
+
 // relSlash is os.path.relpath(p, root) with `/` separators.
 func relSlash(root, p string) string {
 	rel, err := filepath.Rel(root, p)
@@ -97,7 +112,7 @@ func RenderTree(dir, root string, depth int, view catalogue.TreeView) (string, e
 			lines = append(lines, child)
 		}
 	}
-	concepts, err := catalogue.ListDirConcepts(dir, view)
+	concepts, err := catalogue.ListDirConcepts(bundleRootOf(root, dir), dir, view)
 	if err != nil {
 		return "", err
 	}
@@ -120,7 +135,7 @@ func ManagedBlockFor(dir, root, idxName string, view catalogue.TreeView) (string
 	if err != nil {
 		return "", err
 	}
-	concepts, err := catalogue.ListDirConcepts(dir, view)
+	concepts, err := catalogue.ListDirConcepts(bundleRootOf(root, dir), dir, view)
 	if err != nil {
 		return "", err
 	}
