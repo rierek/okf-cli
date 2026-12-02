@@ -69,6 +69,46 @@ A cycle in the register does not block a write: the write verbs never run this c
 
 The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged to the former Markdown glossary and have no effect. `validate schema` reports each one that the `.okf.toml` still holds as one warning (`glossary.scopes.<name>.sources: obsolete key …`); other keys give no finding. Declare the register with `[register]` instead.
 
+## validate docs
+
+`validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. The subject of a finding is the document; the message starts with `line N:`, the line of the marker. Nothing is written.
+
+**`marker "<handle>" not resolvable to a collection`**
+
+- Severity: error
+- When: the handle names no collection of the own register
+
+**`marker "<handle>" is ambiguous`**
+
+- Severity: error
+- When: the handle names more than one record
+
+**`marker "<handle>" names a <kind>, not a collection`**
+
+- Severity: error
+- When: the handle names a term, a term reference or another kind
+
+**A damaged marker**
+
+- Severity: error
+- When: a marker without partner, or a marker line that is no valid opening or closing marker
+
+**`` block <handle> is out of date; run `okf glossary update` ``**
+
+- Severity: error
+- When: the content of the block differs from the current render, for instance after a rename in the register or an edit by hand
+
+**`block <handle> shows names in "<lang>"; no "<lang>" alias for N terms, shown in the language of the register: …`**
+
+- Severity: warning
+- When: the collection has `names_lang` and shown terms lack an alias in that language; one warning per block, listing the terms
+
+A term with the flag `language_neutral` counts as translated and is left out of the language warning. A block that is out of date gets no second finding for the same fault; a block with a language warning that is up to date gets the warning only.
+
+A block of a collection that needs a register the host does not give (a term reference into a register that is not included or not mapped) is skipped: it gets no finding, and a `note:` line on stderr names the document, the block and the register (`block demo.col.far skipped: needs register 'gone', not available on this host`). An unavailable register never makes a block out of date.
+
+Without a declared register the check reports nothing and the note about the missing declaration shows.
+
 ## JSON output
 
 `--json` prints one envelope. `data.findings[]` holds `check`, `severity` (`error` or `warning`), `subject` and `message`; `data.count` holds `errors` and `warnings`. With an error `ok` is `false`, `error.kind` is `non_conformant` and `data` is still set; the exit code is 4. Notes go to `warnings` of the envelope.

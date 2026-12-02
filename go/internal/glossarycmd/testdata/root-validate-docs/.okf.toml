@@ -1,0 +1,3 @@
+[register]
+scope = "demo"
+file = "b/register.jsonl"

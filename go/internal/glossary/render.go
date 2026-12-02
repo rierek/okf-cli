@@ -11,10 +11,13 @@ import (
 // Rendered is the content of one glossary block (R19, R31): one line per term, each ending in
 // "\n", a table behind its header. Missing lists the scopes of the registers that a term reference
 // of the collection needs and the host does not give: Text then lacks their terms, so no caller
-// may write it into a document.
+// may write it into a document. Fallback lists the names of the shown terms that have no alias in
+// the language of the collection and are not flagged language-neutral: they show in the language
+// of the register (D54, D63); empty when the collection names no language.
 type Rendered struct {
-	Text    string
-	Missing []string
+	Text     string
+	Missing  []string
+	Fallback []string
 }
 
 // shownTerm is one term of a block: the record and the register it was read from.
@@ -67,6 +70,13 @@ func (s *Set) Render(col *Record) Rendered {
 	slices.SortStableFunc(shown, func(a, b shownTerm) int {
 		return cmp.Compare(strings.ToLower(label(a)), strings.ToLower(label(b)))
 	})
+	if res.NamesLang != "" {
+		for _, t := range shown {
+			if _, ok := aliasIn(t.rec, res.NamesLang); !ok && !t.rec.LanguageNeutral {
+				out.Fallback = append(out.Fallback, t.rec.Name)
+			}
+		}
+	}
 	var lines []string
 	if res.Form == FormTable {
 		lines = append(lines, "| Term | Summary | Status |", "| --- | --- | --- |")
@@ -114,14 +124,20 @@ func (s *Set) termRefTarget(ref *Record) (rec *Record, reg *Register, missing st
 // nameIn is the name a term shows in a language: the alias of that language when there is one,
 // else the name, which is in the language of the register (D54). No language shows the name.
 func nameIn(rec *Record, lang string) string {
-	if lang != "" {
-		for _, a := range rec.Aliases {
-			if a.Lang == lang {
-				return a.Name
-			}
-		}
+	if a, ok := aliasIn(rec, lang); ok {
+		return a.Name
 	}
 	return rec.Name
+}
+
+// aliasIn is the alias of a term in a language, if it has one.
+func aliasIn(rec *Record, lang string) (Alias, bool) {
+	for _, a := range rec.Aliases {
+		if lang != "" && a.Lang == lang {
+			return a, true
+		}
+	}
+	return Alias{}, false
 }
 
 // cell is text for a table cell: a pipe would end the cell.
