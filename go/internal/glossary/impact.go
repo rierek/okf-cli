@@ -36,8 +36,9 @@ type Use struct {
 	Entry    string
 	Kind     UseKind
 	Route    string
-	// Via is the term or collection reference (`scope#id`) the use runs through; "" when it runs
-	// through none. A caller that cares about one reference filters on it instead of reading Route.
+	// Via is the term or collection reference (`scope#id`) that the Route names; "" when the route
+	// names none. A use that a reference only makes visible (an enumeration value) may carry another
+	// reference or none: the uses a reference needs are what Impact of that reference lists.
 	Via string
 }
 
@@ -86,7 +87,8 @@ func Impact(root, query string) (*ImpactReport, error) {
 // OpenHost reads what impact looks at (R6, D51): OpenAll's set (the own register and the registers
 // the root includes; at a KC root the published copies) plus every register the user config maps
 // that the root does not include. One the host cannot read is skipped with a note. The D64 and D66
-// checks of the write verbs still read the OpenAll set (open decision).
+// checks of the write verbs still read the OpenAll set (open decision). The Set must not change
+// between calls of Impact: open or build a new Set for a changed state.
 func OpenHost(root string) (*Set, error) {
 	set, err := OpenAll(root)
 	if err != nil {
@@ -221,10 +223,11 @@ func (im *impactor) view(r *Register) *Set { return im.set.viewOf(r) }
 // reference is no use: only what that register does with it is (D82). A foreign draft is no member
 // where it is invisible (R5). NotChecked names what was not looked at: registers the host does not
 // give or whose extension is unreadable or faulty, and documents of other roots. This and Impact
-// are what OKFT-fydp and OKFT-q4y5 consume.
+// are what OKFT-fydp and OKFT-q4y5 consume. The Set must not change between calls (it keeps its
+// views and indexes): open or build a new Set for a changed state.
 func (s *Set) Impact(root string, target Hit) (*ImpactReport, error) {
 	if !s.holds(target) {
-		return nil, okferr.Newf(okferr.Internal, "impact: %s is not an entry of this host set: resolve it with ImpactTarget on the set OpenHost returned", recName(target.Record))
+		return nil, okferr.New(okferr.Internal, "impact: the hit is not an entry of this host set: resolve it with ImpactTarget on the set OpenHost returned")
 	}
 	im := &impactor{set: s, root: root, target: target}
 	rep := &ImpactReport{Target: target, Uses: []Use{}, Notes: slices.Clone(s.Own.Notes)}
@@ -522,15 +525,19 @@ func (im *impactor) viaReference(direct map[string]bool) (uses []Use, notes []st
 // (D26, D56, D70): the first member that brings it, or for a collection reference the origin. via
 // is the reference (`scope#id`) the route runs through, "" when it runs through none.
 func (s *Set) membershipRoute(col *Record, target Hit) (route, via string) {
-	return s.routeOf(col, target, map[*Record]bool{})
+	if route, via, found := s.routeOf(col, target, map[*Record]bool{}); found {
+		return route, via
+	}
+	return "through a nested collection", ""
 }
 
-// routeOf is membershipRoute; seen ends a nesting of collections that was written as a cycle. A
-// nested collection takes the reference of the route inside it.
-func (s *Set) routeOf(col *Record, target Hit, seen map[*Record]bool) (route, via string) {
+// routeOf is membershipRoute; seen ends a nesting of collections that was written as a cycle, and
+// found is false when no member of col shows the term outside of it. A nested collection takes the
+// reference of the route inside it.
+func (s *Set) routeOf(col *Record, target Hit, seen map[*Record]bool) (route, via string, found bool) {
 	seen[col] = true
 	if col.Kind == KindColRef {
-		return s.colRefRoute(col, target), refKey(col)
+		return s.colRefRoute(col, target), refKey(col), true
 	}
 	for _, id := range col.Members {
 		if !s.shows(s.Resolve(&Record{Members: []string{id}}), target) {
@@ -539,25 +546,26 @@ func (s *Set) routeOf(col *Record, target Hit, seen map[*Record]bool) (route, vi
 		for _, m := range s.Own.ByID(id) {
 			switch m.Kind {
 			case KindTerm:
-				return "descendant of " + recName(m), ""
+				return "descendant of " + recName(m), "", true
 			case KindTermRef:
 				name := m.Target
 				if origin, _, _ := s.termOrigin(m); origin != nil {
 					name = recName(origin)
 				}
-				return fmt.Sprintf("through term reference %s to %s (reach %s)", recName(m), name, cmp.Or(m.Reach, ReachTerm)), refKey(m)
+				return fmt.Sprintf("through term reference %s to %s (reach %s)", recName(m), name, cmp.Or(m.Reach, ReachTerm)), refKey(m), true
 			case KindCollection:
 				if seen[m] {
 					continue
 				}
-				_, inner := s.routeOf(m, target, seen)
-				return "through collection " + recName(m), inner
+				if _, inner, ok := s.routeOf(m, target, seen); ok {
+					return "through collection " + recName(m), inner, true
+				}
 			case KindColRef:
-				return "through collection reference " + recName(m) + ": " + s.colRefRoute(m, target), refKey(m)
+				return "through collection reference " + recName(m) + ": " + s.colRefRoute(m, target), refKey(m), true
 			}
 		}
 	}
-	return "through a nested collection", ""
+	return "", "", false
 }
 
 // shows reports whether a resolution shows the target term.

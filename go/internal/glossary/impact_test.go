@@ -374,6 +374,11 @@ func TestAnUnreadableForeignExtensionKeepsTheRegister(t *testing.T) {
 	}) {
 		t.Errorf("a note names the extension: %q", set.Notes)
 	}
+	if !slices.ContainsFunc(set.Notes, func(n string) bool {
+		return strings.HasPrefix(n, "register 'b': extension b.schema.toml cannot be read (is a directory): ") && !strings.Contains(n, host)
+	}) {
+		t.Errorf("the note names the file relative and the cause only: %q", set.Notes)
+	}
 	rep := impactOf(t, filepath.Join(host, "a"), "a.trm.alpha")
 	wantUses(t, rep, "reference b b#1002 target")
 	if !slices.ContainsFunc(rep.NotChecked, func(n string) bool { return strings.HasPrefix(n, "register 'b': extension ") }) {
@@ -412,8 +417,8 @@ func TestImpactAmbiguityCarriesTheHits(t *testing.T) {
 	}
 }
 
-// Via names the reference also where the route is a nested collection or a block: the same uses
-// carry the reference whether the term or the reference is asked about.
+// Via names the reference that the route names, also where the route is a nested collection or a
+// block.
 func TestImpactViaRunsThroughNestedCollections(t *testing.T) {
 	root := filepath.Join(impactHost(t, impactMap, impactRoot), "b")
 	alpha := impactOf(t, root, "a.trm.alpha")
@@ -500,8 +505,17 @@ func TestImpactRefusesAHitOfAnotherSet(t *testing.T) {
 	if rep, err := host.Impact(root, own); err != nil || len(rep.Uses) == 0 {
 		t.Errorf("its own hit answers: %v", err)
 	}
-	if again, err := host.Impact(root, own); err != nil || len(again.Uses) == 0 {
+	first, _ := host.Impact(root, own)
+	if again, err := host.Impact(root, own); err != nil || !slices.Equal(shown(again), shown(first)) || !slices.Equal(again.NotChecked, first.NotChecked) {
 		t.Errorf("a second call on the same set answers alike: %v", err)
+	}
+	if _, err := host.Impact(root, Hit{}); err == nil {
+		t.Error("a zero hit is refused, not a panic")
+	}
+	forged := own
+	forged.Record = &Record{ID: own.Record.ID, Kind: own.Record.Kind, Name: own.Record.Name}
+	if _, err := host.Impact(root, forged); err == nil {
+		t.Error("a record the register does not hold is refused")
 	}
 }
 
@@ -521,5 +535,36 @@ func TestImpactNamesASkippedRegisterOnce(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("one note for ghost, got %d: %q", n, set.Notes)
+	}
+}
+
+// A nesting of collections that was written as a cycle ends, and the route still finds the member
+// that shows the term with the reference it runs through.
+func TestImpactRouteSurvivesACycleOfCollections(t *testing.T) {
+	root := bWith(t, func(b string) string {
+		b = strings.Replace(b, `"name": "Mine", "members": ["1002"]`, `"name": "Mine", "members": ["1013", "1002"]`, 1)
+		return b + `{"id": "1013", "kind": "collection", "name": "Loop", "members": ["1006"]}` + "\n"
+	})
+	rep := impactOf(t, root, "a.trm.alpha")
+	wantUses(t, rep,
+		"inherited b b.col.outer#1009 members | through collection b.col.mine#1006 @b#1002",
+		"block b docs/d.md:1 block | shown by collection b.col.mine#1006 @b#1002")
+}
+
+// An enumeration field of the same name on terms and collections is counted once per record kind.
+func TestImpactOfAReferenceCountsASameNamedEnumFieldPerKind(t *testing.T) {
+	host := impactHost(t, impactMap, impactRoot)
+	writeFile(t, filepath.Join(host, "b/b.schema.toml"), strings.Replace(impactBSchema, "cpart", "part", 1))
+	path := filepath.Join(host, "b/b.jsonl")
+	data, _ := os.ReadFile(path)
+	writeFile(t, path, strings.Replace(string(data), `"cpart"`, `"part"`, 1))
+	n := 0
+	for _, u := range impactOf(t, filepath.Join(host, "b"), "b#1007").Uses {
+		if u.Kind == UseEnum && u.Field == "part" {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("the term and the collection each hold one value, got %d uses", n)
 	}
 }

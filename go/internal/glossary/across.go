@@ -24,15 +24,15 @@ type Set struct {
 	// from the wording of the note (Impact names them as not checked).
 	skips []Skip
 
-	// views and gaps are kept for Impact, which a caller may ask many times of one host set
+	// The registers do not change while a Set lives (one command), so what is computed from them
+	// is kept: the parent index of each register and the subtree of each referenced term.
+	// Impact keeps the view of each register (viewOf) and the scopes the pointers name that the
+	// host lacks (pointerGaps) the same way.
+	indexes  map[*Register]*parentIndex
+	subtrees map[*Record]*subtree
 	views    map[*Register]*Set
 	gaps     []string
 	gapsDone bool
-
-	// The registers do not change while a Set lives (one command), so what is computed from them
-	// is kept: the parent index of each register and the subtree of each referenced term.
-	indexes  map[*Register]*parentIndex
-	subtrees map[*Record]*subtree
 }
 
 // Skip is a register the set could not read in full: Reason says why, without the register's name.
