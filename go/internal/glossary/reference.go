@@ -231,20 +231,14 @@ func (s *Set) directReference(rec *Record) *Record {
 // PlanSet plans `set` over the registers of the set: the own register changes only its own terms.
 // A query that finds several terms is ambiguous and lists every hit; one that finds a term of
 // another register, or an own term reference to one, is refused with the origin register named
-// (R43). Everything else is Register.PlanSet.
+// (R43). Everything else is Register.planSet.
 func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
 	p := s.Own.newPlan("set")
 	if len(p.Refusals) > 0 {
 		return p
 	}
-	var terms []Hit
-	for _, h := range s.Lookup(term, false).Hits {
-		if h.Record.Kind == KindTerm || h.Record.Kind == KindTermRef {
-			terms = append(terms, h)
-		}
-	}
-	if len(terms) > 1 {
-		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", term, strings.Join(hitNames(terms), ", ")), "")
+	terms, ambiguous := s.ambiguousHits(p, term, KindTerm, KindTermRef)
+	if ambiguous {
 		return p
 	}
 	if len(terms) == 1 {
@@ -267,5 +261,5 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 			return p
 		}
 	}
-	return s.Own.PlanSet(term, assignments, check)
+	return s.Own.planSet(s, term, assignments, check)
 }

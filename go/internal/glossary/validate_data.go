@@ -30,7 +30,9 @@ type dataCheck struct {
 
 // checkData is `validate data`: the faults a hand edit can make in the records of the register, one
 // finding per fault. Fields and references come first record by record, then the checks that need
-// the whole register: identity, hierarchy and words. Checks across registers are not made here.
+// the whole register: enumeration values (against their origin registers), identity, hierarchy and
+// words, the last three of the own register only: another register may hold the same name or ID.
+// Last come the pointers to other registers (stale handles, see stale).
 func checkData(e *Env) ([]Finding, error) {
 	reg, err := e.Register()
 	if err != nil {
@@ -45,9 +47,15 @@ func checkData(e *Env) ([]Finding, error) {
 			return nil, err
 		}
 	}
+	if err := d.enums(); err != nil {
+		return nil, err
+	}
 	d.identity()
 	d.hierarchy()
 	d.words()
+	if err := d.stale(); err != nil {
+		return nil, err
+	}
 	return d.findings, nil
 }
 
@@ -117,7 +125,7 @@ func (d *dataCheck) record(rec *Record) error {
 }
 
 var typeNames = map[string]string{
-	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string",
+	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string", "enum": "a string",
 	"bool": "true or false", "strings": "a list of strings", "pointers": "a list of strings",
 }
 
@@ -138,7 +146,7 @@ func (d *dataCheck) value(rec *Record, f Field, v any) {
 	_, isBool := v.(bool)
 	ok := true
 	switch f.Type {
-	case "id", "handle", "string", "text", "choice", "pointer":
+	case "id", "handle", "string", "text", "choice", "pointer", "enum":
 		ok = isString
 	case "bool":
 		ok = isBool
