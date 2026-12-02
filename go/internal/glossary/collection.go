@@ -101,11 +101,10 @@ func (r *Register) reach(col *Record, more func(ref *Record) []*Record) (collect
 	return collections, terms
 }
 
-// CollectionsOf lists the collections of the register that hold the record, in ID order. Nothing
+// collectionsOf lists the collections of the register that hold the record, in ID order. Nothing
 // is stored at the term: the answer is computed from the members of the collections (D19), so a
-// collection holds a term that is a member, a descendant of a member, or reached by a nested collection.
-func (r *Register) CollectionsOf(id string) []*Record { return r.collectionsOf(id, nil) }
-
+// collection holds a term that is a member, a descendant of a member, or reached by a nested
+// collection; more adds the children a term reference brings (see resolve).
 func (r *Register) collectionsOf(id string, more func(ref *Record) []*Record) []*Record {
 	var out []*Record
 	for i := range r.Records {
@@ -237,19 +236,21 @@ func kindWords(kinds []Kind) string {
 }
 
 // PlanAssign plans `assign` (R17): the term or collection becomes a member of the collection. The
-// plan's Terms are the terms that come along, the member and all its descendants, as far as the
-// collection did not hold them before.
-func (r *Register) PlanAssign(collection, member string, check DependentCheck) *Plan {
-	return r.planMembership("assign", collection, member, check)
+// plan's Terms are the terms that come along, the member and all its descendants (below a term
+// reference, the referenced children of the origin, D58), as far as the collection did not hold
+// them before.
+func (s *Set) PlanAssign(collection, member string, check DependentCheck) *Plan {
+	return s.planMembership("assign", collection, member, check)
 }
 
 // PlanUnassign plans `unassign`: the entry stops being a member of the collection. The plan's
 // Terms are the terms that leave the collection; one that another member still brings stays.
-func (r *Register) PlanUnassign(collection, member string, check DependentCheck) *Plan {
-	return r.planMembership("unassign", collection, member, check)
+func (s *Set) PlanUnassign(collection, member string, check DependentCheck) *Plan {
+	return s.planMembership("unassign", collection, member, check)
 }
 
-func (r *Register) planMembership(verb, collection, member string, check DependentCheck) *Plan {
+func (s *Set) planMembership(verb, collection, member string, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan(verb)
 	p.Terms = []string{} // an assign or unassign plan always has the list, empty or not
 	if len(p.Refusals) > 0 {
@@ -287,7 +288,7 @@ func (r *Register) planMembership(verb, collection, member string, check Depende
 		changed.Members = slices.DeleteFunc(slices.Clone(col.Members), func(id string) bool { return id == m.ID })
 	}
 	p.Changes = append(p.Changes, Change{Op: OpReplace, ID: col.ID, Entry: &changed, at: col.Line})
-	before, after := r.Resolve(col), r.Resolve(&changed)
+	before, after := s.Resolve(col), s.Resolve(&changed)
 	if verb == "unassign" {
 		before, after = after, before
 	}

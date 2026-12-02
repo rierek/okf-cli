@@ -20,6 +20,8 @@ Text is trimmed as `add` trims it.
 
 ## Other refusals
 
+A TERM that names entries of several registers (an ID that two registers hold) is refused and every hit is listed. A term of another register, and an own term reference to one, is refused and names the origin register: a referenced term changes only there.
+
 A word that another term holds is refused and names that term: a new alias or `avoid` entry (compared case-blind and by slug) that equals a name, alias or `avoid` entry of another term, or an `avoid` entry that equals the term's own name or alias. Words the term already holds are not checked again. A parent that is the term itself or descends from it (a cycle in the own register) is refused. A refused run writes nothing. A run that would write the values the term already has changes nothing and says so.
 
 ## Example

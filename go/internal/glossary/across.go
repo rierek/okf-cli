@@ -186,25 +186,18 @@ func (s *Set) Lookup(query string, available bool) Result {
 func (s *Set) references(rec *Record) bool { return s.referenceTo(rec) != nil }
 
 // referenceTo is the term or collection reference of the own register that points at the record,
-// nil when there is none. A term reference counts when its origin, through any chain of
-// references, is the record.
+// nil when there is none. A direct reference wins (D60: show names the direct reference); else a
+// term reference counts whose origin, through a chain of references, is the record.
 func (s *Set) referenceTo(rec *Record) *Record {
-	kind := KindTermRef
-	if rec.Kind == KindCollection {
-		kind = KindColRef
+	if direct := s.directReference(rec); direct != nil || rec.Kind != KindTerm {
+		return direct
 	}
 	for i := range s.Own.Records {
 		own := &s.Own.Records[i]
-		if own.Kind != kind {
+		if own.Kind != KindTermRef {
 			continue
 		}
-		if kind == KindTermRef {
-			if origin, _, _ := s.termOrigin(own); origin == rec {
-				return own
-			}
-			continue
-		}
-		if m := pointer.FindStringSubmatch(own.Target); m != nil && m[1] == rec.Scope && m[2] == rec.ID {
+		if origin, _, _ := s.termOrigin(own); origin == rec {
 			return own
 		}
 	}

@@ -63,10 +63,13 @@ func (s *Set) pointsAt(reg *Register, id string, term *Record) bool {
 }
 
 // referencedChildren are the term references of the own register whose origin term is a child of
-// the term in its own register: child and parent are both referenced (D58). A foreign draft, as
-// parent or child, brings nothing (D62).
+// the term in its own register: child and parent are both referenced (D58). Parent and child
+// must be in view (foreignOrigin): a foreign draft brings nothing (R5, D62).
 func (s *Set) referencedChildren(parent *Record) []*Record {
-	if parent == nil || parent.Status == StatusDraft {
+	if parent == nil {
+		return nil
+	}
+	if _, ok := s.foreignOrigin(parent, true); !ok {
 		return nil
 	}
 	var out []*Record
@@ -76,7 +79,10 @@ func (s *Set) referencedChildren(parent *Record) []*Record {
 			continue
 		}
 		child, reg, _ := s.termOrigin(own)
-		if child == nil || child == parent || child.Status == StatusDraft {
+		if child == nil || child == parent {
+			continue
+		}
+		if _, ok := s.foreignOrigin(child, true); !ok {
 			continue
 		}
 		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(reg, id, parent) }) {
@@ -162,7 +168,7 @@ func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
 		return p
 	}
 	p.Terms = s.brought(h.Record, h.Register)
-	if s.directReference(h.Record) {
+	if s.directReference(h.Record) != nil {
 		return p
 	}
 	id, ok := p.freeID()
@@ -176,22 +182,27 @@ func (s *Set) PlanReference(query string, check DependentCheck) *Plan {
 	return p
 }
 
-// directReference reports whether the own register holds a term reference that points straight at
-// the term, compared by scope and ID (D60). A reference through another register's reference does
-// not count: it is another entry.
-func (s *Set) directReference(term *Record) bool {
+// directReference is the term or collection reference of the own register that points straight at
+// the record, compared by scope and ID (D60); nil when there is none. A reference through another
+// register's reference is another entry.
+func (s *Set) directReference(rec *Record) *Record {
+	kind := KindTermRef
+	if rec.Kind == KindCollection {
+		kind = KindColRef
+	}
 	for i := range s.Own.Records {
 		own := &s.Own.Records[i]
-		if m := pointer.FindStringSubmatch(own.Target); own.Kind == KindTermRef && m != nil && m[1] == term.Scope && m[2] == term.ID {
-			return true
+		if m := pointer.FindStringSubmatch(own.Target); own.Kind == kind && m != nil && m[1] == rec.Scope && m[2] == rec.ID {
+			return own
 		}
 	}
-	return false
+	return nil
 }
 
 // PlanSet plans `set` over the registers of the set: the own register changes only its own terms.
 // A query that finds several terms is ambiguous and lists every hit; one that finds a term of
-// another register is refused with that register named (R43). Everything else is Register.PlanSet.
+// another register, or an own term reference to one, is refused with the origin register named
+// (R43). Everything else is Register.PlanSet.
 func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
 	p := s.Own.newPlan("set")
 	if len(p.Refusals) > 0 {
@@ -199,18 +210,33 @@ func (s *Set) PlanSet(term string, assignments []string, check DependentCheck) *
 	}
 	var terms []Hit
 	for _, h := range s.Lookup(term, false).Hits {
-		if h.Record.Kind == KindTerm {
+		if h.Record.Kind == KindTerm || h.Record.Kind == KindTermRef {
 			terms = append(terms, h)
 		}
 	}
-	switch {
-	case len(terms) > 1:
+	if len(terms) > 1 {
 		p.refuse(fmt.Sprintf("term %q is ambiguous: %s", term, strings.Join(hitNames(terms), ", ")), "")
 		return p
-	case len(terms) == 1 && terms[0].Origin != OriginOwn:
-		p.refuse(fmt.Sprintf("term %q is a term of register %s (%s): a referenced term changes only in its origin register",
-			term, terms[0].Scope, hitNames(terms)[0]), "")
-		return p
+	}
+	if len(terms) == 1 {
+		h := terms[0]
+		switch {
+		case h.Record.Kind == KindTermRef:
+			where := h.Record.Target
+			if origin, reg, _ := s.termOrigin(h.Record); origin != nil {
+				where = reg.HandleOf(origin) + "#" + origin.ID + " of register " + reg.Scope
+			}
+			p.refuse(fmt.Sprintf("term %q is a reference to %s: a referenced term changes only in its origin register", term, where), "")
+			return p
+		case h.Origin == OriginReferenced:
+			p.refuse(fmt.Sprintf("term %q is referenced from register %s (%s): it changes only in its origin register",
+				term, h.Scope, hitNames(terms)[0]), "")
+			return p
+		case h.Origin != OriginOwn:
+			p.refuse(fmt.Sprintf("term %q is a term of another register, %s (%s): it changes only in that register",
+				term, h.Scope, hitNames(terms)[0]), "")
+			return p
+		}
 	}
 	return s.Own.PlanSet(term, assignments, check)
 }
