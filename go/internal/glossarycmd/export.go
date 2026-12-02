@@ -61,7 +61,7 @@ func exportData(reg *glossary.Register) envelope.Obj {
 	entries := []envelope.Obj{}
 	for _, kind := range []glossary.Kind{glossary.KindTerm, glossary.KindCollection, glossary.KindTermRef, glossary.KindColRef} {
 		for _, rec := range reg.OfKind(kind) {
-			entry := envelope.O("handle", reg.HandleOf(rec), "id", rec.ID, "kind", string(rec.Kind), "entry", entryObj(rec))
+			entry := envelope.O("handle", reg.HandleOf(rec), "id", rec.ID, "kind", string(rec.Kind), "entry", wire(rec.Obj()))
 			if rec.Kind == glossary.KindTerm {
 				entry.Set("parents", reg.Pointers(rec.Parents))
 			}
