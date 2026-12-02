@@ -24,8 +24,8 @@ import (
 func runVerify(root string, a *cli.Args) (any, error) {
 	by, concept := a.String("by"), a.String("concept")
 	if _, _, ok := spec.ParseActorText(by); !ok {
-		return nil, okferr.Newf(okferr.InvalidInput, "--by %s is not `<producer>/<version>`, `human:<id>` or "+
-			"`process:<id>`", pytext.ReprStr(by))
+		return nil, okferr.Newf(okferr.InvalidInput, "--by %s is not `<producer>/<version>` or `<scheme>:<id>` "+
+			"(no whitespace)", pytext.ReprStr(by))
 	}
 	ap, err := catalogue.ResolveConcept(root, concept)
 	if err != nil {

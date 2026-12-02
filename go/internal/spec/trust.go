@@ -58,29 +58,27 @@ func VerifiedIsWellFormed(fm *yaml.Node) bool {
 	return true
 }
 
-// TrustTier is Python trust_tier (OKF §5.3), from `verified` alone: "unverified" without an entry
-// that names a `by`, "human-reviewed" when one such actor is `human:<id>`, else
-// "machine-confirmed" (an actor outside the convention is no human).
+// TrustTier is Python trust_tier (OKF §5.3), from the current verification events: an event counts
+// when it has a valid actor `by` and a parseable `at`, and `at` is not before `generated.at` (a
+// missing or unparseable `generated.at` makes every event current). "human-reviewed" when a
+// counted actor has the scheme `human`, "machine-confirmed" for any other counted actor, else
+// "unverified".
 func TrustTier(fm *yaml.Node) string {
 	entries, _ := VerifiedEntries(fm)
-	named := false
+	generatedAt, hasGenerated := ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(fm, "generated"), "at"))
+	tier := "unverified"
 	for _, entry := range entries {
-		if !frontmatter.IsMap(entry) {
+		kind, _, ok := ParseActor(frontmatter.Lookup(entry, "by"))
+		at, parsed := ParseTimestamp(frontmatter.Lookup(entry, "at"))
+		if !ok || !parsed || hasGenerated && at.Before(generatedAt) {
 			continue
 		}
-		by := frontmatter.Lookup(entry, "by")
-		if Absent(by) {
-			continue
-		}
-		named = true
-		if kind, _, ok := ParseActor(by); ok && kind == "human" {
+		if kind == "human" {
 			return "human-reviewed"
 		}
+		tier = "machine-confirmed"
 	}
-	if named {
-		return "machine-confirmed"
-	}
-	return "unverified"
+	return tier
 }
 
 // IsStale is Python is_stale (OKF §5.5): `stale_after`, the one source, parses and now has reached

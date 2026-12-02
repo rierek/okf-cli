@@ -232,7 +232,7 @@ func checkActor(c *fileCtx) []string {
 	var out []string
 	for _, p := range actorFields(c.fm) {
 		if _, _, ok := spec.ParseActor(p.value); !ok {
-			out = append(out, fmt.Sprintf("`%s` is `%s`, not `<producer>/<version>`, `human:<id>` or `process:<id>`",
+			out = append(out, fmt.Sprintf("`%s` is `%s`, not `<producer>/<version>` or `<scheme>:<id>`",
 				p.label, frontmatter.ScalarText(p.value)))
 		}
 	}

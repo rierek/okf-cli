@@ -41,7 +41,7 @@ func Register(app *cli.App) {
 		Args: []cli.Arg{
 			{Dest: "concept", Help: "<bundle>/<concept-id> of the concept"},
 			{Flags: []string{"--by"}, Required: true, Metavar: []string{"ACTOR"},
-				Help: "who verified it: `human:<id>`, `process:<id>` or `<producer>/<version>`"},
+				Help: "who verified it: `<producer>/<version>` or `<scheme>:<id>` such as `human:<id>`"},
 			cli.JSON(),
 		},
 		Handler: runVerify,

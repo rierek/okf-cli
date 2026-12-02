@@ -81,7 +81,7 @@ func migrateAuthors(root string) (map[string]string, error) {
 		actor, _ := table[email].(string)
 		if _, _, ok := spec.ParseActorText(actor); !ok {
 			return nil, okferr.Newf(okferr.InvalidInput, "git_authors[%s] in .okf.toml is not an actor "+
-				"(human:<id>, process:<id> or <producer>/<version>): %s", email, pytext.Repr(table[email]))
+				"(<scheme>:<id> or <producer>/<version>): %s", email, pytext.Repr(table[email]))
 		}
 		authors[email] = actor
 	}
