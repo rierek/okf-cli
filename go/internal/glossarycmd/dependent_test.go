@@ -11,6 +11,11 @@ import (
 // o's entries (mapped, not included by o), and the register `p` that o references. `u` is mapped to
 // a file that does not exist. The user config maps every scope; XDG_CONFIG_HOME points at it.
 func depHost(t *testing.T, withB bool) (o string) {
+	return depHostWith(t, withB, false)
+}
+
+// depHostWith adds `d`, which only references b's collection: a dependent of o through b.
+func depHostWith(t *testing.T, withB, withD bool) (o string) {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
@@ -40,6 +45,11 @@ func depHost(t *testing.T, withB bool) (o string) {
 {"id": "b006", "kind": "termref", "target": "o.trm.leaf#0003", "reach": "term"}
 {"id": "b007", "kind": "colref", "name": "owide", "target": "o.col.wide#0006"}
 `
+	}
+	if withD {
+		files["config/okf/config.toml"] += "d = \"../../d/d.jsonl\"\n"
+		files["d/.okf.toml"] = "[register]\nscope = \"d\"\nfile = \"d.jsonl\"\ninclude = [\"b\"]\n"
+		files["d/d.jsonl"] = `{"id": "d001", "kind": "colref", "name": "bmine", "target": "b.col.mine#b002"}` + "\n"
 	}
 	for name, text := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
@@ -160,7 +170,7 @@ func TestSetOfParentsWarnsAboutReachAndEnumerationValues(t *testing.T) {
 		"dependent register b: collection b.col.mine#b002 no longer reaches o.trm.child#0002",
 		"dependent register b: term reference b#b001 no longer reaches o.trm.child\n",
 		"dependent register b: b.trm.tied#b004: field part: o.trm.child#0002 is not a child of o.trm.root#0001")
-	if strings.Contains(oRegister(t, o), `"parents"`) && strings.Contains(oRegister(t, o), `"name": "Child", "summary": "Below.", "status": "approved", "parents"`) {
+	if strings.Contains(oRegister(t, o), `"name": "Child", "summary": "Below.", "status": "approved", "parents"`) {
 		t.Error("the parents were not removed")
 	}
 }
@@ -205,4 +215,30 @@ func TestDependentWarningsGoToTheEnvelope(t *testing.T) {
 	if strings.Contains(stderr(out), "dependent register") {
 		t.Errorf("an envelope run prints no note line:\n%s", out)
 	}
+}
+
+// A host the check cannot read (broken user config) becomes a note: the write happens, exit 0.
+func TestUnreadableHostIsANoteAndTheWriteHappens(t *testing.T) {
+	root := rootCopy(t, "root")
+	cfg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg, "okf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "okf", "config.toml"), []byte("[registers\nbroken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	before := registerFile(t, root)
+	out := run(t, root, "set", "Pattern", "status=approved")
+	mustSay(t, out, "exit: 0\n", "note: dependent registers not checked: ")
+	if after := registerFile(t, root); after == before || !strings.Contains(after, `"description": "Draft: not yet agreed.", "status": "approved"`) {
+		t.Errorf("the write did not happen:\n%s", after)
+	}
+}
+
+// A register that reaches o only through another dependent is checked too.
+func TestDependentsOfDependentsAreChecked(t *testing.T) {
+	o := depHostWith(t, true, true)
+	out := run(t, o, "set", "o.trm.child", "parents=")
+	mustSay(t, out, "exit: 0\n", "dependent register d: collection reference d.col.bmine#d001 no longer reaches o.trm.child#0002")
 }

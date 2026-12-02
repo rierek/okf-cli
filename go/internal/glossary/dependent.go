@@ -9,7 +9,9 @@ import (
 // NewDependentCheck is the DependentCheck of the write verbs (R14, D64): it looks at the registers
 // the host gives (OpenHost) and reports what the plan breaks or changes there. The host is opened
 // once, at the first plan that can touch a dependent, and read only: a plan is applied to a copy of
-// the own register (afterPlan), so the Set stays as Impact needs it. A finding never blocks.
+// the own register (afterPlan), so the Set stays as Impact needs it. The closure caches the host,
+// so it serves one plan: a verb that planned several writes from one closure would check later
+// plans against the register as it was when the host opened. A finding never blocks.
 //
 // What it looks at, per plan:
 //   - reach: what the collections, collection references and term references of every other register
@@ -77,7 +79,7 @@ func (p *Plan) effects() (fx effects) {
 			fx.approved = append(fx.approved, edit{old, n})
 		}
 		fx.reach = fx.reach || old.Status != n.Status || !slices.Equal(old.Parents, n.Parents) ||
-			!slices.Equal(old.Members, n.Members) || old.Target != n.Target || old.Reach != n.Reach
+			!slices.Equal(old.Members, n.Members) || pointee(old.Target) != pointee(n.Target) || old.Reach != n.Reach
 	}
 	return fx
 }
@@ -109,7 +111,7 @@ func (s *Set) dependents(root string, p *Plan, fx effects) []ImpactFinding {
 		return []ImpactFinding{{Message: "dependent registers not checked: " + err.Error()}}
 	}
 	if fx.reach {
-		for _, b := range s.Others {
+		for _, b := range s.dependentRegisters() {
 			before, now := s.reachOf(b), after.reachOf(b)
 			for _, k := range sortedPairs(before, now) {
 				warn("dependent register %s: %s no longer reaches %s", b.Scope, k[0], k[1])
@@ -122,44 +124,86 @@ func (s *Set) dependents(root string, p *Plan, fx effects) []ImpactFinding {
 			}
 		}
 	}
+	var needs []string // scopes the pointers name that the host lacks
 	for _, e := range fx.renamed {
 		old := e.old
-		uses, err := s.foreignUses(root, s.Own.live(old.ID, old.Kind), s.Own)
-		if err != nil {
-			warn("dependent registers not checked for %s: %s", p.reg.HandleOf(old), err)
-		}
+		uses, gaps := s.foreignUses(root, s.Own.live(old.ID, old.Kind), s.Own)
+		needs = append(needs, gaps...)
 		for _, u := range uses {
 			warn("dependent register %s: %s (%s, field %s) holds %s#%s, which the rename makes stale",
 				u.Register, u.Entry, u.Kind, u.Field, p.reg.HandleOf(old), old.ID)
 		}
 	}
 	for _, e := range fx.approved {
-		uses, err := after.foreignUses(root, after.Own.live(e.new.ID, e.new.Kind), after.Own)
-		if err != nil {
-			warn("dependent registers not checked for %s: %s", p.reg.HandleOf(e.new), err)
-		}
+		uses, gaps := after.foreignUses(root, after.Own.live(e.new.ID, e.new.Kind), after.Own)
+		needs = append(needs, gaps...)
 		for _, u := range uses {
+			if u.Kind == UseMember { // a collection that holds it: reachOf says what it reaches
+				continue
+			}
 			warn("dependent register %s: %s (%s, field %s) reaches %s#%s once it is approved",
 				u.Register, u.Entry, u.Kind, u.Field, p.reg.HandleOf(e.new), e.new.ID)
 		}
 	}
 	if len(out) > 0 || len(fx.renamed) > 0 || len(fx.approved) > 0 {
-		unchecked := (&impactor{set: s, root: root}).notChecked(nil)
+		unchecked := (&impactor{set: s, root: root, needs: needs}).notChecked(nil)
 		out = append(out, ImpactFinding{Message: "dependent registers not checked: " + strings.Join(unchecked, "; ")})
 	}
 	return out
 }
 
-// foreignUses are the pointers of other registers that hold the entry (Impact without the
-// collections that merely show it, which reachOf reports, and the blocks of this root).
-func (s *Set) foreignUses(root string, rec *Record, reg *Register) ([]Use, error) {
-	rep, err := s.Impact(root, Hit{Record: rec, Register: reg, Handle: reg.HandleOf(rec), Scope: reg.Scope})
-	if err != nil {
-		return nil, err
+// pointee is the `scope#id` a reference target names, "" when it is no pointer.
+func pointee(target string) string {
+	if m := pointer.FindStringSubmatch(target); m != nil {
+		return m[1] + "#" + m[2]
 	}
-	return slices.DeleteFunc(rep.Uses, func(u Use) bool {
-		return u.Register == reg.Scope || u.Kind == UseInherited || u.Kind == UseBlock
-	}), nil
+	return ""
+}
+
+// dependentRegisters are the other registers that hold a pointer into the own register, directly
+// or through another such register: only they can see a change of it.
+func (s *Set) dependentRegisters() []*Register {
+	reached := map[string]bool{s.Own.Scope: true}
+	var out []*Register
+	for grew := true; grew; {
+		grew = false
+		for _, b := range s.Others {
+			if !reached[b.Scope] && pointsInto(b, reached) {
+				reached[b.Scope], grew = true, true
+				out = append(out, b)
+			}
+		}
+	}
+	return out
+}
+
+// pointsInto reports whether a record of r holds a `handle#id` pointer into one of the scopes.
+func pointsInto(r *Register, scopes map[string]bool) bool {
+	found := false
+	for i := range r.Records {
+		r.eachPointer(&r.Records[i], func(_ Field, v string) {
+			if m := pointer.FindStringSubmatch(v); m != nil && scopes[m[1]] {
+				found = true
+			}
+		})
+		if found {
+			return true
+		}
+	}
+	return false
+}
+
+// foreignUses are the pointer and enumeration uses of the entry in the other registers (what
+// Impact lists for them, without its inherited-membership and block scans: reachOf reports what a
+// collection reaches, and the blocks are of this root). needs are the scopes an enumeration origin
+// names that the host lacks, for the not-checked list.
+func (s *Set) foreignUses(root string, rec *Record, reg *Register) (uses []Use, needs []string) {
+	im := &impactor{set: s, root: root, target: Hit{Record: rec, Register: reg, Handle: reg.HandleOf(rec), Scope: reg.Scope}}
+	for _, b := range s.Others {
+		uses = append(uses, im.pointerUses(b)...)
+		uses = append(uses, im.enumOriginUses(b)...)
+	}
+	return uses, im.needs
 }
 
 // reachOf is what the collections, collection references and term references of register b reach as b
