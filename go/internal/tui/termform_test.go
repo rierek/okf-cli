@@ -10,6 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
@@ -56,6 +59,20 @@ func assertFormGolden(t *testing.T, name string, m model) {
 	assertGolden(t, name, m)
 }
 
+// describe replaces the description of the form, which the cursor stands on, through the text box.
+func describe(t *testing.T, m model, text string) model {
+	t.Helper()
+	m, _ = press(m, "enter")
+	if m.overlay != overlayText {
+		t.Fatalf("enter on the description opens overlay %v, want the text box", m.overlay)
+	}
+	m.text.area.SetValue(text)
+	if m, _ = press(m, "ctrl+s"); m.overlay != overlayTermForm {
+		t.Fatalf("ctrl+s in the box: overlay %v, want the form", m.overlay)
+	}
+	return m
+}
+
 func register(t *testing.T, root string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, "register.jsonl"))
@@ -73,7 +90,7 @@ func TestTermFormSavesChangedFieldsAsOneSet(t *testing.T) {
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
 	m = fill(m, "A new summary.")
 	m, _ = press(m, "tab")
-	m = fill(m, "A new description.")
+	m = describe(t, m, "A new description.")
 	m, _ = press(m, "ctrl+s")
 	if m.overlay != overlayNone || m.toast == nil || m.toast.title != "Written" {
 		t.Fatalf("overlay %v, toast %+v: want the form closed and written", m.overlay, m.toast)
@@ -106,6 +123,9 @@ func TestTermFormHoldsAPlanThatBreaksAnotherRegister(t *testing.T) {
 		t.Fatalf("overlay %v, register changed %v: the first ctrl+s holds the write", m.overlay, register(t, root) != before)
 	}
 	notice := strings.Join(m.termForm.noticeLines(200), "\n")
+	if strings.Contains(notice, "not checked") {
+		t.Errorf("the preview lists what was not checked, which is no breakage:\n%s", notice)
+	}
 	for _, want := range []string{"Breaks in other registers", "dependent register ext", "reaches demo.trm.gamma#a003 once it is approved"} {
 		if !strings.Contains(notice, want) || !strings.Contains(strings.Join(strings.Fields(m.View()), " "), strings.Fields(want)[0]) {
 			t.Errorf("preview lacks %q:\n%s", want, notice)
@@ -122,6 +142,9 @@ func TestTermFormHoldsAPlanThatBreaksAnotherRegister(t *testing.T) {
 	}
 
 	m, _ = press(m, "ctrl+s")
+	if m.toast == nil || !strings.Contains(m.toast.context, "not checked") {
+		t.Errorf("the notice after the write lacks what was not checked: %+v", m.toast)
+	}
 	if got := strings.SplitAfter(register(t, root), "\n")[2]; m.overlay != overlayNone || !strings.Contains(got, `"name": "Gamma"`) || !strings.Contains(got, `"status": "approved"`) {
 		t.Fatalf("second ctrl+s: overlay %v, Gamma line %s", m.overlay, got)
 	}
@@ -208,14 +231,13 @@ func TestMarqueeShowsEveryPartOfALongValue(t *testing.T) {
 }
 
 // The unfocused rows of the form scroll with the tick: the frame at tick 0 shows the start of a
-// long description, a later frame its end.
+// long summary, a later frame its end.
 func TestTermFormScrollsUnfocusedRows(t *testing.T) {
 	const long = "Starts here and goes on and on and on, and on, and on, then ends with a unique tail: ZEBRA."
 	root := formRoot(t)
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
-	m, _ = press(m, "tab")
 	m = fill(m, long)
-	m, _ = press(m, "shift+tab") // the description no longer has the focus
+	m, _ = press(m, "tab") // the summary no longer has the focus
 	if view := m.View(); !strings.Contains(view, "Starts here") || strings.Contains(view, "ZEBRA") {
 		t.Errorf("tick 0 shows the start only:\n%s", view)
 	}
@@ -290,7 +312,7 @@ func TestTermFormPlanEqualsCLIPlan(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, _ := planEdit(root, set, term, c.edit)
+		plan := set.PlanSet(term, c.edit, glossary.NewDependentCheck(root))
 		code, data := cliSet(t, root, append([]string{term}, append(c.edit, "--dry-run")...)...)
 		if got := planBytes(t, plan); got != data {
 			t.Errorf("%s: TUI plan\n%s\nCLI plan\n%s", c.name, got, data)
@@ -310,7 +332,7 @@ func TestTermFormAndCLILeaveEqualRegisterFiles(t *testing.T) {
 	m := formOn(t, viaForm, "Hierarchy (all terms)", "Gamma")
 	m = fill(m, "Third letter, changed.")
 	m, _ = press(m, "tab")
-	m = fill(m, "Some words.")
+	m = describe(t, m, "Some words.")
 	m, _ = press(m, "tab", "tab", "tab", "tab", "tab")
 	m = fill(m, "third, c")
 	if !slices.Equal(m.termForm.assignments(), edit) {
@@ -362,5 +384,119 @@ func TestToSearchBlursTheGlossaryField(t *testing.T) {
 	}
 	if m = m.toSearch(); m.gloss.input.Focused() {
 		t.Error("the field of the glossary view keeps the focus on the search screen")
+	}
+}
+
+// The own register of the multi-line tests: Alpha has a description of three lines, one of them
+// indented with a tab, which a one-line input would flatten.
+const multiLine = "Line one.\nLine two.\n\tIndented."
+
+const multiRegister = `{"id":"a001","kind":"term","name":"Alpha","summary":"First letter.","description":"Line one.\nLine two.\n\tIndented.","status":"approved"}
+`
+
+func descriptionOf(t *testing.T, root string) string {
+	t.Helper()
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set.Own.ByID("a001")[0].Description
+}
+
+func multiForm(t *testing.T) (model, string) {
+	t.Helper()
+	root := fixture(t, multiRegister, map[string]string{"ext": extRegister})
+	return formOn(t, root, "Hierarchy (all terms)", "Alpha"), root
+}
+
+// A multi-line description stays as it is when another field is saved.
+func TestTermFormKeepsAMultiLineDescriptionWhenAnotherFieldChanges(t *testing.T) {
+	m, root := multiForm(t)
+	m = fill(m, "A new summary.")
+	if got := m.termForm.assignments(); len(got) != 1 || !strings.HasPrefix(got[0], "summary=") {
+		t.Fatalf("assignments %q: only the summary changed", got)
+	}
+	m, _ = press(m, "ctrl+s")
+	if m.overlay != overlayNone || descriptionOf(t, root) != multiLine {
+		t.Errorf("overlay %v, description %q, want %q", m.overlay, descriptionOf(t, root), multiLine)
+	}
+	if !strings.Contains(register(t, root), `"description": "Line one.\nLine two.\n\tIndented."`) {
+		t.Errorf("the register line lost the breaks:\n%s", register(t, root))
+	}
+}
+
+// The description opens in the text box with its line breaks, and an edit there reaches the register
+// with them; esc in the box leaves the row as it was.
+func TestTermFormEditsTheDescriptionInTheTextBox(t *testing.T) {
+	m, root := multiForm(t)
+	m, _ = press(m, "tab", "enter")
+	if m.overlay != overlayText || m.text.area.Value() != strings.ReplaceAll(multiLine, "\t", "    ") { // the area shows a tab as spaces
+		t.Fatalf("overlay %v, text %q: want the box on the description", m.overlay, m.text.area.Value())
+	}
+	m.text.area.SetValue("Changed one.\nChanged two.")
+	if m, _ = press(m, "esc"); m.overlay != overlayTermForm || m.termForm.rows[1].text != multiLine || len(m.termForm.assignments()) != 0 {
+		t.Fatalf("esc: overlay %v, row %q, assignments %q: the form comes back unchanged", m.overlay, m.termForm.rows[1].text, m.termForm.assignments())
+	}
+	m, _ = press(m, "enter", "ctrl+s") // opened and saved untouched: the tab stays a tab
+	if m.termForm.rows[1].text != multiLine || len(m.termForm.assignments()) != 0 {
+		t.Fatalf("untouched save: row %q, assignments %q", m.termForm.rows[1].text, m.termForm.assignments())
+	}
+	m = describe(t, m, "Changed one.\nChanged two.\nThree.")
+	if !strings.Contains(m.View(), "Changed one.↵Changed two.↵") {
+		t.Errorf("the row does not show the breaks as ↵:\n%s", m.View())
+	}
+	if m, _ = press(m, "ctrl+s"); m.overlay != overlayNone || descriptionOf(t, root) != "Changed one.\nChanged two.\nThree." {
+		t.Errorf("overlay %v, description %q", m.overlay, descriptionOf(t, root))
+	}
+}
+
+// The box that holds the rows and the notice fits a terminal of 80x24 even when the preview lists
+// many breakages: the notice is cut with a count, the footer and the cursor row stay.
+func TestTermFormBoxFitsASmallTerminal(t *testing.T) {
+	m := formOn(t, formRoot(t), "Hierarchy (all terms)", "Gamma")
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = next.(model)
+	m = fill(m, "A summary that changes.")
+	plan := &glossary.Plan{}
+	for i := range 30 {
+		plan.Findings = append(plan.Findings, glossary.ImpactFinding{Message: "dependent register ext: entry " + strings.Repeat("x", i) + " breaks", Kind: glossary.FindingDependent})
+	}
+	m.termForm.result = &formResult{m.termForm.assignments(), plan}
+	box := m.termFormBox()
+	if h := lipgloss.Height(box); h > 22 {
+		t.Errorf("box is %d lines high, want at most 22 of 24", h)
+	}
+	for _, want := range []string{"Edit term: Gamma", "summary", "more", "ctrl+s: save"} {
+		if !strings.Contains(box, want) {
+			t.Errorf("box lacks %q:\n%s", want, box)
+		}
+	}
+}
+
+// The scroll tick runs only while a row that scrolls overflows its column.
+func TestTermFormTicksOnlyWhileARowOverflows(t *testing.T) {
+	short := formOn(t, formRoot(t), "Hierarchy (all terms)", "Alpha")
+	if short.termForm.ticking {
+		t.Error("a form whose values fit schedules a tick")
+	}
+	long := strings.Repeat("long words ", 12)
+	root := fixture(t, `{"id":"a001","kind":"term","name":"Alpha","summary":"First.","description":"`+long+`","status":"approved"}
+`, map[string]string{"ext": extRegister})
+	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
+	if !m.termForm.ticking {
+		t.Fatal("a long description schedules no tick")
+	}
+	next, cmd := m.Update(formTickMsg{m.termForm.seq})
+	if m = next.(model); cmd == nil || m.termForm.tick != 1 {
+		t.Errorf("tick %d, cmd %v: an overflowing row keeps the chain", m.termForm.tick, cmd)
+	}
+	m.termForm.rows[1].text = "short"
+	m.termForm.rows[1].show()
+	next, cmd = m.Update(formTickMsg{m.termForm.seq})
+	if m = next.(model); cmd != nil || m.termForm.ticking {
+		t.Errorf("cmd %v, ticking %v: the chain ends when nothing overflows", cmd, m.termForm.ticking)
+	}
+	if m, _ = press(m, "tab"); m.termForm.ticking {
+		t.Error("stepping to a fitting row restarts the tick")
 	}
 }

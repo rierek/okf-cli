@@ -35,11 +35,23 @@ type Refusal struct {
 	Term    string
 }
 
-// ImpactFinding is what the dependent check reports about a plan: a warning, or with Blocks a refusal.
+// FindingKind says what a finding is about, so that an adapter can treat the kinds apart: a TUI
+// holds a write only for FindingDependent.
+type FindingKind int
+
+const (
+	FindingOwn        FindingKind = iota // a warning about the own register (the zero value)
+	FindingDependent                     // something the plan breaks or changes in another register
+	FindingNotChecked                    // something the check could not look at
+)
+
+// ImpactFinding is what the dependent check reports about a plan: a warning, or with Blocks a
+// refusal. Kind is for adapters; it is not part of the JSON form of the plan.
 type ImpactFinding struct {
 	Message string
 	Handle  string
 	Blocks  bool
+	Kind    FindingKind
 }
 
 // DependentCheck looks at a plan that would change the register and reports what it does to the

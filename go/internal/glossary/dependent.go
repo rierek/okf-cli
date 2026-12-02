@@ -33,7 +33,7 @@ func NewDependentCheck(root string) DependentCheck {
 			host, failed = OpenHost(root)
 		}
 		if failed != nil {
-			return []ImpactFinding{{Message: "dependent registers not checked: " + failed.Error()}}
+			return []ImpactFinding{{Message: "dependent registers not checked: " + failed.Error(), Kind: FindingNotChecked}}
 		}
 		return host.dependents(root, p, fx)
 	}
@@ -103,12 +103,12 @@ func (s *Set) dependents(root string, p *Plan, fx effects) []ImpactFinding {
 	warn := func(format string, a ...any) {
 		if msg := fmt.Sprintf(format, a...); !seen[msg] {
 			seen[msg] = true
-			out = append(out, ImpactFinding{Message: msg})
+			out = append(out, ImpactFinding{Message: msg, Kind: FindingDependent})
 		}
 	}
 	after, err := s.afterPlan(p)
 	if err != nil {
-		return []ImpactFinding{{Message: "dependent registers not checked: " + err.Error()}}
+		return []ImpactFinding{{Message: "dependent registers not checked: " + err.Error(), Kind: FindingNotChecked}}
 	}
 	if fx.reach {
 		for _, b := range s.dependentRegisters() {
@@ -147,7 +147,7 @@ func (s *Set) dependents(root string, p *Plan, fx effects) []ImpactFinding {
 	}
 	if len(out) > 0 || len(fx.renamed) > 0 || len(fx.approved) > 0 {
 		unchecked := (&impactor{set: s, root: root, needs: needs}).notChecked(nil)
-		out = append(out, ImpactFinding{Message: "dependent registers not checked: " + strings.Join(unchecked, "; ")})
+		out = append(out, ImpactFinding{Message: "dependent registers not checked: " + strings.Join(unchecked, "; "), Kind: FindingNotChecked})
 	}
 	return out
 }

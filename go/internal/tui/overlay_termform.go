@@ -1,7 +1,8 @@
 // The term form: overlayTermForm edits the fields of an own term of the glossary view. It is an
 // adapter on the core: ctrl+s sends the fields the author changed as one `set`, through
 // Set.PlanSet and Plan.Apply, the same two calls `okf glossary set` makes. The form has no write
-// path of its own and no name field: a name changes only through rename.
+// path of its own and no name field: a name changes only through rename. The description may span
+// lines, which a one-line input cannot hold: it is edited in the text box (overlayText).
 
 package tui
 
@@ -21,43 +22,72 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// formRow is one field of the form: the input holds the text, was the text as the form opened.
+// formRow is one field of the form. A one-line field keeps its text in the input; the multi-line
+// description keeps it in text, and its input only shows it on one line (a break as ↵). was is the
+// text as the form opened.
 type formRow struct {
-	name string
-	in   textinput.Model
-	was  string
+	name  string
+	in    textinput.Model
+	was   string
+	multi bool
+	text  string
 }
 
-// formResult is the plan of one save, made from the assignments. dependent are the findings of the
-// dependent check: what the change does in other registers. A plan without refusal and with such
-// findings is held: the next ctrl+s with the same assignments writes it.
+func (r formRow) value() string {
+	if r.multi {
+		return r.text
+	}
+	return r.in.Value()
+}
+
+// show puts the text of a multi-line row into its input, on one line.
+func (r *formRow) show() {
+	r.in.SetValue(strings.NewReplacer("\r", "", "\n", "↵", "\t", " ").Replace(r.text))
+	r.in.CursorStart()
+}
+
+// formResult is the plan of one save. A plan without refusal that breaks something in another
+// register (a FindingDependent) is held: the next ctrl+s with the same assignments writes it.
 type formResult struct {
 	assignments []string
 	plan        *glossary.Plan
-	dependent   []glossary.ImpactFinding
 }
 
-func (r *formResult) held() bool { return !r.plan.Refused() && len(r.dependent) > 0 }
+// findings are the non-blocking findings of the plan that are dependent (or, with dependent false,
+// are not): the preview of a held plan, and the notice of a write.
+func (r *formResult) findings(dependent bool) []string {
+	var out []string
+	for _, f := range r.plan.Findings {
+		if !f.Blocks && (f.Kind == glossary.FindingDependent) == dependent {
+			out = append(out, f.Message)
+		}
+	}
+	return out
+}
+
+func (r *formResult) held() bool { return !r.plan.Refused() && len(r.findings(true)) > 0 }
 
 // termForm is the state of overlayTermForm. seq numbers the opening, so the scroll tick of a
-// closed form does not drive the next one.
+// closed form does not drive the next one; ticking tells that a tick is scheduled.
 type termForm struct {
-	term   string // the handle#id of the term, the query of the plan
-	name   string
-	rows   []formRow
-	cursor int
-	tick   int
-	seq    int
-	result *formResult
+	term    string // the handle#id of the term, the query of the plan
+	name    string
+	rows    []formRow
+	cursor  int
+	tick    int
+	seq     int
+	ticking bool
+	result  *formResult
 }
 
 // formTickMsg moves the scroll of the rows that do not have the focus one step.
 type formTickMsg struct{ seq int }
 
 const (
-	formTickEvery = 500 * time.Millisecond
-	formLabelW    = 17 // the longest field name, language_neutral, and a space
-	marqueeRest   = 4  // ticks a scrolled value rests at its end
+	formTickEvery  = 500 * time.Millisecond
+	formLabelW     = 17 // the longest field name, language_neutral, and a space
+	marqueeRest    = 4  // ticks a scrolled value rests at its end
+	descriptionKey = "description"
 )
 
 func formTick(seq int) tea.Cmd {
@@ -75,43 +105,43 @@ func (m model) openTermForm() (tea.Model, tea.Cmd) {
 	}
 	f := termForm{term: set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, seq: m.termForm.seq + 1}
 	for _, field := range set.FormFields(n.rec) {
-		in := textinput.New()
-		in.Prompt, in.CharLimit = "", 0
-		in.SetValue(field.Value)
-		in.CursorStart()
-		f.rows = append(f.rows, formRow{name: field.Name, in: in, was: in.Value()})
+		r := formRow{name: field.Name, was: field.Value, multi: field.Name == descriptionKey, text: field.Value}
+		r.in = textinput.New()
+		r.in.Prompt, r.in.CharLimit = "", 0
+		if r.multi {
+			r.show()
+		} else {
+			r.in.SetValue(field.Value)
+			r.in.CursorStart()
+		}
+		f.rows = append(f.rows, r)
 	}
-	focus := f.rows[0].in.Focus()
 	m.overlay, m.termForm = overlayTermForm, f
-	return m, tea.Batch(focus, formTick(f.seq))
+	return m.withFormTick(m.focusFormRow())
+}
+
+// focusFormRow focuses the input of the row under the cursor; the multi-line row has no input to focus.
+func (m model) focusFormRow() tea.Cmd {
+	if r := &m.termForm.rows[m.termForm.cursor]; !r.multi {
+		return r.in.Focus() // in place: the caller owns the slice (a fresh form, or a clone)
+	}
+	return nil
 }
 
 // assignments are the fields whose text the author changed, as the arguments of `set`.
 func (f termForm) assignments() []string {
 	var out []string
 	for _, r := range f.rows {
-		if r.in.Value() != r.was {
-			out = append(out, r.name+"="+r.in.Value())
+		if r.value() != r.was {
+			out = append(out, r.name+"="+r.value())
 		}
 	}
 	return out
 }
 
-// planEdit is the plan of a form save: the core plans `set` of the assignments with the dependent
-// check, as the CLI does. dependent are the findings of that check; the other findings of the
-// plan concern the own register.
-func planEdit(root string, set *glossary.Set, term string, assignments []string) (plan *glossary.Plan, dependent []glossary.ImpactFinding) {
-	check := glossary.NewDependentCheck(root)
-	plan = set.PlanSet(term, assignments, func(p *glossary.Plan) []glossary.ImpactFinding {
-		dependent = check(p)
-		return dependent
-	})
-	return plan, dependent
-}
-
 // keyTermForm handles a key while the form is open (full capture): ctrl+s saves, esc closes, tab
-// and enter step to the next field, shift+tab to the previous one; every other key goes to the
-// field under the cursor.
+// and enter step to the next field (enter opens the text box on the description), shift+tab to the
+// previous one; every other key goes to the field under the cursor.
 func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	f := m.termForm
 	switch {
@@ -120,16 +150,20 @@ func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.overlay, m.termForm = overlayNone, termForm{seq: f.seq}
 		return m, nil
+	case keybind.Matches(msg, keys.Run) && f.rows[f.cursor].multi:
+		return m.editDescription()
 	case keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.Run):
 		return m.stepForm(1)
 	case keybind.Matches(msg, keys.FocusOut):
 		return m.stepForm(-1)
+	case f.rows[f.cursor].multi:
+		return m, nil
 	}
 	rows := slices.Clone(f.rows) // the model is copied by value: do not write into the shared slice
 	var cmd tea.Cmd
 	rows[f.cursor].in, cmd = rows[f.cursor].in.Update(msg)
 	m.termForm.rows = rows
-	return m, cmd
+	return m.withFormTick(cmd)
 }
 
 // stepForm moves the cursor to the next or previous field, wrapping at both ends.
@@ -138,14 +172,37 @@ func (m model) stepForm(delta int) (tea.Model, tea.Cmd) {
 	rows := slices.Clone(f.rows)
 	rows[f.cursor].in.Blur()
 	f.cursor = (f.cursor + delta + len(rows)) % len(rows)
-	cmd := rows[f.cursor].in.Focus()
 	f.rows = rows
+	return m.withFormTick(m.focusFormRow())
+}
+
+// editDescription opens the text box on the description. Saving puts the text back into the row
+// and returns to the form; esc returns to the form with the row as it was.
+func (m model) editDescription() (tea.Model, tea.Cmd) {
+	at := m.termForm.cursor
+	back := func(m model) (model, tea.Cmd) {
+		m.overlay = overlayTermForm
+		next, cmd := m.withFormTick(nil)
+		return next.(model), cmd
+	}
+	m, cmd := m.openText("termform", "Description: "+m.termForm.name, m.termForm.rows[at].text, func(m model, text string) (model, tea.Cmd) {
+		rows := slices.Clone(m.termForm.rows)
+		// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
+		if text != strings.ReplaceAll(rows[at].text, "\t", "    ") {
+			rows[at].text = text
+		}
+		rows[at].show()
+		m.termForm.rows = rows
+		return back(m)
+	})
+	m.text.cancel = back
 	return m, cmd
 }
 
-// saveTermForm is ctrl+s: it plans the changed fields as one `set`. A refused plan stays in the
-// form. A plan that breaks something in another register is held, with its preview in the form,
-// until a second ctrl+s with the same fields; any other plan is written at once.
+// saveTermForm is ctrl+s: it plans the changed fields as one `set`, the plan the CLI makes. A
+// refused plan stays in the form. A plan that breaks something in another register is held, with
+// its preview in the form, until a second ctrl+s with the same fields; any other plan is written at
+// once.
 func (m model) saveTermForm() (tea.Model, tea.Cmd) {
 	f := m.termForm
 	assignments := f.assignments()
@@ -155,29 +212,23 @@ func (m model) saveTermForm() (tea.Model, tea.Cmd) {
 	if r := f.result; r != nil && r.held() && slices.Equal(r.assignments, assignments) {
 		return m.writeTermForm(r)
 	}
-	plan, dependent := planEdit(m.root, m.gloss.set, f.term, assignments)
-	r := &formResult{assignments, plan, dependent}
+	r := &formResult{assignments, m.gloss.set.PlanSet(f.term, assignments, glossary.NewDependentCheck(m.root))}
 	m.termForm.result = r
 	switch {
-	case plan.Refused() || r.held():
+	case r.plan.Refused() || r.held():
 		return m, nil
-	case len(plan.Changes) == 0:
+	case len(r.plan.Changes) == 0:
 		return m.showToast(toastInfo, "No change", "The register already holds these values.", false)
 	}
 	return m.writeTermForm(r)
 }
 
-// writeTermForm applies the plan, closes the form and shows the register again. A warning that
-// concerns only the own register becomes the notice of the write.
+// writeTermForm applies the plan, closes the form and shows the register again. The warnings of the
+// plan that are no preview, those of the own register and what the check could not look at, become
+// the notice of the write.
 func (m model) writeTermForm(r *formResult) (tea.Model, tea.Cmd) {
 	if err := r.plan.Apply(m.root); err != nil {
 		return m.showToast(toastError, "Not written", err.Error(), true)
-	}
-	var notices []string
-	for _, finding := range r.plan.Findings[:len(r.plan.Findings)-len(r.dependent)] {
-		if !finding.Blocks {
-			notices = append(notices, finding.Message)
-		}
 	}
 	name := m.termForm.name
 	m.overlay, m.termForm = overlayNone, termForm{seq: m.termForm.seq}
@@ -186,15 +237,48 @@ func (m model) writeTermForm(r *formResult) (tea.Model, tea.Cmd) {
 		return m.showToast(toastError, "Glossary not read", err.Error(), true)
 	}
 	m = m.showGlossary(set)
-	if len(notices) > 0 {
+	if notices := r.findings(false); len(notices) > 0 {
 		return m.showToast(toastWarn, "Written with a warning", strings.Join(notices, "\n"), true)
 	}
 	return m.showToast(toastInfo, "Written", name+" changed", false)
 }
 
-// handleFormTick advances the scroll of the unfocused rows and schedules the next step.
+// formValueW is the width of the value column of the form.
+func (m model) formValueW() int { return max(m.termFormWidth()-2-formLabelW-2, 8) } // box padding, label, cursor mark
+
+// scrolls reports whether row i is shown scrolled: every row without the focus, and the multi-line
+// row, which has no cursor to follow, whatever it is.
+func (f termForm) scrolls(i int) bool { return i != f.cursor || f.rows[i].multi }
+
+// formOverflows reports whether a row that scrolls holds a value longer than its column.
+func (m model) formOverflows() bool {
+	w := m.formValueW()
+	for i, r := range m.termForm.rows {
+		if m.termForm.scrolls(i) && ansi.StringWidth(r.in.Value()) > w {
+			return true
+		}
+	}
+	return false
+}
+
+// withFormTick starts the scroll tick when a row overflows and none is running.
+func (m model) withFormTick(cmd tea.Cmd) (tea.Model, tea.Cmd) {
+	if m.overlay == overlayTermForm && !m.termForm.ticking && m.formOverflows() {
+		m.termForm.ticking = true
+		cmd = tea.Batch(cmd, formTick(m.termForm.seq))
+	}
+	return m, cmd
+}
+
+// handleFormTick advances the scroll and schedules the next step while a row still overflows. A
+// tick that finds the form closed, or hidden behind the text box, ends the chain; the form starts
+// it again when it comes back.
 func (m model) handleFormTick(msg formTickMsg) (tea.Model, tea.Cmd) {
-	if m.overlay != overlayTermForm || msg.seq != m.termForm.seq {
+	if msg.seq != m.termForm.seq {
+		return m, nil
+	}
+	if m.overlay != overlayTermForm || !m.formOverflows() {
+		m.termForm.ticking = false
 		return m, nil
 	}
 	m.termForm.tick++
@@ -218,14 +302,15 @@ func marquee(value string, w, tick int) string {
 func (m model) termFormWidth() int { return clampModalWidth(88, m.width) }
 
 // termFormBox is the form overlay: a row per field, the plan's refusals or preview, the key hints.
+// The rows and the notice share the height of the terminal: the notice is cut with a count of the
+// lines left out, and the rows scroll around the cursor.
 func (m model) termFormBox() string {
 	f := m.termForm
-	width := m.termFormWidth()
-	valueW := max(width-2-formLabelW-2, 8) // box padding, label, cursor mark
+	width, valueW := m.termFormWidth(), m.formValueW()
 	rows := make([]string, len(f.rows))
 	for i, r := range f.rows {
 		label := theme.Muted.Render(fmt.Sprintf("%-*s", formLabelW, r.name))
-		if i == f.cursor {
+		if i == f.cursor && !r.multi {
 			in := r.in
 			in.Width = valueW - 1
 			rows[i] = theme.Accent.Render("▸ ") + label + in.View()
@@ -235,17 +320,33 @@ func (m model) termFormBox() string {
 		if value == "" {
 			value = theme.Dim.Render("-")
 		}
-		rows[i] = "  " + label + value
+		mark := "  "
+		if i == f.cursor {
+			mark = theme.Accent.Render("▸ ")
+		}
+		rows[i] = mark + label + value
 	}
 	_, h := m.size()
-	body := strings.Join(windowAround(rows, max(h-14, 3), f.cursor), "\n")
-	if lines := f.noticeLines(width - 2); len(lines) > 0 {
-		body += "\n\n" + strings.Join(lines, "\n")
+	body := max(h-6, 4) // the terminal less the border, the title and the footer
+	notice := f.noticeLines(width - 2)
+	if room := max(body-min(len(rows), 3)-1, 1); len(notice) > room {
+		kept := notice[:room-1]
+		notice = append(slices.Clone(kept), theme.Dim.Render(fmt.Sprintf("… %d more", len(notice)-len(kept))))
 	}
-	footer := theme.Accent.Render("ctrl+s") + theme.Dim.Render(": save   ") +
-		theme.Accent.Render("tab") + theme.Dim.Render(": next field   ") +
-		theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
-	return modalBox(theme.Header.Render("Edit term: "+f.name)+"\n"+body+"\n"+footer, width, theme.Mauve)
+	rowRoom := body
+	if len(notice) > 0 {
+		rowRoom -= len(notice) + 1
+	}
+	text := strings.Join(windowAround(rows, rowRoom, f.cursor), "\n")
+	if len(notice) > 0 {
+		text += "\n\n" + strings.Join(notice, "\n")
+	}
+	hint := theme.Accent.Render("tab") + theme.Dim.Render(": next field   ")
+	if f.rows[f.cursor].multi {
+		hint = theme.Accent.Render("enter") + theme.Dim.Render(": edit text   ") + hint
+	}
+	footer := theme.Accent.Render("ctrl+s") + theme.Dim.Render(": save   ") + hint + theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
+	return modalBox(theme.Header.Render("Edit term: "+f.name)+"\n"+text+"\n"+footer, width, theme.Mauve)
 }
 
 // noticeLines are the lines under the rows for the plan of the last save, while the fields still
@@ -268,11 +369,7 @@ func (f termForm) noticeLines(w int) []string {
 	case r.plan.Refused():
 		add(lipgloss.NewStyle().Foreground(theme.Red), "Refused, nothing written:", strings.Split(r.plan.RefusalText(), "\n"))
 	case r.held():
-		messages := make([]string, len(r.dependent))
-		for i, d := range r.dependent {
-			messages[i] = d.Message
-		}
-		add(lipgloss.NewStyle().Foreground(theme.Yellow), "Breaks in other registers; ctrl+s again writes anyway:", messages)
+		add(lipgloss.NewStyle().Foreground(theme.Yellow), "Breaks in other registers; ctrl+s again writes anyway:", r.findings(true))
 	}
 	return out
 }

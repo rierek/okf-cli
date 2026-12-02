@@ -138,7 +138,7 @@ func (rp *RenamePlan) planFiles(root string, old *Record) error {
 		}
 		rp.Files = append(rp.Files, &DocEdit{Path: doc.rel, Old: doc.text, New: text})
 		for _, bp := range problems { // a marker the scan cannot use is left as it is, and said
-			rp.Findings = append(rp.Findings, ImpactFinding{Message: fmt.Sprintf("%s:%d: %s: left as it is", doc.rel, bp.Line, bp.Message), Handle: rp.NewHandle})
+			rp.Findings = append(rp.Findings, ImpactFinding{Message: fmt.Sprintf("%s:%d: %s: left as it is", doc.rel, bp.Line, bp.Message), Handle: rp.NewHandle, Kind: FindingOwn})
 		}
 	}
 	return nil
