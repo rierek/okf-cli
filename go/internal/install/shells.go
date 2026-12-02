@@ -190,11 +190,8 @@ func putText(dest, text string, mode os.FileMode) error {
 		return osError(err)
 	}
 	tmp := pyJoin(pyDirname(dest), ".okf-cli.tmp."+pyBasename(dest))
-	if err := clear(tmp); err != nil {
+	if err := writeNew(tmp, []byte(text)); err != nil {
 		return err
-	}
-	if err := os.WriteFile(tmp, []byte(text), 0o666); err != nil {
-		return osError(err)
 	}
 	if err := os.Chmod(tmp, mode); err != nil {
 		return osError(err)

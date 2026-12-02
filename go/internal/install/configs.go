@@ -51,25 +51,28 @@ func dumpJSON(doc *jobj, old opt) string {
 }
 
 // entryState is entry_state: absent, foreign (not okf's), differs or ok against the identity. An
-// entry is okf's own when it is `<okf executable> mcp` or a legacy entry naming okf_mcp.py.
+// entry is okf's own when it equals the identity, is `<okf executable> mcp` or is a legacy entry
+// naming okf_mcp.py.
 func entryState(entry any, ident *jobj) string {
 	if entry == nil {
 		return "absent"
-	}
-	if !containsScript(entry) && !isBinaryEntry(entry) {
-		return "foreign"
 	}
 	e, ok := entry.(*jobj)
 	if !ok {
 		return "foreign"
 	}
+	matches := true
 	for _, k := range ident.keys {
 		v, _ := e.get(k)
-		if !equalsWant(v, wantOf(ident.m[k])) {
-			return "differs"
-		}
+		matches = matches && equalsWant(v, wantOf(ident.m[k]))
 	}
-	return "ok"
+	switch {
+	case matches:
+		return "ok"
+	case containsScript(entry) || isBinaryEntry(entry):
+		return "differs"
+	}
+	return "foreign"
 }
 
 // isBinaryEntry is an entry that starts an executable named okf with the single argument `mcp`:
@@ -95,10 +98,11 @@ func isBinaryEntry(entry any) bool {
 
 var reBinaryCommand = regexp.MustCompile(`command:\s*"([^"\n]*/)?okf"`)
 
-// ownsYAML is the text of one mcp_servers.okf entry, written by okf: `<okf executable> mcp` or a
-// legacy entry naming okf_mcp.py.
-func ownsYAML(entry string) bool {
-	return strings.Contains(entry, scriptName) ||
+// ownsYAML is the text of one mcp_servers.okf entry, written by okf: `<okf executable> mcp`, the
+// command this install writes (command is its YAML form, a renamed binary included) or a legacy
+// entry naming okf_mcp.py.
+func ownsYAML(entry, command string) bool {
+	return strings.Contains(entry, scriptName) || strings.Contains(entry, "command: "+command) ||
 		reBinaryCommand.MatchString(entry) && strings.Contains(entry, `args: ["mcp"]`)
 }
 
@@ -416,7 +420,7 @@ func yamlEdit(argv []string, un bool) (transform, []string) {
 			for blank(lines[j-1]) {
 				j--
 			}
-			if !ownsYAML(strings.Join(lines[i:j], "\n")) {
+			if !ownsYAML(strings.Join(lines[i:j], "\n"), command) {
 				return none, unsafe("config.yaml already has an mcp_servers.okf entry that is not okf's own")
 			}
 			if un { // Hermes rewrites config.yaml on `hermes config set` and drops our markers

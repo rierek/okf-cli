@@ -185,25 +185,22 @@ func mcpOpenclaw(c *ctx, un bool, argv []string) *step {
 	if err != nil {
 		return newStep("mcp", "openclaw", "blocked", c.short(cfg)+": "+err.Error(), nil)
 	}
-	body := text.or("")
-	ours := strings.Contains(body, argv[0]) // this executable, or a legacy entry naming the script
-	legacy := strings.Contains(body, scriptName)
+	var entry any
+	if strings.TrimSpace(text.or("")) != "" {
+		if entry, err = openclawEntry(text.or("")); err != nil {
+			return newStep("mcp", "openclaw", "blocked", c.short(cfg)+": "+err.Error(), nil)
+		}
+	}
+	state := entryState(entry, identOf(argv))
 	if c.which("openclaw") == "" {
 		if un {
-			status := "ok"
-			if ours || legacy {
-				status = "skip"
+			status := "skip"
+			if state == "absent" {
+				status = "ok"
 			}
 			return newStep("mcp", "openclaw", status, "the openclaw CLI is not on PATH; run by hand: "+shlexJoin(rm), nil)
 		}
 		return newStep("mcp", "openclaw", "blocked", "the openclaw CLI is not on PATH; run by hand:\n"+shlexJoin(add), nil)
-	}
-	state := "absent"
-	switch {
-	case ours:
-		state = "ok"
-	case legacy:
-		state = "differs"
 	}
 	return cliStep(c, "openclaw", state, add, rm, un)
 }

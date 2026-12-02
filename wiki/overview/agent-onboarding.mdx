@@ -61,7 +61,7 @@ A lone release binary installs the MCP server and shell completion. The skill li
 - Each tool starts the `okf` executable that runs `okf mcp`, never `uv` or Python.
 - A result longer than `OKF_MCP_MAX_CHARS` (default `120000`) is an error that asks the caller to narrow the call.
 - Not exposed as tools: `verify`, `migrate`, `archive`, `merge-tags`, `normalize-tags`, `remove-tags`, `registry convert`, `fix-*`, `rewrite-path`, `visualize`, `recent` and the `ctx` write verbs.
-- `okf_reindex` has no `check` argument, so the tool writes. This comes from the tool's parameter list; no MCP call was run.
+- `okf_reindex` takes only `target` and no `check` argument, so every call writes. This is the tool list of `okf mcp`.
 
 Where `okf install` puts the entry:
 

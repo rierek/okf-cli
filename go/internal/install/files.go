@@ -174,8 +174,8 @@ func edit(path string, t transform, backup bool, mode os.FileMode) error {
 		}
 	}
 	tmp := pyJoin(pyDirname(real), ".okf-cli.tmp."+pyBasename(real))
-	if err := os.WriteFile(tmp, []byte(next.S), 0o666); err != nil {
-		return osError(err)
+	if err := writeNew(tmp, []byte(next.S)); err != nil {
+		return err
 	}
 	switch {
 	case old.Ok:
@@ -186,8 +186,37 @@ func edit(path string, t transform, backup bool, mode os.FileMode) error {
 		if err := os.Chmod(tmp, mode); err != nil {
 			return osError(err)
 		}
+	default:
+		if err := os.Chmod(tmp, defaultMode()); err != nil {
+			return osError(err)
+		}
 	}
 	return osError(os.Rename(tmp, real))
+}
+
+// writeNew replaces path by a new file that holds data. The file starts as 0600 and the caller
+// sets the final mode after the content is in, so a config with credentials is never readable by
+// others in between.
+func writeNew(path string, data []byte) error {
+	if err := clear(path); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return osError(err)
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return osError(err)
+	}
+	return osError(f.Close())
+}
+
+// defaultMode is the mode a plain os.Create gives a file: 0666 without the bits of the umask.
+func defaultMode() os.FileMode {
+	mask := syscall.Umask(0)
+	syscall.Umask(mask)
+	return 0o666 &^ os.FileMode(mask)
 }
 
 // copyMode is shutil.copymode.
@@ -214,7 +243,7 @@ func copyFile(src, dst string) error {
 	if info.IsDir() {
 		return &fs.PathError{Op: "open", Path: src, Err: syscall.EISDIR}
 	}
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // widened to the mode of src below
 	if err != nil {
 		return err
 	}

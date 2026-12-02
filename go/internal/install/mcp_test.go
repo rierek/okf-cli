@@ -219,3 +219,77 @@ func TestPackageRootNeedsOnlyTheSkillFile(t *testing.T) {
 		t.Errorf("root %s, want %s", got, root)
 	}
 }
+
+// The okf entry of openclaw.json decides ownership, in JSON5 as written by hand: another server
+// that names this executable, or an okf entry of someone else, never counts.
+func TestOpenclawOwnershipReadsTheOkfEntryOnly(t *testing.T) {
+	foreign := `{
+  // my servers
+  mcp: {servers: {
+    'okf': {command: "/usr/bin/other", args: ["serve"],},
+    mine: {command: "` + testExe + `", args: ["mcp"]},
+  }},
+}`
+	for name, tc := range map[string]struct {
+		body              string
+		install, uninstal string
+	}{
+		"foreign okf entry":      {foreign, "blocked", "skip"},
+		"our exe on another key": {`{mcp: {servers: {mine: {command: "` + testExe + `", args: ["mcp"]}}}}`, "create", "ok"},
+		"own entry, json5":       {`{mcp: {servers: {/* ours */ okf: {command: '` + testExe + `', args: ['mcp']}}}}`, "ok", "remove"},
+		"legacy entry":           {`{mcp: {servers: {okf: {command: "uv", args: ` + legacyArgs + `}}}}`, "update", "remove"},
+		"no mcp section":         {`{other: 1}`, "create", "ok"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := home(t)
+			write(t, c.path(".openclaw", "openclaw.json"), tc.body)
+			if got := mcpOpenclaw(c, false, []string{c.exe, "mcp"}).status; got != tc.install {
+				t.Errorf("install: %s, want %s", got, tc.install)
+			}
+			if got := mcpOpenclaw(c, true, []string{c.exe, "mcp"}).status; got != tc.uninstal {
+				t.Errorf("uninstall: %s, want %s", got, tc.uninstal)
+			}
+		})
+	}
+}
+
+// A renamed binary (okf-lone) is okf's own when its entry equals what install writes.
+func TestRenamedBinaryOwnsItsEntry(t *testing.T) {
+	c, _ := home(t)
+	c.exe = "/opt/lone/okf-lone"
+	claude, _, _, _, _, hermes := paths(c)
+	write(t, claude, `{"mcpServers":{"okf":{"type":"stdio","command":"/opt/lone/okf-lone","args":["mcp"],"env":{}}}}`)
+	write(t, hermes, "mcp_servers:\n  okf:\n    command: \"/opt/lone/okf-lone\"\n    args: [\"mcp\"]\n")
+	got := statuses(mcpSteps(c, []string{"claude", "hermes"}, false))
+	if got["claude"] != "ok" || got["hermes"] == "blocked" {
+		t.Errorf("statuses %v: a renamed binary's own entry must not block", got)
+	}
+}
+
+// A config with credentials is never readable by others, not in the backup and not in the temporary
+// file the new content passes through.
+func TestConfigStaysPrivate(t *testing.T) {
+	c, _ := home(t)
+	claude, _, _, _, _, _ := paths(c)
+	write(t, claude, `{"oauthAccount":"secret"}`)
+	if err := os.Chmod(claude, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	steps := mcpSteps(c, []string{"claude"}, false)
+	execute(steps)
+	if !steps[0].done {
+		t.Fatalf("%s: %s", steps[0].status, steps[0].detail)
+	}
+	for _, p := range []string{claude, claude + ".okf-cli.bak"} {
+		if info, err := os.Stat(p); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v, want mode 0600", p, info, err)
+		}
+	}
+	tmp := filepath.Join(t.TempDir(), "new")
+	if err := writeNew(tmp, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(tmp); info.Mode().Perm() != 0o600 {
+		t.Errorf("writeNew mode %v, want 0600", info.Mode().Perm())
+	}
+}
