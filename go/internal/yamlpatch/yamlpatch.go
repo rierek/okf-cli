@@ -349,6 +349,8 @@ func (p *patcher) do(e Edit) error {
 		return p.flowToBlock(e.key)
 	case kindSetPath:
 		return p.setPath(e.path, e.val)
+	case kindScalarToFlowList:
+		return p.scalarToFlowList(e.key, e.val.(listValue))
 	case kindSetBody:
 		if !utf8.ValidString(e.text) {
 			return reject("a new body is not valid UTF-8")

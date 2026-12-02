@@ -43,6 +43,8 @@ var migrateSteps = []migrateStep{
 	{"status", (*migrateRun).statusStep},
 	{"sources", (*migrateRun).sourcesStep},
 	{"paths", (*migrateRun).pathsStep},
+	{"reserved", (*migrateRun).reservedStep},
+	{"tags", (*migrateRun).tagsStep},
 	{"timestamp", (*migrateRun).timestampStep}, // replaced by the generated step of D74
 }
 
@@ -98,6 +100,7 @@ type migrateFile struct {
 	ap, path string
 	data     *yaml.Node
 	body     string
+	strip    bool // the step reserved removes the frontmatter block
 }
 
 // migrateRun is the plan of one `migrate` run (Python _plan): the new texts, the findings, how many
@@ -232,12 +235,22 @@ func (m *migrateRun) file(ap string) error {
 		}
 		edits = append(edits, stepEdits...)
 	}
-	if len(edits) == 0 {
-		return nil
+	migrated := text
+	if len(edits) > 0 {
+		if migrated, err = yamlpatch.Apply(text, edits...); err != nil {
+			return patchError(f.path, err)
+		}
 	}
-	migrated, err := yamlpatch.Apply(text, edits...)
-	if err != nil {
-		return patchError(f.path, err)
+	switch {
+	case !f.strip:
+	case len(edits) > 0: // an edit of another step would be lost with the block
+		m.finding(f.path, "reserved", "reserved-frontmatter", "frontmatter is empty or holds only okf_version, but another step edits the file: run --step reserved alone")
+	default:
+		migrated = dropFrontmatter(text)
+		m.changed["reserved"]++
+	}
+	if migrated == text {
+		return nil
 	}
 	m.plan = append(m.plan, planEntry(f.path, text, migrated))
 	return nil

@@ -13,6 +13,7 @@ const (
 	kindFlowToBlock
 	kindSetBody
 	kindSetPath
+	kindScalarToFlowList
 )
 
 // Edit is one change to a stored file text; Apply runs a list of them in order. All edits but SetPath
@@ -64,6 +65,17 @@ func ReplaceKey(oldKey, key string, v Value) Edit {
 // FlowToBlock turns the non-empty flow list value of a key into a block list; the key line keeps its
 // trailing comment at the column it had.
 func FlowToBlock(key string) Edit { return Edit{kind: kindFlowToBlock, key: key} }
+
+// ScalarToFlowList replaces the plain or quoted scalar value of a key by a flow list of the strings
+// items (`tags: a, b` becomes `tags: [a, b]`); the trailing comment of the line stays. The key must
+// exist with a one-line scalar value, items must not be empty.
+func ScalarToFlowList(key string, items ...string) Edit {
+	vals := make([]Value, len(items))
+	for i, s := range items {
+		vals[i] = Str(s)
+	}
+	return Edit{kind: kindScalarToFlowList, key: key, val: List(vals...)}
+}
 
 // SetBody replaces the text behind the closing delimiter; the head stays byte-identical.
 func SetBody(body string) Edit { return Edit{kind: kindSetBody, text: body} }
