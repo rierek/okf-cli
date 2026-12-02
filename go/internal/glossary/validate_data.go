@@ -30,7 +30,8 @@ type dataCheck struct {
 
 // checkData is `validate data`: the faults a hand edit can make in the records of the register, one
 // finding per fault. Fields and references come first record by record, then the checks that need
-// the whole register: identity, hierarchy and words. Checks across registers are not made here.
+// the whole register: enumeration values (against their origin registers), identity, hierarchy and
+// words. Other checks across registers are not made here.
 func checkData(e *Env) ([]Finding, error) {
 	reg, err := e.Register()
 	if err != nil {

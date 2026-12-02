@@ -81,7 +81,7 @@ aos_part = { type = "enum", enum_from = "softarch.trm.aos#6b1b", enum_depth = "d
 - names a term that was removed in the origin (the tombstone is named);
 - is a draft of another register: a foreign draft is no allowed value, however it came into the register;
 - has a status that `enum_status` does not list;
-- names a term of another register that this register does not reference: add the reference with `okf glossary reference` and the value passes. The value runs through that reference, so `remove` counts it as a use.
+- names a term of another register that this register does not reference: add the reference with `okf glossary reference` and the value passes.
 
 A term that is approved later is no finding for a value on it. When the register of the origin is not on the host, `validate data` writes a `note:` line and leaves the values of the field unchecked. If the origin term itself is removed or a foreign draft, every value is an error.
 

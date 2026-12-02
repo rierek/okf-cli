@@ -248,3 +248,39 @@ func TestEnumOriginRegisterMissingIsANote(t *testing.T) {
 		t.Errorf("an unavailable origin gives a note and no finding: %+v %q", report.Findings, report.Notes)
 	}
 }
+
+func TestEnumOriginThatIsAForeignDraftMakesEveryValueAnError(t *testing.T) {
+	root := enumRoot(t, childField, refA, refA)
+	rewriteOrigin(t, root, strings.Replace(enumOrigin, `"name": "AOS", "summary": "S.", "status": "approved"`, `"name": "AOS", "summary": "S.", "status": "draft"`, 1))
+	wantOneFinding(t, enumFindings(t, root), "the origin term "+aosFrom+" is removed or not visible")
+}
+
+func TestSetCannotEmptyARequiredEnumField(t *testing.T) {
+	field := `{ type = "enum", enum_from = "` + aosFrom + `", required = true }`
+	set, err := OpenAll(enumRoot(t, field, refA, refA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := set.PlanSet("Thing", []string{"part="}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "required field cannot be emptied") {
+		t.Errorf("a required enumeration field is not emptied: %+v", p)
+	}
+}
+
+func TestEnumChildBelowATermReferenceOfTheOrigin(t *testing.T) {
+	// in the origin register a child names a term reference to the origin term as its parent
+	origin := enumOrigin + `{"id": "7e07", "kind": "termref", "target": "` + aosFrom + `", "reach": "term"}
+{"id": "8e08", "kind": "term", "name": "Child R", "summary": "S.", "status": "approved", "parents": ["7e07"]}
+`
+	value := "softarch.trm.child-r#8e08"
+	root := enumRoot(t, childField, value, value)
+	rewriteOrigin(t, root, origin)
+	if got := enumFindings(t, root); len(got) != 0 {
+		t.Errorf("a child under a reference to the origin term is a child: %q", got)
+	}
+}
+
+func TestEnumValueOfAnotherScopeIsNoChildWhateverItsID(t *testing.T) {
+	// 1c01 is a child of the origin, but ham.trm.child-a#1c01 names a term of another register
+	root := enumRoot(t, childField, "ham.trm.child-a#1c01")
+	wantOneFinding(t, enumFindings(t, root), "is not a child of "+aosFrom)
+}
