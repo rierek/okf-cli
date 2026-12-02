@@ -35,6 +35,7 @@ type glossaryDialog struct {
 	stage  dialogStage
 	title  string
 	query  string // the entry, as the lookup of the core takes it
+	shown  string // the entry as the author knows it: `handle#id`
 	input  textinput.Model
 	rename *glossary.RenamePlan
 	rmPlan *glossary.RemovePlan
@@ -42,48 +43,57 @@ type glossaryDialog struct {
 	scroll int
 }
 
+// entryPointer is `handle#id` of an entry of the own register.
+func (m model) entryPointer(n *gnode) string { return m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID }
+
 // entryQuery is the pointer `scope#id` of the entry of node n: the ID decides, so a name that
 // several entries hold cannot make the lookup ambiguous.
 func entryQuery(n *gnode) string { return n.reg.Scope + "#" + n.rec.ID }
 
-// entryNode is the node under the cursor when it stands for an entry; otherwise it says so in a
-// toast.
-func (m model) entryNode(verb string) (*gnode, tea.Model, tea.Cmd) {
-	if n := m.gloss.focused(); n != nil && n.rec != nil {
+// renamable is the node of a term or collection of the own register: what `rename` acts on. The
+// core still decides; this only keeps the keys off entries it can never take.
+func (m model) renamable(n *gnode) bool {
+	return n != nil && n.rec != nil && n.reg == m.gloss.set.Own && (n.rec.Kind == glossary.KindTerm || n.rec.Kind == glossary.KindCollection)
+}
+
+// removable is the node of an entry of the own register.
+func (m model) removable(n *gnode) bool {
+	return n != nil && n.rec != nil && n.reg == m.gloss.set.Own
+}
+
+// entryNode is the node under the cursor when ok accepts it; otherwise it says so in a toast.
+func (m model) entryNode(verb, what string, ok func(*gnode) bool) (*gnode, tea.Model, tea.Cmd) {
+	if n := m.gloss.focused(); ok(n) {
 		return n, nil, nil
 	}
-	next, cmd := m.showToast(toastWarn, verb+": nothing to act on", "Put the cursor on a term or a collection.", false)
+	next, cmd := m.showToast(toastWarn, verb+": nothing to act on", "Put the cursor on "+what+" of this project.", false)
 	return nil, next, cmd
 }
 
 // openRenameDialog is the rename key: it asks for the new name of the entry under the cursor.
 func (m model) openRenameDialog() (tea.Model, tea.Cmd) {
-	n, next, cmd := m.entryNode("Rename")
+	n, next, cmd := m.entryNode("Rename", "a term or a collection", m.renamable)
 	if n == nil {
 		return next, cmd
 	}
 	in := textinput.New()
-	in.Prompt, in.CharLimit = "", 120
+	in.Prompt = ""
 	in.SetValue(n.rec.Name)
 	in.CursorEnd()
 	cmd = in.Focus()
 	m.overlay = overlayGlossary
-	m.gdlg = glossaryDialog{title: fmt.Sprintf("Rename %s %s", n.rec.Kind, n.rec.Name), query: entryQuery(n), input: in}
+	m.gdlg = glossaryDialog{title: fmt.Sprintf("Rename %s %s", n.rec.Kind, n.rec.Name), query: entryQuery(n), shown: m.entryPointer(n), input: in}
 	return m, cmd
 }
 
 // openRemoveDialog is the remove key: it asks the core for the plan right away and shows either
 // the confirmation or every reason the core refuses with.
 func (m model) openRemoveDialog() (tea.Model, tea.Cmd) {
-	n, next, cmd := m.entryNode("Remove")
+	n, next, cmd := m.entryNode("Remove", "an entry", m.removable)
 	if n == nil {
 		return next, cmd
 	}
-	set, err := glossary.OpenHost(m.root)
-	if err != nil {
-		return m.showToast(toastError, "Glossary not read", err.Error(), true)
-	}
-	plan, err := set.PlanRemove(m.root, entryQuery(n))
+	plan, err := glossary.PlanRemoveAt(m.root, entryQuery(n))
 	if err != nil {
 		return m.showToast(toastError, "Remove failed", err.Error(), true)
 	}
@@ -96,20 +106,21 @@ func (m model) openRemoveDialog() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// removeRows are the lines of a remove plan: the refusals, one per place, with what was not
-// checked; or what removing writes.
+// refusalRows are the reasons of a refused plan, one row per line of its refusal text.
+func refusalRows(text string) []string {
+	rows := []string{"Nothing is written."}
+	for _, line := range strings.Split(text, "\n") {
+		rows = append(rows, "- "+line)
+	}
+	return rows
+}
+
+// removeRows are the lines of a remove plan: the refusals, one per place; or what removing writes;
+// then the notes and what was not checked.
 func removeRows(plan *glossary.RemovePlan) []string {
 	var rows []string
 	if plan.Refused() {
-		rows = append(rows, "Nothing is written.")
-		for _, r := range plan.Refusals {
-			rows = append(rows, "- "+r.Message)
-		}
-		for _, f := range plan.Findings {
-			if f.Blocks {
-				rows = append(rows, "- "+f.Message)
-			}
-		}
+		rows = refusalRows(plan.Plan.RefusalText())
 	} else {
 		rows = append(rows, plan.Target()+" is used nowhere.",
 			"The register keeps the tombstone "+plan.Changes[0].Entry.JSON()+"; the ID is never given out again.")
@@ -132,11 +143,7 @@ func removeRows(plan *glossary.RemovePlan) []string {
 // dialog to the review of the plan or to the reasons of the refusal.
 func (m model) planRename() (tea.Model, tea.Cmd) {
 	d := m.gdlg
-	set, err := glossary.OpenAll(m.root)
-	if err != nil {
-		return m.closeGlossaryDialog().showToast(toastError, "Glossary not read", err.Error(), true)
-	}
-	plan, err := set.PlanRename(m.root, d.query, strings.TrimSpace(d.input.Value()), glossary.NewDependentCheck(m.root))
+	plan, _, err := glossary.PlanRenameAt(m.root, d.query, d.input.Value())
 	if err != nil {
 		return m.closeGlossaryDialog().showToast(toastError, "Rename failed", err.Error(), true)
 	}
@@ -155,11 +162,7 @@ func (m model) planRename() (tea.Model, tea.Cmd) {
 // rewrites.
 func renameRows(plan *glossary.RenamePlan) []string {
 	if plan.Refused() {
-		var rows []string
-		for _, line := range strings.Split(plan.RefusalText(), "\n") {
-			rows = append(rows, "- "+line)
-		}
-		return append([]string{"Nothing is written."}, rows...)
+		return refusalRows(plan.RefusalText())
 	}
 	rows := []string{
 		"New handle  " + plan.NewHandle + "#" + plan.ID,
@@ -209,7 +212,7 @@ func (m model) keyGlossaryDialog(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if d.remove {
 			return m.closeGlossaryDialog(), nil
 		}
-		m.gdlg = glossaryDialog{title: d.title, query: d.query, input: d.input} // back to the name
+		m.gdlg = glossaryDialog{title: d.title, query: d.query, shown: d.shown, input: d.input} // back to the name
 		return m, m.gdlg.input.Focus()
 	}
 	return m, nil
@@ -227,14 +230,16 @@ func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 		err, done = d.rename.Apply(m.root), fmt.Sprintf("Renamed %s to %s", d.rename.OldHandle, d.rename.NewHandle)
 	}
 	m = m.closeGlossaryDialog()
-	if err != nil {
+	set, readErr := glossary.OpenAll(m.root) // after a write and after a drift alike, the tree shows the disk
+	if readErr == nil {
+		m = m.reloadGlossary(set)
+	}
+	switch {
+	case err != nil:
 		return m.showToast(toastError, "Nothing written", err.Error(), true)
+	case readErr != nil:
+		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
 	}
-	set, err := glossary.OpenAll(m.root)
-	if err != nil {
-		return m.showToast(toastError, "Written, glossary not read again", err.Error(), true)
-	}
-	m = m.reloadGlossary(set)
 	return m.showToast(toastInfo, done, "", false)
 }
 
@@ -254,7 +259,7 @@ func (m model) reloadGlossary(set *glossary.Set) model {
 // buffer. The entry has no file; its export is the pair.
 func (m model) addMarker() (tea.Model, tea.Cmd) {
 	n := m.gloss.focused()
-	if n == nil || n.rec == nil || n.reg != m.gloss.set.Own || (n.kind != nodeCollection && n.kind != nodeColRef) {
+	if n == nil || n.rec == nil || (n.kind != nodeCollection && n.kind != nodeColRef) {
 		return m.showToast(toastWarn, "Marker: no collection selected", "Put the cursor on a collection of this project.", false)
 	}
 	handle := m.gloss.set.Own.HandleOf(n.rec)
@@ -305,7 +310,7 @@ func (m model) glossaryDialogBox() string {
 	d := m.gdlg
 	hint := func(key, what string) string { return theme.Accent.Render(key) + theme.Dim.Render(": "+what+"   ") }
 	if d.stage == stageName {
-		body := "\n" + theme.Dim.Render(d.query) + "\n" + theme.Dim.Render("New name: ") + d.input.View() + "\n\n" +
+		body := "\n" + theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render("New name: ") + d.input.View() + "\n\n" +
 			hint("enter", "show the plan") + hint("esc", "cancel")
 		return modalBox(theme.Header.Render(d.title)+body, m.dialogWidth(), theme.Mauve)
 	}

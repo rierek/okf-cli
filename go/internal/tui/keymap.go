@@ -116,7 +116,7 @@ func newKeyMap() keyMap {
 		GlossaryShow:   keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
 		GlossaryAll:    keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
 		GlossaryRename: keybind.NewBinding(keybind.WithKeys("R"), keybind.WithHelp("R", "rename entry")),
-		GlossaryRemove: keybind.NewBinding(keybind.WithKeys("D"), keybind.WithHelp("D", "remove entry")),
+		GlossaryRemove: keybind.NewBinding(keybind.WithKeys("D"), keybind.WithHelp("D", "remove register entry")),
 		GlossaryMarker: keybind.NewBinding(keybind.WithKeys("m"), keybind.WithHelp("m", "marker to buffer")),
 	}
 }

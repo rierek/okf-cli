@@ -26,5 +26,5 @@
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · R rename entry · D remove entry · / query field · b/esc back to search          │
+│a all registers · R rename entry · D remove register entry · / query field · b/esc back to search │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

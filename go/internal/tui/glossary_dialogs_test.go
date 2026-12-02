@@ -104,11 +104,7 @@ func TestRenameDialogShowsPlanThenWritesWhatTheCoreWrites(t *testing.T) {
 	if m.overlay != overlayNone {
 		t.Fatalf("overlay = %v after confirm, want none", m.overlay)
 	}
-	set, err := glossary.OpenAll(core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan, err := set.PlanRename(core, "Basics", "Fundamentals", glossary.NewDependentCheck(core))
+	plan, _, err := glossary.PlanRenameAt(core, "Basics", "Fundamentals")
 	if err != nil || plan.Refused() {
 		t.Fatalf("core plan: %v, refused: %v", err, plan.Refused())
 	}
@@ -164,21 +160,69 @@ func TestRenameDialogShowsTheRefusal(t *testing.T) {
 	}
 	goldenOf(t, "glossary-rename-refused", m)
 	m, _ = press(m, "enter", "enter") // the refusal goes back to the name, enter shows the same refusal again
-	if m.gdlg.stage != stageName && m.gdlg.stage != stageRefused {
-		t.Fatalf("stage = %v", m.gdlg.stage)
+	if m.gdlg.stage != stageRefused { // enter on the name field plans again: the same refusal
+		t.Fatalf("stage = %v, want the refusal again", m.gdlg.stage)
 	}
 	if got := readText(t, root, "register.jsonl"); got != was {
 		t.Errorf("register changed:\n%s", got)
 	}
 }
 
-// A foreign term is not an entry of the own register: the core's refusal is what the dialog shows.
-func TestRenameDialogOnForeignTermShowsTheCoreRefusal(t *testing.T) {
+// R and D act on entries of the own register: on a foreign term, a term reference and the root they
+// open no dialog, and the footer does not offer them. R takes no collection reference; D does.
+func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
-	m := walkTo(t, dialogOn(t, root), "Basics", "Shared")
-	m, _ = press(m, "R", "enter")
-	if m.gdlg.stage != stageRefused {
-		t.Fatalf("stage = %v, want the refusal:\n%s", m.gdlg.stage, dialogText(m))
+	for _, c := range []struct {
+		path           []string
+		rename, remove bool
+	}{
+		{nil, false, false},
+		{[]string{"Basics", "Shared"}, false, false}, // the term of project ext, brought by the reference
+		{[]string{"Basics", "Alpha"}, true, true},
+		{[]string{"Basics"}, true, true},
+		{[]string{"Extcol"}, false, true},
+	} {
+		m := dialogOn(t, root)
+		if c.path != nil {
+			m = walkTo(t, m, c.path...)
+		}
+		foot := renderBindings(m.glossaryFooter())
+		for _, k := range []struct {
+			key  string
+			want bool
+		}{{"R", c.rename}, {"D", c.remove}} {
+			if got := strings.Contains(foot, k.key+nbsp); got != k.want {
+				t.Errorf("cursor on %v: footer offers %s = %v, want %v", c.path, k.key, got, k.want)
+			}
+			next, _ := press(m, k.key)
+			if got := next.overlay == overlayGlossary; got != k.want {
+				t.Errorf("cursor on %v: %s opens a dialog = %v, want %v", c.path, k.key, got, k.want)
+			}
+		}
+	}
+}
+
+// A write that the core stops (the register changed since the plan) leaves the file alone, says so,
+// and the tree shows what is on disk now.
+func TestDialogDriftReloadsTheTree(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Gamma")
+	m, _ = press(m, "D")
+	if m.gdlg.stage != stageReview {
+		t.Fatalf("stage = %v, want the confirmation", m.gdlg.stage)
+	}
+	path := filepath.Join(root, "register.jsonl")
+	added := readText(t, root, "register.jsonl") + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
+	write(t, path, added)
+	m, _ = press(m, "enter")
+	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "Nothing written") {
+		t.Fatalf("toast = %+v, want the error that nothing was written", m.toast)
+	}
+	if got := readText(t, root, "register.jsonl"); got != added {
+		t.Errorf("register changed by the refused write:\n%s", got)
+	}
+	if len(m.gloss.set.Own.ByID("a009")) == 0 || !strings.Contains(strings.Join(labels(m), "\n"), "Zeta") {
+		t.Error("the tree was not read again after the drift")
 	}
 }
 
@@ -205,11 +249,7 @@ func TestRemoveUnusedTermAsksFirst(t *testing.T) {
 	}
 
 	m, _ = press(m, "D", "enter")
-	set, err := glossary.OpenHost(core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan, err := set.PlanRemove(core, "Gamma")
+	plan, err := glossary.PlanRemoveAt(core, "Gamma")
 	if err != nil || plan.Refused() {
 		t.Fatalf("core plan: %v, refused: %v", err, plan.Refused())
 	}
@@ -240,11 +280,7 @@ func TestRemoveUsedTermShowsEveryPlace(t *testing.T) {
 	if m.gdlg.stage != stageRefused {
 		t.Fatalf("stage = %v, want the refusal:\n%s", m.gdlg.stage, dialogText(m))
 	}
-	host, err := glossary.OpenHost(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan, err := host.PlanRemove(root, "Alpha")
+	plan, err := glossary.PlanRemoveAt(root, "Alpha")
 	if err != nil || len(plan.Refusals) < 2 {
 		t.Fatalf("core plan: %v, %d refusals; want the parent and the member use at least", err, len(plan.Refusals))
 	}

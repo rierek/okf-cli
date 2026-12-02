@@ -11,7 +11,7 @@
 ││  - demo  own project                ││Basics                                                   ││
 ││▸   + Bas[0m[;m╭────────────────────────────────────────────────────────────────────────────╮[0m[0m         ││
 ││    + Out[0m[;m│[0m Rename collection Basics                                                   [;m│[0m[0m         ││
-││    + Ext[0m[;m│[0m demo#a006                                                                  [;m│[0m[0m         ││
+││    + Ext[0m[;m│[0m demo.col.basics#a006                                                       [;m│[0m[0m         ││
 ││    + Hie[0m[;m│[0m New name: Basics                                                           [;m│[0m[0m         ││
 ││         [0m[;m│[0m                                                                            [;m│[0m[0m         ││
 ││         [0m[;m│[0m enter: show the plan   esc: cancel                                         [;m│[0m[0m         ││
@@ -25,6 +25,6 @@
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · R rename entry · D remove entry · m marker to buffer · / query field ·          │
+│a all registers · R rename entry · D remove register entry · m marker to buffer · / query field · │
 │b/esc back to search                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -11,7 +11,7 @@ import (
 // change and a later search that no longer finds the file. It does not depend on the search hit
 // type: an item without a file (Abs, Ref empty) fits as well.
 type bufferEntry struct {
-	id          string // identity: the symlink-free absolute path, see fileID
+	id          string // identity: the symlink-free absolute path, see fileID; `glossary-marker:<handle>` for a marker
 	Abs         string // absolute path, in the spelling of the search that found it first
 	Ref         string // `<bundle>/<id>`, the concept reference
 	Title       string
