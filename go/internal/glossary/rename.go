@@ -80,13 +80,7 @@ func (p *Plan) refuseTakenName(old, renamed *Record) {
 		p.wordRefusals(renamed, func(w word) bool { return w.kind == "name" })
 		return
 	}
-	for i := range p.reg.Records {
-		other := &p.reg.Records[i]
-		if (other.Kind == KindCollection || other.Kind == KindColRef) && other.ID != old.ID && Slug(other.Name) == Slug(renamed.Name) {
-			term := p.reg.HandleOf(other) + "#" + other.ID
-			p.refuse(fmt.Sprintf("name %q is taken: collection %q of %s", renamed.Name, other.Name, term), term)
-		}
-	}
+	p.refuseCollectionSlug(renamed.Name, old.ID)
 }
 
 // repointed is rec with every `handle#id` of an extension pointer field that points to target
@@ -147,7 +141,7 @@ func (rp *RenamePlan) planFiles(root string, old *Record) error {
 			return err
 		}
 		if ok { // a file that is no UTF-8 is no valid TOML: validate schema reports it
-			pointers := regexp.MustCompile(`(?m)(^|[^A-Za-z0-9._-])` + regexp.QuoteMeta(r.Scope) + `\.` + core().Prefix[old.Kind] + `\.[a-z0-9-]*#` + old.ID + `\b`)
+			pointers := regexp.MustCompile(`(?m)(^|[^A-Za-z0-9._-])` + regexp.QuoteMeta(r.Scope) + `(?:\.[a-z0-9.-]*)?#` + old.ID + `\b`)
 			if updated := pointers.ReplaceAllString(text, "${1}"+rp.NewHandle+"#"+old.ID); updated != text {
 				rp.Files = append(rp.Files, &DocEdit{Path: r.Schema.ExtFile, Old: text, New: updated})
 			}
@@ -159,18 +153,19 @@ func (rp *RenamePlan) planFiles(root string, old *Record) error {
 	}
 	olds := []string{rp.OldHandle, old.Handle} // the handle as derived and as stored
 	for _, doc := range docs {
-		blocks, _ := ScanBlocks(doc.text)
+		blocks, problems := ScanBlocks(doc.text)
 		text := doc.text
-		var reports []BlockReport
 		for _, b := range slices.Backward(blocks) { // offsets stay valid from the last block to the first
 			if slices.Contains(olds, b.Handle) && b.Handle != rp.NewHandle {
 				text = b.WithHandle(text, rp.NewHandle)
-				reports = append(reports, BlockReport{Line: b.Line, Handle: rp.NewHandle, Status: BlockUpdated})
 			}
 		}
-		if len(reports) > 0 {
-			slices.Reverse(reports)
-			rp.Files = append(rp.Files, &DocEdit{Path: doc.rel, Old: doc.text, New: text, Blocks: reports})
+		if text == doc.text {
+			continue
+		}
+		rp.Files = append(rp.Files, &DocEdit{Path: doc.rel, Old: doc.text, New: text})
+		for _, bp := range problems { // a marker the scan cannot use is left as it is, and said
+			rp.Findings = append(rp.Findings, ImpactFinding{Message: fmt.Sprintf("%s:%d: %s: left as it is", doc.rel, bp.Line, bp.Message), Handle: rp.NewHandle})
 		}
 	}
 	return nil

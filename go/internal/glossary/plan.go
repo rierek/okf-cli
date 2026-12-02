@@ -88,6 +88,17 @@ func (p *Plan) Refused() bool {
 	return len(p.Refusals) > 0 || slices.ContainsFunc(p.Findings, func(f ImpactFinding) bool { return f.Blocks })
 }
 
+// Warnings are the messages of the findings that do not block.
+func (p *Plan) Warnings() []string {
+	var out []string
+	for _, f := range p.Findings {
+		if !f.Blocks {
+			out = append(out, f.Message)
+		}
+	}
+	return out
+}
+
 // RefusalText is every reason of a refused plan, one per line.
 func (p *Plan) RefusalText() string {
 	var lines []string

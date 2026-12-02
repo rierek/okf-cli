@@ -7,7 +7,6 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -18,8 +17,8 @@ func renameVerb() cli.Verb {
 			"stays. Every `handle#id` that points to it in a pointer field of the schema extension, in " +
 			"the extension file and in a block marker of a Markdown document of the own root gets the new " +
 			"handle. No alias or avoid entry keeps the old name. A name that another term holds as name, " +
-			"alias or avoid entry, or that gives the slug of another collection, is refused and names that " +
-			"entry; a refused run writes nothing. --dry-run prints the plan and the diffs and writes " +
+			"alias or avoid entry, that the term itself holds as alias or avoid entry, or that gives the " +
+			"slug of another collection, is refused and names that entry; a refused run writes nothing. --dry-run prints the plan and the diffs and writes " +
 			"nothing; --json prints the plan with the ID, the old and the new handle.",
 		Args: []cli.Arg{
 			{Dest: "term", Metavar: []string{"TERM"}, Help: "name, alias, handle or ID of the term or collection"},
@@ -43,23 +42,14 @@ func runRename(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	dry := a.Bool("dry_run")
-	if !plan.Refused() && !dry {
-		if err := plan.Apply(root); err != nil {
-			return nil, err
-		}
-	}
-	data := plan.Obj()
-	if plan.Refused() {
-		return nil, okferr.WithResult(okferr.InvalidInput, plan.RefusalText(), data)
-	}
-	for _, f := range plan.Findings {
-		envelope.Note(f.Message)
+	data, err := settle(root, plan, a)
+	if err != nil {
+		return nil, err
 	}
 	if a.JSON {
 		return data, nil
 	}
-	stdio.Print(renameText(plan, dry))
+	stdio.Print(renameText(plan, a.Bool("dry_run")))
 	return nil, nil
 }
 

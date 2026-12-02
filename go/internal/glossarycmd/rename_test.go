@@ -18,6 +18,8 @@ const renameRegister = `{"id": "0a01", "handle": "demo.trm.capability", "kind": 
 {"id": "0a03", "handle": "demo.trm.gizmo", "kind": "term", "name": "Gizmo", "aliases": [{"name": "Widget"}], "summary": "A device.", "status": "draft", "avoid": ["Thing"]}
 {"id": "1c01", "handle": "demo.col.entrances", "kind": "collection", "name": "Entrances", "summary": "E.", "members": ["0a01"], "form": "list"}
 {"id": "1c02", "handle": "demo.col.exits", "kind": "collection", "name": "Exits", "summary": "X.", "members": ["0a03"], "form": "list"}
+{"id": "2c03", "kind": "termref", "target": "other.trm.capability#9dc1", "reach": "term"}
+{"id": "3d04", "handle": "demo.col.aos", "kind": "colref", "name": "AOS", "target": "other.col.aos#d445"}
 `
 
 const renameExtension = `# the tiers are the children of demo.trm.capability#0a01
@@ -129,6 +131,10 @@ func TestRenameRefusalsNameTheTermAndWriteNothing(t *testing.T) {
 		{"Capability", "Thing", "demo.trm.gizmo#0a03"},
 		{"Capability", "Capability", "demo.trm.capability#0a01"}, // the name it has
 		{"Module", "Widget", "demo.trm.gizmo#0a03"},
+		{"Module", "Unit", "of the same term"},      // the term's own alias (D101)
+		{"Module", "Component", "of the same term"}, // the term's own avoid entry
+		{"2c03", "Whatever", "is a term reference"}, // references keep their handle
+		{"AOS", "Whatever", "is a collection reference"},
 		{"Entrances", "exits", "demo.col.exits#1c02"}, // slug of another collection
 	} {
 		t.Run(c.query+"-"+c.name, func(t *testing.T) {
@@ -145,7 +151,7 @@ func TestRenameRefusalsNameTheTermAndWriteNothing(t *testing.T) {
 		})
 	}
 	root := renameRoot(t)
-	for _, query := range []string{"Nothing", "2c03", "demo.trm.capability#9999x"} {
+	for _, query := range []string{"Nothing", "demo.trm.capability#9999x"} {
 		if out := run(t, root, "rename", query, "Whatever"); strings.Contains(out, "exit: 0\n") {
 			t.Errorf("%q names no term or collection: %s", query, out)
 		}
@@ -209,4 +215,44 @@ func tree(t *testing.T, root string) string {
 		t.Fatal(err)
 	}
 	return sb.String()
+}
+
+func TestRenameCaseOnlyKeepsTheHandleAndTheMarkers(t *testing.T) {
+	root := renameRoot(t)
+	out := run(t, root, "rename", "Capability", "capability")
+	register := readFile(t, root, "b/register.jsonl")
+	if !strings.Contains(out, "exit: 0\n") || !strings.Contains(register, `"handle": "demo.trm.capability", "kind": "term", "name": "capability"`) {
+		t.Fatalf("the name changes, the handle stays: %s\n%s", out, register)
+	}
+	if readFile(t, root, "b/register.schema.toml") != renameExtension || strings.Count(register, "demo.trm.capability#0a01") != 2 {
+		t.Error("no pointer changes when the handle stays")
+	}
+}
+
+func TestRenameReportsAMarkerItCannotUse(t *testing.T) {
+	root := renameRoot(t)
+	broken := "<!-- okf:glossary demo.col.entrances -->\n<!-- /okf:glossary -->\n<!-- okf:glossary demo.col.exits -->\n"
+	if err := os.WriteFile(filepath.Join(root, "docs/broken.md"), []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := run(t, root, "rename", "Entrances", "Gateways")
+	_, stderr, _ := strings.Cut(out, "--- stderr\n")
+	if !strings.Contains(out, "exit: 0\n") || !strings.Contains(stderr, "docs/broken.md:3: block demo.col.exits has no closing marker") {
+		t.Errorf("a marker problem of a changed document is reported: %s", out)
+	}
+	if got := readFile(t, root, "docs/broken.md"); got != strings.Replace(broken, "entrances", "gateways", 1) {
+		t.Errorf("only the usable marker changes: %q", got)
+	}
+}
+
+func TestRenameHealsAnExtensionPointerWithAnyKindPrefix(t *testing.T) {
+	root := renameRoot(t)
+	ext := renameExtension + "# stale: demo.col.capability#0a01\n"
+	if err := os.WriteFile(filepath.Join(root, "b/register.schema.toml"), []byte(ext), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, root, "rename", "Capability", "Ability")
+	if got := readFile(t, root, "b/register.schema.toml"); strings.Contains(got, "capability") {
+		t.Errorf("a pointer with a wrong prefix is healed as the register heals it: %s", got)
+	}
 }
