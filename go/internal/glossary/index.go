@@ -2,11 +2,10 @@ package glossary
 
 // IndexEntry is one term of the term index.
 type IndexEntry struct {
-	Record   *Record
-	Register *Register // the register the term was read from
-	Handle   string
-	Scope    string
-	Origin   string // OriginOwn, or the origin foreignOrigin gives a foreign term
+	Record *Record
+	Handle string
+	Scope  string
+	Origin string // OriginOwn, or the origin foreignOrigin gives a foreign term
 }
 
 // Index is the compact term index of the own register: its terms in the order of the file (ID
@@ -29,7 +28,7 @@ func (s *Set) Index() []IndexEntry {
 					continue
 				}
 			}
-			out = append(out, IndexEntry{Record: rec, Register: reg, Handle: reg.HandleOf(rec), Scope: reg.Scope, Origin: origin})
+			out = append(out, IndexEntry{Record: rec, Handle: reg.HandleOf(rec), Scope: reg.Scope, Origin: origin})
 		}
 	}
 	return out

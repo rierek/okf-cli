@@ -90,10 +90,14 @@ func TestImportJSONListsImportedAndSkippedWithLines(t *testing.T) {
 func TestOtherVerbsNeverImportTheMarkdownGlossary(t *testing.T) {
 	root := rootCopy(t, "root")
 	before := registerFile(t, root)
-	for _, args := range [][]string{{"show", "Zork"}, {"list"}, {"validate"}, {"export"}} {
+	markdown := readFile(t, root, "b/glossary.md")
+	for _, args := range [][]string{{"show", "Zork"}, {"list"}, {"validate"}, {"export"}, {"update"}} {
 		run(t, root, args...)
 		if registerFile(t, root) != before {
 			t.Errorf("%v changed the register", args)
+		}
+		if readFile(t, root, "b/glossary.md") != markdown {
+			t.Errorf("%v changed the Markdown glossary", args)
 		}
 	}
 	run(t, root, "add", "--name", "Fresh", "--summary", "S.")

@@ -61,20 +61,8 @@ func listData(index []glossary.IndexEntry) pyjson.Obj {
 			avoid = []string{}
 		}
 		terms = append(terms, pyjson.O("handle", e.Handle, "id", rec.ID, "name", rec.Name,
-			"aliases", aliasObjs(rec), "avoid", avoid, "summary", rec.Summary, "status", rec.Status,
+			"aliases", rec.AliasObjs(), "avoid", avoid, "summary", rec.Summary, "status", rec.Status,
 			"scope", e.Scope, "origin", e.Origin))
 	}
 	return pyjson.O("terms", terms)
-}
-
-// aliasObjs are the aliases of a record as the envelope shows them: name, and language when set.
-func aliasObjs(rec *glossary.Record) []pyjson.Obj {
-	aliases := make([]pyjson.Obj, len(rec.Aliases))
-	for i, a := range rec.Aliases {
-		aliases[i] = pyjson.O("name", a.Name)
-		if a.Lang != "" {
-			aliases[i].Set("lang", a.Lang)
-		}
-	}
-	return aliases
 }

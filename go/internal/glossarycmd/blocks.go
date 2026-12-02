@@ -1,0 +1,213 @@
+package glossarycmd
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+func renderVerb() cli.Verb {
+	return cli.Verb{
+		Name: "render", Help: "print the glossary content of a collection",
+		Description: "print what `insert` and `update` write between the markers of a block for COLLECTION: " +
+			"its terms (nested collections and descendants of assigned terms resolved, each term once) " +
+			"in the form of the collection, list or table, with names in `names_lang` where an alias in " +
+			"that language exists. Own drafts are shown; a draft of another register never is. " +
+			"--json prints the content in the envelope.",
+		Args: []cli.Arg{
+			{Dest: "collection", Metavar: []string{"COLLECTION"}, Help: "name, alias, handle or ID of the collection"},
+			cli.JSON(),
+		},
+	}
+}
+
+func insertVerb() cli.Verb {
+	return cli.Verb{
+		Name: "insert", Help: "append a glossary block for a collection to a document",
+		Description: "append the block `<!-- okf:glossary HANDLE -->` … `<!-- /okf:glossary -->` with the " +
+			"rendered content of COLLECTION at the end of DOC, after a blank line. Every other byte of " +
+			"the document stays; the running text gets no marker. A document may hold several blocks. " +
+			"DOC is a Markdown document, a path relative to the root. --dry-run prints the diff and writes nothing.",
+		Args: []cli.Arg{
+			{Dest: "doc", Metavar: []string{"DOC"}, Help: "document, relative to the root"},
+			{Dest: "collection", Metavar: []string{"COLLECTION"}, Help: "name, alias, handle or ID of the collection"},
+			docsDryRunFlag(), cli.JSON(),
+		},
+	}
+}
+
+func updateVerb() cli.Verb {
+	return cli.Verb{
+		Name: "update", Help: "regenerate the glossary blocks of documents from the register",
+		Description: "regenerate the content of every glossary block in the given documents, by default in all " +
+			"Markdown documents of the root, from the current state of the register. Marker lines and all " +
+			"text outside the markers stay byte for byte; hand edits inside a block are overwritten. A " +
+			"marker in a fenced code block is no block. A block whose handle names no collection is " +
+			"reported and left as it is, the other blocks are still updated, and the command exits " +
+			"non-zero. A block that needs a register the host does not give is skipped with a note. " +
+			"--dry-run prints the diffs and writes nothing.",
+		Args: []cli.Arg{
+			{Dest: "docs", Nargs: cli.ZeroOrMore, Metavar: []string{"DOC"}, Help: "documents, relative to the root (default: all)"},
+			docsDryRunFlag(), cli.JSON(),
+		},
+	}
+}
+
+// docsDryRunFlag is `--dry-run` of the verbs that write documents, not the register file.
+func docsDryRunFlag() cli.Arg {
+	flag := dryRunFlag()
+	flag.Help = "print the diffs and leave the documents unchanged"
+	return flag
+}
+
+// openOwn opens the registers of the root for a verb that needs the own one, and forwards the notes
+// of the core before the answer, as `show` does.
+func openOwn(root string) (*glossary.Set, error) {
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		return nil, err
+	}
+	if !set.Own.Declared {
+		return nil, okferr.Newf(okferr.NotFound, "%s", glossary.NoRegisterNote)
+	}
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
+		envelope.Note(note)
+	}
+	return set, nil
+}
+
+// runRender is `glossary render`.
+func runRender(root string, a *cli.Args) (any, error) {
+	set, err := openOwn(root)
+	if err != nil {
+		return nil, err
+	}
+	col, err := set.Own.Collection(a.String("collection"))
+	if err != nil {
+		return nil, err
+	}
+	rendered := set.Render(col)
+	if len(rendered.Missing) > 0 {
+		envelope.Note(fmt.Sprintf("incomplete: the terms of %s are missing, the host does not give them", strings.Join(rendered.Missing, ", ")))
+	}
+	if a.JSON {
+		return pyjson.O("handle", set.Own.HandleOf(col), "id", col.ID, "content", rendered.Text, "missing", orEmpty(rendered.Missing)), nil
+	}
+	stdio.Print(rendered.Text)
+	return nil, nil
+}
+
+// runInsert is `glossary insert`.
+func runInsert(root string, a *cli.Args) (any, error) {
+	set, err := openOwn(root)
+	if err != nil {
+		return nil, err
+	}
+	edit, err := set.PlanInsert(root, a.String("doc"), a.String("collection"))
+	if err != nil {
+		return nil, err
+	}
+	return answerDocs(root, []*glossary.DocEdit{edit}, a)
+}
+
+// runUpdate is `glossary update`.
+func runUpdate(root string, a *cli.Args) (any, error) {
+	set, err := openOwn(root)
+	if err != nil {
+		return nil, err
+	}
+	edits, err := set.PlanUpdate(root, a.Strings("docs"))
+	if err != nil {
+		return nil, err
+	}
+	return answerDocs(root, edits, a)
+}
+
+// answerDocs ends insert and update: the documents are written unless the run is dry, then the
+// answer is printed. A document with an unusable block is written all the same, that block as it
+// was; the run then ends with an error that carries the answer.
+func answerDocs(root string, edits []*glossary.DocEdit, a *cli.Args) (any, error) {
+	dry := a.Bool("dry_run")
+	if !dry {
+		if err := glossary.ApplyDocs(root, edits); err != nil {
+			return nil, err
+		}
+	}
+	data := docsData(edits, !dry && slices.ContainsFunc(edits, (*glossary.DocEdit).Changed))
+	failed := 0
+	for _, e := range edits {
+		for _, b := range e.Blocks {
+			if b.Status == glossary.BlockError {
+				failed++
+			}
+		}
+	}
+	if !a.JSON {
+		stdio.Print(docsText(edits, dry))
+	}
+	if failed > 0 {
+		return nil, okferr.WithResult(okferr.InvalidInput, fmt.Sprintf("%d block(s) or marker(s) left as they were", failed), data)
+	}
+	if a.JSON {
+		return data, nil
+	}
+	return nil, nil
+}
+
+// docsText is a line per block, then for a dry run the diffs.
+func docsText(edits []*glossary.DocEdit, dry bool) string {
+	var sb strings.Builder
+	for _, e := range edits {
+		for _, b := range e.Blocks {
+			status := b.Status
+			if dry && (status == glossary.BlockUpdated || status == glossary.BlockInserted) {
+				status = "would be " + status
+			}
+			switch {
+			case b.Status == glossary.BlockError && b.Handle == "":
+				fmt.Fprintf(&sb, "%s:%d  error: %s\n", e.Path, b.Line, b.Message)
+			case b.Message != "":
+				fmt.Fprintf(&sb, "%s:%d  %s  %s: %s\n", e.Path, b.Line, b.Handle, status, b.Message)
+			default:
+				fmt.Fprintf(&sb, "%s:%d  %s  %s\n", e.Path, b.Line, b.Handle, status)
+			}
+		}
+	}
+	if dry {
+		sb.WriteString("dry run: the documents stay unchanged\n")
+		for _, e := range edits {
+			sb.WriteString(e.Diff())
+		}
+	}
+	return sb.String()
+}
+
+// docsData is the answer for the envelope: every document with its blocks.
+func docsData(edits []*glossary.DocEdit, applied bool) pyjson.Obj {
+	files := make([]pyjson.Obj, len(edits))
+	for i, e := range edits {
+		blocks := make([]pyjson.Obj, len(e.Blocks))
+		for j, b := range e.Blocks {
+			blocks[j] = pyjson.O("line", b.Line, "handle", b.Handle, "status", b.Status)
+			if b.Message != "" {
+				blocks[j].Set("message", b.Message)
+			}
+		}
+		files[i] = pyjson.O("path", e.Path, "changed", e.Changed(), "blocks", blocks)
+	}
+	return pyjson.O("applied", applied, "files", files)
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

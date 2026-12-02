@@ -13,9 +13,9 @@ import (
 var fieldOrder = []string{"id", "handle", "kind", "name", "aliases", "language_neutral", "summary", "description",
 	"status", "parents", "avoid", "references", "members", "form", "names_lang", "target", "reach"}
 
-// Obj is the one ordered form of a record: the core fields in fieldOrder, then the fields of the
-// project extension by name; empty fields are absent. `show` and the writer both use it.
-func (rec *Record) Obj() pyjson.Obj {
+// AliasObjs are the aliases of a record in their JSON form: name, and language when set. A record
+// without alias gives an empty list, which a caller may print where Obj leaves the field out.
+func (rec *Record) AliasObjs() []pyjson.Obj {
 	aliases := make([]pyjson.Obj, len(rec.Aliases))
 	for i, a := range rec.Aliases {
 		aliases[i] = pyjson.O("name", a.Name)
@@ -23,6 +23,13 @@ func (rec *Record) Obj() pyjson.Obj {
 			aliases[i].Set("lang", a.Lang)
 		}
 	}
+	return aliases
+}
+
+// Obj is the one ordered form of a record: the core fields in fieldOrder, then the fields of the
+// project extension by name; empty fields are absent. `show` and the writer both use it.
+func (rec *Record) Obj() pyjson.Obj {
+	aliases := rec.AliasObjs()
 	references := make([]pyjson.Obj, len(rec.References))
 	for i, r := range rec.References {
 		references[i] = pyjson.O("type", r.Type, "target", r.Target)
