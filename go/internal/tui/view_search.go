@@ -53,6 +53,8 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.paletteBox(), w, h)
 	case overlayTermForm:
 		out = placeOverlay(out, m.termFormBox(), w, h)
+	case overlayGlossary:
+		out = placeOverlay(out, m.glossaryDialogBox(), w, h)
 	}
 	return out
 }

@@ -70,6 +70,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.termForm.rows = rows
 		return m, cmd
 	}
+	if m.overlay == overlayGlossary && m.gdlg.stage == stageName { // cursor blink ticks of the name field
+		var cmd tea.Cmd
+		m.gdlg.input, cmd = m.gdlg.input.Update(msg)
+		return m, cmd
+	}
 	if m.focus == focusQuery { // cursor blink ticks
 		var cmd tea.Cmd
 		if m.screen == screenGlossary {
@@ -117,6 +122,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyPalette(msg)
 	case overlayTermForm:
 		return m.keyTermForm(msg)
+	case overlayGlossary:
+		return m.keyGlossaryDialog(msg)
 	}
 	if keybind.Matches(msg, keys.Palette) {
 		return m.openPalette(), nil
