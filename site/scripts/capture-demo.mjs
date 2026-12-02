@@ -1,4 +1,4 @@
-// Captures real okf output for the home page: runs the built binary against copies of the golden fixture catalogue and
+// Captures real okf output for the home page: runs the built binary against copies of the fixture catalogue and
 // writes src/data/demo.json (HTML with Catppuccin tones, see custom.css). Usage: just docs-capture (needs go/bin/okf).
 // The semantic capture calls the Voyage embedding API with the fixture text: it needs VOYAGE_API_KEY. Without the key
 // the previous semantic capture in demo.json stays.
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const okf = root + 'go/bin/okf';
-const fixture = root + 'tests/golden/catalogue';
+const fixture = root + 'tests/catalogue';
 const dataFile = new URL('../src/data/demo.json', import.meta.url);
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'okf-demo-')));
 const home = join(work, 'home');

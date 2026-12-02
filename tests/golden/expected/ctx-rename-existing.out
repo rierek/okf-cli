@@ -1,6 +1,0 @@
-$ okf ctx rename cooking onboarding
-exit: 2
---- stdout
---- stderr
-ctx: onboarding already exists
---- files

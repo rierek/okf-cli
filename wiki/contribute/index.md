@@ -22,13 +22,11 @@ just go-build
 
 ## Test
 
-Run `just test` before a pull request. It must be green. Tests never write into a real catalogue and use their own temporary directory.
+Run `just test` before a pull request. It must be green. Tests never write into a real catalogue and use their own temporary directory. The test catalogue for smoke runs is `tests/catalogue/`.
 
 | Recipe | What it runs |
 |---|---|
-| `just test` | builds the binary, then runs the Python unit tests (needs `uv`) |
-| `just golden` | compares command output with the golden files, using the Python script |
-| `just golden-go` | the same comparison against the Go binary |
+| `just test` | runs the Go tests of the module |
 | `just go-completion-scripts --check` | checks the generated completion scripts |
 | `just completion-check` | checks shell completion against the Go binary |
 

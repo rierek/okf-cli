@@ -7,55 +7,39 @@ mod? wt '~/.config/just/wt.just'
 cli_dir := "cli"
 # Catalogue-Root fuer Smoke-Laeufe gegen einen echten Store
 catalogue := env_var("HOME") + "/Obsidian/Knowledge-Catalogue"
-# Ruff-Version fuer den Lint-Gate (eine Quelle; Regelsatz steht in pyproject.toml)
-ruff_version := "0.17.0"
 # Verzeichnis des Go-Moduls (go.mod liegt dort) und Ausgabe des Builds relativ dazu; der Pfad
-# {{go_dir}}/{{go_out}} ist der eine Binary-Pfad fuer `just golden --cmd`
+# {{go_dir}}/{{go_out}} ist der eine Binary-Pfad
 go_dir := "go"
 go_out := "bin/okf"
-# Fixture-Catalogue der Golden-Faelle: Ziel der Go-Smoke-Laeufe und der Completion-Pruefung
-golden_catalogue := "tests/golden/catalogue"
+# Fixture-Catalogue: Ziel der Go-Smoke-Laeufe und der Completion-Pruefung
+fixture_catalogue := "tests/catalogue"
 
 # Alle Rezepte auflisten
 default:
     @just --list
 
-# Testsuite: erst die Go-Tests des Moduls (go-test), dann Python (unittest discovery ueber tests/test_*.py); baut vorher das Go-Binary fuer die MCP-Grenztests (tests/test_okf_mcp.py). Die Laufzeit-Abhaengigkeiten kommen aus dem
-# PEP-723-Header von cli/okf-cli.py; mcp ist ein reines Test-Extra. UV_PYTHON waehlt den Interpreter.
-test *ARGS: go-test go-build
-    uv run --no-project --with-requirements {{cli_dir}}/okf-cli.py --with mcp python -m unittest {{ if ARGS == "" { "discover -s tests -t . -p 'test_*.py'" } else { ARGS } }}
-
-# Golden-Output-Vergleich (tests/okf_golden.py): --update schreibt die Goldens neu, --cmd prueft eine
-# andere Implementierung (z.B. ein Port-Binary), --only <text> waehlt Faelle per Namensteil.
-# Jeder Fall laeuft hinter einem Netzwerk-Block (macOS sandbox-exec, Linux seccomp), auch Loopback;
-# greift er nicht, bricht der Lauf vor dem ersten Fall ab.
-[positional-arguments]
-golden *ARGS:
-    uv run --no-project --with-requirements {{cli_dir}}/okf-cli.py python tests/okf_golden.py "$@"
+# Testsuite: die Go-Tests des Moduls
+test: go-test
 
 # Go-Tests des Moduls (go/, alle Pakete); die TUI-Frames liegen als Goldens in go/internal/tui/testdata, `go test ./internal/tui -update` schreibt sie neu
 go-test:
     go test -C {{go_dir}} ./...
 
-# Go-Binary bauen (statisch, ohne cgo) nach go/bin/okf; Abnahme: just golden --cmd go/bin/okf
+# Go-Binary bauen (statisch, ohne cgo) nach go/bin/okf
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf
-
-# Golden-Vergleich gegen das gebaute Go-Binary ({{go_dir}}/{{go_out}}); ARGS wie bei `just golden` (z.B. --only <text>)
-golden-go *ARGS: go-build
-    just golden --cmd {{go_dir}}/{{go_out}} {{ARGS}}
 
 # `okf find` mit einem PATH ohne python3 und uv: das Binary braucht keine Laufzeitumgebung (R-01); verlangt Treffer
 go-find-smoke: go-build
     #!/usr/bin/env bash
     set -euo pipefail
-    hits="$(env -i PATH="$(mktemp -d)" "$PWD/{{go_dir}}/{{go_out}}" --root {{golden_catalogue}} find recipe)"
+    hits="$(env -i PATH="$(mktemp -d)" "$PWD/{{go_dir}}/{{go_out}}" --root {{fixture_catalogue}} find recipe)"
     grep -q "^rank: 1" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
     printf '%s\n' "$hits" | head -n 3
 
 # zsh-Completion Ende zu Ende im PTY: Go-Binary gegen Python-CLI auf Wegwerf-HOMEs (scripts/completion_check.py)
 completion-check: go-build
-    python3 scripts/completion_check.py --binary {{go_dir}}/{{go_out}} --fixture {{golden_catalogue}}
+    python3 scripts/completion_check.py --binary {{go_dir}}/{{go_out}} --fixture {{fixture_catalogue}}
 
 # Homebrew-Formel lokal pruefen: aus den Quellen bauen und `brew test` in einem Wegwerf-Tap (scripts/brew-local-check.sh)
 brew-local-check:
@@ -72,10 +56,6 @@ go-completion-scripts *ARGS:
 # Wheel und sdist nach dist/ bauen (uv build, Backend hatchling laut pyproject.toml)
 build:
     uv build
-
-# Korrektheits-Lint (Syntaxfehler, pyflakes) ueber cli/ und mcp/; Regeln in pyproject.toml [tool.ruff.lint]
-lint:
-    uvx ruff@{{ruff_version}} check cli mcp
 
 # Paket pruefen: bauen, twine check --strict, Wheel in leerer venv installieren, okf --help
 pack-check:

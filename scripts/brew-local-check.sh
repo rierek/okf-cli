@@ -65,7 +65,7 @@ test -f "$keg/skills/okf/SKILL.md" || fail "no skills/okf/SKILL.md in the keg"
 ok "the MCP registration runs $mcp"
 
 # AC-05: find with a PATH that holds only the keg bin
-hits="$(env -i PATH="$keg/bin" "$keg/bin/okf" --root tests/golden/catalogue find recipe)"
+hits="$(env -i PATH="$keg/bin" "$keg/bin/okf" --root tests/catalogue find recipe)"
 grep -q "^rank: 1" <<<"$hits" || fail "okf find printed no hits: $hits"
 ok "okf find recipe: $(grep -c "^rank: " <<<"$hits") hits, exit 0"
 

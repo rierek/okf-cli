@@ -9,7 +9,7 @@ import { Steps, LinkCard, CardGrid, Aside } from '@astrojs/starlight/components'
 
 **After these five steps you have found a concept with `okf find`, read it with `okf read` and run a conformance check with `okf check`.**
 
-The output below comes from okf 0.2.5. It was run against a throwaway copy of the test catalogue of the okf repository (`tests/golden/catalogue`). Use that copy, or your own catalogue, so that you never run your first experiments on live content. Install okf first: see [Installation](/okf-cli/overview/installation/).
+The output below comes from okf 0.2.5. It was run against a throwaway copy of the test catalogue of the okf repository (`tests/catalogue`). Use that copy, or your own catalogue, so that you never run your first experiments on live content. Install okf first: see [Installation](/okf-cli/overview/installation/).
 
 <Steps>
 
@@ -25,7 +25,7 @@ The output below comes from okf 0.2.5. It was run against a throwaway copy of th
    Copy the test catalogue and change into it. The copy holds `.okf.toml`, so okf finds it from there:
 
    ```bash title="Make a throwaway catalogue"
-   cp -R tests/golden/catalogue /tmp/okf-try && cd /tmp/okf-try
+   cp -R tests/catalogue /tmp/okf-try && cd /tmp/okf-try
    ```
 
    Details: [Configuration](/okf-cli/reference/configuration/).

@@ -91,9 +91,7 @@ The same report has the full list of 77 entries, each with a reproduction line.
 ## Development
 
 ```bash
-just test     # builds the Go binary (`just go-build`, needed by the MCP boundary tests), then unittest discovery over tests/test_*.py
-just golden   # golden-output comparison; --update rewrites the goldens, --cmd <binary> checks another implementation
-just golden-go          # builds go/bin/okf and runs the golden suite against it (CI runs this on Linux and macOS)
+just test     # the Go tests of the module (`go test ./...`)
 just go-find-smoke      # `okf find` with a PATH that holds no python3 and no uv
 just completion-check   # zsh TAB completion end to end in a PTY: Go binary against the Python CLI, throwaway HOME
 just brew-local-check   # builds packaging/homebrew/okf-cli.rb from source in a throwaway local tap and runs `brew test`
@@ -106,7 +104,7 @@ just setup    # the okf install plan; add --apply to perform it
 
 `just test` must be green before anything in `cli/`, `tests/` or `mcp/` is committed. Tests never write into a real catalogue. `just check` and `just prime` take a catalogue root as argument; their default is a personal catalogue path set at the top of the `justfile`.
 
-The golden suite (`tests/okf_golden.py`, driven by `tests/test_golden.py` inside `just test`) runs every line of `tests/golden/cases.txt` against a fresh git copy of the fixture catalogue `tests/golden/catalogue/` and compares stdout, stderr, exit code and the changed files with `tests/golden/expected/<case>.out`. It treats the CLI as a black box, so a port of the CLI passes when `just golden --cmd <binary>` is green. Two parts are masked: an instant of the current day becomes `<NOW>`, and a usage error (stderr starting with `usage: okf`) pins only as `<usage error>` plus exit code 2, because argparse's wording changes between Python releases; a port must start such stderr with `usage: okf`. After an intended output change, run `just golden --update` and review the diff of `tests/golden/expected/`.
+The fixture catalogue for tests and smoke runs is `tests/catalogue/`.
 
 The Go module is `go/` (own `go.mod`, pure Go, no cgo; dependencies in `go/go.mod`). `go/cmd/okf/main.go` is the entry point and the one place that wires the commands together. The shared core lives in `go/internal/` (`okferr` exit codes, `envelope` the `--json` envelope, `catalogue`, `frontmatter`, `where` the `--where` grammar, `spec`, `linkscan`, `history`, `sqlstore`, `tagvec`, `stdio`, `complete` shell completion, `cli` the command table). Each command area owns one package there with one `Register` function, for example `find`, `check`, `ctx`, `move` (rename, archive), `indexwrite` (reindex), `tagwrite`, `wikisync`, `install` and `buildtagvec`. `yamlpatch` is the one writer of frontmatter: it patches the lines of the edited value and keeps everything else byte for byte. Run the Go unit tests with `go test ./...` in `go/`; the black-box proof is `just golden-go`. `okf install` writes the completion scripts embedded in the binary (`go/internal/complete/okf.{zsh,bash,fish}`); `just go-completion-scripts` regenerates them from the Python completion glue.
 

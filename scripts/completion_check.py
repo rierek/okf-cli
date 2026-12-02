@@ -11,7 +11,7 @@ The Go leg runs with PATH = the wrapper dir plus an empty dir: no python3, no uv
 The check then requires equal candidate sets for Go and Python on each input, and, for the `--root` form
 run from an unrelated cwd, candidates that come from that root. HOME and the catalogue are throwaway copies.
 
-Usage: completion_check.py --binary go/bin/okf --fixture tests/golden/catalogue
+Usage: completion_check.py --binary go/bin/okf --fixture tests/catalogue
 """
 import argparse
 import fcntl
@@ -108,7 +108,7 @@ def candidates(env, cwd, inputs, log, expect_no_python):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--binary", required=True, help="the Go okf binary")
-    ap.add_argument("--fixture", required=True, help="a catalogue to copy, e.g. tests/golden/catalogue")
+    ap.add_argument("--fixture", required=True, help="a catalogue to copy, e.g. tests/catalogue")
     a = ap.parse_args()
     binary, fixture = os.path.realpath(a.binary), os.path.realpath(a.fixture)
     if not os.path.isfile(binary) or not shutil.which("zsh") or not shutil.which("uv"):

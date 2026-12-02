@@ -165,7 +165,7 @@ func TestFilterMenuTogglesTheFilteredOption(t *testing.T) {
 func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
 	stateHome(t)
 	configured := filepath.Join(t.TempDir(), "zqxv-root")
-	if err := os.CopyFS(configured, os.DirFS(filepath.Join("..", "..", "..", "tests", "golden", "catalogue"))); err != nil {
+	if err := os.CopyFS(configured, os.DirFS(filepath.Join("..", "..", "..", "tests", "catalogue"))); err != nil {
 		t.Fatal(err)
 	}
 	writeConfig(t, "root = \""+configured+"\"\n")
