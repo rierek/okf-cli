@@ -134,19 +134,19 @@ func jsonStep(c *ctx, h, path, container string, entry, ident *jobj, un bool, ne
 	return fileStep(c, "mcp", h, path, jsonEdit(container, entry, ident, un, c.short(path), newDoc), what, manual, true, mode)
 }
 
-func claudeEntry(args []string) (entry, ident *jobj) {
-	ident = identOf(args)
-	entry = obj("type", "stdio", "command", "uv", "args", strList(args...), "env", newObj())
+func claudeEntry(argv []string) (entry, ident *jobj) {
+	ident = identOf(argv)
+	entry = obj("type", "stdio", "command", argv[0], "args", strList(argv[1:]...), "env", newObj())
 	return entry, ident
 }
 
-func mcpClaude(c *ctx, un bool, args []string) *step {
+func mcpClaude(c *ctx, un bool, argv []string) *step {
 	cfg := c.path(".claude.json")
 	if base := c.env["CLAUDE_CONFIG_DIR"]; base != "" {
 		cfg = pyJoin(base, ".claude.json")
 	}
-	entry, ident := claudeEntry(args)
-	add := append([]string{"claude", "mcp", "add", "--scope", "user", "--transport", "stdio", "okf", "--", "uv"}, args...)
+	entry, ident := claudeEntry(argv)
+	add := append([]string{"claude", "mcp", "add", "--scope", "user", "--transport", "stdio", "okf", "--"}, argv...)
 	if c.which("claude") == "" { // fallback: key-scoped merge (0600 on creation: credentials live there)
 		return jsonStep(c, "claude", cfg, "mcpServers", entry, ident, un, nil, 0o600)
 	}
@@ -154,9 +154,9 @@ func mcpClaude(c *ctx, un bool, args []string) *step {
 		[]string{"claude", "mcp", "remove", "okf", "--scope", "user"}, un)
 }
 
-func mcpCodex(c *ctx, un bool, args []string) *step {
+func mcpCodex(c *ctx, un bool, argv []string) *step {
 	cfg := pyJoin(c.harnessDir("codex"), "config.toml")
-	add := append([]string{"codex", "mcp", "add", "okf", "--", "uv"}, args...)
+	add := append([]string{"codex", "mcp", "add", "okf", "--"}, argv...)
 	text, err := readText(realpath(cfg))
 	if err != nil {
 		return newStep("mcp", "codex", "blocked", c.short(cfg)+": "+err.Error(), nil)
@@ -169,27 +169,29 @@ func mcpCodex(c *ctx, un bool, args []string) *step {
 		}
 	}
 	if hasBlock || c.which("codex") == "" { // a block we wrote stays ours; no CLI: fall back to the block
-		t, body := tomlEdit(args, un)
+		t, body := tomlEdit(argv, un)
 		return fileStep(c, "mcp", "codex", cfg, t, "[mcp_servers.okf] in "+c.short(cfg),
 			"add this to "+c.short(cfg)+" by hand:\n"+strings.Join(body, "\n"), true, 0)
 	}
 	entry, _ := tomlEntry(text.or(""))
-	return cliStep(c, "codex", entryState(entry, identOf(args)), add, []string{"codex", "mcp", "remove", "okf"}, un)
+	return cliStep(c, "codex", entryState(entry, identOf(argv)), add, []string{"codex", "mcp", "remove", "okf"}, un)
 }
 
-func mcpOpenclaw(c *ctx, un bool, args []string) *step {
+func mcpOpenclaw(c *ctx, un bool, argv []string) *step {
 	cfg := pyJoin(c.harnessDir("openclaw"), "openclaw.json") // JSON5: read the text, never write it
-	add := []string{"openclaw", "mcp", "set", "okf", dumps(obj("command", "uv", "args", strList(args...)), nil, true)}
+	add := []string{"openclaw", "mcp", "set", "okf", dumps(obj("command", argv[0], "args", strList(argv[1:]...)), nil, true)}
 	rm := []string{"openclaw", "mcp", "unset", "okf"}
 	text, err := readText(realpath(cfg))
 	if err != nil {
 		return newStep("mcp", "openclaw", "blocked", c.short(cfg)+": "+err.Error(), nil)
 	}
 	body := text.or("")
+	ours := strings.Contains(body, argv[0]) // this executable, or a legacy entry naming the script
+	legacy := strings.Contains(body, scriptName)
 	if c.which("openclaw") == "" {
 		if un {
 			status := "ok"
-			if strings.Contains(body, scriptName) {
+			if ours || legacy {
 				status = "skip"
 			}
 			return newStep("mcp", "openclaw", status, "the openclaw CLI is not on PATH; run by hand: "+shlexJoin(rm), nil)
@@ -197,18 +199,18 @@ func mcpOpenclaw(c *ctx, un bool, args []string) *step {
 		return newStep("mcp", "openclaw", "blocked", "the openclaw CLI is not on PATH; run by hand:\n"+shlexJoin(add), nil)
 	}
 	state := "absent"
-	if strings.Contains(body, scriptName) {
+	switch {
+	case ours:
+		state = "ok"
+	case legacy:
 		state = "differs"
-		if strings.Contains(body, args[len(args)-1]) {
-			state = "ok"
-		}
 	}
 	return cliStep(c, "openclaw", state, add, rm, un)
 }
 
-func mcpHermes(c *ctx, un bool, args []string) *step {
+func mcpHermes(c *ctx, un bool, argv []string) *step {
 	cfg := pyJoin(c.harnessDir("hermes"), "config.yaml")
-	t, whole := yamlEdit(args, un)
+	t, whole := yamlEdit(argv, un)
 	return fileStep(c, "mcp", "hermes", cfg, t, "mcp_servers.okf in "+c.short(cfg),
 		"add this to "+c.short(cfg)+" by hand:\n"+strings.Join(whole[1:len(whole)-1], "\n"), true, 0)
 }
@@ -226,42 +228,35 @@ func opencodeConfig(c *ctx) string {
 	return pyJoin(base, "opencode.json")
 }
 
+// mcpSteps registers `<okf executable> mcp` with every harness; it needs neither uv nor a package root.
 func mcpSteps(c *ctx, hs []string, un bool) []*step {
-	script := pyJoin(c.pkgRoot, "mcp", scriptName)
-	args := []string{"run", "--with", "mcp<2", script}
-	ident := identOf(args)
+	argv := []string{c.exe, "mcp"}
+	ident := identOf(argv)
 	var steps []*step
 	for _, h := range hs {
-		switch {
-		case !un && c.which("uv") == "":
-			steps = append(steps, newStep("mcp", h, "blocked", "uv is not on PATH; install it (https://docs.astral.sh/uv/), then re-run", nil))
-		case !un && !isfile(script):
-			steps = append(steps, newStep("mcp", h, "blocked", "MCP server script not found: "+c.short(script), nil))
-		default:
-			steps = append(steps, mcpHandler(c, h, un, args, ident))
-		}
+		steps = append(steps, mcpHandler(c, h, un, argv, ident))
 	}
 	return steps
 }
 
-func mcpHandler(c *ctx, h string, un bool, args []string, ident *jobj) *step {
+func mcpHandler(c *ctx, h string, un bool, argv []string, ident *jobj) *step {
 	switch h {
 	case "claude":
-		return mcpClaude(c, un, args)
+		return mcpClaude(c, un, argv)
 	case "codex":
-		return mcpCodex(c, un, args)
+		return mcpCodex(c, un, argv)
 	case "openclaw":
-		return mcpOpenclaw(c, un, args)
+		return mcpOpenclaw(c, un, argv)
 	case "hermes":
-		return mcpHermes(c, un, args)
+		return mcpHermes(c, un, argv)
 	case "omp":
-		entry, id := claudeEntry(args)
+		entry, id := claudeEntry(argv)
 		return jsonStep(c, "omp", pyJoin(c.harnessDir("omp"), "mcp.json"), "mcpServers", entry, id, un, nil, 0)
 	case "kimi":
 		return jsonStep(c, "kimi", pyJoin(c.harnessDir("kimi"), "mcp.json"), "mcpServers", copyObj(ident), ident, un, nil, 0)
 	}
-	command := strList(append([]string{"uv"}, args...)...)
-	entry := obj("type", "local", "command", command, "enabled", true, "timeout", jnum("30000"))
+	command := strList(argv...)
+	entry := obj("type", "local", "command", command, "enabled", true)
 	return jsonStep(c, "opencode", opencodeConfig(c), "mcp", entry, obj("command", command), un,
 		obj("$schema", "https://opencode.ai/config.json"), 0)
 }

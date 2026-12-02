@@ -30,11 +30,9 @@ Remove the stale launcher (`brew upgrade okf-cli`, `pipx uninstall okf-cli`, `uv
 4. An alias must start with the word `okf`, resolved through `PATH`. `alias okf='okf --root ~/kc'` works. An alias that starts with an absolute path does not trigger completion.
 5. After a binary upgrade, run `okf install --apply`: the completion scripts are copies.
 
-## `BLOCKED <agent> source not found` and `uv is not on PATH`
+## `BLOCKED <agent> source not found`
 
-**`source not found: …/skills/okf`.** The binary has no `skills/okf` and `mcp/okf_mcp.py` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`.
-
-**`uv is not on PATH`.** The MCP server runs through `uv`. Install [`uv`](https://docs.astral.sh/uv/), then run `okf install --apply` again. The CLI itself does not need it.
+**`source not found: …/skills/okf`.** The binary has no `skills/okf` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`. The MCP and shell steps do not need it.
 
 A blocked plan exits 1 and prints only `install failed with exit code 1` [fs8c]. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
 

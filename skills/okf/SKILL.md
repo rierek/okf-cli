@@ -89,7 +89,7 @@ Widen only when the cheaper step leaves the question open.
 
 ## CLI or MCP
 
-The okf MCP server (`mcp/okf_mcp.py` in the okf checkout) wraps the same CLI. Tool `okf_<verb>` runs CLI command `<verb>`, with `-` written as `_` (`okf_build_index`, `okf_sync_status`); ctx has only `okf_ctx_list` and `okf_ctx_show`. The server is usually registered as `okf`, and some harnesses prefix tool names with the server name. Your tool list is the authority on what exists. Pass `root` (the `--root` value) on every call.
+The okf MCP server (`okf mcp`) wraps the same CLI. Tool `okf_<verb>` runs CLI command `<verb>`, with `-` written as `_` (`okf_build_index`, `okf_sync_status`); ctx has only `okf_ctx_list` and `okf_ctx_show`. The server is usually registered as `okf`, and some harnesses prefix tool names with the server name. Your tool list is the authority on what exists. Pass `root` (the `--root` value) on every call.
 
 CLI only: `archive`, `recent`, `visualize`, `fix-crosslinks`, `fix-xml-tags`, `rewrite-path`, `merge-tags`, `remove-tags`, `normalize-tags`, `tags --register` and `--validate`, every ctx verb except list and show, and flags the MCP tools omit (`find --breakdown`, `check --strict`, `toc --level`, `reindex --check` and `--init`, `--if-stale`).
 

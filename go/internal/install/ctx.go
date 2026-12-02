@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	scriptName = "okf_mcp.py" // an MCP entry that names this script is okf's own
+	scriptName = "okf_mcp.py" // a legacy MCP entry that names this script is okf's own; install replaces it
 	begin      = "# >>> okf-cli >>>"
 	end        = "# <<< okf-cli <<<"
 	managed    = "# managed by `okf install`; undo with `okf install --uninstall --apply`"
@@ -33,7 +33,7 @@ var (
 type ctx struct {
 	env     map[string]string
 	home    string
-	pkgRoot string // the nearest ancestor of the executable holding skills/okf and mcp/okf_mcp.py
+	pkgRoot string // the nearest ancestor of the executable holding skills/okf/SKILL.md
 	exe     string // the executable, symlinks resolved, a Homebrew Cellar path mapped to opt
 	goos    string
 	timeout time.Duration
@@ -155,24 +155,28 @@ func newCtx(goos string) *ctx {
 }
 
 // locate resolves the executable (symlinks followed, a Cellar path mapped to the stable opt
-// symlink) and its package root: the nearest ancestor directory that holds skills/okf/SKILL.md
-// and mcp/okf_mcp.py. An executable outside any package gets its parent directory as root, where
-// the skill and the MCP script are then reported missing.
+// symlink) and its package root: the nearest ancestor directory that holds skills/okf/SKILL.md.
+// An executable outside any package gets its parent directory as root, where the skill is then
+// reported missing; the MCP and shell steps need no package root.
 func locate() (exe, root string) {
 	self, err := os.Executable()
 	if err != nil {
 		self = os.Args[0]
 	}
 	exe = brewOptPath(realpath(self))
+	return exe, packageRoot(exe)
+}
+
+func packageRoot(exe string) string {
 	for d := pyDirname(exe); ; d = pyDirname(d) {
-		if isfile(pyJoin(d, "skills", "okf", "SKILL.md")) && isfile(pyJoin(d, "mcp", scriptName)) {
-			return exe, d
+		if isfile(pyJoin(d, "skills", "okf", "SKILL.md")) {
+			return d
 		}
 		if d == "/" || d == "" || d == "." {
 			break
 		}
 	}
-	return exe, pyDirname(pyDirname(exe))
+	return pyDirname(pyDirname(exe))
 }
 
 // brewOptPath: Homebrew installs to <prefix>/Cellar/<formula>/<version>, which `brew upgrade`
