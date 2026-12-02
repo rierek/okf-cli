@@ -1,0 +1,78 @@
+$ okf glossary export
+exit: 0
+--- stdout
+# Register demo
+
+5 terms, 1 collections, 1 term references, 1 collection references.
+
+## Terms
+
+### Größe
+
+`demo.trm.groesse` · `6a07` · approved
+
+A size.
+
+- name valid in all languages
+
+### okf.toml
+
+`demo.trm.okf-toml` · `3d04` · draft
+
+The file `.okf.toml` of a root.
+
+- parent: demo.trm.root
+- parent: other.trm.capability#9dc1
+
+### Pattern
+
+`demo.trm.pattern` · `8d09` · draft
+
+A form to follow.
+
+Draft: not yet agreed.
+
+- alias: Schablone
+
+### Root
+
+`demo.trm.root` · `0a01` · approved
+
+The catalogue directory a command works on.
+
+- alias: catalogue root
+- alias: Wurzel (de)
+- avoid: base dir
+- documentation: /okf-cli/reference/configuration/
+
+### Template
+
+`demo.trm.template` · `7b08` · approved
+
+A form to fill in.
+
+- alias: Schablone
+
+## Collections
+
+### Configuration
+
+`demo.col.configuration` · `1b02` · list
+
+The files that wire a root.
+
+One term, one collection.
+
+- member: demo.trm.root
+- member: demo.trm.okf-toml
+- member: other.trm.capability#9dc1
+- member: ffff (unresolved)
+
+## Term references
+
+- `2c03` → `other.trm.capability#9dc1`, reach term
+
+## Collection references
+
+- `4e05`: AOS methodology → `other.col.aos-methodology#d445`
+--- stderr
