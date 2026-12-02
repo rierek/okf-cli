@@ -81,8 +81,8 @@ func sortByTitle(rows []IndexRow) {
 	}
 }
 
-// ListDirConcepts is Python list_dir_concepts: the (title, slug, description) rows of the
-// non-reserved .md files directly in dirpath, sorted by case-folded title. Titles that fold equal
+// ListDirConcepts is the (title, slug, description) rows of the concepts (IsConcept) directly in
+// dirpath, each read once through fs, sorted by case-folded title. Titles that fold equal
 // stay in file name order (ListDir is sorted; Python's os.listdir gave directory order).
 func ListDirConcepts(dirpath string, fs TreeView) ([]IndexRow, error) {
 	names, err := fs.ListDir(dirpath)
@@ -91,16 +91,16 @@ func ListDirConcepts(dirpath string, fs TreeView) ([]IndexRow, error) {
 	}
 	rows := []IndexRow{}
 	for _, fn := range names {
-		if !strings.HasSuffix(fn, ".md") || IsReserved(fn) {
-			continue
-		}
 		ap := Join(dirpath, fn)
-		if !fs.IsFile(ap) {
+		if strings.HasPrefix(fn, ".") || !strings.HasSuffix(fn, ".md") || IsReserved(fn) || !fs.IsFile(ap) {
 			continue
 		}
-		m, err := MetaOf(ap, fs)
+		m, fm, err := MetaAndFm(ap, fs)
 		if err != nil {
 			return nil, err
+		}
+		if !IsConcept(fn, fm) {
+			continue
 		}
 		rows = append(rows, IndexRow{m.Title, strings.TrimSuffix(fn, ".md"), m.Description})
 	}
