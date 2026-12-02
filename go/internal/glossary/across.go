@@ -20,10 +20,28 @@ type Set struct {
 	Notes     []string
 	Published bool // a KC root: Others are the published copies, all of them in view
 
+	// skips is what Notes says about the registers that were not read in full, with the reason apart
+	// from the wording of the note (Impact names them as not checked).
+	skips []Skip
+
 	// The registers do not change while a Set lives (one command), so what is computed from them
 	// is kept: the parent index of each register and the subtree of each referenced term.
+	// Impact keeps the view of each register (viewOf) and the scopes the pointers name that the
+	// host lacks (pointerGaps) the same way.
 	indexes  map[*Register]*parentIndex
 	subtrees map[*Record]*subtree
+	views    map[*Register]*Set
+	gaps     []string
+	gapsDone bool
+}
+
+// Skip is a register the set could not read in full: Reason says why, without the register's name.
+type Skip struct{ Scope, Reason string }
+
+// skip records a register that is not read at all; the note says so.
+func (s *Set) skip(scope, reason string) {
+	s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s", scope, reason))
+	s.skips = append(s.skips, Skip{scope, reason})
 }
 
 // OpenAll reads the own register and the other registers available to the root (R41).
@@ -96,7 +114,7 @@ func (s *Set) addIncluded(config map[string]any) error {
 		seen[scope] = true
 		path, mapped := mapping[scope]
 		if !mapped {
-			s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': no entry in okf.config.toml", scope))
+			s.skip(scope, "no entry in okf.config.toml")
 			continue
 		}
 		s.add(scope, path)
@@ -104,15 +122,17 @@ func (s *Set) addIncluded(config map[string]any) error {
 	return nil
 }
 
-// add reads the register of a scope; a file that is missing or unreadable skips it with a note.
-// The own scope is no other register.
+// add reads the register of a scope with the extension beside its file (fields of a foreign
+// extension are typed and found by impact, R6); a file that is missing or unreadable skips it with
+// a note. An extension the host cannot read does not skip the register: it stays with the core
+// schema and a note names the extension. The own scope is no other register.
 func (s *Set) add(scope, path string) {
 	if scope == s.Own.Scope {
 		return
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': file %s does not exist", scope, path))
+		s.skip(scope, fmt.Sprintf("file %s does not exist", path))
 		return
 	}
 	var reg *Register
@@ -120,8 +140,18 @@ func (s *Set) add(scope, path string) {
 		reg, err = Read(scope, data)
 	}
 	if err != nil {
-		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s: %v", scope, path, err))
+		s.skip(scope, fmt.Sprintf("%s: %v", path, err))
 		return
+	}
+	if reg.Schema, err = LoadSchema(filepath.Dir(path), filepath.Base(path)); err != nil {
+		var cause *fs.PathError
+		if errors.As(err, &cause) {
+			err = cause.Err
+		}
+		reason := fmt.Sprintf("extension %s cannot be read (%v): its fields are not known", ExtensionFile(filepath.Base(path)), err)
+		s.Notes = append(s.Notes, fmt.Sprintf("register '%s': %s", scope, reason))
+		s.skips = append(s.skips, Skip{scope, reason})
+		reg.Schema = nil
 	}
 	s.Others = append(s.Others, reg)
 }
