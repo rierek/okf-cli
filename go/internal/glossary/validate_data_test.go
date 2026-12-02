@@ -89,7 +89,7 @@ func TestDataCleanRegisterHasNoFinding(t *testing.T) {
 		dterm("0a02", "Leaf", F{"parents": []string{"0a01"}, "aliases": []Alias{{Name: "Blatt", Lang: "de"}}, "avoid": []string{"Twig"},
 			"references": []Reference{{Type: "documentation", Target: "https://example.org/x"}}}),
 		rec("collection", F{"id": "0b01", "name": "Set", "members": []string{"0a01", "0a02"}}),
-		rec("collection", F{"id": "0b02", "name": "Empty set", "members": nil}),
+		rec("collection", F{"id": "0b02", "name": "Empty set", "members": []string{}}),
 		rec("removed", F{"id": "0c01"}),
 		rec("termref", F{"id": "0d01", "target": "other.trm.x#1111"}),
 	)
@@ -109,6 +109,7 @@ func TestDataFieldFaults(t *testing.T) {
 		{"term without summary", []string{dterm("0a01", "Root", F{"summary": nil})}, []string{"demo.trm.root | summary: required field is missing"}},
 		{"collection without name and summary", []string{rec("collection", F{"id": "0b01", "handle": "demo.col.x", "summary": nil}), dterm("0a01", "Root")},
 			[]string{"0b01 | name: required", "0b01 | summary: required"}},
+		{"collection without members", []string{rec("collection", F{"id": "0b01", "name": "Set", "members": nil}), dterm("0a01", "Root")}, []string{"demo.col.set | members: required field is missing"}},
 		{"collection without form", []string{rec("collection", F{"id": "0b01", "name": "Set", "form": nil}), dterm("0a01", "Root")}, []string{"form: required"}},
 		{"status outside the choice", []string{dterm("0a01", "Root", F{"status": "5547"})}, []string{`demo.trm.root | status: "5547" is not one of draft, approved`}},
 		{"status deprecated", []string{dterm("0a01", "Root", F{"status": "deprecated"})}, []string{"demo.trm.root | status: deprecated does not exist"}},
@@ -169,6 +170,7 @@ func TestDataExtensionFieldsAreTypedAndKnown(t *testing.T) {
 	wantFindings(t, validateData(t, ext, bad, rec("collection", F{"id": "0b01", "name": "Set"})), SeverityError,
 		"owner: must be a string", `level: "c" is not one of a, b`, "flag: must be true or false", "tags: must be a list of strings",
 		"see: 0b01 points to a collection", "sees: 0a09 points to no entry", "req: required field is missing")
+	wantFindings(t, validateData(t, ext, dterm("0a01", "Root", F{"req": ""})), SeverityError, "req: required field is missing")
 }
 
 func TestDataPointers(t *testing.T) {
@@ -247,10 +249,10 @@ func TestDataWordsAreUniqueOverNamesAliasesAndAvoid(t *testing.T) {
 		want  string
 	}{
 		{"name and alias", []string{dterm("0a01", "Capability"), dterm("0a02", "Other", F{"aliases": []Alias{{Name: "capability"}}})}, "name \"Capability\" of demo.trm.capability; alias \"capability\" of demo.trm.other"},
-		{"two terms avoid one word", []string{dterm("0a01", "A", F{"avoid": []string{"Zq"}}), dterm("0a02", "B", F{"avoid": []string{"zq"}})}, "avoid \"Zq\" of demo.trm.a; avoid \"zq\" of demo.trm.b"},
-		{"name and avoid", []string{dterm("0a01", "A"), dterm("0a02", "B", F{"avoid": []string{"A"}})}, "name \"A\" of demo.trm.a; avoid \"A\" of demo.trm.b"},
+		{"two terms avoid one word", []string{dterm("0a01", "A", F{"avoid": []string{"Zq"}}), dterm("0a02", "B", F{"avoid": []string{"zq"}})}, "avoid entry \"Zq\" of demo.trm.a; avoid entry \"zq\" of demo.trm.b"},
+		{"name and avoid", []string{dterm("0a01", "A"), dterm("0a02", "B", F{"avoid": []string{"A"}})}, "name \"A\" of demo.trm.a; avoid entry \"A\" of demo.trm.b"},
 		{"same slug", []string{dterm("0a01", "Core Schema"), dterm("0a02", "B", F{"aliases": []Alias{{Name: "core-schema"}}})}, "alias \"core-schema\""},
-		{"umlaut slug", []string{dterm("0a01", "Aktivität"), dterm("0a02", "B", F{"avoid": []string{"Aktivitaet"}})}, "avoid \"Aktivitaet\""},
+		{"umlaut slug", []string{dterm("0a01", "Aktivität"), dterm("0a02", "B", F{"avoid": []string{"Aktivitaet"}})}, "avoid entry \"Aktivitaet\""},
 		{"own alias spelled like the name", []string{dterm("0a01", "Bar", F{"aliases": []Alias{{Name: "bar", Lang: "de"}}})}, "name \"Bar\" of demo.trm.bar; alias \"bar\" of demo.trm.bar"},
 		{"one alias in two languages", []string{dterm("0a01", "Bar", F{"aliases": []Alias{{Name: "Baz", Lang: "de"}, {Name: "Baz", Lang: "fr"}}})}, "alias \"Baz\" of demo.trm.bar; alias \"Baz\" of demo.trm.bar"},
 		{"words without letters", []string{dterm("0a01", "!!", F{"handle": "demo.trm.x"}), dterm("0a02", "B", F{"avoid": []string{"!!"}})}, "name \"!!\""},
@@ -259,6 +261,10 @@ func TestDataWordsAreUniqueOverNamesAliasesAndAvoid(t *testing.T) {
 			wantFindings(t, validateData(t, "", c.lines...), SeverityError, c.want)
 		})
 	}
+	t.Run("a verbatim duplicate line is one error", func(t *testing.T) {
+		line := dterm("0a01", "Alpha", F{"avoid": []string{"Zq"}})
+		wantFindings(t, validateData(t, "", line, line), SeverityError, "duplicate ID 0a01 on lines 1, 2")
+	})
 	t.Run("different words and a collection of the same name are no clash", func(t *testing.T) {
 		report := validateData(t, "", dterm("0a01", "Alpha"), dterm("0a02", "Beta", F{"aliases": []Alias{{Name: "B"}}, "avoid": []string{"Bet"}}),
 			rec("collection", F{"id": "0b01", "name": "Alpha"}))
@@ -293,7 +299,9 @@ func TestDataReferences(t *testing.T) {
 		return report
 	}
 	wantFindings(t, refs("", Reference{"documentation", "docs/a.md"}, Reference{"code", "docs/a.md#section"}, Reference{"architecture", "/okf-cli/x.md"},
-		Reference{"documentation", "/okf-cli/"}, Reference{"documentation", "https://example.org/nowhere"}, Reference{"documentation", "ftp://h/p"}), SeverityError)
+		Reference{"documentation", "/okf-cli/"}, Reference{"documentation", "https://example.org/nowhere"}, Reference{"documentation", "FTP://h/p"}, Reference{"documentation", "mailto:a@b.example"}), SeverityError)
+	wantFindings(t, refs("", Reference{"documentation", "../outside.md"}, Reference{"documentation", "docs/../../outside.md"}, Reference{"documentation", "/../x"}), SeverityError,
+		`references[1]: target "../outside.md" leaves the repository`, `references[2]: target "docs/../../outside.md" leaves the repository`, `references[3]: target "/../x" leaves the catalogue`)
 	wantFindings(t, refs("", Reference{"documentation", "docs/missing.md"}, Reference{"documentation", "/okf-cli/missing.md"}), SeverityError,
 		`references[1]: target "docs/missing.md" does not exist in the repository`, `references[2]: target "/okf-cli/missing.md" does not exist in the catalogue`)
 	wantFindings(t, refs("", Reference{"decision", "https://example.org"}), SeverityError, `demo.trm.root | references[1]: unknown type "decision"`)
@@ -378,8 +386,10 @@ func TestExtensionSchemaGaps(t *testing.T) {
 		{"[references]\ntypes = [\"a\", \"a\"]\n", `references: type "a" is listed twice`},
 		{"[references]\ntypes = [\"a\"]\ntypez = 1\n", "references.typez: unknown key"},
 		{"[term.fields]\nx = { type = \"string\", system = true }\n", "term.x: attribute \"system\" is for core fields"},
-		{"[term.fields]\nx = { type = \"id\" }\n", "term.x: types id and handle are for core fields"},
-		{"[term.fields]\nx = { type = \"handle\" }\n", "term.x: types id and handle are for core fields"},
+		{"[term.fields]\nx = { type = \"id\" }\n", "term.x: types id, handle, aliases and references are for core fields"},
+		{"[term.fields]\nx = { type = \"handle\" }\n", "term.x: types id, handle, aliases and references"},
+		{"[term.fields]\nx = { type = \"aliases\" }\n", "term.x: types id, handle, aliases and references"},
+		{"[collection.fields]\nx = { type = \"references\", values = [\"a\"] }\n", "collection.x: types id, handle, aliases and references"},
 		{"[term.fields]\nx = { type = \"string\", target_kind = [\"term\"] }\n", "term.x: target_kind belongs to pointer fields"},
 		{"[term.fields]\nx = { type = \"string\", scope = \"register\" }\n", "term.x: scope belongs to pointer fields"},
 		{"[term.fields]\nx = { type = \"pointer\", target_kind = [\"term\"] }\n", "term.x: pointer fields declare scope"},

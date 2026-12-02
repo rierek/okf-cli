@@ -28,7 +28,7 @@ types = ["decision"]   # reference types added to documentation, architecture, c
 The rules of the file:
 
 - Tables are `[term.fields]` and `[collection.fields]` (fields added to that kind) and `[references]` (`types`, lowercase names that are no core type). Any other table is an error.
-- A field is an inline table with `type` and optional attributes. Types: `id`, `handle`, `string`, `text`, `bool`, `choice`, `enum`, `pointer`, `pointers`, `aliases`, `strings`, `references`. Attributes: `required`, `system`, `values`, `target_kind`, `scope`, `max_sentences`, `enum_from`, `enum_depth`, `enum_status`. An unknown type or attribute is an error. The types `id` and `handle` and the attribute `system` belong to core fields; an extension field may not use them. `target_kind` and `scope` belong to pointer fields.
+- A field is an inline table with `type` and optional attributes. Types: `id`, `handle`, `string`, `text`, `bool`, `choice`, `enum`, `pointer`, `pointers`, `aliases`, `strings`, `references`. Attributes: `required`, `system`, `values`, `target_kind`, `scope`, `max_sentences`, `enum_from`, `enum_depth`, `enum_status`. An unknown type or attribute is an error. The types `id`, `handle`, `aliases` and `references` and the attribute `system` belong to core fields; an extension field may not use them. `target_kind` and `scope` belong to pointer fields.
 - An extension **only adds fields.** A field named like a core field (a redefinition such as `status = {…}`, and equally a rename or a removal) is an error naming the field. The same holds for the name of a core field of another kind.
 - `choice` and `references` fields declare `values`. A **pointer** field (`pointer`, `pointers`) declares `target_kind`, a non-empty list of `term`, `collection`, `termref`, `colref`, and `scope`: `register` (an ID of this register) or `foreign` (`<handle>#<id>`). Without either the field is an error.
 - In `[references]`, `types` is the only key. A type that is a core type, or that is listed twice, is an error.
@@ -43,7 +43,7 @@ A bad extension file never changes the field set that `validate data` reads: eve
 
 | Fault | Severity |
 | --- | --- |
-| A term or collection has no `name`, no `summary`, or another required field of its kind is missing (a tombstone has none besides `id` and `kind`) | error |
+| A term or collection has no `name`, no `summary`, or another required field of its kind is missing (a tombstone has none besides `id` and `kind`; a collection holds `members`, an empty list `[]` for none, and no key is an error; an empty text counts as missing) | error |
 | A `summary` has more than three sentences (a full stop, `!` or `?` before a space or at the end ends one) | warning |
 | `status` is outside `draft` and `approved` | error |
 | `status` is `deprecated` | error |
@@ -59,9 +59,9 @@ A bad extension file never changes the field set that `validate data` reads: eve
 | The `parents` links hold a cycle (the message lists the terms of the cycle) | error |
 | A reference has a type that is neither a core type (`documentation`, `architecture`, `code`) nor added by the extension | error |
 | A reference has no target | error |
-| A reference target is a path that does not exist | error |
+| A reference target is a path that does not exist, or one that leaves the root (`..`) | error |
 
-A reference target with a scheme (`https://…`) is a URL: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
+A reference target with a scheme (`https://…`, `mailto:…`, any case) is not a path: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
 
 A cycle in the register does not block a write: the write verbs never run this check.
 

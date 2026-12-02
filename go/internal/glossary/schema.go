@@ -220,8 +220,8 @@ func (s *Schema) addKind(kind Kind, table any) {
 		if f.System {
 			problems = append(problems, "attribute \"system\" is for core fields: the CLI maintains them")
 		}
-		if f.Type == "id" || f.Type == "handle" {
-			problems = append(problems, "types id and handle are for core fields")
+		if slices.Contains([]string{"id", "handle", "aliases", "references"}, f.Type) {
+			problems = append(problems, "types id, handle, aliases and references are for core fields")
 		}
 		for _, p := range problems {
 			s.fault(where, "%s", p)

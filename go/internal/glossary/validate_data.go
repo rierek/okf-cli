@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,8 +15,8 @@ import (
 func init() { RegisterCheck("data", checkData) }
 
 var (
-	sentenceEnd = regexp.MustCompile(`[.!?](?:\s|$)`)
-	urlTarget   = regexp.MustCompile(`^[a-z][a-z0-9+.-]*://`)
+	sentenceEnd  = regexp.MustCompile(`[.!?](?:\s|$)`)
+	schemeTarget = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]+:`) // a URL or mailto:, not a path
 )
 
 // dataCheck is one run of `validate data` over the own register.
@@ -69,29 +68,18 @@ func (d *dataCheck) label(rec *Record) string {
 	return rec.ID
 }
 
-// held lists the fields a record holds by name: the core fields with a value (a stored record
-// omits an empty one, so an empty value counts as absent) and the extension fields. A core value
-// is a string, a bool or a list.
+// held lists the fields a record holds by name, from the ordered form of the record (empty core
+// fields are absent) and the extension fields. The one exception is `members`: an empty list
+// is a held field, read from the record as `"members": []`, and no key at all is not.
 func held(rec *Record) map[string]any {
 	out := map[string]any{}
-	rv := reflect.ValueOf(rec).Elem()
-	for i := range rv.NumField() {
-		name, _, _ := strings.Cut(rv.Type().Field(i).Tag.Get("json"), ",")
-		if name == "" || name == "-" || rv.Field(i).IsZero() {
-			continue
-		}
-		if rv.Field(i).Kind() == reflect.String {
-			out[name] = rv.Field(i).String() // Kind is a string type
-		} else {
-			out[name] = rv.Field(i).Interface()
-		}
+	for _, f := range rec.Obj() {
+		out[f.Key] = f.Value
 	}
-	maps.Copy(out, rec.Extra)
+	if rec.Members != nil {
+		out["members"] = rec.Members
+	}
 	return out
-}
-
-func isList(fieldType string) bool {
-	return slices.Contains([]string{"strings", "pointers", "aliases", "references"}, fieldType)
 }
 
 // record checks one record against the merged schema of its kind.
@@ -117,9 +105,9 @@ func (d *dataCheck) record(rec *Record) error {
 	for _, f := range d.env.Schema.Kinds[rec.Kind] {
 		v, ok := fields[f.Name]
 		switch {
-		case ok:
+		case ok && v != "": // an empty text is as good as none
 			d.value(rec, f, v)
-		case f.Required && !isList(f.Type): // an empty list is stored as no key
+		case f.Required:
 			d.err(rec, "%s: required field is missing", f.Name)
 		}
 	}
@@ -228,9 +216,9 @@ func (d *dataCheck) pointer(rec *Record, f Field, id string) {
 	}
 }
 
-// references checks the type and the target of every reference of a term. A URL target is not
-// checked. Any other target is a path: with a leading slash in the catalogue, else in the
-// repository, which is the root.
+// references checks the type and the target of every reference of a term. A target with a scheme
+// (https://, mailto:) is not checked. Any other target is a path inside the root: with a leading
+// slash in the catalogue, else in the repository, which is the root.
 func (d *dataCheck) references(rec *Record) error {
 	field, _ := d.env.Schema.Field(KindTerm, "references")
 	for i, ref := range rec.References {
@@ -242,7 +230,7 @@ func (d *dataCheck) references(rec *Record) error {
 			d.err(rec, "%s: no target", where)
 			continue
 		}
-		if urlTarget.MatchString(ref.Target) {
+		if schemeTarget.MatchString(ref.Target) {
 			continue
 		}
 		path, _, _ := strings.Cut(ref.Target, "#")
@@ -258,7 +246,13 @@ func (d *dataCheck) references(rec *Record) error {
 			}
 			what = "catalogue"
 		}
-		if _, err := os.Stat(filepath.Join(base, path)); err != nil {
+		rel := strings.TrimPrefix(path, "/")
+		if rel == "" {
+			rel = "."
+		}
+		if !filepath.IsLocal(rel) {
+			d.err(rec, "%s: target %q leaves the %s", where, ref.Target, what)
+		} else if _, err := os.Stat(filepath.Join(base, rel)); err != nil {
 			d.err(rec, "%s: target %q does not exist in the %s", where, ref.Target, what)
 		}
 	}

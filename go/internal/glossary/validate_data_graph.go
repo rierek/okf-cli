@@ -101,51 +101,37 @@ func (d *dataCheck) hierarchy() {
 }
 
 // words reports a word that more than one place in the register holds: over the names, aliases
-// and avoid entries of all terms, the term itself included, whatever the language. Words are
-// equal when they have the same slug, which also makes them case-blind; a word with no slug
-// (no letter or digit) is compared by its lower-case spelling.
+// and avoid entries of all terms, the term itself included, whatever the language. The rule is
+// the one `add` refuses by: wordsOf lists the words of a term, sameWord compares them. A term
+// held on two lines of one ID counts once. One finding names every place of a word.
 func (d *dataCheck) words() {
 	type place struct {
 		term *Record
-		role string
-		word string
+		word
 	}
-	var keys []string
-	places := map[string][]place{}
-	add := func(term *Record, role, word string) {
-		if word == "" {
-			return
+	var groups [][]place
+	ids, byID := d.terms()
+	for _, id := range ids {
+		for _, w := range wordsOf(byID[id]) {
+			if w.text == "" {
+				continue
+			}
+			i := slices.IndexFunc(groups, func(g []place) bool { return sameWord(g[0].text, w.text) })
+			if i < 0 {
+				groups = append(groups, []place{{byID[id], w}})
+			} else {
+				groups[i] = append(groups[i], place{byID[id], w})
+			}
 		}
-		key := Slug(word)
-		if key == "" {
-			key = strings.ToLower(word)
-		}
-		if _, seen := places[key]; !seen {
-			keys = append(keys, key)
-		}
-		places[key] = append(places[key], place{term, role, word})
 	}
-	for i := range d.reg.Records {
-		term := &d.reg.Records[i]
-		if term.Kind != KindTerm {
+	for _, g := range groups {
+		if len(g) < 2 {
 			continue
 		}
-		add(term, "name", term.Name)
-		for _, a := range term.Aliases {
-			add(term, "alias", a.Name)
+		parts := make([]string, len(g))
+		for i, p := range g {
+			parts[i] = fmt.Sprintf("%s %q of %s", p.kind, p.text, d.label(p.term))
 		}
-		for _, w := range term.Avoid {
-			add(term, "avoid", w)
-		}
-	}
-	for _, key := range keys {
-		if len(places[key]) < 2 {
-			continue
-		}
-		parts := make([]string, len(places[key]))
-		for i, p := range places[key] {
-			parts[i] = fmt.Sprintf("%s %q of %s", p.role, p.word, d.label(p.term))
-		}
-		d.err(places[key][0].term, "word clash: %s", strings.Join(parts, "; "))
+		d.err(g[0].term, "word clash: %s", strings.Join(parts, "; "))
 	}
 }
