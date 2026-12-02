@@ -1,0 +1,13 @@
+$ okf glossary import ../glossary/testdata/import/table.md --dry-run
+exit: 0
+--- stdout
+imported Heron (grey) as draft
+imported Swift as draft
+imported Nest as draft
+imported Tab Row as draft
+skipped line 13: unreadable line: | broken row |
+skipped line 14: unreadable line: | Egg | | x |
+imported Pipe as draft
+imported Feder as draft
+dry run: the register file stays unchanged
+--- stderr
