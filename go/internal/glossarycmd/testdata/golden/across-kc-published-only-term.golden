@@ -1,0 +1,7 @@
+$ okf glossary show Veröffentlicht
+exit: 0
+--- stdout
+tem.trm.veroeffentlicht#9a09  term  [published]
+  Veröffentlicht — Only in the published copy.
+  status: approved
+--- stderr

@@ -78,7 +78,7 @@ func Read(scope string, data []byte) (*Register, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", n+1, err)
 		}
-		rec.Line = n + 1
+		rec.Line, rec.Scope = n+1, scope
 		reg.Records = append(reg.Records, rec)
 	}
 	slices.SortStableFunc(reg.Records, func(a, b Record) int { return strings.Compare(a.ID, b.ID) })

@@ -29,50 +29,65 @@ func Register(app *cli.App) {
 
 func verbs() []cli.Verb {
 	return []cli.Verb{{
-		Name: "show", Help: "show a term of the own register by name, alias, handle or ID",
-		Description: "find the entry of the own register that NAME names: its name, an alias, its handle " +
-			"(`handle#id` too) or its ID. A discouraged name finds the right term and warns. Several " +
-			"hits are all listed; a removed ID is reported as removed; no hit exits 3. The register " +
-			"is the file named by [register] in the .okf.toml of the root.",
-		Args: []cli.Arg{{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"}, cli.JSON()},
+		Name: "show", Help: "show a term of the own and the included registers by name, alias, handle or ID",
+		Description: "find the entry that NAME names: its name, an alias, its handle (`handle#id` too) or " +
+			"its ID. A discouraged name finds the right term and warns. Several hits are all listed; a " +
+			"removed ID is reported as removed; no hit exits 3. The own register is the file named by " +
+			"[register] in the .okf.toml of the root. Terms of the registers it references are found too; " +
+			"--available adds the terms of every included register. A handle names its register: " +
+			"`handle#id` reads that register only. A register the host does not map is skipped with a note.",
+		Args: []cli.Arg{
+			{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"},
+			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
+			cli.JSON(),
+		},
 	}}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
 // call-note path before the answer, a stderr line in text mode and a `warnings` entry in --json.
 func runShow(root string, a *cli.Args) (any, error) {
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
-	res := reg.Lookup(a.String("name"))
-	for _, note := range slices.Concat(reg.Notes, res.Notes) {
+	res := set.Lookup(a.String("name"), a.Bool("available"))
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes, res.Notes) {
 		envelope.Note(note)
 	}
-	data := showData(reg, res)
+	data := showData(res)
 	if len(res.Hits) == 0 && len(res.Removed) == 0 {
-		return nil, okferr.WithResult(okferr.NotFound, fmt.Sprintf("no hit for %q in the own register", a.String("name")), data)
+		where := "the own register"
+		switch {
+		case set.Published:
+			where = "the published registers"
+		case a.Bool("available"):
+			where = "the available registers"
+		case len(set.Others) > 0:
+			where = "the own and the referenced registers"
+		}
+		return nil, okferr.WithResult(okferr.NotFound, fmt.Sprintf("no hit for %q in %s", a.String("name"), where), data)
 	}
 	if a.JSON {
 		return data, nil
 	}
-	stdio.Print(showText(reg, res))
+	stdio.Print(showText(res))
 	return nil, nil
 }
 
-func showData(reg *glossary.Register, res glossary.Result) envelope.Obj {
+func showData(res glossary.Result) envelope.Obj {
 	hits := make([]envelope.Obj, 0, len(res.Hits))
 	for _, h := range res.Hits {
 		hit := envelope.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
 			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", entryObj(h.Record))
 		if h.Record.Kind == glossary.KindTerm {
-			hit.Set("parents", pointers(reg, h.Record.Parents))
+			hit.Set("parents", pointers(h.Register, h.Record.Parents))
 		}
 		hits = append(hits, hit)
 	}
 	removed := make([]envelope.Obj, 0, len(res.Removed))
 	for _, rec := range res.Removed {
-		removed = append(removed, envelope.O("scope", reg.Scope, "id", rec.ID))
+		removed = append(removed, envelope.O("scope", rec.Scope, "id", rec.ID))
 	}
 	return envelope.O("hits", hits, "removed", removed)
 }
@@ -143,14 +158,14 @@ func sortedKeys(m map[string]any) []string {
 }
 
 // showText is the text answer: one block per hit, or the removed IDs.
-func showText(reg *glossary.Register, res glossary.Result) string {
+func showText(res glossary.Result) string {
 	var sb strings.Builder
 	for _, rec := range res.Removed {
-		fmt.Fprintf(&sb, "%s:%s  removed (tombstone): the entry left register %s; its ID is never given out again\n", reg.Scope, rec.ID, reg.Scope)
+		fmt.Fprintf(&sb, "%s:%s  removed (tombstone): the entry left register %s; its ID is never given out again\n", rec.Scope, rec.ID, rec.Scope)
 	}
 	blocks := make([]string, len(res.Hits))
 	for i, h := range res.Hits {
-		blocks[i] = hitText(reg, h)
+		blocks[i] = hitText(h.Register, h)
 	}
 	if len(blocks) > 1 {
 		fmt.Fprintf(&sb, "%d hits:\n\n", len(blocks))
