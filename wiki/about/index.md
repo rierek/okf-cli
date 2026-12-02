@@ -15,7 +15,7 @@ okf-cli exists to work with the OKF specification. It implements version 0.3, fo
 
 ## Origin
 
-okf is a catalogue-aware fork inspired by Cole Medin's single-bundle `okf-cli.py`. A Go port replaced the Python run time. The Go binary needs no Python. The [Known limitations](/okf-cli/known-limitations/) page lists where the port differs from the Python original.
+okf is a catalogue-aware fork inspired by Cole Medin's single-bundle OKF CLI. A Go port replaced the Python run time. The Go binary needs no Python. The [Known limitations](/okf-cli/known-limitations/) page lists where the port differs from the Python original.
 
 ## The OKF format
 

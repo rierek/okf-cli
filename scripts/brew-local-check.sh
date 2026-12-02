@@ -26,8 +26,8 @@ taps_before="$(brew tap)"; tags_before="$(git tag -l)"
 
 # AC-01: the checked-in formula
 if grep -Eiq 'resource |Language::Python|python|virtualenv' "$FORMULA"; then fail "$FORMULA names Python"; fi
-if grep -Eiq '\buv\b|okf_mcp|prefix/"mcp"' "$FORMULA"; then fail "$FORMULA names uv or an mcp/ install"; fi
-ok "formula: no resource, virtualenv, python or uv; no mcp/ install"
+if grep -Eiq '\buv\b' "$FORMULA"; then fail "$FORMULA names uv"; fi
+ok "formula: no resource, virtualenv, python or uv"
 
 git archive --format=tar.gz --prefix=okf-cli-local/ -o "$T/src.tar.gz" HEAD
 sha="$(shasum -a 256 "$T/src.tar.gz" | cut -d' ' -f1)"

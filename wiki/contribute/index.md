@@ -42,4 +42,4 @@ Content is in `wiki/`, the site is in `site/`. The command pages are generated f
 
 ## License and credit
 
-okf is licensed under [Apache-2.0](https://github.com/rierek/okf-cli/blob/main/LICENSE). It is inspired by Cole Medin's single-bundle `okf-cli.py`.
+okf is licensed under [Apache-2.0](https://github.com/rierek/okf-cli/blob/main/LICENSE). It is inspired by Cole Medin's single-bundle OKF CLI.

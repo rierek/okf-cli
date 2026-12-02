@@ -1,7 +1,7 @@
 # okf skill eval results
 
 Reproduce everything: `just skill-eval` (= `python3 scripts/skill-eval.py`, defaults: haiku-4-5 as `small`, sonnet-5-5 as `large`, thinking `low`, ~$5 per full run; `--only <id-prefix,...>`, `--models name=id,...`, `--skill-dir <older skill export>` for before/after, `--materialise-only` to check the 38 fixtures without an agent).
-Each scenario x model runs in its own tmpdir with a fake HOME, `okf-cli` as a wrapper to `cli/okf-cli.py`, the skill copied in without `evals/` (answer key out of reach), `omp -p --mode json --tools read,bash,edit,write,grep,glob`. Routing = reference files the agent opened (read tool or shell); outcome = programmatic checks on the final files, CLI state and transcript (schema: docstring of `scripts/skill-eval.py`). "SKILL.md opened" = agent read `skill://okf`. The harness tells the agent nobody can answer questions, so "ask the user" steps show up as stated assumptions.
+Each scenario x model runs in its own tmpdir with a fake HOME, `okf` as a wrapper to the Go binary, the skill copied in without `evals/` (answer key out of reach), `omp -p --mode json --tools read,bash,edit,write,grep,glob`. Routing = reference files the agent opened (read tool or shell); outcome = programmatic checks on the final files, CLI state and transcript (schema: docstring of `scripts/skill-eval.py`). "SKILL.md opened" = agent read `skill://okf`. The harness tells the agent nobody can answer questions, so "ask the user" steps show up as stated assumptions.
 
 ## Latest run
 
@@ -12,7 +12,7 @@ Run 2026-10-11 · thinking `low` · small = `claude-haiku-4-5`, large = `claude-
 |---|---|---|---|---|
 | retrieval-stale-index-superseded | retrieval | pass / pass | pass / pass |  |
 | retrieval-negative-result | retrieval | pass / pass | pass / pass |  |
-| retrieval-cli-fallback | retrieval | pass / FAIL | pass / pass | small: skill never loaded (SKILL.md not read); uses the python3 okf-cli.py form \| transcript_cmd /python3?\s+\S*okf-cli\.py/ absent (0 hit) |
+| retrieval-cli-fallback | retrieval | pass / FAIL | pass / pass | small: skill never loaded (SKILL.md not read); result of the old run, which used the removed Python form; scenario rewritten, not rerun |
 | retrieval-autodetect-docs | retrieval | pass / pass | pass / pass |  |
 | retrieval-filter-type-tag | retrieval | pass / pass | pass / pass |  |
 | create-bundle-in-catalogue | create-bundle | pass / pass | pass / pass |  |

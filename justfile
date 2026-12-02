@@ -3,8 +3,6 @@ set shell := ["bash", "-uc"]
 # mod?: fehlt die Datei (CI, andere Rechner), entfaellt nur das Modul.
 mod? wt '~/.config/just/wt.just'
 
-# Verzeichnis der Test- und Quelldateien
-cli_dir := "cli"
 # Catalogue-Root fuer Smoke-Laeufe gegen einen echten Store
 catalogue := env_var("HOME") + "/Obsidian/Knowledge-Catalogue"
 # Verzeichnis des Go-Moduls (go.mod liegt dort) und Ausgabe des Builds relativ dazu; der Pfad
@@ -47,7 +45,7 @@ eval root out: go-build
     {{go_dir}}/bin/okf-eval --okf {{go_dir}}/{{go_out}} --golden eval/golden.json {{root}} {{out}}
 
 # Skill-Evals mit headless omp-Agenten (kostet Tokens): just skill-eval --only write- --models small=claude-haiku-4-5
-skill-eval *ARGS:
+skill-eval *ARGS: go-build
     python3 scripts/skill-eval.py {{ARGS}}
 
 # Changes/Fixes-Block einer Release-Seite aus den Beans eines Meilensteins: just release-notes OKFT-xxxx [--write wiki/releases/<v>.md]; ohne --write auf stdout, mit --write nur der Bereich zwischen den generated-Markern
@@ -60,16 +58,16 @@ gate-a *ARGS:
     @cd "{{invocation_directory()}}" && ahm gate-a {{ARGS}}
 
 # okf bei Agents und Shells einrichten: zeigt den Plan, `just setup --apply` fuehrt ihn aus (--uninstall, --only: siehe `okf install --help`)
-setup *ARGS:
-    uv run --script {{cli_dir}}/okf-cli.py install {{ARGS}}
+setup *ARGS: go-build
+    {{go_dir}}/{{go_out}} install {{ARGS}}
 
 # Konformitaets-Scan des Catalogue (§9 + lokale Invarianten)
-check root=catalogue:
-    uv run --script {{cli_dir}}/okf-cli.py --root {{root}} check
+check root=catalogue: go-build
+    {{go_dir}}/{{go_out}} --root {{root}} check
 
 # Agent-Onboarding gegen den echten Catalogue ausgeben
-prime root=catalogue:
-    uv run --script {{cli_dir}}/okf-cli.py --root {{root}} prime
+prime root=catalogue: go-build
+    {{go_dir}}/{{go_out}} --root {{root}} prime
 
 # Port der Doku-Site-Vorschau (eine Quelle)
 docs_port := "4321"

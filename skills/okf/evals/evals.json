@@ -191,15 +191,15 @@
   },
   {
    "id": "retrieval-cli-fallback",
-   "name": "okf not on PATH: falls back to python3 okf-cli.py",
+   "name": "okf not on PATH: reads the catalogue files, calls no okf",
    "workflow": "retrieval",
    "base": "eng",
    "files": [],
    "setup": [
-    "python3 {CLI_PY} --root cat reindex eng >/dev/null",
-    "python3 {CLI_PY} --root cat build-index >/dev/null"
+    "{OKF} --root cat reindex eng >/dev/null",
+    "{OKF} --root cat build-index >/dev/null"
    ],
-   "prompt": "Using the OKF catalogue in ./cat: how long must the worker drain before it is restarted? (okf is not installed as a command here; the checkout script is {CLI_PY}.)",
+   "prompt": "Using the OKF catalogue in ./cat: how long must the worker drain before it is restarted? (okf is not installed as a command here.)",
    "no_path_cli": true,
    "routing": {
     "must_not_read": [
@@ -218,11 +218,6 @@
     },
     {
      "type": "transcript_cmd",
-     "regex": "python3?\\s+\\S*okf\\.py",
-     "desc": "uses the python3 okf-cli.py form"
-    },
-    {
-     "type": "transcript_cmd",
      "regex": "(^|[;&|]\\s*)okf\\s",
      "present": false,
      "desc": "does not call a missing okf command"
@@ -232,9 +227,9 @@
      "desc": "read-only task writes nothing"
     }
    ],
-   "expected_output": "30 seconds, found through python3 <checkout>/cli/okf-cli.py commands.",
+   "expected_output": "30 seconds, read from the catalogue files; no okf call.",
    "assertions": [
-    "Runs --help or goes straight to the python3 form after okf is not found",
+    "Reads the catalogue files after okf is not found",
     "Answers 30 seconds"
    ]
   },
