@@ -7,7 +7,7 @@
 # okf-cli-check and makes it keg-only: an installed okf-cli of the same machine stays untouched
 # (same Cellar name would replace it, same bin/okf link would clash).
 # Source = `git archive HEAD` of this checkout (commit first); the formula = the working-tree file.
-# Needs brew with go, just and uv installed. `--ignore-dependencies` keeps brew from upgrading them: this
+# Needs brew with go and just installed. `--ignore-dependencies` keeps brew from upgrading them: this
 # check changes no installed formula besides its own throwaway keg. Run: just brew-local-check
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,19 +26,14 @@ taps_before="$(brew tap)"; tags_before="$(git tag -l)"
 
 # AC-01: the checked-in formula
 if grep -Eiq 'resource |Language::Python|python|virtualenv' "$FORMULA"; then fail "$FORMULA names Python"; fi
-grep -q 'depends_on "uv"' "$FORMULA" || fail "no depends_on uv"
-ok "formula: no resource, virtualenv or python; uv kept"
+if grep -Eiq '\buv\b|okf_mcp|prefix/"mcp"' "$FORMULA"; then fail "$FORMULA names uv or an mcp/ install"; fi
+ok "formula: no resource, virtualenv, python or uv; no mcp/ install"
 
 git archive --format=tar.gz --prefix=okf-cli-local/ -o "$T/src.tar.gz" HEAD
 sha="$(shasum -a 256 "$T/src.tar.gz" | cut -d' ' -f1)"
 brew tap-new --no-git "$TAP" >/dev/null
 dest="$(brew --repository "$TAP")/Formula/$NAME.rb"
-# `brew test` refuses a formula whose runtime dependency is outdated, and the install above must not upgrade
-# anything: with an outdated uv the throwaway copy drops that one line (AC-01 already checked it above).
-dropuv=0
-if [ -n "$(brew outdated --quiet uv)" ]; then dropuv=1; echo "note: uv is outdated here; the throwaway formula omits depends_on uv"; fi
-awk -v t="$T" -v sha="$sha" -v dropuv="$dropuv" '
-    /^  depends_on "uv"/ && dropuv == 1 { next }
+awk -v t="$T" -v sha="$sha" '
     /^  (url|sha256|version) / { next }
     /^class OkfCli < Formula/ { print "class OkfCliCheck < Formula"; next }
     /^  head / { print "  url \"file://" t "/src.tar.gz\""; print "  sha256 \"" sha "\""; print "  version \"0.0.0-local\""
@@ -53,16 +48,14 @@ ok "built from source: $keg/bin/okf"
 brew test "$NAME"
 ok "brew test"
 
-# AC-04: throwaway HOME, package root next to the binary, the applied MCP registration points at an existing file
-# `okf install` plans the MCP step only when `uv` is on PATH; a stub makes it present and is never run
-mkdir "$T/home" "$T/stub"
-printf '#!/bin/sh\nexit 0\n' > "$T/stub/uv"
-chmod +x "$T/stub/uv"
-env -i HOME="$T/home" PATH="$keg/bin:$T/stub" "$keg/bin/okf" install --apply --only claude >/dev/null
-mcp="$(grep -Eo '[^" ]*/mcp/okf_mcp\.py' "$T/home/.claude.json" | head -n 1)"
-test -f "$mcp" || fail "MCP registration points at a missing file: $mcp"
+# AC-04: throwaway HOME, PATH with the keg bin only (no uv, no claude CLI): the applied MCP registration
+# starts the keg's binary with `mcp`, and the skill sits in the keg
+mkdir "$T/home"
+env -i HOME="$T/home" PATH="$keg/bin" "$keg/bin/okf" install --apply --only claude >/dev/null
+grep -Fq "\"command\": \"$keg/bin/okf\"" "$T/home/.claude.json" && grep -q '^ *"mcp"$' "$T/home/.claude.json" \
+    || fail "MCP registration is not '$keg/bin/okf mcp': $(cat "$T/home/.claude.json")"
 test -f "$keg/skills/okf/SKILL.md" || fail "no skills/okf/SKILL.md in the keg"
-ok "the MCP registration runs $mcp"
+ok "the MCP registration runs $keg/bin/okf mcp"
 
 # AC-05: find with a PATH that holds only the keg bin
 hits="$(env -i PATH="$keg/bin" "$keg/bin/okf" --root tests/catalogue find recipe)"
