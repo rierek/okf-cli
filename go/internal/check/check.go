@@ -31,11 +31,13 @@ func Register(app *cli.App) {
 					"repeatable, added to .okf.toml ignore_rules; suppressed findings neither print nor count"},
 			cli.JSON(),
 			{Flags: []string{"--types"}, Help: "explicit TYPES.md path (overrides .okf.toml types_source)"},
+			{Flags: []string{"--mount"}, Metavar: []string{"PATH"}, Help: "check the root bundle as the bundle at PATH of its catalogue (catalogue profile, its TYPES.md and sibling links)"},
 		},
 		Handler: runCheck,
 	})
 	complete.Attach([]string{"check"}, "target", complete.Scopes)
 	complete.Attach([]string{"check"}, "types", complete.Files)
+	complete.Attach([]string{"check"}, "mount", complete.Dirs)
 
 	app.Attach("verify", cli.Spec{
 		Args: []cli.Arg{
@@ -62,7 +64,13 @@ func runCheck(root string, a *cli.Args) (any, error) {
 		t := a.String("types")
 		types = &t
 	}
-	kept, err := Scan(root, target, a.Strings("ignore"), types)
+	var kept []Finding
+	var err error
+	if a.Has("mount") {
+		kept, err = ScanMounted(root, a.String("mount"), target, a.Strings("ignore"), types)
+	} else {
+		kept, err = Scan(root, target, a.Strings("ignore"), types)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -72,15 +80,31 @@ func runCheck(root string, a *cli.Args) (any, error) {
 // Scan is the findings of `okf check <target>` after the ignore patterns of the catalogue config and
 // of the ignore flags; types is the --types source, nil for none.
 func Scan(root, target string, ignore []string, types *string) ([]Finding, error) {
-	config, err := catalogue.LoadConfig(root)
-	if err != nil {
-		return nil, err
-	}
-	patterns := IgnorePatterns(config, ignore)
 	all, err := RunChecks(root, target, types)
 	if err != nil {
 		return nil, err
 	}
+	return suppressed(all, root, ignore)
+}
+
+// ScanMounted is Scan of the bundle at root as the bundle `mount` of its catalogue (RunMountedChecks);
+// the ignore patterns are those of the catalogue config.
+func ScanMounted(root, mount, target string, ignore []string, types *string) ([]Finding, error) {
+	all, err := RunMountedChecks(root, mount, target, types)
+	if err != nil {
+		return nil, err
+	}
+	return suppressed(all, filepath.Dir(mount), ignore)
+}
+
+// suppressed drops the findings that the ignore patterns of the config of configRoot and of the ignore
+// flags cover.
+func suppressed(all []Finding, configRoot string, ignore []string) ([]Finding, error) {
+	config, err := catalogue.LoadConfig(configRoot)
+	if err != nil {
+		return nil, err
+	}
+	patterns := IgnorePatterns(config, ignore)
 	kept := all[:0]
 	for _, f := range all {
 		if !IsSuppressed(f.Rule, patterns) {

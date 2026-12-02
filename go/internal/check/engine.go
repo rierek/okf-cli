@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/history"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
@@ -110,7 +111,44 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	config, err := catalogue.LoadConfig(root)
+	return runChecks(layout, root, root, scopes, typesSource)
+}
+
+// RunMountedChecks is RunChecks for a source that is a bundle of a catalogue it does not lie in (a
+// hull source): the catalogue is the parent directory of mount, the bundle is called like mount, and
+// the source stands in its place. The catalogue profile, its TYPES.md, TAGS.md and `.okf.toml` and the
+// links to its sibling bundles apply; finding paths are relative to the source.
+func RunMountedChecks(source, mount, target string, typesSource *string) ([]Finding, error) {
+	own, err := okflink.Open(source)
+	if err != nil {
+		return nil, err
+	}
+	if own.Kind() == okflink.Catalogue {
+		return nil, okferr.Newf(okferr.InvalidInput, "--mount needs a root that is a single bundle, not a catalogue: %s", source)
+	}
+	mount, err = filepath.Abs(mount)
+	if err != nil {
+		return nil, err
+	}
+	if kc := filepath.Dir(mount); !catalogue.HasMarker(kc) {
+		return nil, okferr.Newf(okferr.InvalidInput, "--mount %s: %s carries no catalogue marker (.okf.toml or SPEC.md+TYPES.md)", mount, kc)
+	}
+	layout, err := okflink.OpenMounted(source, filepath.Dir(mount), filepath.Base(mount))
+	if err != nil {
+		return nil, err
+	}
+	scope := catalogue.Scope{Bundle: filepath.Base(mount), Path: own.Root()}
+	if target != "" {
+		scope.Path = catalogue.Join(own.Root(), filepath.Clean(target))
+	}
+	return runChecks(layout, own.Root(), layout.Root(), []catalogue.Scope{scope}, typesSource)
+}
+
+// runChecks runs every rule over the scopes of layout. fileRoot is what finding paths are relative to
+// and the git root of the drift check; catRoot is the catalogue whose configuration, types, tags and
+// indexes apply (the same directory unless the source is mounted).
+func runChecks(layout *okflink.Layout, fileRoot, catRoot string, scopes []catalogue.Scope, typesSource *string) ([]Finding, error) {
+	config, err := catalogue.LoadConfig(catRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -121,10 +159,10 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 		source = s
 	}
 	run := &runState{now: spec.Utcnow(), layout: layout}
-	if run.typesSet, err = catalogue.LoadTypes(root, source); err != nil {
+	if run.typesSet, err = catalogue.LoadTypes(catRoot, source); err != nil {
 		return nil, err
 	}
-	if run.tagsSet, err = catalogue.LoadTags(root, ""); err != nil {
+	if run.tagsSet, err = catalogue.LoadTags(catRoot, ""); err != nil {
 		return nil, err
 	}
 	// The basename index costs a full catalogue walk, so it is built only when a bundle in THIS RUN'S
@@ -134,20 +172,20 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 		inScope[pytext.Lower(sc.Bundle)] = true
 	}
 	run.wlChecked = map[string]bool{}
-	for b := range wikisync.CheckedBundles(config, root) {
+	for b := range wikisync.CheckedBundles(config, catRoot) {
 		if inScope[b] {
 			run.wlChecked[b] = true
 		}
 	}
 	if len(run.wlChecked) > 0 {
-		if run.wlIndex, err = wikisync.BuildBasenameIndex(root); err != nil {
+		if run.wlIndex, err = wikisync.BuildBasenameIndex(catRoot); err != nil {
 			return nil, err
 		}
 	}
 	var canon wikisync.CanonIndex // the canon index is another full walk: built on first use
 	run.canonIndex = func() (wikisync.CanonIndex, error) {
 		if canon == nil {
-			idx, err := wikisync.BuildCanonIndex(root)
+			idx, err := wikisync.BuildCanonIndex(catRoot)
 			if err != nil {
 				return nil, err
 			}
@@ -155,8 +193,8 @@ func RunChecks(root, target string, typesSource *string) ([]Finding, error) {
 		}
 		return canon, nil
 	}
-	run.history = history.New(root)
-	findings, err := runScopes(root, layout, scopes, run)
+	run.history = history.New(fileRoot)
+	findings, err := runScopes(fileRoot, layout, scopes, run)
 	_ = run.history.Close() // ends the git processes; their error changes no finding
 	if err != nil {
 		return nil, err
