@@ -12,7 +12,7 @@ All outputs on this page come from okf 0.2.5 (`rel-0-2-4-115-g91f54bf`), run aga
 ## How it looks
 
 ```text title="okf --root <catalogue> check recipes"
-ERROR    okf/type/reserved-no-type recipes/readme.md  (reserved file must not carry `type`)
+ERROR    okf/reserved/index-frontmatter recipes/soups/index.md  (an index.md below the bundle root has no frontmatter)
 ERROR    kc/supersede/resolves recipes/salad.md  (superseded_by target does not resolve: recipes/soup)
 ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
 ERROR    kc/supersede/resolves recipes/stew.md  (superseded_by target does not resolve: handbook/ops/deploy)

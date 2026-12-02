@@ -40,7 +40,7 @@ func (c *fileCtx) isBundleRootIndex() bool {
 // checkFrontmatterParseable (§4): a block that does not parse as a YAML mapping, or is not closed. A
 // repeated key has its own rule.
 func checkFrontmatterParseable(c *fileCtx) []string {
-	if c.isReserved || c.fmError == "" || c.dupKey != "" {
+	if c.isReserved && !c.isBundleRootIndex() || c.fmError == "" || c.dupKey != "" {
 		return nil
 	}
 	return []string{"frontmatter does not parse as a YAML mapping: " + c.fmError}
@@ -48,7 +48,7 @@ func checkFrontmatterParseable(c *fileCtx) []string {
 
 // checkDuplicateKey (§4): a key must not repeat within a mapping of the block.
 func checkDuplicateKey(c *fileCtx) []string {
-	if c.isReserved || c.dupKey == "" {
+	if c.isReserved && !c.isBundleRootIndex() || c.dupKey == "" {
 		return nil
 	}
 	return []string{fmt.Sprintf("frontmatter repeats the key %s; keys must be unique", pytext.ReprStr(c.dupKey))}

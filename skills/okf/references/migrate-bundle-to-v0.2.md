@@ -208,7 +208,6 @@ Done when:
 |---|---|---|
 | Hand-written index text lost | `reindex --init` replaced the old list | Restore from git; move the text into concepts or into prose above `## Contents`; run `--init` again |
 | Concepts of a subdirectory missing from listings | Subdirectory without `index.md` | Phase 1, step 1 |
-| `ERROR okf/type/reserved-no-type` on `index.md` | `type` added next to `okf_version` | Remove `type` |
 | `generated` without `by` | Author unknown | Ask the user; never fill in your own actor for text you did not write |
 | `verified` added during migration | Migration mistaken for review | Remove it unless a real check happened |
 | `check` clean but another OKF reader fails | Invalid YAML (for example an unquoted `: `) | Quote the value; `check` does not parse YAML |

@@ -204,7 +204,7 @@ func TestStagingFilesGetOnlyOKFFindings(t *testing.T) {
 // Criterion 6: info never counts, also under --strict, and sorts after the warnings.
 func TestInfoNeverCountsAndSortsLast(t *testing.T) {
 	clean := tree(t, map[string]string{
-		"index.md": "---\ndescription: d\n---\n",
+		"index.md": "---\nokf_version: \"0.4\"\n---\n", // newer than the checker: an info finding only
 		"a.md":     concept(""),
 	})
 	out, code := run(t, clean, "--strict")

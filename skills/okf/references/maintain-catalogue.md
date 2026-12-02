@@ -74,7 +74,11 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/frontmatter/string-value` | warning | `type`, `title`, `description`, `status` or the root `okf_version` parses as a number, boolean or list | Quote it |
 | `okf/frontmatter/tags-list` | warning | `tags` is a string (read as one tag) or no list | Write a YAML list |
 | `okf/frontmatter/extension-prefix` | info | Keys outside the spec key set without the `x-` prefix | Rename to `x-<name>` |
-| `okf/type/reserved-no-type` | error | `index.md`, `INDEX-MAP.md`, `log.md` or `readme.md` (any letter case) carries `type` | Remove `type` |
+| `okf/reserved/index-frontmatter` | error | An `index.md` below the bundle root has a frontmatter block | Remove the block |
+| `okf/reserved/log-frontmatter` | error | A `log.md` has a frontmatter block | Remove the block |
+| `okf/reserved/log-heading` | error | A `## ` line of a `log.md` is no `YYYY-MM-DD` date | Write the date |
+| `okf/reserved/log-order` | warning | A `log.md` does not run newest date first | Reorder the dates |
+| `okf/bundle/root-index` | warning | The bundle has no root `index.md`, or it has no frontmatter or no `okf_version` | Add them |
 | `kc/name/filename-chars` | error | `# ^ [ ] \| \ : ? * " < > %` in a file name | `rename` |
 | `kc/asset/placement` | error | Non-markdown file outside `<bundle>/assets/` | Move it into `assets/` |
 | `okf/provenance/sources-shape`, `okf/provenance/source-resource`, `okf/provenance/usage-window` | error | `sources` is not a list of mappings, an entry lacks a non-empty `resource`, or a `usage_window` is not a mapping with `from` and `to`; declaring bundles only | Fix the field |

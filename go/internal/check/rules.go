@@ -49,13 +49,6 @@ var germanFMKeys = map[string]bool{"titel": true, "beschreibung": true, "typ": t
 // typeOf is the stripped text of the `type` key.
 func typeOf(c *fileCtx) string { return pytext.Strip(frontmatter.Text(c.fm, "type", "")) }
 
-func checkReservedNoType(c *fileCtx) []string {
-	if !c.isReserved || !c.hasFM || typeOf(c) == "" {
-		return nil
-	}
-	return []string{"reserved file must not carry `type`"}
-}
-
 func checkFilenameChars(c *fileCtx) []string {
 	if c.isReserved {
 		return nil

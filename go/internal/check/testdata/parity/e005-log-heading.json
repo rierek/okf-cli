@@ -1,0 +1,24 @@
+{
+  "bundle": "e005-log-heading",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 2,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "log.md",
+      "line": 3,
+      "level": "error",
+      "code": "E005",
+      "message": "a log.md date heading must be YYYY-MM-DD (section 9); found 'Intro'"
+    },
+    {
+      "path": "log.md",
+      "line": 11,
+      "level": "error",
+      "code": "E005",
+      "message": "a log.md date heading must be YYYY-MM-DD (section 9); found '22.05.2026'"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "bundle": "w118-log-order",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "log.md",
+      "line": 7,
+      "level": "warning",
+      "code": "W118",
+      "message": "log.md puts the newest date first (section 9); 2026-02-01 follows 2026-01-01"
+    },
+    {
+      "path": "log.md",
+      "line": 11,
+      "level": "warning",
+      "code": "W118",
+      "message": "log.md puts the newest date first (section 9); 2026-03-01 follows 2026-02-01"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "bundle": "w125-no-frontmatter",
+  "okf_version": null,
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "index.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W125",
+      "message": "give the root index.md frontmatter with okf_version: \"0.3\" (section 8.1)"
+    }
+  ]
+}

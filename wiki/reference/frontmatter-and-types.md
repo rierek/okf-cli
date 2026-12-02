@@ -46,7 +46,7 @@ stale_after: 2099-01-01T00:00:00Z
 | `stale_after` | no | Instant after which the concept is stale. | `okf/lifecycle/stale-after` |
 | `superseded_by` | no | Concept that replaces this one. Used on Decision concepts. | `kc/supersede/resolves`, `kc/supersede/scope` |
 
-Reserved files (`index.md`, `log.md`, `readme.md`, `index-map.md`) are not concepts and carry no `type` (rule `okf/type/reserved-no-type`).
+`index.md` and `log.md` are reserved files, not concepts. Only the bundle-root `index.md` has frontmatter (`okf_version`, `title`, `description`, `license`): rules `okf/reserved/index-frontmatter`, `okf/reserved/log-frontmatter` and `okf/bundle/root-index`.
 
 An actor (`by`) is `<producer>/<version>` or `<scheme>:<id>` such as `human:<id>`, `process:<id>` or `team:<id>`. An instant is an RFC 3339 date-time with an offset, or a date (rule `okf/format/timestamp`).
 

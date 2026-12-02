@@ -195,7 +195,7 @@ Add `TYPES.md`, `TAGS.md`, `.okf.toml` and `.gitignore` when you created or chan
 | New subdirectory missing from the bundle listing | Only the subdirectory was reindexed | `reindex <bundle>` (the parent lists subdirectories that carry an `index.md`) |
 | `skipped (no markers)` | `index.md` without the marker pair | Add the pair, or `reindex <bundle> --init` |
 | `ERROR kc/asset/placement` | Non-markdown file outside `assets/` | Move it to `<bundle>/assets/` and link it there |
-| `ERROR okf/type/reserved-no-type` | An `index.md` carries `type:` | Remove the `type` key |
+| `ERROR okf/reserved/index-frontmatter` | An `index.md` below the bundle root has frontmatter | Remove the frontmatter block |
 | `WARNING kc/link/crosslink-format ... not resolving from root` | Link target does not exist | Point the link at an existing file |
 | `find` misses the new concept; stderr `lexical index is stale` | Search index built before the write | `build-index`, then `find` again |
 | `find` covers only one bundle | `.okf.toml` holds a `bundle = "..."` key | Remove the key from a shared catalogue |

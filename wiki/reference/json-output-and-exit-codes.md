@@ -84,7 +84,7 @@ Failure with data (`check`, shortened):
 
 ```text
 $ okf check recipes --json
-{"command": "check", "ok": false, "data": {"findings": [{"rule": "okf/type/reserved-no-type", "severity": "error", "path": "recipes/readme.md", "message": "reserved file must not carry `type`"}, ...]}, ...}
+{"command": "check", "ok": false, "data": {"findings": [{"rule": "okf/reserved/index-frontmatter", "severity": "error", "path": "recipes/soups/index.md", "message": "an index.md below the bundle root has no frontmatter"}, ...]}, ...}
 [exit 4]
 ```
 
