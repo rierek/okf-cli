@@ -153,16 +153,15 @@ func Slug(name string) string {
 	return strings.Trim(nonSlug.ReplaceAllString(string(ascii), "-"), "-")
 }
 
-// Handle forms the handle `<scope>.<trm|col>.<slug>` of an entry with this name. It is empty for a
+// Handle forms the handle `<scope>.<prefix>.<slug>` of an entry with this name; the prefix is the
+// one the core schema gives the kind (`trm` for a term, `col` for a collection). It is empty for a
 // kind that has no name: a term reference or a tombstone.
 func Handle(scope string, kind Kind, name string) string {
-	switch kind {
-	case KindTerm:
-		return scope + ".trm." + Slug(name)
-	case KindCollection, KindColRef:
-		return scope + ".col." + Slug(name)
+	prefix := core().Prefix[kind]
+	if prefix == "" {
+		return ""
 	}
-	return ""
+	return scope + "." + prefix + "." + Slug(name)
 }
 
 // HandleOf is the handle of a record of this register: the scope of the register, never the one a

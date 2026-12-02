@@ -3,6 +3,6 @@ exit: 4
 --- stdout
 error: schema: b/register.schema.toml: term.see: pointer fields declare target_kind, a non-empty list of kinds
 error: schema: b/register.schema.toml: term.status: redefines a core field; an extension only adds fields, never redefines, renames or removes one
-warning: schema: .okf.toml: glossary.sources: obsolete key, no longer read; the register is declared by [register]; remove it
+warning: schema: .okf.toml: glossary.scopes.demo.sources: obsolete key, no longer read; the register is declared by [register]; remove it
 validate schema: 2 errors, 1 warnings
 --- stderr

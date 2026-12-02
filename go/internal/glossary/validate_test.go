@@ -193,8 +193,8 @@ func TestBadExtensionLeavesTheFieldSetOfDataValidationUnchanged(t *testing.T) {
 	}
 }
 
-func TestObsoleteKeysOfTheGlossaryTableAreReportedOnePerKey(t *testing.T) {
-	toml := registerToml + "[glossary]\nsources = [\"a\"]\nglobal = true\nother = 1\n[glossary.scopes]\nx = \"y\"\n"
+func TestObsoleteKeysOfAScopeTableAreReportedOnePerKey(t *testing.T) {
+	toml := registerToml + "[glossary.scopes.x]\nsources = [\"a\"]\nglobal = true\nother = 1\n[glossary.scopes.y]\nglobal = false\n"
 	report := validateWith(t, toml, "", "schema")
 	if got := messages(report, SeverityError); got != "" {
 		t.Errorf("obsolete keys are errors: %q", got)
@@ -206,17 +206,22 @@ func TestObsoleteKeysOfTheGlossaryTableAreReportedOnePerKey(t *testing.T) {
 		}
 		keys = append(keys, f.Message[:strings.Index(f.Message, ":")])
 	}
-	if want := []string{"glossary.sources", "glossary.global", "glossary.scopes"}; !slices.Equal(keys, want) {
+	if want := []string{"glossary.scopes.x.sources", "glossary.scopes.x.global", "glossary.scopes.y.global"}; !slices.Equal(keys, want) {
 		t.Errorf("obsolete findings for %v, want %v", keys, want)
 	}
-	if got := validateWith(t, registerToml+"[glossary]\nother = 1\n", "", "schema").Findings; len(got) != 0 {
-		t.Errorf("another key of the glossary table gave findings: %v", got)
+	for _, toml := range []string{
+		registerToml + "[glossary]\nother = 1\n[glossary.scopes.x]\nother = 1\n",
+		registerToml + "[glossary]\nsources = [\"a\"]\nglobal = true\n", // no real shape: matches nothing
+	} {
+		if got := validateWith(t, toml, "", "schema").Findings; len(got) != 0 {
+			t.Errorf("%q gave findings: %v", toml, got)
+		}
 	}
 }
 
 func TestValidateRunsOnlyTheNamedCheckAndAllWithoutName(t *testing.T) {
 	ext := "[term.fields]\nstatus = { type = \"string\" }\n"
-	toml := registerToml + "[glossary]\nsources = []\n"
+	toml := registerToml + "[glossary.scopes.x]\nsources = []\n"
 	if got := validateWith(t, toml, ext, "data").Findings; len(got) != 0 {
 		t.Errorf("validate data ran the schema check: %v", got)
 	}
@@ -235,7 +240,7 @@ func TestValidateRunsOnlyTheNamedCheckAndAllWithoutName(t *testing.T) {
 }
 
 func TestValidateWithoutRegisterChecksTheOkfTomlAndNotes(t *testing.T) {
-	report := validateWith(t, "[glossary]\nglobal = true\n", "", "schema")
+	report := validateWith(t, "[glossary.scopes.x]\nglobal = true\n", "", "schema")
 	if len(report.Findings) != 1 || !slices.Contains(report.Notes, NoRegisterNote) {
 		t.Errorf("findings %v, notes %v", report.Findings, report.Notes)
 	}
