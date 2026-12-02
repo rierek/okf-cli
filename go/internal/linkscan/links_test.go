@@ -250,3 +250,25 @@ func TestScanFailures(t *testing.T) {
 		t.Error("an unreadable file must fail OutboundLinks")
 	}
 }
+
+// A link that leaves an external bundle is neither an inbound link nor looked up, even when its
+// lexical target is a file of the catalogue.
+func TestExternalBundleLinksAreNotInbound(t *testing.T) {
+	root := mkTree(t, map[string]string{
+		".okf.toml":   "external = [\"ext\"]\n",
+		"own/a.md":    "# A\n",
+		"own/b.md":    "[a](a.md)\n",
+		"cat/c.md":    "[a](../own/a.md)\n",
+		"ext/page.md": "[a](../own/a.md) [r](/own/a.md)\n",
+	})
+	layout := layoutOf(t, root)
+	got, err := BuildRefMatrix(layout, filepath.Join(root, "own/a.md"))
+	want := []Ref{{"cat/c.md", "../own/a.md"}, {"own/b.md", "a.md"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("BuildRefMatrix = %v, %v; want %v", got, err, want)
+	}
+	outs, err := OutboundLinks(layout, filepath.Join(root, "ext/page.md"))
+	if err != nil || len(outs) != 2 || !outs[0].External || outs[0].Exists {
+		t.Errorf("OutboundLinks = %+v, %v", outs, err)
+	}
+}

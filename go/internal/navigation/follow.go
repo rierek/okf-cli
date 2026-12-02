@@ -64,6 +64,9 @@ func followNodes(root, startAbs string, depth int, inbound bool) ([]followNode, 
 			return nil, err
 		}
 		for _, l := range links {
+			if l.Kind == okflink.External {
+				continue // out of the catalogue or of an external bundle: not an edge
+			}
 			t, ok := node(l.Resolved)
 			if !ok {
 				continue

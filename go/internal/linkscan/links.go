@@ -136,10 +136,10 @@ func BuildRefMatrix(layout *okflink.Layout, targetAbspath string) ([]Ref, error)
 		if err != nil {
 			return nil, err
 		}
+		if l.Kind == okflink.External {
+			continue // out of the catalogue or of an external bundle: never an inbound link
+		}
 		if l.Resolved != target {
-			if l.Kind == okflink.External {
-				continue // never looked up
-			}
 			same, err := sameFileNearMiss(l.Resolved, target, lowerTarget)
 			if err != nil {
 				return nil, err

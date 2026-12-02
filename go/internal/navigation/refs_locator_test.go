@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -21,8 +22,16 @@ func refs(t *testing.T, root string, args ...string) string {
 	saved := stdio.Writer
 	stdio.Writer = &out
 	defer func() { stdio.Writer = saved }()
-	if _, err := parsed.Handler(root, parsed.Args); err != nil {
+	data, err := parsed.Handler(root, parsed.Args)
+	if err != nil {
 		t.Fatalf("refs %v: %v", args, err)
+	}
+	if parsed.Args.JSON {
+		raw, err := pyjson.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
 	}
 	return out.String()
 }
@@ -91,5 +100,18 @@ func TestRefsInSingleBundle(t *testing.T) {
 		if !strings.Contains(in, want) {
 			t.Errorf("inbound lacks %q:\n%s", want, in)
 		}
+	}
+}
+
+// refs --out --json carries the `external` key of every outbound row.
+func TestRefsOutboundJSONCarriesExternal(t *testing.T) {
+	root := refsTree(t, true, map[string]string{
+		"b/index.md": v03,
+		"b/a.md":     "[x](x.md) [out](../../docs/z.md)\n",
+		"b/x.md":     "# X\n",
+	})
+	js := refs(t, root, "b/a.md", "--out", "--json")
+	if !strings.Contains(js, `"external": false`) || !strings.Contains(js, `"external": true`) {
+		t.Errorf("outbound json:\n%s", js)
 	}
 }
