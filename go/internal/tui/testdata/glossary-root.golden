@@ -2,16 +2,16 @@
 │> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
-││/ query                                                                                         ││
+││/ name, alias, summary, id or handle                                                            ││
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
-││ All                                         ▾ │ │ referenced                                 ▾ ││
+││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
 ││▸ - demo  own project                ││demo                                                     ││
 ││    + Basics  collection · 4         ││project     demo                                         ││
 ││    + Outer  collection · 4          ││register    register.jsonl                               ││
-││    + Extcol  reference · 1          ││terms       4                                            ││
+││    + Extcol  reference · 2          ││terms       4                                            ││
 ││    + Hierarchy (all terms)          ││collections 2                                            ││
 ││                                     ││references  1 term, 1 collection                         ││
 ││                                     ││registers   ext                                          ││

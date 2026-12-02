@@ -100,6 +100,10 @@ func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
 
 // toSearch leaves the buffer, types and tags views for the search screen.
 func (m model) toSearch() model {
+	if m.screen == screenGlossary { // the field of the view loses the focus with the view
+		m.focus = focusList
+		m.gloss.input.Blur()
+	}
 	m.screen = screenSearch
 	return m
 }

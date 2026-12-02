@@ -2,24 +2,24 @@
 │> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
-││/ query                                                                                         ││
+││/ name, alias, summary, id or handle                                                            ││
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
-││ All                                         ▾ │ │ referenced                                 ▾ ││
+││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
 ││  - demo  own project                ││Beta                                                     ││
 ││    - Basics  collection · 4         ││origin      own                                          ││
 ││      + Alpha                        ││handle      demo.trm.beta#a002                           ││
-││      - Shared  [ext] reference      ││status      approved                                     ││
+││      - Shared  [ext] referenced ·…  ││status      approved                                     ││
 ││          Delta  inherited           ││summary     Second letter.                               ││
 ││    - Outer  collection · 4          ││description -                                            ││
 ││      - Basics  collection · 4       ││aliases     -                                            ││
 ││        - Alpha                      ││avoid       -                                            ││
 ││▸           Beta  inherited          ││own parents Alpha                                        ││
-││        + Shared  [ext] reference    ││collections Basics, Outer                                ││
-││    - Extcol  reference · 1          ││                                                         ││
-││        Brought  [ext] referenced    ││                                                         ││
+││        + Shared  [ext] referenced…  ││collections Basics, Outer                                ││
+││    - Extcol  reference · 2          ││                                                         ││
+││      + Brought  [ext] available ·…  ││                                                         ││
 ││    + Hierarchy (all terms)          ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││

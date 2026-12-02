@@ -61,7 +61,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.focus == focusQuery { // cursor blink ticks
 		var cmd tea.Cmd
-		m.query, cmd = m.query.Update(msg)
+		if m.screen == screenGlossary {
+			m.gloss.input, cmd = m.gloss.input.Update(msg)
+		} else {
+			m.query, cmd = m.query.Update(msg)
+		}
 		return m, cmd
 	}
 	return m, nil
@@ -165,16 +169,16 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // keyQuery handles a key while the query field has the focus: enter runs the search, esc leaves
 // the field, tab and shift+tab step the focus ring; every other key goes to the field. Typing never starts a search.
 func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	glossary := m.screen == screenGlossary // no filter bar to step to: tab leaves the field
+	if m.screen == screenGlossary {
+		return m.keyGlossaryQuery(msg)
+	}
 	switch {
-	case keybind.Matches(msg, keys.Back), glossary && (keybind.Matches(msg, keys.FocusIn) || keybind.Matches(msg, keys.FocusOut)):
+	case keybind.Matches(msg, keys.Back):
 		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
 	case keybind.Matches(msg, keys.FocusOut):
 		return m.stepFocus(-1)
-	case keybind.Matches(msg, keys.Run) && glossary:
-		return m.applyGlossaryQuery()
 	case keybind.Matches(msg, keys.Run):
 		return m.startSearch()
 	}
@@ -186,12 +190,15 @@ func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // setFocus moves the focus to target and focuses or blurs the query field with it.
 func (m model) setFocus(target focusTarget) (tea.Model, tea.Cmd) {
 	m.focus = target
-	if target == focusQuery {
-		cmd := m.query.Focus()
-		return m, cmd
-	}
 	m.query.Blur()
-	return m, nil
+	m.gloss.input.Blur()
+	if target != focusQuery {
+		return m, nil
+	}
+	if m.screen == screenGlossary {
+		return m, m.gloss.input.Focus()
+	}
+	return m, m.query.Focus()
 }
 
 // stepFocus moves the focus delta stops along the focus ring, wrapping at both ends. Inside the

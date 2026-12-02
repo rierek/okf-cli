@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
@@ -22,6 +23,8 @@ import (
 type glossaryView struct {
 	set    *glossary.Set
 	root   *gnode
+	holds  map[termKey][]*glossary.Record // the own collections that hold each term (see gtree)
+	input  textinput.Model                // the query field of the view; the search screen keeps its own
 	f      gFilter
 	open   map[string]bool // keys of the open nodes
 	rows   []grow          // the visible nodes, top down
@@ -54,9 +57,20 @@ func (m model) showGlossary(set *glossary.Set) model {
 	m = m.rebuildGlossary()
 	m.screen = screenGlossary
 	m.focus = focusList
-	m.query.SetValue(m.gloss.f.query)
 	m.query.Blur()
+	m.gloss.input.SetValue(m.gloss.f.query)
+	m.gloss.input.Blur()
 	return m
+}
+
+// newGlossaryInput is the query field of the glossary view.
+func newGlossaryInput() textinput.Model {
+	q := textinput.New()
+	q.Prompt = "/ "
+	q.Placeholder = "name, alias, summary, id or handle"
+	q.PromptStyle = theme.Accent
+	q.PlaceholderStyle = theme.Muted
+	return q
 }
 
 // rebuildGlossary draws the tree again from the set and the filter; the cursor stays on its node
@@ -64,7 +78,8 @@ func (m model) showGlossary(set *glossary.Set) model {
 func (m model) rebuildGlossary() model {
 	g := m.gloss
 	cur := g.cursorKey()
-	g.root = buildTree(g.set, g.f)
+	t := buildTree(g.set, g.f)
+	g.root, g.holds = t.root, t.holds
 	g.rows = flatten(g.root, g.open)
 	g.cursor = max(slices.IndexFunc(g.rows, func(r grow) bool { return r.n.key == cur }), 0)
 	g.scroll = 0
@@ -120,8 +135,7 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	last := max(len(g.rows)-1, 0)
 	switch {
 	case keybind.Matches(msg, keys.BufferBack):
-		m.screen = screenSearch
-		return m, nil
+		return m.toSearch(), nil
 	case keybind.Matches(msg, keys.Up):
 		g.cursor = max(g.cursor-1, 0)
 	case keybind.Matches(msg, keys.Down):
@@ -184,11 +198,24 @@ func (g glossaryView) parentRow() int {
 	return g.cursor
 }
 
-// applyGlossaryQuery makes the text of the query field the query of the tree (enter in the field).
-func (m model) applyGlossaryQuery() (tea.Model, tea.Cmd) {
-	m.gloss.f.query = strings.TrimSpace(m.query.Value())
-	m = m.rebuildGlossary()
-	return m.setFocus(focusList)
+// keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
+// applies the text as the query of the tree, esc drops text that was never applied, tab and
+// shift+tab leave the field (there is no filter bar to step to); every other key goes to the field.
+func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case keybind.Matches(msg, keys.Run):
+		m.gloss.f.query = strings.TrimSpace(m.gloss.input.Value())
+		m = m.rebuildGlossary()
+		return m.setFocus(focusList)
+	case keybind.Matches(msg, keys.Back):
+		m.gloss.input.SetValue(m.gloss.f.query)
+		return m.setFocus(focusList)
+	case keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.FocusOut):
+		return m.setFocus(focusList)
+	}
+	var cmd tea.Cmd
+	m.gloss.input, cmd = m.gloss.input.Update(msg)
+	return m, cmd
 }
 
 // glossaryFooter are the key hints of the glossary view.
@@ -200,7 +227,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.Back, m.inInput()},
 		{keys.Down, !m.inInput() && len(m.gloss.rows) > 0},
 		{keys.NodeToggle, !m.inInput() && n != nil && len(n.children) > 0},
-		{keys.NodeClose, !m.inInput()},
+		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
 		{keys.GlossaryShow, !m.inInput()},
 		{keys.GlossaryAll, !m.inInput()},
 		{keys.Search, !m.inInput()},
@@ -210,7 +237,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 
 // glossaryFilterBar is the filter bar of the view: the choice of terms and the reach of the search.
 func (m model) glossaryFilterBar(width int) string {
-	registers := "referenced"
+	registers := "own + referenced"
 	if m.gloss.f.allRegisters {
 		registers = "all registers"
 	}
@@ -279,8 +306,11 @@ func (n *gnode) tags() string {
 		switch {
 		case n.reg != nil && n.origin != "":
 			foreign := "[" + n.reg.Scope + "] " + n.origin
-			if n.ref != nil {
-				foreign = "[" + n.reg.Scope + "] reference"
+			switch {
+			case n.ref != nil:
+				foreign += " · term ref"
+			case n.via != "":
+				foreign += " · col ref"
 			}
 			tags = append(tags, foreign)
 		case n.rec != nil && n.rec.Status == glossary.StatusDraft:
@@ -328,9 +358,7 @@ func (m model) glossaryDetailRows(w int) []string {
 	case nodeCollection:
 		rows = append(rows, m.collectionRows(n, w)...)
 	case nodeColRef:
-		scope, _, _ := strings.Cut(n.rec.Target, ".")
-		field("origin", "referenced · project "+scope)
-		field("write lock", "read-only: the collection belongs to project "+scope+", change it there")
+		rows = append(rows, m.colRefOriginRows(n, w)...)
 		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
 		field("target", orDash(n.rec.Target))
 		field("terms", fmt.Sprint(n.count))
@@ -338,6 +366,28 @@ func (m model) glossaryDetailRows(w int) []string {
 		rows = append(rows, m.termRows(n, w)...)
 	case nodeNote:
 		field("note", n.label)
+	}
+	return rows
+}
+
+// colRefOriginRows are the origin and write lock of a collection reference, from the register the
+// reference finally ends in (Set.CollectionOrigin), not from the text of its target.
+func (m model) colRefOriginRows(n *gnode, w int) []string {
+	set := m.gloss.set
+	var rows []string
+	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
+	target, reg, missing := set.CollectionOrigin(n.rec)
+	switch {
+	case missing != "":
+		field("origin", "register "+missing+" is not available")
+	case target == nil:
+		field("origin", "no such collection")
+	case reg == set.Own:
+		field("origin", "own")
+	default:
+		word, _ := set.Origin(target, true)
+		field("origin", word+" · project "+reg.Scope)
+		field("write lock", "read-only: the collection belongs to project "+reg.Scope+", change it there")
 	}
 	return rows
 }
@@ -393,7 +443,10 @@ func (m model) termRows(n *gnode, w int) []string {
 		field("origin", n.origin+" · project "+reg.Scope)
 		field("write lock", "read-only: the term belongs to project "+reg.Scope+", change it there")
 		if n.ref != nil {
-			field("reference", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
+			field("via", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
+		}
+		if n.via != "" {
+			field("via", "collection reference "+n.via)
 		}
 	} else {
 		field("origin", "own")
@@ -414,10 +467,10 @@ func (m model) termRows(n *gnode, w int) []string {
 	if reg == set.Own {
 		field("own parents", orDash(strings.Join(m.parentNames(rec), ", ")))
 	} else {
-		field("children", orDash(strings.Join(m.ownChildren(n.ref), ", ")))
+		field("children", orDash(strings.Join(m.ownChildren(n.refs), ", ")))
 	}
 	var cols []string
-	for _, c := range set.CollectionsOf(glossary.Hit{Record: rec, Register: reg}) {
+	for _, c := range m.gloss.holds[tkey(reg, rec)] {
 		cols = append(cols, c.Name)
 	}
 	field("collections", orDash(strings.Join(cols, ", ")))
@@ -444,15 +497,13 @@ func (m model) parentNames(rec *glossary.Record) []string {
 	return out
 }
 
-// ownChildren are the names of the own terms that stand below an own term reference: the children
-// of a foreign term, as the own register has them.
-func (m model) ownChildren(ref *glossary.Record) []string {
-	if ref == nil {
-		return nil
-	}
+// ownChildren are the names of the own terms that stand below an own term reference to the term
+// (any of refs): the children of a foreign term, as the own register has them.
+func (m model) ownChildren(refs []*glossary.Record) []string {
 	var out []string
 	for i := range m.gloss.set.Own.Records {
-		if rec := &m.gloss.set.Own.Records[i]; rec.Kind == glossary.KindTerm && slices.Contains(rec.Parents, ref.ID) {
+		rec := &m.gloss.set.Own.Records[i]
+		if rec.Kind == glossary.KindTerm && slices.ContainsFunc(refs, func(ref *glossary.Record) bool { return slices.Contains(rec.Parents, ref.ID) }) {
 			out = append(out, rec.Name)
 		}
 	}

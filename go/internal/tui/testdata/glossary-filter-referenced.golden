@@ -2,22 +2,22 @@
 │> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
-││/ query                                                                                         ││
+││/ name, alias, summary, id or handle                                                            ││
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
-││ Referenced only                             ▾ │ │ referenced                                 ▾ ││
+││ Referenced only                             ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
 ││  - demo  own project                ││Hierarchy (all terms)                                    ││
 ││    - Basics  collection · 4         ││terms       every term of the register by its parents,   ││
-││        Shared  [ext] reference      ││            term references included                     ││
+││        Shared  [ext] referenced ·…  ││            term references included                     ││
 ││    - Outer  collection · 4          ││                                                         ││
 ││      - Basics  collection · 4       ││                                                         ││
-││          Shared  [ext] reference    ││                                                         ││
-││    - Extcol  reference · 1          ││                                                         ││
-││        Brought  [ext] referenced    ││                                                         ││
+││          Shared  [ext] referenced…  ││                                                         ││
+││    - Extcol  reference · 2          ││                                                         ││
+││      + Brought  [ext] available ·…  ││                                                         ││
 ││▸   - Hierarchy (all terms)          ││                                                         ││
-││        Shared  [ext] reference      ││                                                         ││
+││        Shared  [ext] referenced ·…  ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││

@@ -27,6 +27,13 @@ func (s *Set) TermOrigin(ref *Record) (rec *Record, reg *Register, missing strin
 	return s.termOrigin(ref)
 }
 
+// CollectionOrigin follows a collection reference to the collection it finally names (see origin):
+// the collection and its register, or the scope of the register the set lacks (empty when the entry
+// does not exist or the chain loops).
+func (s *Set) CollectionOrigin(ref *Record) (rec *Record, reg *Register, missing string) {
+	return s.origin(ref, KindCollection, KindColRef)
+}
+
 // Origin is the visibility rule of a term of another register (see foreignOrigin): its origin, or
 // false when it stays out of view. reachable lets the unreferenced ones in as available.
 func (s *Set) Origin(rec *Record, reachable bool) (origin string, ok bool) {

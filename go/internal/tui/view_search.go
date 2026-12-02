@@ -157,6 +157,9 @@ func (m model) chrome(w, h int) (head, foot string, avail int) {
 // focus. While a search runs the indicator stands at the right end of the text row.
 func (m model) queryBox(outerW int) string {
 	inner := outerW - 2
+	if m.screen == screenGlossary {
+		m.query = m.gloss.input
+	}
 	m.query.Width = max(inner-lipgloss.Width(m.query.Prompt)-1, 1)
 	row := m.query.View()
 	if m.search.running {

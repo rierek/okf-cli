@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,41 +35,64 @@ const extRegister = `{"id":"e001","kind":"term","name":"Shared","summary":"Used 
 {"id":"e003","kind":"term","name":"Hidden","summary":"A foreign draft.","status":"draft"}
 {"id":"e0c1","kind":"collection","name":"Extcol","form":"list","members":["e004","e003"]}
 {"id":"e004","kind":"term","name":"Brought","summary":"Brought by a collection reference.","status":"approved"}
+{"id":"e005","kind":"term","name":"Offspring","summary":"Child of Brought.","status":"approved","parents":["e004"]}
 `
 
 // glossaryFixture writes the own project and the included project ext, points the user config at
 // ext and returns the root of the own project.
 func glossaryFixture(t *testing.T, own string) string {
+	return fixture(t, own, map[string]string{"ext": extRegister})
+}
+
+// fixture writes the own project, which includes every scope of registers and of unmapped, and the
+// registers (each mapped in the user config); the scopes of unmapped have no entry in the config.
+// It returns the root of the own project.
+func fixture(t *testing.T, own string, registers map[string]string, unmapped ...string) string {
 	t.Helper()
 	dir := t.TempDir()
 	root := filepath.Join(dir, "own")
-	for path, content := range map[string]string{
-		filepath.Join(root, ".okf.toml"):                   "[register]\nscope = \"demo\"\nfile = \"register.jsonl\"\ninclude = [\"ext\"]\n",
-		filepath.Join(root, "register.jsonl"):              own,
-		filepath.Join(dir, "ext", "register.jsonl"):        extRegister,
-		filepath.Join(dir, "config", "okf", "config.toml"): "[registers]\next = \"" + filepath.Join(dir, "ext", "register.jsonl") + "\"\n",
-	} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	include, mapping := []string{}, ""
+	for scope, content := range registers {
+		path := filepath.Join(dir, scope, "register.jsonl")
+		write(t, path, content)
+		include = append(include, strconv.Quote(scope))
+		mapping += scope + " = " + strconv.Quote(path) + "\n"
 	}
+	for _, scope := range unmapped {
+		include = append(include, strconv.Quote(scope))
+	}
+	write(t, filepath.Join(root, ".okf.toml"), "[register]\nscope = \"demo\"\nfile = \"register.jsonl\"\ninclude = ["+strings.Join(include, ", ")+"]\n")
+	write(t, filepath.Join(root, "register.jsonl"), own)
+	write(t, filepath.Join(dir, "config", "okf", "config.toml"), "[registers]\n"+mapping)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	return root
+}
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// glossaryOn is the glossary view on the root, at the golden size.
+func glossaryOn(t *testing.T, root string) model {
+	t.Helper()
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sized(t, nil).showGlossary(set)
 }
 
 // glossaryModel is the glossary view on the fixture at the golden size. The header shows testRoot,
 // so the frames do not hold the temporary directory.
 func glossaryModel(t *testing.T) model {
 	t.Helper()
-	set, err := glossary.OpenAll(glossaryFixture(t, ownRegister))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := sized(t, nil).showGlossary(set)
-	return m
+	return glossaryOn(t, glossaryFixture(t, ownRegister))
 }
 
 // labels are the visible rows as "<indent>label".
@@ -207,16 +231,22 @@ func TestGlossaryCollectionReference(t *testing.T) {
 		t.Fatalf("third child of the root = %+v, want the collection reference Extcol", ref)
 	}
 	if got := childLabels(ref); !slices.Equal(got, []string{"Brought"}) {
-		t.Errorf("Extcol brings %q, want Brought and no draft", got)
+		t.Errorf("Extcol brings %q, want Brought (Offspring nested below it) and no draft", got)
 	}
-	if d := detailText(m); !strings.Contains(d, "referenced · project ext") || !strings.Contains(d, "write lock") {
+	if got := childLabels(ref.children[0]); !slices.Equal(got, []string{"Offspring"}) {
+		t.Errorf("below Brought: %q, want Offspring", got)
+	} else if !ref.children[0].children[0].inherited || ref.children[0].inherited {
+		t.Error("Brought is a member of the origin collection, Offspring is inherited")
+	}
+	// the origin word is the one the core gives: a term that only a collection reference brings is available
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "via collection reference Extcol") {
 		t.Errorf("detail of Brought:\n%s", d)
 	}
 	m = walkTo(t, m, "Extcol")
-	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 1") {
+	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 2") {
 		t.Errorf("detail of Extcol:\n%s", d)
 	}
-	if !strings.Contains(m.View(), "Extcol  reference · 1") {
+	if !strings.Contains(m.View(), "Extcol  reference · 2") {
 		t.Error("the row of Extcol does not say reference with its count")
 	}
 }
@@ -247,7 +277,7 @@ func TestGlossaryShowFilter(t *testing.T) {
 		var out []string
 		var walk func(n *gnode)
 		walk = func(n *gnode) {
-			if n.kind == nodeTerm && n.key[:len("root/hierarchy")] == "root/hierarchy" {
+			if n.kind == nodeTerm && strings.HasPrefix(n.key, "root/hierarchy") {
 				out = append(out, n.label)
 			}
 			for _, c := range n.children {
@@ -291,8 +321,8 @@ func TestGlossaryAllRegisters(t *testing.T) {
 	if slices.Contains(got, "Hidden") {
 		t.Errorf("a foreign draft is listed: %q", got)
 	}
-	if slices.Contains(got, "Brought") {
-		t.Errorf("a term a collection reference brings is listed as available: %q", got)
+	if !slices.Contains(got, "Brought") { // the core says available: only a term reference makes it referenced
+		t.Errorf("a term only a collection reference brings is not listed with all registers: %q", got)
 	}
 	m = walkTo(t, m, "Hierarchy (all terms)", "Unref")
 	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") {

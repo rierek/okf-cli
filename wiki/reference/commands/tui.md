@@ -204,6 +204,27 @@ An entry runs what its key runs, wherever the focus was: `add: note` opens the n
 
 The two views `view: types` and `view: tags` open only from the command center. `view: types` lists the types of the catalogue's `TYPES.md` with their descriptions, read as `okf info` reads the file. `view: tags` lists the tags with their usage counts, most used first, as `okf tags` lists them. Each view is one pane, titled `Types` or `Tags`, in the same frame as the other panes. `j`/`k` move, `g`/`G` jump, `esc` goes back to the search.
 
+## Glossary view
+
+`view: glossary` in the command center opens the register of the root as a tree, read in process by the same code as `okf glossary` (the TUI runs no `okf` command). The tree has one root, the own project, with these children in order: the own collections, the collection references, and the node `Hierarchy (all terms)`.
+
+- A collection lists its nested collections and collection references, then its terms: the members, and below each member its descendants, dimmed and marked `inherited`. A term reference stands at its place as the term it points at, tagged with the origin project (`[ext] referenced`), and the own children of that term stand below it.
+- A collection reference lists the terms its origin collection brings, nested by their parents, members plain and descendants `inherited`. Its detail names the project the reference finally ends in and the write lock; a project the host does not give is a line `register X is not available`.
+- `Hierarchy (all terms)` holds every own term and term reference by its parents, so a term in no collection is found there. At a KC root it lists the published terms, as `okf glossary list` does.
+- The detail pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
+- There is no root node for an included project, and no work list of the old model (no candidate, usage or undiscussed list, no status filter).
+
+| Key | Action |
+| --- | --- |
+| `j`/`k`, `g`/`G` | Move the cursor, jump to the first or last row. |
+| `enter`, `space` | Open or close the node under the cursor. |
+| `→`/`l`, `←`/`h` | Open the node. Close it, or go to its parent when it is closed. |
+| `f` | Step the filter `Show`: All, Own only, Referenced only. |
+| `a` | Set or unset the search filter `all registers`: terms of included projects that the own project does not reference, listed as `available` under `Hierarchy (all terms)` and only with `Show: All`. A foreign draft never shows. |
+| `/` | Focus the query field of the view (the search screen keeps its own text). `enter` applies it: the tree keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` drops text that was not applied; `tab` leaves the field. |
+| `ctrl+d`, `ctrl+u` | Scroll the detail pane. |
+| `b`, `esc` | Back to the search. |
+
 ## Index dots and refresh
 
 The right part of the header shows two labelled dots, one for the lexical (FTS) index and one for the semantic index. The TUI checks both in the background when it starts and when the root changes; the dots appear within moments and never block input.

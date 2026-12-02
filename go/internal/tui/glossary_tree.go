@@ -7,7 +7,6 @@
 package tui
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
@@ -47,8 +46,8 @@ type gFilter struct {
 }
 
 // gnode is one node of the tree. A term node holds the term and its register; ref is the own term
-// reference that brings a foreign term to this place (nil for an own term or a term that only a
-// subtree reach brings), origin the origin of a foreign term, inherited whether a collection holds
+// reference that brings a foreign term to this place, the first one of refs (nil for an own term or
+// a term that only a subtree reach brings), origin the origin of a foreign term, inherited whether a collection holds
 // the term through a parent and not as a member.
 type gnode struct {
 	key       string
@@ -56,8 +55,10 @@ type gnode struct {
 	label     string
 	rec       *glossary.Record
 	reg       *glossary.Register
-	ref       *glossary.Record
+	ref       *glossary.Record   // the first own term reference to the term
+	refs      []*glossary.Record // every own term reference to it, in ID order
 	origin    string
+	via       string // the collection reference a term stands under, "" for none
 	inherited bool
 	count     int // terms a collection shows
 	children  []*gnode
@@ -68,30 +69,84 @@ type termKey struct{ scope, id string }
 
 func tkey(reg *glossary.Register, rec *glossary.Record) termKey { return termKey{reg.Scope, rec.ID} }
 
+// gtree is a built tree with what the detail pane reads beside it: the own collections and
+// collection references that hold each term, in ID order, counted once here as Set.CollectionsOf
+// counts them, so drawing a frame runs no resolution.
+type gtree struct {
+	root  *gnode
+	holds map[termKey][]*glossary.Record
+}
+
 // treeBuilder holds the set and the filter one tree is built from.
 type treeBuilder struct {
 	set   *glossary.Set
 	f     gFilter
-	refOf map[termKey]*glossary.Record // own term reference that points at a term, by its origin
+	refs  map[termKey][]*glossary.Record // own term references that point at a term, by its origin, in ID order
+	shown map[*glossary.Record]shownSet
+	// termsOnly are the shown terms of the term members of a collection that has nested ones
+	termsOnly map[*glossary.Record]shownSet
+	hits      map[termKey]bool // the entries Set.Lookup finds for the query
+}
+
+// shownOf are the terms a collection or collection reference of the own register shows, resolved
+// once per entry.
+func (b *treeBuilder) shownOf(col *glossary.Record) shownSet {
+	if s, ok := b.shown[col]; ok {
+		return s
+	}
+	var s shownSet
+	s.terms, s.missing = b.set.ShownTerms(b.set.Resolve(col))
+	b.shown[col] = s
+	return s
+}
+
+// termMembersOf are the terms the term members of a nested collection show, resolved once per
+// collection (it stands at several places when nested in several).
+func (b *treeBuilder) termMembersOf(col *glossary.Record, ids []string) shownSet {
+	if s, ok := b.termsOnly[col]; ok {
+		return s
+	}
+	var s shownSet
+	s.terms, s.missing = b.set.ShownTerms(b.set.Resolve(&glossary.Record{Kind: glossary.KindCollection, Members: ids}))
+	b.termsOnly[col] = s
+	return s
+}
+
+// shownSet is what Set.ShownTerms says of a collection: its terms, and the scopes of the registers
+// its references need and the set lacks.
+type shownSet struct {
+	terms   []glossary.ShownTerm
+	missing []string
 }
 
 // buildTree builds the tree of the set: the root node with everything below it.
-func buildTree(set *glossary.Set, f gFilter) *gnode {
-	b := &treeBuilder{set: set, f: f, refOf: map[termKey]*glossary.Record{}}
+func buildTree(set *glossary.Set, f gFilter) gtree {
+	b := &treeBuilder{set: set, f: f, refs: map[termKey][]*glossary.Record{}, shown: map[*glossary.Record]shownSet{}, termsOnly: map[*glossary.Record]shownSet{}}
 	own := set.Own
+	holds := map[termKey][]*glossary.Record{}
 	for i := range own.Records {
-		ref := &own.Records[i]
-		if ref.Kind != glossary.KindTermRef {
-			continue
-		}
-		if origin, reg, _ := set.TermOrigin(ref); origin != nil {
-			if _, taken := b.refOf[tkey(reg, origin)]; !taken {
-				b.refOf[tkey(reg, origin)] = ref
+		switch rec := &own.Records[i]; rec.Kind {
+		case glossary.KindTermRef:
+			if origin, reg, _ := set.TermOrigin(rec); origin != nil {
+				b.refs[tkey(reg, origin)] = append(b.refs[tkey(reg, origin)], rec)
+			}
+		case glossary.KindCollection, glossary.KindColRef:
+			for _, t := range b.shownOf(rec).terms {
+				holds[tkey(t.Register, t.Record)] = append(holds[tkey(t.Register, t.Record)], rec)
 			}
 		}
 	}
+	if q := strings.TrimSpace(f.query); q != "" {
+		b.hits = map[termKey]bool{}
+		for _, h := range set.Lookup(q, f.allRegisters).Hits {
+			b.hits[tkey(h.Register, h.Record)] = true
+		}
+	}
 	root := &gnode{key: "root", kind: nodeRoot, label: own.Scope}
-	if !own.Declared {
+	switch {
+	case set.Published && !own.Declared:
+		root.label = "(published registers)"
+	case !own.Declared:
 		root.label = "(no register)"
 	}
 	var cols, colrefs []*glossary.Record
@@ -110,7 +165,7 @@ func buildTree(set *glossary.Set, f gFilter) *gnode {
 		root.children = append(root.children, b.colRef(rec, "root"))
 	}
 	root.children = append(root.children, b.hierarchy())
-	return root
+	return gtree{root, holds}
 }
 
 // byName sorts records by lowercase name, equal names by ID.
@@ -131,19 +186,21 @@ func byName(recs []*glossary.Record) []*glossary.Record {
 func (b *treeBuilder) collection(col *glossary.Record, parentKey string, path []*glossary.Record) *gnode {
 	n := &gnode{key: parentKey + "/col:" + col.ID, kind: nodeCollection, rec: col, reg: b.set.Own}
 	n.label = col.Name
-	shownAll, _ := b.set.ShownTerms(b.set.Resolve(col)) // nested collections resolved
-	n.count = len(shownAll)
+	n.count = len(b.shownOf(col).terms) // nested collections resolved
 	path = append(path, col)
 	var ids []string
+	nested := false
 	direct := map[termKey]bool{}
 	for _, id := range col.Members {
 		for _, m := range b.set.Own.ByID(id) {
 			switch m.Kind {
 			case glossary.KindCollection:
+				nested = true
 				if !slices.Contains(path, m) {
 					n.children = append(n.children, b.collection(m, n.key, path))
 				}
 			case glossary.KindColRef:
+				nested = true
 				n.children = append(n.children, b.colRef(m, n.key))
 			case glossary.KindTerm, glossary.KindTermRef:
 				ids = append(ids, m.ID)
@@ -155,9 +212,12 @@ func (b *treeBuilder) collection(col *glossary.Record, parentKey string, path []
 			}
 		}
 	}
-	shown, missing := b.set.ShownTerms(b.set.Resolve(&glossary.Record{Kind: glossary.KindCollection, Members: ids}))
-	n.children = append(n.children, b.forest(b.keep(shown), n.key, direct)...)
-	for _, scope := range missing {
+	own := b.shownOf(col) // a collection without nested ones holds just these terms
+	if nested {           // the terms of the term members alone: the nested collections show them themselves
+		own = b.termMembersOf(col, ids)
+	}
+	n.children = append(n.children, b.forest(b.keep(own.terms), n.key, direct)...)
+	for _, scope := range own.missing {
 		n.children = append(n.children, &gnode{key: n.key + "/missing:" + scope, kind: nodeNote, label: "(register " + scope + " is not available)"})
 	}
 	return n
@@ -165,28 +225,63 @@ func (b *treeBuilder) collection(col *glossary.Record, parentKey string, path []
 
 // colRef builds the node of a collection reference: the terms its origin collection brings, as
 // Set.Resolve and Set.ShownTerms give them (nested collections and chains of references resolved,
-// no foreign draft), with the own children of those terms below them. They stand as the origin
-// project's terms, none of them as a member of the own register.
+// no foreign draft), nested by their parents. The terms the origin collection (or one nested in it)
+// holds as members stand plain, the others as inherited; the own children of a brought term come
+// below it. The origin word of each term is the one Set.Origin gives; the terms say which
+// collection reference they stand under.
 func (b *treeBuilder) colRef(ref *glossary.Record, parentKey string) *gnode {
 	n := &gnode{key: parentKey + "/colref:" + ref.ID, kind: nodeColRef, label: ref.Name, rec: ref, reg: b.set.Own}
-	shown, missing := b.set.ShownTerms(b.set.Resolve(ref))
-	n.count = len(shown)
-	n.children = b.forest(b.keep(shown), n.key, nil)
-	b.viaReference(n)
-	for _, scope := range missing {
+	shown := b.shownOf(ref)
+	n.count = len(shown.terms)
+	n.children = b.forest(b.keep(shown.terms), n.key, b.originMembers(ref))
+	markVia(n, ref.Name)
+	for _, scope := range shown.missing {
 		n.children = append(n.children, &gnode{key: n.key + "/missing:" + scope, kind: nodeNote, label: "(register " + scope + " is not available)"})
 	}
 	return n
 }
 
-// viaReference marks the terms below a collection reference as referenced: the own register points
-// at them through it, where Set.Origin, which looks at the term references, calls them available.
-func (b *treeBuilder) viaReference(n *gnode) {
-	for _, c := range n.children {
-		if c.origin == glossary.OriginAvailable {
-			c.origin = glossary.OriginReferenced
+// originMembers are the terms that the collection a collection reference finally names holds as
+// members, with the collections nested in it and the ones its own references reach.
+func (b *treeBuilder) originMembers(ref *glossary.Record) map[termKey]bool {
+	members := map[termKey]bool{}
+	seen := map[*glossary.Record]bool{}
+	var walk func(reg *glossary.Register, c *glossary.Record)
+	walk = func(reg *glossary.Register, c *glossary.Record) {
+		if seen[c] {
+			return
 		}
-		b.viaReference(c)
+		seen[c] = true
+		for _, id := range c.Members {
+			for _, m := range reg.ByID(id) {
+				switch m.Kind {
+				case glossary.KindTerm:
+					members[tkey(reg, m)] = true
+				case glossary.KindTermRef:
+					if t, treg, _ := b.set.TermOrigin(m); t != nil {
+						members[tkey(treg, t)] = true
+					}
+				case glossary.KindCollection:
+					walk(reg, m)
+				case glossary.KindColRef:
+					if t, creg, _ := b.set.CollectionOrigin(m); t != nil {
+						walk(creg, t)
+					}
+				}
+			}
+		}
+	}
+	if target, reg, _ := b.set.CollectionOrigin(ref); target != nil {
+		walk(reg, target)
+	}
+	return members
+}
+
+// markVia records on the term nodes below n the collection reference they stand under.
+func markVia(n *gnode, name string) {
+	for _, c := range n.children {
+		c.via = name
+		markVia(c, name)
 	}
 }
 
@@ -207,19 +302,27 @@ func (b *treeBuilder) hierarchy() *gnode {
 		direct[tkey(t.Register, t.Record)] = true
 	}
 	n.children = b.forest(b.keep(shown), n.key, direct)
+	if b.set.Published { // a KC root: the published terms are all in view (the set of Set.Index)
+		n.children = append(n.children, b.forest(b.keep(b.published()), n.key, nil)...)
+	}
 	if b.f.allRegisters && b.f.show == showAll {
-		held := maps.Clone(direct)
-		for i := range b.set.Own.Records { // what a collection reference brings is referenced
-			if ref := &b.set.Own.Records[i]; ref.Kind == glossary.KindColRef {
-				brought, _ := b.set.ShownTerms(b.set.Resolve(ref))
-				for _, t := range brought {
-					held[tkey(t.Register, t.Record)] = true
-				}
-			}
-		}
-		n.children = append(n.children, b.available(n.key, held)...)
+		n.children = append(n.children, b.available(n.key, direct)...)
 	}
 	return n
+}
+
+// published are the terms of the published registers, as Set.Index lists them.
+func (b *treeBuilder) published() []glossary.ShownTerm {
+	var out []glossary.ShownTerm
+	for _, e := range b.set.Index() {
+		if e.Origin == glossary.OriginOwn {
+			continue
+		}
+		if i := slices.IndexFunc(b.set.Others, func(r *glossary.Register) bool { return r.Scope == e.Scope }); i >= 0 {
+			out = append(out, glossary.ShownTerm{Record: e.Record, Register: b.set.Others[i]})
+		}
+	}
+	return out
 }
 
 // available lists the terms of the included registers that the own register does not reference,
@@ -252,13 +355,17 @@ func (b *treeBuilder) keep(terms []glossary.ShownTerm) []glossary.ShownTerm {
 	return b.keepQuery(terms)
 }
 
-// keepQuery keeps the terms whose name, alias or summary holds the query, ignoring case.
+// keepQuery keeps the terms whose name, alias or summary holds the query, ignoring case, and the
+// ones Set.Lookup finds for it.
 func (b *treeBuilder) keepQuery(terms []glossary.ShownTerm) []glossary.ShownTerm {
 	q := strings.ToLower(strings.TrimSpace(b.f.query))
 	if q == "" {
 		return terms
 	}
 	return slices.DeleteFunc(slices.Clone(terms), func(t glossary.ShownTerm) bool {
+		if b.hits[tkey(t.Register, t.Record)] { // an ID, handle or discouraged name that Set.Lookup finds
+			return false
+		}
 		hay := []string{t.Record.Name, t.Record.Summary}
 		for _, a := range t.Record.Aliases {
 			hay = append(hay, a.Name)
@@ -348,7 +455,10 @@ func (b *treeBuilder) termNode(t glossary.ShownTerm, parentKey string, inherited
 		rec: t.Record, reg: t.Register, inherited: inherited,
 	}
 	if t.Register != b.set.Own {
-		n.ref = b.refOf[tkey(t.Register, t.Record)]
+		n.refs = b.refs[tkey(t.Register, t.Record)]
+		if len(n.refs) > 0 {
+			n.ref = n.refs[0]
+		}
 		n.origin, _ = b.set.Origin(t.Record, true)
 	}
 	return n

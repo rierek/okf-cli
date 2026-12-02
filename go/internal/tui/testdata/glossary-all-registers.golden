@@ -2,26 +2,26 @@
 │> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
-││/ query                                                                                         ││
+││/ name, alias, summary, id or handle                                                            ││
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ all registers                              ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
-││          Beta  inherited            ││Unref                                                    ││
-││      - Shared  [ext] reference      ││origin      available · project ext                      ││
-││          Delta  inherited           ││write lock  read-only: the term belongs to project ext,  ││
-││    - Outer  collection · 4          ││            change it there                              ││
-││      - Basics  collection · 4       ││handle      ext.trm.unref#e002                           ││
-││        - Alpha                      ││status      approved                                     ││
-││            Beta  inherited          ││summary     Nobody references it.                        ││
-││        + Shared  [ext] reference    ││description -                                            ││
-││    - Extcol  reference · 1          ││aliases     -                                            ││
-││        Brought  [ext] referenced    ││avoid       -                                            ││
-││    - Hierarchy (all terms)          ││children    -                                            ││
-││      + Alpha                        ││collections -                                            ││
-││        Gamma  draft                 ││                                                         ││
-││      + Shared  [ext] reference      ││                                                         ││
+││      - Shared  [ext] referenced ·…  ││Unref                                                    ││
+││          Delta  inherited           ││origin      available · project ext                      ││
+││    - Outer  collection · 4          ││write lock  read-only: the term belongs to project ext,  ││
+││      - Basics  collection · 4       ││            change it there                              ││
+││        - Alpha                      ││handle      ext.trm.unref#e002                           ││
+││            Beta  inherited          ││status      approved                                     ││
+││        + Shared  [ext] referenced…  ││summary     Nobody references it.                        ││
+││    - Extcol  reference · 2          ││description -                                            ││
+││      + Brought  [ext] available ·…  ││aliases     -                                            ││
+││    - Hierarchy (all terms)          ││avoid       -                                            ││
+││      + Alpha                        ││children    -                                            ││
+││        Gamma  draft                 ││collections -                                            ││
+││      + Shared  [ext] referenced ·…  ││                                                         ││
+││      + Brought  [ext] available     ││                                                         ││
 ││▸       Unref  [ext] available       ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
