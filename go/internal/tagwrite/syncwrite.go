@@ -210,6 +210,16 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 	var readOnly []okflink.ReadOnlyCount // consumers in published or external bundles: left as they are
 	skippedPath := map[string]bool{}
 	for _, h := range found {
+		// A consumer in a published or external bundle is never written, whatever its status.
+		if h.Status != "synced" {
+			if r, ro := layout.ReadOnly(h.Path); ro {
+				if !skippedPath[h.Path] {
+					skippedPath[h.Path] = true
+					readOnly = okflink.CountReadOnly(readOnly, r)
+				}
+				continue
+			}
+		}
 		switch {
 		case h.Status == "synced":
 		case h.Status == "source-missing" || h.Status == "malformed":
@@ -219,13 +229,6 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		case (h.Status == "consumer-modified" || h.Status == "both-changed") && !force:
 			refused = append(refused, h)
 		default:
-			if r, ro := layout.ReadOnly(h.Path); ro {
-				if !skippedPath[h.Path] {
-					skippedPath[h.Path] = true
-					readOnly = okflink.CountReadOnly(readOnly, r)
-				}
-				continue
-			}
 			if _, seen := byConsumer[h.Path]; !seen {
 				consumers = append(consumers, h.Path)
 			}
