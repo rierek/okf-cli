@@ -103,8 +103,11 @@ func TestSyncUpdateLegacyMarkerStaysCurrent(t *testing.T) {
 		t.Fatalf("sync-update: %v\n%s", err, out)
 	}
 	got := read1(t, root, "cons/sub/c.md")
-	if !strings.Contains(got, "[g](/own/gone.md)") || !strings.Contains(got, "[p](../../own/a%281%29.md)") {
+	if !strings.Contains(got, "[g](../../own/gone.md)") || !strings.Contains(got, "[p](../../own/a%281%29.md)") {
 		t.Errorf("payload after sync-update:\n%s", got)
+	}
+	if out, err := runErr(t, root, "sync-status"); err != nil || !strings.Contains(out, "1 synced, 0 source-changed, 0 consumer-modified, 0 both-changed") {
+		t.Errorf("not synced after sync-update: %v\n%s", err, out)
 	}
 }
 

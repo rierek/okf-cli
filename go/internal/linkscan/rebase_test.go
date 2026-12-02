@@ -47,7 +47,7 @@ func TestRebaseAndNormalize(t *testing.T) {
 }
 
 // A relative link that misses has a lexical target and is rebased like one that hits; a rooted miss
-// in a legacy bundle is ambiguous and stays as written.
+// in a legacy bundle reads catalogue-absolute.
 func TestRebaseMissesAndExternalNormalize(t *testing.T) {
 	files := map[string]string{
 		"old/index.md":  "---\nokf_version: \"0.2\"\n---\n",
@@ -59,7 +59,7 @@ func TestRebaseMissesAndExternalNormalize(t *testing.T) {
 	layout := layoutOf(t, root)
 	owner, consumer := filepath.Join(root, "old/owner.md"), filepath.Join(root, "cur/deep/c.md")
 	text := "[a](gone.md#x) [b](/old/gone.md) [c](../../docs/x.md)"
-	want := "[a](../../old/gone.md#x) [b](/old/gone.md) [c](../../../docs/x.md)"
+	want := "[a](../../old/gone.md#x) [b](../../old/gone.md) [c](../../../docs/x.md)"
 	if got := Rebase(layout, text, owner, consumer); got != want {
 		t.Errorf("Rebase =\n%s\nwant\n%s", got, want)
 	}

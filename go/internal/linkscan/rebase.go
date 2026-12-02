@@ -1,6 +1,7 @@
 package linkscan
 
 import (
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -10,9 +11,9 @@ import (
 // rewriteLinks is text with the destination of every link that resolves from fileAbs replaced by
 // what rewrite returns for it. A link with a URI scheme or without a path is left as written, and so
 // is everything around a destination (text, brackets, title). A link that misses is rewritten like
-// one that hits, by its lexical target, except a rooted one in a legacy bundle: that reading is
-// ambiguous (bundle root or catalogue root), so it stays as written in both readings (rebase and
-// hash). A target outside the bundle and the catalogue is rewritten by path arithmetic.
+// one that hits, by its lexical target. A rooted miss in a legacy bundle is read catalogue-absolute
+// (the 0.2 convention), in both readings (rebase and hash). A target outside the bundle and the
+// catalogue is rewritten by path arithmetic.
 func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw string, t okflink.Target) string) string {
 	if !strings.Contains(text, "](") && !strings.Contains(text, "]:") {
 		return text
@@ -24,7 +25,10 @@ func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw stri
 	var edits []edit
 	for _, m := range MdLinks(text) {
 		t := l.Resolve(fileAbs, m.Target, okflink.BodyLink)
-		if t.Kind == okflink.URL || t.Kind == okflink.Empty || (!t.Exists && legacyRooted(l, fileAbs, m.Target)) {
+		if !t.Exists && legacyRooted(l, fileAbs, m.Target) {
+			t = l.Resolve(filepath.Join(l.Root(), "_.md"), m.Target, okflink.BodyLink) // a root file reads `/` catalogue-absolute
+		}
+		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
 			continue
 		}
 		edits = append(edits, edit{m.Start, m.End, rewrite(m.Target, t)})
