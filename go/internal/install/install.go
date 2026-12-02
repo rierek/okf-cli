@@ -20,8 +20,8 @@ import (
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -127,12 +127,12 @@ var doneVerb = map[string]string{"create": "created", "update": "updated", "remo
 	"skip": "skip", "blocked": "BLOCKED", "failed": "FAILED"}
 
 // report is the --json data: one entry per step.
-func report(c *ctx, steps []*step, apply, un bool) envelope.Obj {
-	list := make([]envelope.Obj, len(steps))
+func report(c *ctx, steps []*step, apply, un bool) pyjson.Obj {
+	list := make([]pyjson.Obj, len(steps))
 	for i, s := range steps {
-		list[i] = envelope.O("group", s.group, "subject", s.subject, "status", s.status, "done", s.done, "detail", s.detail)
+		list[i] = pyjson.O("group", s.group, "subject", s.subject, "status", s.status, "done", s.done, "detail", s.detail)
 	}
-	return envelope.O("apply", apply, "uninstall", un, "source", c.pkgRoot, "source_tree", c.sourceTree(), "steps", list)
+	return pyjson.O("apply", apply, "uninstall", un, "source", c.pkgRoot, "source_tree", c.sourceTree(), "steps", list)
 }
 
 func pad(s string, width int) string {

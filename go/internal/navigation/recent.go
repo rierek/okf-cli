@@ -16,6 +16,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/where"
@@ -314,7 +315,7 @@ func runRecent(root string, a *cli.Args) (any, error) {
 
 	if a.JSON {
 		now := filters.Now()
-		out := make([]envelope.Obj, len(rows))
+		out := make([]pyjson.Obj, len(rows))
 		for i, r := range rows {
 			m := meta[r.path]
 			var created, createdTs any
@@ -322,7 +323,7 @@ func runRecent(root string, a *cli.Args) (any, error) {
 				created, createdTs = time.Unix(r.ts, 0).Format("2006-01-02T15:04:05-07:00"), r.ts
 			}
 			tier, stale := spec.TrustFields(m.fm, now)
-			out[i] = envelope.O("created", created, "created_ts", createdTs, "title", m.meta.Title,
+			out[i] = pyjson.O("created", created, "created_ts", createdTs, "title", m.meta.Title,
 				"type", m.meta.Type, "path", r.path, "description", m.meta.Description,
 				"tier", tier, "stale", stale)
 		}

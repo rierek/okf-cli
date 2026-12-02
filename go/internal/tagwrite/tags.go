@@ -12,8 +12,8 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
 )
@@ -65,11 +65,11 @@ func runTags(root string, a *cli.Args) (any, error) {
 		rows = single
 	}
 	if a.JSON {
-		list := make([]envelope.Obj, len(rows))
+		list := make([]pyjson.Obj, len(rows))
 		for i, r := range rows {
-			list[i] = envelope.O("tag", r.Tag, "count", r.Count)
+			list[i] = pyjson.O("tag", r.Tag, "count", r.Count)
 		}
-		return envelope.O("tags", list), nil
+		return pyjson.O("tags", list), nil
 	}
 	switch {
 	case len(counts) == 0:
@@ -116,7 +116,7 @@ func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
 	if len(already) > 0 && !a.JSON {
 		stdio.Printf("already registered: %s\n", strings.Join(already, ", "))
 	}
-	return envelope.O("registered", added, "already_registered", already), nil
+	return pyjson.O("registered", added, "already_registered", already), nil
 }
 
 // autoEmbedNewTags is Python auto_embed_new_tags: the best-effort bge-m3 embedding of newly
@@ -173,7 +173,7 @@ func tagsValidate(root string, a *cli.Args) (any, error) {
 		if !a.JSON {
 			stdio.Println("(no TAGS.md \u2014 closed vocabulary not enabled)")
 		}
-		return envelope.O("closed_vocabulary", false, "unknown", []string{}), nil
+		return pyjson.O("closed_vocabulary", false, "unknown", []string{}), nil
 	}
 	checked := a.Strings("validate")
 	unknown := []string{}
@@ -193,7 +193,7 @@ func tagsValidate(root string, a *cli.Args) (any, error) {
 				len(unknown), tagDescMax)
 		}
 	}
-	result := envelope.O("closed_vocabulary", true, "unknown", unknown)
+	result := pyjson.O("closed_vocabulary", true, "unknown", unknown)
 	if len(unknown) > 0 {
 		return nil, okferr.WithResult(okferr.NonConformant, "", result)
 	}
@@ -220,15 +220,15 @@ func tagsSearch(w io.Writer, a *cli.Args, counts catalogue.TagCounts, queries []
 		}
 	}
 	if a.JSON {
-		list := make([]envelope.Obj, len(searches))
+		list := make([]pyjson.Obj, len(searches))
 		for i, s := range searches {
-			matches := make([]envelope.Obj, len(s.matches))
+			matches := make([]pyjson.Obj, len(s.matches))
 			for k, m := range s.matches {
-				matches[k] = envelope.O("tag", m.tag, "count", m.count)
+				matches[k] = pyjson.O("tag", m.tag, "count", m.count)
 			}
-			list[i] = envelope.O("query", s.query, "matches", matches)
+			list[i] = pyjson.O("query", s.query, "matches", matches)
 		}
-		return envelope.O("searches", list), nil
+		return pyjson.O("searches", list), nil
 	}
 	for _, s := range searches {
 		fmt.Fprintf(w, "== searched: %s ==\n", s.query)

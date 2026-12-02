@@ -11,6 +11,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
 
@@ -74,20 +75,20 @@ func syncAddr(b wikisync.SyncBlock) string {
 
 // syncRow is Python _block_row, plus the status of an unresolvable block. A marker that did not
 // parse has neither source nor id (null).
-func syncRow(h wikisync.SyncHit, withStatus bool) envelope.Obj {
+func syncRow(h wikisync.SyncHit, withStatus bool) pyjson.Obj {
 	var source, id any
 	if h.Block.MarkerParsed {
 		source, id = h.Block.Source, h.Block.ID
 	}
-	row := envelope.O("consumer", h.Rel, "source", source, "id", id)
+	row := pyjson.O("consumer", h.Rel, "source", source, "id", id)
 	if withStatus {
 		row.Set("status", h.Status)
 	}
 	return row
 }
 
-func syncRows(hits []wikisync.SyncHit, withStatus bool) []envelope.Obj {
-	rows := make([]envelope.Obj, len(hits))
+func syncRows(hits []wikisync.SyncHit, withStatus bool) []pyjson.Obj {
+	rows := make([]pyjson.Obj, len(hits))
 	for i, h := range hits {
 		rows[i] = syncRow(h, withStatus)
 	}
@@ -158,7 +159,7 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		return envelope.O("applied", apply, "consumer", consumerRel, "source", source, "id", blockID,
+		return pyjson.O("applied", apply, "consumer", consumerRel, "source", source, "id", blockID,
 			"files", diffData(files)), nil
 	}
 	if apply {
@@ -237,7 +238,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	result := envelope.O("applied", apply, "files", diffData(files), "updated", syncRows(updated, false),
+	result := pyjson.O("applied", apply, "files", diffData(files), "updated", syncRows(updated, false),
 		"refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true))
 
 	if !a.JSON {

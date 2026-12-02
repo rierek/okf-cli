@@ -6,6 +6,7 @@
 package glossary
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -78,8 +79,11 @@ func parseRecord(line []byte) (Record, error) {
 	if !slices.Contains(kinds, rec.Kind) {
 		return rec, fmt.Errorf("unknown kind %q", rec.Kind)
 	}
+	// UseNumber keeps an extension number as its literal: digits beyond 2^53 survive a rewrite
 	var all map[string]any
-	if err := json.Unmarshal(line, &all); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.UseNumber()
+	if err := dec.Decode(&all); err != nil {
 		return rec, err
 	}
 	// the keys of fieldOrder are the typed fields of Record; any other key is Extra
