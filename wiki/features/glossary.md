@@ -135,10 +135,10 @@ An error exits with code 4 (`non_conformant`). Warnings alone exit 0.
 
 The TUI edits through the same plans and writes as the CLI. The keys act on own entries only; a term of another project is read-only.
 
-- `e` opens a form with one row per field that `okf glossary set` changes. It has no name field. `enter` on the description opens a text box that keeps line breaks. `ctrl+s` sends the changed fields as one `set`. Only a change that touches another register is held: the form lists those places, and a second `ctrl+s` writes. Other warnings are written at once and shown in a notice. A refusal stays in the form with its reasons.
+- `e` edits an own term in a form with one row per field that `okf glossary set` changes. It has no name field. `enter` on the description opens a text box that keeps line breaks. `ctrl+s` sends the changed fields as one `set`. Only a change that touches another register is held: the form lists those places, and a second `ctrl+s` writes. Other warnings are written at once and shown in a notice. A refusal stays in the form with its reasons.
 - `R` renames a term or collection. The dialog asks for the name, then shows the new and the old handle and the files the rename rewrites. `enter` or `y` writes.
 - `D` removes an entry. The dialog shows the plan and always asks first. When `impact` lists a use, it shows the refusal with every place and writes nothing; there is no force.
-- After a rename or a remove writes, or when the register changed since the plan, the tree is read again.
+- After an `e` save, a rename or a remove writes, the tree is read again. After a rename or a remove, this also holds when the register changed since the plan.
 - `m` puts the empty pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` of a collection into the buffer. The TUI has no document picker: place the pair in a document, then run `okf glossary update`.
 
 ### References between projects
