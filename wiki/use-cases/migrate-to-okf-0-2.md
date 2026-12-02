@@ -41,16 +41,20 @@ The dry run exits 0 and leaves the files untouched.
 ## Work through it
 
 1. Read the status mapping table. It counts the concepts for each old value.
-2. Look for `unresolved` lines. A status value without a recorded decision is not changed:
+2. Look for `finding` lines. Each names the file, the step and the kind of the point. A status value without a recorded decision is not changed:
 
    ```text title="Concept with no decision"
    $ okf --root <catalogue> migrate handbook
    status mapping:
-     deprecated -> deprecated (1 concept(s))
      maybe-later -> (no decision) (1 concept(s))
+     obsolete -> deprecated (1 concept(s))
      stable -> stable (1 concept(s))
-   unresolved handbook/wiki-notes.md: no recorded decision for status value 'maybe-later'
-   migrate: would migrate 0 file(s), 1 unresolved; dry-run: re-run with --apply
+   step status: 1 file(s)
+   step sources: 0 file(s)
+   step timestamp: 0 file(s)
+   (diffs of the changed files)
+   finding handbook/wiki-notes.md [status/no-decision]: no recorded decision for status value 'maybe-later'
+   migrate: would migrate 1 file(s), 1 finding(s); dry-run: re-run with --apply
    ```
 
    Edit such a file by hand to `draft`, `stable` or `deprecated`.
@@ -67,11 +71,13 @@ The dry run exits 0 and leaves the files untouched.
 `migrate` patches frontmatter line by line. A file it cannot patch ends the whole run with exit 2 and `<path>: <reason>`, and nothing is written, also in a dry run. Fix that file by hand and run again. See [known limitations](/okf-cli/known-limitations/).
 :::
 
-For scripts, `--json` prints the envelope with `data` = `{applied, files, unresolved, status_mapping}`.
+`migrate` runs named steps in a fixed order: `status`, `sources`, `timestamp`. `--step <name>` (repeatable) plans only the named steps, still in that order; an unknown name exits 2 and lists the known ones. Each file is one change, whatever the number of steps. The run covers every `.md` file of your own bundles, reserved files and `assets/` included. An external bundle or a published copy is left out and reported as `read-only`, and naming one as the target is refused.
+
+For scripts, `--json` prints the envelope with `data` = `{applied, steps, files, findings, status_mapping, read_only}`. `steps` holds `{step, files}` for each step that ran, `findings` holds `{path, step, kind, detail}`.
 
 ## What you get
 
-Files that carry `generated` (`by`, `at`) in place of `timestamp`, and `status` values from the set `draft`, `stable`, `deprecated`. A file you fixed by hand after an `unresolved` line passes the same two rules.
+Files that carry `generated` (`by`, `at`) in place of `timestamp`, and `status` values from the set `draft`, `stable`, `deprecated`. A file you fixed by hand after a `finding` line passes the same two rules.
 
 ## Limits
 
