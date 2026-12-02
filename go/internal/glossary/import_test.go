@@ -276,3 +276,37 @@ func TestImportSecondFileSkipsWhatTheFirstTook(t *testing.T) {
 		t.Errorf("imported %q skipped %+v", got, second.Skipped)
 	}
 }
+
+func TestImportReportsUnreadableLinesOfLosingZones(t *testing.T) {
+	text := "## Begriffe\n- **Alpha** · *gilt*: A.\n- **Beta** · *gilt*: B.\n- broken bullet\n\n" +
+		"| term | definition |\n|---|---|\n| Gamma | G. |\n| broken row |\n"
+	imp := emptyRegister(t).PlanImport(text, nil)
+	if imp.Shape != ShapeBullets || !slices.Equal(importedNames(imp), []string{"Alpha", "Beta"}) {
+		t.Fatalf("%s %q", imp.Shape, importedNames(imp))
+	}
+	var unreadable []int
+	for _, s := range imp.Skipped {
+		if s.Name == "" {
+			unreadable = append(unreadable, s.Line)
+		}
+	}
+	if !slices.Equal(unreadable, []int{4, 9}) || !slices.Contains(skippedLines(imp), 8) {
+		t.Errorf("the broken bullet and the broken row of the losing table show, Gamma too: %+v", imp.Skipped)
+	}
+	table := "| term | definition |\n|---|---|\n| Gamma | G. |\n| Delta | D. |\n| broken row |\n\n## Begriffe\n- broken bullet\n"
+	imp = emptyRegister(t).PlanImport(table, nil)
+	if imp.Shape != ShapeTable || !slices.Equal(skippedLines(imp), []int{5, 8}) {
+		t.Errorf("a losing bullets zone shows too: %s %+v", imp.Shape, imp.Skipped)
+	}
+}
+
+func TestImportSkipNamesTheFirstTermInTheWay(t *testing.T) {
+	reg, _ := fixture(t)
+	reg.File = "b/register.jsonl"
+	// the name is free; the alias and the avoid entry clash, and the repeat inside the entry has no term
+	text := "## Begriffe\n- **Neu** `root` · *gilt*: A new one. Vermeide: Neu.\n"
+	imp := reg.PlanImport(text, nil)
+	if len(imp.Imported) != 0 || len(imp.Skipped) != 1 || imp.Skipped[0].Term != "demo.trm.root#0a01" {
+		t.Errorf("%+v", imp.Skipped)
+	}
+}

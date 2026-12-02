@@ -391,9 +391,24 @@ func parseMarkdown(text string) (shape string, entries []mdEntry, bad []mdBad, l
 		}
 	}
 	r := readings[best]
-	// a line that another shape reads as an entry is reported as that, not as unreadable too
-	bad = slices.DeleteFunc(slices.Clone(r.bad), func(b mdBad) bool {
+	// The unreadable lines of the zones of a shape that lost show too (bullets zone, zone table); the
+	// linked zone is every `- ` line and stays out. A line that the chosen shape reads or reports,
+	// or that another shape reads as an entry, is reported once, as that.
+	bad = slices.Clone(r.bad)
+	for i, o := range readings {
+		if i == best || o.shape == ShapeLinked {
+			continue
+		}
+		for _, b := range o.bad {
+			if !slices.ContainsFunc(bad, func(x mdBad) bool { return x.line == b.line }) &&
+				!slices.ContainsFunc(r.entries, func(e mdEntry) bool { return e.line == b.line }) {
+				bad = append(bad, b)
+			}
+		}
+	}
+	bad = slices.DeleteFunc(bad, func(b mdBad) bool {
 		return slices.ContainsFunc(lost, func(l mdLost) bool { return l.line == b.line })
 	})
+	slices.SortFunc(bad, func(a, b mdBad) int { return a.line - b.line })
 	return r.shape, r.entries, bad, lost
 }

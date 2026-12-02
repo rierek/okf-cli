@@ -12,7 +12,7 @@ A term cell or bold text is the whole name. A parenthesis stays part of it (`Wid
   - **Briefing (BRF)** `brief` (gehört zu Pane) · *gilt*: Overview of one element. Vermeide: Kurzfassung.
   ```
 
-  A parenthesis after the name, a backtick key and `(kurz X)` are aliases, `gehört zu X` is the parent (the parent may come later in the file; a parent the register does not hold, or one that would make a loop, is left out with a note), and `Vermeide:` lists the `avoid` entries. References such as `(A-568)` stay in the definition text.
+  A parenthesis after the name, a backtick key and `(kurz X)` are aliases, `gehört zu X` is the parent (the parent may come later in the file; a parent that no term of the register or the file holds, that is ambiguous, or that would make a loop is left out with a note), and `Vermeide:` lists the `avoid` entries. References such as `(A-568)` stay in the definition text.
 
 - `table`: every table whose header has a term column (`term` or `begriff`) and a definition column (`definition` or `bedeutung`); other tables are no entries.
 
@@ -32,7 +32,7 @@ A term cell or bold text is the whole name. A parenthesis stays part of it (`Wid
 
 The report has one line per entry and per skipped line, in the order of the file. Nothing is dropped silently.
 
-- `imported NAME as draft`: the term is in the plan. A note in parentheses tells what the import left out (a parent that is no term of the register).
+- `imported NAME as draft`: the term is in the plan. A note in parentheses tells what the import left out (a parent that is missing, ambiguous or would make a loop).
 - `skipped line N: NAME: …`: the entry is skipped. Its name, an alias or an `avoid` entry equals the name, an alias or an `avoid` entry of another term (case-blind, by slug), and the note names that term as `handle#id`. The other term may be one of the register or an earlier entry of the same file. A missing name or definition is a reason too. The first entry of the file wins over a later one with the same words.
 - `skipped line N: unreadable line: …`: a line in the zone matches no pattern of the shape: a bullet that is no entry, a table row with a missing cell, an indented continuation line.
 
