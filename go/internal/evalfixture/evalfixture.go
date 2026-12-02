@@ -81,13 +81,17 @@ func (f fixture) render() string {
 	return b.String()
 }
 
-// Seed writes the four fixtures under root and returns their paths. Both pinned bundles must be
-// real (non-symlink) directories of root. Seed removes leftovers of an earlier run first.
+// Seed writes the four fixtures under root and returns their paths. A missing pinned bundle is
+// created; a symlink or file of that name is an error. Seed removes leftovers of an earlier run
+// first.
 func Seed(root string) ([]string, error) {
 	for _, b := range []string{CorrectBundle, WrongBundle} {
-		info, err := os.Lstat(filepath.Join(root, b))
-		if err != nil || !info.IsDir() {
-			return nil, fmt.Errorf("evalfixture: bundle %q is not a real bundle directory under %s", b, root)
+		dir := filepath.Join(root, b)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("evalfixture: %q under %s is not a real bundle directory", b, root)
 		}
 	}
 	if _, err := Teardown(root); err != nil {
@@ -105,7 +109,7 @@ func Seed(root string) ([]string, error) {
 }
 
 // Teardown removes every fixture file under the real bundles of root and returns the removed
-// paths. Nothing to remove is not an error.
+// paths. Nothing to remove is not an error. Bundle directories Seed created stay.
 func Teardown(root string) ([]string, error) {
 	bundles, err := catalogue.ListBundles(root)
 	if err != nil {

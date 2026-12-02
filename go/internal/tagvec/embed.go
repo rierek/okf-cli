@@ -33,6 +33,9 @@ var models = map[string]model{
 	"voyage-3-large": {1024, "https://api.voyageai.com/v1/embeddings", 128, 90000},
 }
 
+// Endpoint is the URL of the embed call of a model in ModelNames.
+func Endpoint(model string) string { return models[model].endpoint }
+
 // ModelNames is sorted(MODELS): the models the producer can embed with.
 func ModelNames() []string { return slices.Sorted(maps.Keys(models)) }
 

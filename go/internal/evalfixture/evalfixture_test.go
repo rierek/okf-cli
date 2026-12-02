@@ -78,12 +78,16 @@ func TestTeardownKeepsForeignFiles(t *testing.T) {
 	}
 }
 
-func TestSeedNeedsBothBundles(t *testing.T) {
+func TestSeedCreatesMissingBundlesButRefusesASymlink(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, CorrectBundle), 0o755); err != nil {
+	if paths, err := Seed(root); err != nil || len(paths) != 4 {
+		t.Fatalf("Seed on an empty root = %v, %v; want four paths", paths, err)
+	}
+	linked := t.TempDir()
+	if err := os.Symlink(t.TempDir(), filepath.Join(linked, CorrectBundle)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Seed(root); err == nil {
-		t.Fatal("Seed without the wrong bundle succeeded")
+	if _, err := Seed(linked); err == nil {
+		t.Fatal("Seed into a symlinked bundle succeeded")
 	}
 }

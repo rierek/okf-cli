@@ -80,11 +80,6 @@ func TestSearchHitFields(t *testing.T) {
 func TestLiteralS1RanksFirst(t *testing.T) {
 	t.Setenv("VOYAGE_API_KEY", "")
 	root := t.TempDir()
-	for _, b := range []string{evalfixture.CorrectBundle, evalfixture.WrongBundle} {
-		if err := os.Mkdir(filepath.Join(root, b), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if _, err := evalfixture.Seed(root); err != nil {
 		t.Fatal(err)
 	}

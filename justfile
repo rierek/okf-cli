@@ -41,6 +41,11 @@ go-find-smoke: go-build
 brew-local-check:
     scripts/brew-local-check.sh
 
+# Find-Recall messen (Entwicklungswerkzeug, kostet bei gesetztem VOYAGE_API_KEY Embedding-Aufrufe): Fixtures S1-S4 in eine Katalog-KOPIE saeen, Indexe bauen, die Zeilen von eval/golden.json ueber `okf --json` messen, Blob nach OUT schreiben; die Wurzel des User-Configs wird abgelehnt
+eval root out: go-build
+    go build -C {{go_dir}} -o bin/okf-eval ./cmd/okf-eval
+    {{go_dir}}/bin/okf-eval --okf {{go_dir}}/{{go_out}} --golden eval/golden.json {{root}} {{out}}
+
 # Skill-Evals mit headless omp-Agenten (kostet Tokens): just skill-eval --only write- --models small=claude-haiku-4-5
 skill-eval *ARGS:
     python3 scripts/skill-eval.py {{ARGS}}
