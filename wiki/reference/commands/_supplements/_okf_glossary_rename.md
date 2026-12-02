@@ -46,3 +46,9 @@ renamed demo.trm.capability to demo.trm.faehigkeit#0a01
 ## JSON output
 
 `data` is the plan of the register (`verb`, `scope`, `file`, `changes[]`, `refusals[]`, `findings[]`, `applied`) with `id`, `old_handle`, `new_handle` and `files[]`, the paths of the extension file and the documents that change.
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`rename` lists every pointer of another register that holds the old handle (`b#b001 (reference, field target) holds o.trm.root#0001, which the rename makes stale`): parents, members, reference targets, extension pointer fields, enumeration values and the `enum_from` of an extension file. The pointers still resolve by ID; `okf glossary update` in the dependent root heals them. A rename always prints the not-checked note, also when no register uses the term, because a dependent register the host does not map cannot be seen.

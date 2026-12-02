@@ -70,11 +70,11 @@ func runAdd(root string, a *cli.Args) (any, error) {
 		return answer(root, set.PlanAddCollection(glossary.NewCollection{
 			Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
 			Form: a.String("form"), NamesLang: a.String("names_lang"), Members: a.Strings("member"),
-		}, dependentCheck), a)
+		}, glossary.NewDependentCheck(root)), a)
 	}
 	return answer(root, set.PlanAdd(glossary.NewTerm{
 		Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
 		Status: a.String("status"), Aliases: a.Strings("alias"), Avoid: a.Strings("avoid"),
 		Parents: a.Strings("parent"), References: a.Strings("ref"), LanguageNeutral: a.Bool("language_neutral"),
-	}, dependentCheck), a)
+	}, glossary.NewDependentCheck(root)), a)
 }
