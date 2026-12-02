@@ -65,7 +65,7 @@ Archived concepts are hidden unless the expression names `archived`.
 
 An unknown frontmatter key matches nothing. It is not an error: `color = red` returns no concepts and exits 0.
 
-Timestamp keys compare as instants: `generated.at`, `verified.at`, `stale_after`, `usage_window.from`, `usage_window.to`, `sources.last_modified`, `sources.usage_window.from`, `sources.usage_window.to`. The value must be ISO 8601 with an explicit offset, for example `stale_after < 2026-10-01T00:00:00Z`. Quote a value that holds `+`.
+Timestamp keys compare as instants: `generated.at`, `verified.at`, `stale_after`, `usage_window.from`, `usage_window.to`, `sources.last_modified`, `sources.usage_window.from`, `sources.usage_window.to`. The value must be an RFC 3339 date-time with an offset or a date (read as 00:00:00 UTC), for example `stale_after < 2026-10-01T00:00:00Z` or `stale_after < 2026-10-01`. Quote a value that holds `+`.
 
 ## Examples
 
@@ -109,7 +109,7 @@ $ okf list --where 'tag = a b'
 --where: expected 'and', 'or' or end of expression, found 'b' at position 9
 
 $ okf list --where 'stale_after < 2026-10-01T00:00:00'
---where: stale_after compares instants: = != < <= > >= or in, with an ISO 8601 datetime and an explicit offset, e.g. 2026-09-23T00:00:00Z (quote a value that holds +)
+--where: stale_after compares instants: = != < <= > >= or in, with an RFC 3339 date-time with an offset (2026-09-23T00:00:00Z) or a date (2026-09-23, 00:00 UTC); quote a value that holds +
 ```
 
 With `--json` the same failure is an error envelope:
