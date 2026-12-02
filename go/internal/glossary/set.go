@@ -39,7 +39,7 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 		rec.Description = normDescription(v)
 	}
 	if v, ok := vals["language_neutral"]; ok {
-		switch v {
+		switch strings.TrimSpace(v) {
 		case "true":
 			rec.LanguageNeutral = true
 		case "", "false":
@@ -49,7 +49,7 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 		}
 	}
 	if v, ok := vals["status"]; ok {
-		switch v {
+		switch strings.TrimSpace(v) {
 		case StatusApproved:
 			rec.Status = StatusApproved
 		case StatusDraft:
@@ -103,6 +103,8 @@ func (p *Plan) parseAssignments(in []string) map[string]string {
 			p.refuse(fmt.Sprintf("field %q is given twice", field), "")
 		case field == "name":
 			p.refuse("name: a name changes only through rename", "")
+		case known && f.Ext:
+			p.refuse(fmt.Sprintf("field %q: set does not change extension fields", field), "")
 		case known && f.System:
 			p.refuse(fmt.Sprintf("%s: a system field the CLI maintains; set never changes it", field), "")
 		case !slices.Contains(settable, field):

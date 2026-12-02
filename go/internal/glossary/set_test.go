@@ -80,7 +80,8 @@ func TestSetRefusals(t *testing.T) {
 		{"blank alias", "Root", []string{"aliases=a, !"}, `alias "!"`, ""},
 		{"unknown reference type", "Root", []string{"references=decision=/x/"}, "documentation, architecture, code", ""},
 		{"no such term", "Nothing", []string{"summary=A."}, "no term", ""},
-		{"a collection", "Configuration", []string{"summary=A."}, "no term", ""},
+		{"a collection", "Configuration", []string{"summary=A."}, "is a collection", ""},
+		{"a removed entry", "5f06", []string{"summary=A."}, "is a removed entry", ""},
 		{"ambiguous term", "Schablone", []string{"summary=A."}, "ambiguous", ""},
 	} {
 		p, _ := planSet(t, c.term, c.args...)
@@ -216,5 +217,58 @@ func TestAddAndSetAcceptTheReferenceTypesOfTheExtension(t *testing.T) {
 	}
 	if p := reg.PlanSet("A", []string{"references=ruling=/x/"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "documentation, architecture, code, decision") {
 		t.Errorf("an unknown type names all types: %+v", p.Refusals)
+	}
+}
+
+func TestSetKeepsTheExtensionFieldsOfTheReplacedLine(t *testing.T) {
+	p, data := planSet(t, "Root", "summary=Changed.")
+	if p.Refused() || len(p.Changes) != 1 {
+		t.Fatal(p.Refusals)
+	}
+	got := p.Changes[0].Entry.JSON()
+	if !strings.Contains(got, `"summary": "Changed.", "status": "approved", "avoid": ["base dir"], "references": [{"type": "documentation", "target": "/okf-cli/reference/configuration/"}], "aos_part": "other.trm.part#abcd"}`) {
+		t.Errorf("the extension field stays, after the core fields: %s", got)
+	}
+	old, text := strings.SplitAfter(string(data), "\n"), strings.SplitAfter(p.Text(), "\n")
+	if !slices.Equal(old[1:], text[1:]) {
+		t.Error("only the line of Root changes")
+	}
+}
+
+func TestSetNamesExtensionFieldsAndTrimsKeywordValues(t *testing.T) {
+	data, err := os.ReadFile("testdata/register.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _ := openCopy(t, string(data))
+	if err := os.WriteFile(filepath.Join(root, "b", "register.schema.toml"), []byte("[term.fields]\naos_part = { type = \"string\" }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := reg.PlanSet("Root", []string{"aos_part=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "does not change extension fields") {
+		t.Errorf("a schema field is named as an extension field: %+v", p.Refusals)
+	}
+	if p := reg.PlanSet("Root", []string{"nope=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "unknown") {
+		t.Errorf("an undeclared field stays unknown: %+v", p.Refusals)
+	}
+	p := reg.PlanSet("Pattern", []string{"status= approved ", "language_neutral= true "}, nil)
+	if p.Refused() || p.Changes[0].Entry.Status != StatusApproved || !p.Changes[0].Entry.LanguageNeutral {
+		t.Errorf("status and language_neutral values are trimmed: %+v", p)
+	}
+}
+
+func TestAddCollectionNormalisesLikeAddTerm(t *testing.T) {
+	reg, _ := fixture(t)
+	reg.File = "b/register.jsonl"
+	p := reg.PlanAddCollection(NewCollection{Name: " Roots ", Summary: " S. ", Description: "  More.\n"}, nil)
+	if p.Refused() || p.Changes[0].Entry.Name != "Roots" || p.Changes[0].Entry.Description != "More." {
+		t.Errorf("name, summary and description are trimmed: %+v", p)
+	}
+	p = reg.PlanAddCollection(NewCollection{Name: "—", Summary: " "}, nil)
+	if len(p.Refusals) != 2 || !strings.Contains(p.Refusals[0].Message, "name: required") || !strings.Contains(p.Refusals[1].Message, "summary: required") {
+		t.Errorf("a name without letters and a blank summary are refused: %+v", p.Refusals)
 	}
 }

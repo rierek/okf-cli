@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The shared normalising step of the write verbs: add and set (and rename) read the name, alias,
+// The shared normalising step of the write verbs: add and set read the name, alias,
 // avoid entries, references, parents, description and summary of a term through these methods, so
 // that one rule decides what is stored and what is refused. Text is trimmed; a name, alias or
 // avoid entry needs a letter or digit; a refusal quotes the input as the caller gave it.

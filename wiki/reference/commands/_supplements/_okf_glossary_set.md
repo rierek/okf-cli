@@ -15,6 +15,7 @@ Text is trimmed as `add` trims it.
 - `handle`, `kind` and `id` are system fields the CLI maintains.
 - `name` changes only through `rename`.
 - `status=draft` is refused for a draft and for an approved term: `draft` is a start value that `add` gives and no verb sets later. `status=deprecated` and every other value is refused; there is no status `deprecated` and no verb `deprecate`.
+- A field of the schema extension of the register: `set` does not change extension fields.
 - Any other field is unknown.
 
 ## Other refusals

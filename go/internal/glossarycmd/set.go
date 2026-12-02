@@ -10,7 +10,8 @@ func setVerb() cli.Verb {
 	return cli.Verb{
 		Name: "set", Help: "change fields of a term of the own register",
 		Description: "change the fields of one term, all in one write. A list field (aliases, avoid, " +
-			"references, parents) is replaced as a whole; an empty value empties a field. handle, kind, " +
+			"references, parents) is replaced as a whole; an empty value empties a list or the description, " +
+			"an empty summary is refused. handle, kind, " +
 			"id and name are refused, status takes only approved, and a word that another term holds " +
 			"or a parent that makes a cycle is refused. --dry-run prints the plan and writes nothing; " +
 			"--json prints the plan, refusals included.",
