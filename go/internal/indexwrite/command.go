@@ -2,6 +2,7 @@ package indexwrite
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -35,12 +36,9 @@ func Register(app *cli.App) {
 
 // refuseReadOnly refuses a write run whose target lies in a published or external bundle, before
 // anything is planned: a published copy is rewritten from its source, an external bundle belongs to
-// its own repository.
-func refuseReadOnly(root, tp, target string) error {
-	layout, err := okflink.Open(root)
-	if err != nil {
-		return err
-	}
+// its own repository. A target above the bundles (the catalogue root) is no refusal: dropReadOnly
+// leaves their files out of the plan.
+func refuseReadOnly(layout *okflink.Layout, tp, target string) error {
 	r, ro := layout.ReadOnly(tp)
 	if !ro {
 		return nil
@@ -56,6 +54,28 @@ func refuseReadOnly(root, tp, target string) error {
 		r.Bundle, r, r.Source, sub)
 }
 
+// dropReadOnly takes the files of read-only bundles out of a write plan and out of the lists the
+// run reports as written, and counts the plan entries it dropped per bundle.
+func dropReadOnly(layout *okflink.Layout, root string, plan []diffs.PlanEntry, info ReindexInfo) ([]diffs.PlanEntry, ReindexInfo, []okflink.ReadOnlyCount) {
+	readOnly := func(rel string) bool {
+		_, ro := layout.ReadOnly(catalogue.Join(root, rel))
+		return ro
+	}
+	var counts []okflink.ReadOnlyCount
+	kept := make([]diffs.PlanEntry, 0, len(plan))
+	for _, e := range plan {
+		if r, ro := layout.ReadOnly(catalogue.Join(root, e.Path)); ro {
+			counts = okflink.CountReadOnly(counts, r)
+			continue
+		}
+		kept = append(kept, e)
+	}
+	info.Stale = slices.DeleteFunc(slices.Clone(info.Stale), readOnly)
+	info.Skipped = slices.DeleteFunc(slices.Clone(info.Skipped), readOnly)
+	info.Init = slices.DeleteFunc(slices.Clone(info.Init), func(r InitResult) bool { return readOnly(r.Rel) })
+	return kept, info, counts
+}
+
 // runReindex is Python cmd_reindex.
 func runReindex(root string, a *cli.Args) (any, error) {
 	target := strings.TrimRight(a.String("target"), "/")
@@ -64,14 +84,22 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", target)
 	}
 	init, check, asJSON := a.Bool("init"), a.Bool("check"), a.JSON
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	if !check {
-		if err := refuseReadOnly(root, tp, target); err != nil {
+		if err := refuseReadOnly(layout, tp, target); err != nil {
 			return nil, err
 		}
 	}
 	plan, info, err := PlanReindex(root, tp, init, a.Bool("force"), catalogue.RealFS)
 	if err != nil {
 		return nil, err
+	}
+	var readOnly []okflink.ReadOnlyCount
+	if !check {
+		plan, info, readOnly = dropReadOnly(layout, root, plan, info)
 	}
 	files := diffs.UnifiedDiffs(plan, nil)
 	if !check {
@@ -89,7 +117,7 @@ func runReindex(root string, a *cli.Args) (any, error) {
 	}
 	result := pyjson.O("applied", !check, "init", nil, "updated", changed, "skipped", skipped,
 		"stale", shownStale, "uncovered", []string{}, "unreadable", info.Unreadable,
-		"files", diffs.JSONFiles(files))
+		"read_only", okflink.ReadOnlyData(readOnly), "files", diffs.JSONFiles(files))
 	verb, nConv, nSkip := "", 0, 0
 	if init {
 		verb = "converted"
@@ -114,6 +142,9 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		diffs.PrintFiles(stdio.Writer, files)
 		for _, rel := range info.Unreadable {
 			stdio.Printf("skipped (not valid UTF-8)  %s\n", rel)
+		}
+		for _, c := range readOnly {
+			stdio.Println(c.Text())
 		}
 		if init {
 			for _, r := range info.Init {

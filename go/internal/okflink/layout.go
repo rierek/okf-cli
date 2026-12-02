@@ -44,6 +44,8 @@ type Layout struct {
 	kind    LayoutKind
 	bundles []Bundle       // sorted by name
 	byRoot  map[string]int // bundle root to index in bundles
+	// realRoots is the bundle roots with their symbolic links resolved, parallel to bundles.
+	realRoots []string
 
 	published map[string]string // bundle name to the source path it is published from
 
@@ -134,21 +136,45 @@ func newLayout(root string, kind LayoutKind, bundles []Bundle) *Layout {
 	for i, b := range bundles {
 		byRoot[b.Root] = i
 	}
-	return &Layout{root: root, kind: kind, bundles: bundles, byRoot: byRoot}
+	realRoots := make([]string, len(bundles))
+	for i, b := range bundles {
+		realRoots[i] = realPath(b.Root)
+	}
+	return &Layout{root: root, kind: kind, bundles: bundles, byRoot: byRoot, realRoots: realRoots}
 }
 
 // ReadOnly is the write guard of a path: the reason a writer must not change abs, or ok false when
 // it may. A file of an external bundle (`.okf.toml` `external`) and a file of a bundle that
-// `.okf.toml` `[published]` maps to a source path are read-only. A root that is a single bundle is
-// never read-only, and neither is a catalogue without `[published]` entries for its own bundles.
+// `.okf.toml` `[published]` maps to a source path are read-only. The path is made absolute and also
+// read through its symbolic links, so a link inside a writable bundle that points into a read-only
+// one is read-only too. A root that is a single bundle is never read-only, and neither is a
+// catalogue without `[published]` entries for its own bundles.
 func (l *Layout) ReadOnly(abs string) (r ReadOnlyReason, ok bool) {
 	if l.kind != Catalogue {
 		return ReadOnlyReason{}, false
 	}
-	b, found := l.BundleOf(abs)
-	if !found {
+	abs, err := filepath.Abs(abs)
+	if err != nil {
 		return ReadOnlyReason{}, false
 	}
+	if b, found := l.BundleOf(abs); found {
+		if r, ok := l.readOnlyBundle(b); ok {
+			return r, true
+		}
+	}
+	if real := realPath(abs); real != abs {
+		for i, b := range l.bundles {
+			if within(l.realRoots[i], real) {
+				if r, ok := l.readOnlyBundle(b); ok {
+					return r, true
+				}
+			}
+		}
+	}
+	return ReadOnlyReason{}, false
+}
+
+func (l *Layout) readOnlyBundle(b Bundle) (ReadOnlyReason, bool) {
 	if b.External {
 		return ReadOnlyReason{Bundle: b.Name}, true
 	}
@@ -156,6 +182,19 @@ func (l *Layout) ReadOnly(abs string) (r ReadOnlyReason, ok bool) {
 		return ReadOnlyReason{Bundle: b.Name, Source: source}, true
 	}
 	return ReadOnlyReason{}, false
+}
+
+// realPath is p with its symbolic links resolved; the part of p that does not exist yet is kept as
+// written behind the longest existing prefix.
+func realPath(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		return real
+	}
+	dir := filepath.Dir(p)
+	if dir == p {
+		return p
+	}
+	return filepath.Join(realPath(dir), filepath.Base(p))
 }
 
 // ReadOnlyReason says why a bundle is read-only: Source is the path a published bundle is copied
@@ -181,6 +220,26 @@ func publishedOf(config map[string]any) map[string]string {
 		}
 	}
 	return out
+}
+
+// BundleRootOf is the root of the bundle that holds dir, decided like Open does but without listing
+// anything: a root without catalogue marker is the bundle itself; below a catalogue root it is the
+// first path segment (`_archive/<name>` for the archive). A dir that is root or lies outside it is its
+// own root.
+func BundleRootOf(root, dir string) string {
+	if !catalogue.HasMarker(root) {
+		return root
+	}
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return dir
+	}
+	segs := strings.Split(rel, string(filepath.Separator))
+	n := 1
+	if segs[0] == "_archive" {
+		n = 2
+	}
+	return filepath.Join(append([]string{root}, segs[:min(n, len(segs))]...)...)
 }
 
 // Root is the directory Open was given.

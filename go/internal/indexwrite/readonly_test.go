@@ -22,15 +22,23 @@ var testApp = sync.OnceValue(func() *cli.App {
 
 func reindex(t *testing.T, root string, args ...string) error {
 	t.Helper()
+	_, err := reindexOut(t, root, args...)
+	return err
+}
+
+// reindexOut is `okf reindex <args>` against the root: what it printed and its error.
+func reindexOut(t *testing.T, root string, args ...string) (string, error) {
+	t.Helper()
 	parsed, err := testApp().Parse(append([]string{"reindex"}, args...))
 	if err != nil {
 		t.Fatalf("parse %v: %v", args, err)
 	}
+	var out bytes.Buffer
 	saved := stdio.Writer
-	stdio.Writer = &bytes.Buffer{}
+	stdio.Writer = &out
 	defer func() { stdio.Writer = saved }()
 	_, err = parsed.Handler(root, parsed.Args)
-	return err
+	return out.String(), err
 }
 
 func catalogue(t *testing.T, config string) string {
@@ -104,5 +112,61 @@ func TestReindexWritesLocalAndUnguardedBundles(t *testing.T) {
 	}
 	if !strings.Contains(stored(t, clone, "pub/sub/index.md"), "note") {
 		t.Error("without [published] the bundle was not written")
+	}
+}
+
+func TestReindexAboveBundlesLeavesReadOnlyOnesOut(t *testing.T) {
+	root := catalogue(t, guarded)
+	pubBefore, extBefore := stored(t, root, "pub/sub/index.md"), stored(t, root, "ext/sub/index.md")
+	for _, target := range []string{".", "pub/.."} {
+		out, err := reindexOut(t, root, target)
+		if err != nil {
+			t.Fatalf("reindex %s: %v", target, err)
+		}
+		if stored(t, root, "pub/sub/index.md") != pubBefore || stored(t, root, "ext/sub/index.md") != extBefore {
+			t.Errorf("reindex %s wrote into a read-only bundle", target)
+		}
+		if !strings.Contains(stored(t, root, "own/sub/index.md"), "note") {
+			t.Errorf("reindex %s left the local bundle alone", target)
+		}
+		for _, want := range []string{"read-only      pub  (published copy of /src/pub", "read-only      ext  (external bundle"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("reindex %s: output lacks %q:\n%s", target, want, out)
+			}
+		}
+		// reset the local bundle for the second target
+		if err := os.WriteFile(filepath.Join(root, "own/sub/index.md"), []byte("---\ndescription: s\n---\n# Sub\n\n<!-- okf:index -->\n<!-- /okf:index -->\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// --init on the catalogue root creates no index in a read-only bundle either
+	if _, err := reindexOut(t, root, "--init", "."); err != nil {
+		t.Fatal(err)
+	}
+	if stored(t, root, "pub/sub/index.md") != pubBefore || stored(t, root, "ext/sub/index.md") != extBefore {
+		t.Error("--init wrote into a read-only bundle")
+	}
+}
+
+// An absolute target with a relative --root, and a link into a published bundle, are refused.
+func TestReindexRefusesAbsoluteTargetAndLinks(t *testing.T) {
+	root := catalogue(t, guarded)
+	if err := os.Symlink("../pub", filepath.Join(root, "own", "lnk")); err != nil {
+		t.Fatal(err)
+	}
+	before := stored(t, root, "pub/sub/index.md")
+	t.Chdir(filepath.Dir(root))
+	rel := filepath.Base(root)
+	for _, tc := range []struct{ root, target string }{
+		{rel, filepath.Join(root, "pub", "sub")},
+		{rel, "own/lnk/sub"},
+		{rel, "pub/sub"},
+	} {
+		if err := reindex(t, tc.root, tc.target); okferr.As(err).Code() != 2 {
+			t.Errorf("reindex %s %s: %v", tc.root, tc.target, err)
+		}
+	}
+	if stored(t, root, "pub/sub/index.md") != before {
+		t.Error("the published bundle was written")
 	}
 }

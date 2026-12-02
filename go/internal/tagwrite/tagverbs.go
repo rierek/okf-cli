@@ -62,7 +62,7 @@ type concept struct {
 //
 // A concept in a read-only bundle (published copy or external, okflink.Layout.ReadOnly) is left out of
 // the selection and counted in the second result, per bundle.
-func selectedConcepts(root string, a *cli.Args) ([]concept, []readOnlySkip, error) {
+func selectedConcepts(root string, a *cli.Args) ([]concept, []okflink.ReadOnlyCount, error) {
 	var text *string
 	if a.Has("where") {
 		expr := a.String("where")
@@ -81,9 +81,15 @@ func selectedConcepts(root string, a *cli.Args) ([]concept, []readOnlySkip, erro
 		return nil, nil, err
 	}
 	var out []concept
-	var readOnly []readOnlySkip
+	var readOnly []okflink.ReadOnlyCount
 	for _, scope := range scopes {
 		for _, ap := range catalogue.IterConcepts(scope.Path, false) {
+			if !filters.HasExpression() { // every concept is selected: skip a read-only one unread
+				if r, ro := layout.ReadOnly(ap); ro {
+					readOnly = okflink.CountReadOnly(readOnly, r)
+					continue
+				}
+			}
 			decoded, err := catalogue.ReadFile(ap)
 			if err != nil {
 				return nil, nil, err
@@ -96,39 +102,16 @@ func selectedConcepts(root string, a *cli.Args) ([]concept, []readOnlySkip, erro
 			if filters.HasExpression() && !filters.MatchesLoaded(strings.TrimSuffix(c.rel, ".md"), c.doc.Data()) {
 				continue
 			}
-			if r, ro := layout.ReadOnly(ap); ro {
-				readOnly = addReadOnly(readOnly, r)
-				continue
+			if filters.HasExpression() {
+				if r, ro := layout.ReadOnly(ap); ro {
+					readOnly = okflink.CountReadOnly(readOnly, r)
+					continue
+				}
 			}
 			out = append(out, c)
 		}
 	}
 	return out, readOnly, nil
-}
-
-// readOnlySkip counts the selected files of one read-only bundle that a verb leaves alone.
-type readOnlySkip struct {
-	reason okflink.ReadOnlyReason
-	n      int
-}
-
-func addReadOnly(skips []readOnlySkip, r okflink.ReadOnlyReason) []readOnlySkip {
-	for i := range skips {
-		if skips[i].reason == r {
-			skips[i].n++
-			return skips
-		}
-	}
-	return append(skips, readOnlySkip{r, 1})
-}
-
-// readOnlyData is the `read_only` value of a JSON result: one row per read-only bundle.
-func readOnlyData(skips []readOnlySkip) []pyjson.Obj {
-	rows := make([]pyjson.Obj, len(skips))
-	for i, s := range skips {
-		rows[i] = pyjson.O("bundle", s.reason.Bundle, "skipped", s.n, "reason", s.reason.String())
-	}
-	return rows
 }
 
 // unparseableReason is Python _unparseable_reason: why a write verb leaves the file alone when its
@@ -175,7 +158,7 @@ func hasAny(tags []string, wanted map[string]bool) bool {
 // writeResult is Python _write_result: the unified diffs of the plan, the new texts written on
 // --apply and, in text mode, the diffs and the skipped files. The plan holds only finished texts, so
 // a refusal of the frontmatter writer has ended the run before this writes anything.
-func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, unparseable []skipped, readOnly []readOnlySkip) ([]diffs.FileDiff, error) {
+func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, unparseable []skipped, readOnly []okflink.ReadOnlyCount) ([]diffs.FileDiff, error) {
 	files := diffs.UnifiedDiffs(plan, nil)
 	if a.Bool("apply") {
 		if err := diffs.WritePlan(root, plan); err != nil {
@@ -187,8 +170,8 @@ func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, 
 		for _, u := range unparseable {
 			fmt.Fprintf(w, "unparseable    %s  (%s \u2014 skipped)\n", u.rel, u.reason)
 		}
-		for _, s := range readOnly {
-			fmt.Fprintf(w, "read-only      %s  (%s \u2014 %d file(s) skipped)\n", s.reason.Bundle, s.reason, s.n)
+		for _, c := range readOnly {
+			fmt.Fprintln(w, c.Text())
 		}
 	}
 	return files, nil
@@ -261,7 +244,7 @@ func runMergeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly),
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly),
 			"from", sortedKeys(sources), "into", into, "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "merge-tags: %d file(s) %s, %d unparseable \u2014 %s -> %s\n",
@@ -319,7 +302,7 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly),
+		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly),
 			"removed", sortedKeys(targets), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "remove-tags: %d file(s) %s, %d emptied, %d unparseable \u2014 removed %s\n",
@@ -358,7 +341,7 @@ func runNormalizeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", readOnlyData(readOnly), "files", diffData(files)), nil
+		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly), "files", diffData(files)), nil
 	}
 	fmt.Fprintf(w, "normalize-tags: %d file(s) %s, %d unparseable\n", len(files), verbOf(a), len(unparseable))
 	return nil, nil
