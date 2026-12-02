@@ -98,15 +98,15 @@ func (r *Register) PlanImport(text string, check DependentCheck) *Import {
 			continue
 		}
 		rec := p.Changes[i].Entry
-		id, problem := view.parent(e.belongs, StatusDraft)
-		if problem == "" && view.descendsFrom(id, rec.ID) {
+		parent, problem := view.pick("parent", e.belongs, []Kind{KindTerm, KindTermRef})
+		if problem == "" && view.descendsFrom(parent.ID, rec.ID) {
 			problem = fmt.Sprintf("parent %q: would make a loop", e.belongs)
 		}
 		if problem != "" {
 			imp.Imported[i].Note = "left out: " + problem
 			continue
 		}
-		rec.Parents = []string{id}
+		rec.Parents = []string{parent.ID}
 		view.ByID(rec.ID)[0].Parents = rec.Parents
 	}
 	slices.SortStableFunc(imp.Skipped, func(a, b Skipped) int { return a.Line - b.Line })
