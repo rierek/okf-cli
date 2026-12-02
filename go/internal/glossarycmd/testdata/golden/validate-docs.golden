@@ -1,0 +1,9 @@
+$ okf glossary validate docs
+exit: 4
+--- stdout
+warning: docs: docs/german.md: line 3: block demo.col.parts shows names in "de"; no "de" alias for 3 terms, shown in the language of the register: bolt, Door, Latch
+error: docs: docs/stale.md: line 3: block demo.col.entrances is out of date; run `okf glossary update`
+error: docs: docs/stale.md: line 7: marker "demo.col.nowhere" not resolvable to a collection
+validate docs: 2 errors, 1 warnings
+--- stderr
+note: docs/far.md: line 3: block demo.col.far skipped: needs register 'gone', not available on this host

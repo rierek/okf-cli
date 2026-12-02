@@ -1,0 +1,5 @@
+$ okf glossary validate docs --json
+exit: 4
+--- stdout
+{"command": "glossary validate", "ok": false, "data": {"findings": [{"check": "docs", "severity": "warning", "subject": "docs/german.md", "message": "line 3: block demo.col.parts shows names in \"de\"; no \"de\" alias for 3 terms, shown in the language of the register: bolt, Door, Latch"}, {"check": "docs", "severity": "error", "subject": "docs/stale.md", "message": "line 3: block demo.col.entrances is out of date; run `okf glossary update`"}, {"check": "docs", "severity": "error", "subject": "docs/stale.md", "message": "line 7: marker \"demo.col.nowhere\" not resolvable to a collection"}], "count": {"errors": 2, "warnings": 1}}, "warnings": ["docs/far.md: line 3: block demo.col.far skipped: needs register 'gone', not available on this host"], "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+--- stderr
