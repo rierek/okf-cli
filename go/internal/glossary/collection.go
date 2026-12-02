@@ -259,27 +259,32 @@ var refKinds = map[Kind]Kind{KindTerm: KindTermRef, KindCollection: KindColRef}
 // the plan and lists every hit (ambiguousHits; a reference and its target are one hit). One hit
 // that is an own entry is used itself; a foreign term or collection stands for the own reference
 // that points straight at it, and is refused with the way to reference it when there is none. No
-// hit gives the text of Register.pick, with that hint when the available registers hold the entry.
-// nil when the plan is refused.
+// hit gives the text of Register.pick, with the way to reference when the available registers hold
+// the entry: one hit says how, several are listed. nil when the plan is refused.
 func (s *Set) pickEntry(p *Plan, role, q string, of []Kind) *Record {
 	hits, ambiguous := s.ambiguousHits(p, role, q, of...)
 	if ambiguous {
 		return nil
 	}
-	_, problem := s.Own.pick(role, q, of)
 	if len(hits) == 1 && hits[0].Register == s.Own {
 		return hits[0].Record
 	}
 	if len(hits) == 0 && len(s.Own.Lookup(q).Hits) == 0 {
 		hits = s.availableForeign(q, of) // never counts toward ambiguity: it only words the refusal
 	}
-	if len(hits) == 1 && hits[0].Register != s.Own && slices.Contains(of, refKinds[hits[0].Record.Kind]) {
+	switch {
+	case len(hits) > 1:
+		p.refuse(fmt.Sprintf("%s %q names several entries of other registers, reference one first: %s",
+			role, q, strings.Join(hitNames(hits), ", ")), "")
+	case len(hits) == 1 && hits[0].Register != s.Own && slices.Contains(of, refKinds[hits[0].Record.Kind]):
 		if direct := s.directReference(hits[0].Record); direct != nil {
 			return direct
 		}
-		problem = s.referenceFirst(role, q, hits[0])
+		p.refuse(s.referenceFirst(role, q, hits[0]), "")
+	default:
+		_, problem := s.Own.pick(role, q, of)
+		p.refuse(problem, "")
 	}
-	p.refuse(problem, "")
 	return nil
 }
 
@@ -296,11 +301,15 @@ func (s *Set) availableForeign(q string, of []Kind) []Hit {
 }
 
 // referenceFirst words the refusal of a foreign entry that the own register does not reference
-// directly: it reaches it only through a subtree, or not at all.
+// directly: it reaches it only through a subtree or a reference chain, or not at all.
 func (s *Set) referenceFirst(role, q string, h Hit) string {
 	how := "does not reference it"
-	if via, _ := s.referenceTo(h.Record); via != nil {
-		how = fmt.Sprintf("reaches it only through the subtree of reference %s", via.ID)
+	if via, branch := s.referenceTo(h.Record); via != nil {
+		if branch {
+			how = fmt.Sprintf("reaches it only through the subtree of reference %s", via.ID)
+		} else {
+			how = fmt.Sprintf("reaches it only through the reference chain of %s", via.ID)
+		}
 	}
 	return fmt.Sprintf("%s %q is the %s %s#%s of register %s and the own register %s: reference it first (okf glossary reference %s)",
 		role, q, kindWords([]Kind{h.Record.Kind}), h.Handle, h.Record.ID, h.Scope, how, h.Handle)

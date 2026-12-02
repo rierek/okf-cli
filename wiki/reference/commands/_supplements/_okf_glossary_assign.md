@@ -7,7 +7,7 @@
 - `--dry-run`: list the terms that come along and the diff of the register file; write nothing.
 - `--json`: print the plan in the envelope.
 
-`assign` and `unassign` take, besides the entries of the register, the handle of a foreign term that the register references directly. The plan lists the term, the descendants its reference reaches (reach `subtree`, or the referenced children of reach `term`) and the own children below it.
+`assign` and `unassign` take, besides the entries of the register, the handle of a foreign term that the register references directly, or of a foreign collection that it references directly (a collection reference), which stands for that reference. The plan lists the term, the descendants its reference reaches (reach `subtree`, or the referenced children of reach `term`) and the own children below it.
 
 ## Refusals
 

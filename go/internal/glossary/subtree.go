@@ -126,10 +126,3 @@ func (s *Set) Pointers(reg *Register, ids []string) []string {
 		return false
 	}))
 }
-
-// brings reports whether the term reference of the own register takes in the term: it names the
-// term, or its reach `subtree` holds the term in a branch.
-func (s *Set) brings(ref, term *Record) bool {
-	origin, reg, _ := s.termOrigin(ref)
-	return origin != nil && (origin == term || (ref.Reach == ReachSubtree && s.inSubtree(origin, reg, term)))
-}

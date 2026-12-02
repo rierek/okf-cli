@@ -27,7 +27,7 @@ func referenceVerb() cli.Verb {
 			{Dest: "target", Metavar: []string{"TARGET"}, Help: "handle, `handle#id`, name, alias or ID of the foreign term or collection"},
 			{Flags: []string{"--name"}, Metavar: []string{"NAME"}, Help: "collection reference: its name, and so its handle (default: the name of the collection)"},
 			{Flags: []string{"--reach"}, Choices: []string{"term", "subtree"}, Metavar: []string{"REACH"},
-				Help: "term (default for a new entry) or subtree; without it an existing entry keeps its reach"},
+				Help: "term (default for a new entry) or subtree; without it an existing entry keeps its reach; not valid for a collection"},
 			dryRunFlag(), cli.JSON(),
 		},
 	}

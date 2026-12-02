@@ -4,7 +4,7 @@
 
 ## Options
 
-- `--reach term|subtree`: how much the reference brings, see below. Without it a new entry gets `term` and an existing one keeps its reach.
+- `--reach term|subtree`: how much the reference brings, see below. Without it a new entry gets `term` and an existing one keeps its reach. Not valid for a collection.
 - `--dry-run`: print the plan and the diff of the register file; write nothing.
 - `--name NAME`: the name of a collection reference, see below. Not valid for a term.
 - `--json`: print the plan in the envelope.
