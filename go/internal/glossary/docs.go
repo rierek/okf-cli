@@ -198,8 +198,8 @@ func (s *Set) evalBlock(text string, b Block) blockEval {
 	return ev
 }
 
-// markerCollection is the collection a marker handle stands for: a collection of this register
-// that the handle names. A problem text says why there is none.
+// markerCollection is the collection or collection reference a marker handle stands for: an entry
+// of this register that the handle names (D55, D61). A problem text says why there is none.
 func (r *Register) markerCollection(handle string) (*Record, string) {
 	var hits []Hit
 	for _, h := range r.Lookup(handle).Hits {
@@ -212,7 +212,7 @@ func (r *Register) markerCollection(handle string) (*Record, string) {
 		return nil, fmt.Sprintf("marker %q not resolvable to a collection", handle)
 	case len(hits) > 1:
 		return nil, fmt.Sprintf("marker %q is ambiguous", handle)
-	case hits[0].Record.Kind != KindCollection:
+	case hits[0].Record.Kind != KindCollection && hits[0].Record.Kind != KindColRef:
 		return nil, fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind}))
 	}
 	return hits[0].Record, ""

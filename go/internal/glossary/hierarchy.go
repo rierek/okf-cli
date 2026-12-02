@@ -31,7 +31,7 @@ func (s *Set) parentNodes(n termNode, unchecked map[string]bool) []termNode {
 			case KindTerm:
 				out = append(out, termNode{n.reg, e})
 			case KindTermRef:
-				origin, reg, gone := s.termOriginIn(e, true)
+				origin, reg, gone := s.termOrigin(e)
 				if gone != "" {
 					unchecked[gone] = true
 				}
@@ -50,7 +50,7 @@ func (s *Set) entryNode(e *Record, unchecked map[string]bool) (termNode, bool) {
 	if e.Kind == KindTerm {
 		return termNode{s.Own, e}, true
 	}
-	origin, reg, gone := s.termOriginIn(e, true)
+	origin, reg, gone := s.termOrigin(e)
 	if gone != "" {
 		unchecked[gone] = true
 	}

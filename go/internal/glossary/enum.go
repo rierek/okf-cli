@@ -58,7 +58,7 @@ func (s *Set) enumSpace(f Field) enumSpace {
 		if rec.Kind != KindTerm {
 			continue
 		}
-		if _, ok := s.foreignOrigin(rec, true); sp.reg == s.Own || ok {
+		if s.inView(rec) {
 			sp.origin = rec
 		}
 	}
