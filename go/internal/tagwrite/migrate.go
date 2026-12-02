@@ -356,7 +356,7 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 			if d, ok := migrateStatus[old]; ok {
 				decision = d
 			}
-			fmt.Fprintf(w, "  %s -> %s (%d concept(s))\n", old, decision, m.counts[old])
+			fmt.Fprintf(w, "  %s -> %s (%d file(s))\n", old, decision, m.counts[old])
 		}
 	}
 	for _, s := range steps {

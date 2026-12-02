@@ -16,9 +16,9 @@ description: "Migrate a catalogue to OKF 0.2 frontmatter with okf migrate: times
 ```text title="Dry run (first lines)"
 $ okf --root <catalogue> migrate recipes
 status mapping:
-  active -> stable (1 concept(s))
-  obsolete -> deprecated (1 concept(s))
-  todo -> draft (1 concept(s))
+  active -> stable (1 file(s))
+  obsolete -> deprecated (1 file(s))
+  todo -> draft (1 file(s))
 --- a/recipes/bread.md
 +++ b/recipes/bread.md
 @@ -5,8 +5,10 @@
@@ -46,9 +46,9 @@ The dry run exits 0 and leaves the files untouched.
    ```text title="Concept with no decision"
    $ okf --root <catalogue> migrate handbook
    status mapping:
-     maybe-later -> (no decision) (1 concept(s))
-     obsolete -> deprecated (1 concept(s))
-     stable -> stable (1 concept(s))
+     maybe-later -> (no decision) (1 file(s))
+     obsolete -> deprecated (1 file(s))
+     stable -> stable (1 file(s))
    step status: 1 file(s)
    step sources: 0 file(s)
    step timestamp: 0 file(s)

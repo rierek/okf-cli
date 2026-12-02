@@ -496,3 +496,19 @@ func TestSearchWarningToastsOncePerText(t *testing.T) {
 		t.Fatalf("toast = %+v, want the new text", m.toast)
 	}
 }
+
+// A malformed stale_after marks like a stale one until the TUI has its own badge (S3).
+func TestPreviewMarksStalenessStateAsStale(t *testing.T) {
+	for state, want := range map[string]string{"fresh": "no", "": "no", "stale": "yes", "malformed": "yes"} {
+		rows := previewRows(&bufferEntry{Title: "T", Staleness: state}, nil, 80)
+		var got string
+		for _, r := range rows {
+			if p := ansi.Strip(r); strings.HasPrefix(p, "stale ") {
+				got = strings.TrimSpace(strings.TrimPrefix(p, "stale"))
+			}
+		}
+		if got != want {
+			t.Errorf("staleness %q: stale row %q, want %q", state, got, want)
+		}
+	}
+}

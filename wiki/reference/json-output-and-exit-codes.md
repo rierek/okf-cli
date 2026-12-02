@@ -27,6 +27,8 @@ What `data` holds:
 |---|---|
 | `find` | `{"hits": [...], "nearest_tags": [...]}`; a hit has `rank`, `title`, `type`, `path`, `description`, `snippet`, `provenance`, `tier`, `staleness` |
 | `list` | array of `{title, type, path, description, tier, staleness}` |
+| `index --full` | `{"bundle", "concepts": [{id, title, type, description, tier, staleness}]}` |
+| `recent` | array of `{created, created_ts, title, type, path, description, tier, staleness}` |
 | `read` | `{"path", "text", "tier", "staleness"}` |
 | `toc` | `{"path", "title", "type", "headings": [{"level", "text"}]}` |
 | `tags` | `{"tags": [{"tag", "count"}]}` |
