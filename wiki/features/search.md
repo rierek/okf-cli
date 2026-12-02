@@ -108,6 +108,7 @@ The list order is the rank. The two arms never blend scores: the arm that owns t
 - `okf build-index` builds or refreshes `.fts/fts.sqlite`. `--if-stale` skips the rebuild when the index is current. The file shows as untracked in git.
 - Without the index, `find` scans substrings and prints `note: lexical index absent — falling back to substring scan; run `okf build-index` for BM25 ranking`. Hits then print `provenance: lexical`, not `substring` as the help says [gnnc].
 - The semantic arm reads `.tagvec/tag_vectors.sqlite`. `okf build-semantic-index` fills it with embeddings of the configured model. The endpoint, model and key variable come from `[embedding]` in the user config (see [Configuration](/okf-cli/reference/configuration/)); the default is Voyage `voyage-3-large` with the key in `VOYAGE_API_KEY`. The tag commands (`okf tags --register`, `okf build-tagvec`) use the same endpoint and model (see [Tags and registry](/okf-cli/features/tags-and-registry/)).
+- Set up a local or remote embedding server with [Local embeddings](/okf-cli/features/local-embeddings/).
 - When the semantic data is absent, `find` prints `note: semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only` and the lexical result stands alone. Degradation never changes the exit code.
 - `okf recent` lists the newest concepts and takes the same `--where`.
 - `--include-topics` widens the search from the `.okf.toml` bundle to topic folders.

@@ -74,6 +74,7 @@ export default defineConfig({
 					items: [
 						'features',
 						'features/search',
+						'features/local-embeddings',
 						'features/context-bundles',
 						'features/conformance-checks',
 						'features/safe-edits',
