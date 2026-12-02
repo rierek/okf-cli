@@ -15,14 +15,15 @@ type MdLink struct {
 	Definition bool // reference definition `[id]: dest "Title"`
 }
 
-// MdLinks is the link destinations of text in file order, read like CommonMark: inline links
-// `[text](dest "title")` (also with an empty or bracketed text, `<dest>`, balanced parentheses),
-// images and reference definitions. A definition is lenient on purpose: it may follow paragraph
-// text, which CommonMark would read as text. Code spans and blocks, comments and sync spans are dead
-// zones (WikilinkScanText), so a link there is none. An empty destination and one that touches a
-// dead zone are no link.
+// MdLinks is the link destinations of a Markdown body in file order, read like CommonMark: inline
+// links `[text](dest "title")` (also with an empty or bracketed text, `<dest>`, balanced
+// parentheses), images and reference definitions. A definition is lenient on purpose: it may follow
+// paragraph text, which CommonMark would read as text. Code spans and blocks, comments and sync
+// spans are dead zones (DeadZoneMask), so a link there is none. An empty destination and one that
+// touches a dead zone are no link. The text is a body: pass what follows the frontmatter, which is
+// neither parsed nor masked here (path fields go through okflink). Spans address the given text.
 func MdLinks(text string) []MdLink {
-	masked := WikilinkScanText(text)
+	masked := DeadZoneMask(text, false)
 	links := append(definitionLinks(text, masked), inlineLinks(text, masked)...)
 	slices.SortFunc(links, func(a, b MdLink) int { return a.Start - b.Start })
 	return links

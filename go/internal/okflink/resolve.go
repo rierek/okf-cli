@@ -88,11 +88,7 @@ func (l *Layout) Resolve(srcAbs, raw string, form Form) Target {
 	rest := strings.TrimLeft(path, "/")
 	src, ok := l.BundleOf(srcAbs)
 	if !ok {
-		base := filepath.Dir(srcAbs)
-		if rooted {
-			base = l.root
-		}
-		return Target{Kind: External, Abs: filepath.Join(base, rest), Suffix: suffix}
+		return l.resolveFromOutside(srcAbs, rooted, rest, suffix)
 	}
 	base := filepath.Dir(srcAbs)
 	if rooted {
@@ -121,6 +117,24 @@ func (l *Layout) Resolve(srcAbs, raw string, form Form) Target {
 		}
 	}
 	return t
+}
+
+// resolveFromOutside reads a value written in a file that lies in no bundle. A file directly in the
+// catalogue root reads from the root (`/` too) and finds the bundles and root files of the
+// catalogue; any other such file finds nothing it may read.
+func (l *Layout) resolveFromOutside(srcAbs string, rooted bool, rest, suffix string) Target {
+	base := filepath.Dir(srcAbs)
+	if rooted {
+		base = l.root
+	}
+	p := l.fromVirtual(filepath.Join(l.toVirtual(base), rest))
+	if l.kind == Catalogue && filepath.Dir(srcAbs) == l.root {
+		if t, ok := l.inCatalogue(p); ok {
+			t.Suffix = suffix
+			return t
+		}
+	}
+	return Target{Kind: External, Abs: p, Suffix: suffix}
 }
 
 // classify is the kind and the on-disk state of the lexical absolute path p for a source in src.

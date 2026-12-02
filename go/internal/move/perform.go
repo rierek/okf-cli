@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -252,7 +253,11 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		if !same {
 			// --force got us here. Say what it costs: the destination's content is gone and every
 			// reference to it now addresses different content.
-			clobbered, err := linkscan.BuildRefMatrix(root, newAbs)
+			layout, err := okflink.Open(root)
+			if err != nil {
+				return nil, err
+			}
+			clobbered, err := linkscan.BuildRefMatrix(layout, newAbs)
 			if err != nil {
 				return nil, err
 			}

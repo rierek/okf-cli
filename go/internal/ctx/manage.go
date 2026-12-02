@@ -16,6 +16,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/move"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -154,7 +155,11 @@ func runRemove(root string, a *cli.Args) (any, error) {
 	dir := catalogue.Join(root, catalogue.CtxDir)
 	file := catalogue.Join(dir, slug+".md")
 	// one reference row per link: de-duplicated by source file, in the order first seen
-	refs, err := linkscan.BuildRefMatrix(root, file)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := linkscan.BuildRefMatrix(layout, file)
 	if err != nil {
 		return nil, err
 	}

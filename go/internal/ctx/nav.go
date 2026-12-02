@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -114,10 +115,14 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 		return out, nil
 	}
 
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	links := make([][]navLink, len(ms))
 	if inbound {
 		// one catalogue scan per call; the links are bucketed by member afterwards
-		for l, err := range linkscan.IterMdLinks(root) {
+		for l, err := range linkscan.IterMdLinks(layout) {
 			if err != nil {
 				return nil, err
 			}
@@ -150,7 +155,7 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 			if !ms[i].alive || !strings.HasSuffix(ms[i].path, ".md") {
 				continue
 			}
-			outs, err := linkscan.OutboundLinks(root, abs[i])
+			outs, err := linkscan.OutboundLinks(layout, abs[i])
 			if err != nil {
 				return nil, err
 			}

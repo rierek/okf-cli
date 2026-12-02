@@ -4,19 +4,23 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
-// schemeRE is a `<scheme>://` URL prefix; like the Python pattern it knows lower-case schemes only.
-var schemeRE = regexp.MustCompile(`^[a-z][a-z0-9+.-]*://`)
-
-// Link is one markdown link of a file: its target text exactly as written (anchor, query and
-// surrounding blanks included) and the absolute path the target resolves to.
-type Link struct{ Raw, Resolved string }
+// Link is one markdown link of a file: its target text as written (without angle brackets and
+// title), the absolute path it resolves to and the locator's verdict. Kind is InBundle, InCatalogue
+// or External; Exists is false for External, which is never looked up.
+type Link struct {
+	Raw, Resolved string
+	Kind          okflink.Kind
+	Exists        bool
+	Fallback      okflink.FallbackKind
+}
 
 // SourceLink is a Link together with the file that holds it. Source is that file's path relative
 // to the scan root, slash separated.
@@ -30,56 +34,31 @@ type SourceLink struct {
 type Ref struct{ Source, Raw string }
 
 // Outbound is one outbound link of a file: the target text as written, the absolute path it
-// resolves to and whether that path exists.
+// resolves to, whether that path exists and whether it lies outside what the layout knows.
 type Outbound struct {
-	Raw, Target string
-	Exists      bool
+	Raw, Target      string
+	Exists, External bool
 }
 
-// ResolveMdLink is the absolute path a markdown link target raw, written in the file srcAbs,
-// points at; ok is false for an empty target, a `<scheme>://` URL or mailto:. A query and an
-// anchor are dropped. A leading / means scanRoot (the OKF catalogue-root convention, which is
-// also the Obsidian vault root), not the bundle. The error is the failure to make a relative
-// path absolute.
-func ResolveMdLink(scanRoot, srcAbs, raw string) (resolved string, ok bool, err error) {
-	tgt, _, _ := strings.Cut(raw, "#")
-	tgt, _, _ = strings.Cut(tgt, "?")
-	tgt = pytext.Strip(tgt)
-	if tgt == "" || schemeRE.MatchString(tgt) || strings.HasPrefix(tgt, "mailto:") {
-		return "", false, nil
-	}
-	var joined string
-	if strings.HasPrefix(tgt, "/") {
-		joined = catalogue.Join(scanRoot, strings.TrimLeft(tgt, "/"))
-	} else {
-		joined = catalogue.Join(filepath.Dir(srcAbs), tgt)
-	}
-	resolved, err = catalogue.Abspath(joined)
-	if err != nil {
-		return "", false, err
-	}
-	return resolved, true, nil
-}
-
-// FileMdLinks is the markdown links of one file, in file order, with their resolved targets. The
-// links are the matches of catalogue.CrosslinkRE (group 2 is the target) over the masked text
-// (WikilinkScanText), so a link in code, a comment or a sync span is none; the target text is cut
-// from the original, never from the mask.
-func FileMdLinks(scanRoot, ap string) ([]Link, error) {
+// FileMdLinks is the markdown links of the body of one file, in file order, resolved through the
+// layout (§6). The links are those of MdLinks (reference definitions are no links), so a link in
+// code, a comment or a sync span is none, and neither is one in the frontmatter. A value with a URI
+// scheme or without a path names no file and is left out.
+func FileMdLinks(layout *okflink.Layout, ap string) ([]Link, error) {
 	text, err := catalogue.ReadFile(ap)
 	if err != nil {
 		return nil, err
 	}
 	links := []Link{}
-	for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatchIndex(WikilinkScanText(text), -1) {
-		raw := text[m[4]:m[5]]
-		resolved, ok, err := ResolveMdLink(scanRoot, ap, raw)
-		if err != nil {
-			return nil, err
+	for _, m := range MdLinks(frontmatter.Read(text).Body) {
+		if m.Definition {
+			continue
 		}
-		if ok {
-			links = append(links, Link{raw, resolved})
+		t := layout.Resolve(ap, m.Target, okflink.BodyLink)
+		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
+			continue
 		}
+		links = append(links, Link{m.Target, t.Abs, t.Kind, t.Exists, t.Fallback})
 	}
 	return links, nil
 }
@@ -92,7 +71,8 @@ func FileMdLinks(scanRoot, ap string) ([]Link, error) {
 //
 // A failure (the root cannot be listed, a file cannot be read) is yielded once as the error of
 // the last pair; the sequence ends after it.
-func IterMdLinks(scanRoot string) iter.Seq2[SourceLink, error] {
+func IterMdLinks(layout *okflink.Layout) iter.Seq2[SourceLink, error] {
+	scanRoot := layout.Root()
 	return func(yield func(SourceLink, error) bool) {
 		files, err := IterRenameScanMd(scanRoot)
 		if err != nil {
@@ -105,7 +85,7 @@ func IterMdLinks(scanRoot string) iter.Seq2[SourceLink, error] {
 				yield(SourceLink{}, err)
 				return
 			}
-			links, err := FileMdLinks(scanRoot, ap)
+			links, err := FileMdLinks(layout, ap)
 			if err != nil {
 				yield(SourceLink{}, err)
 				return
@@ -119,20 +99,20 @@ func IterMdLinks(scanRoot string) iter.Seq2[SourceLink, error] {
 	}
 }
 
-// OutboundLinks is the markdown links of srcAbs in file order with the existence of each target.
-func OutboundLinks(root, srcAbs string) ([]Outbound, error) {
+// OutboundLinks is the markdown links of srcAbs in file order with the existence of each target. An
+// external target is not looked up.
+func OutboundLinks(layout *okflink.Layout, srcAbs string) ([]Outbound, error) {
 	src, err := catalogue.Abspath(srcAbs)
 	if err != nil {
 		return nil, err
 	}
-	links, err := FileMdLinks(root, src)
+	links, err := FileMdLinks(layout, src)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Outbound, 0, len(links))
 	for _, l := range links {
-		_, statErr := os.Stat(l.Resolved)
-		out = append(out, Outbound{l.Raw, l.Resolved, statErr == nil})
+		out = append(out, Outbound{l.Raw, l.Resolved, l.Exists, l.Kind == okflink.External})
 	}
 	return out, nil
 }
@@ -147,18 +127,21 @@ func OutboundLinks(root, srcAbs string) ([]Outbound, error) {
 // it too. That test only runs on a case-equal near miss, so it stays correct on a case-sensitive
 // filesystem; when the target itself does not exist the near miss fails with the stat error, as
 // Python's os.path.samefile does.
-func BuildRefMatrix(scanRoot, targetAbspath string) ([]Ref, error) {
+func BuildRefMatrix(layout *okflink.Layout, targetAbspath string) ([]Ref, error) {
 	target, err := catalogue.Abspath(targetAbspath)
 	if err != nil {
 		return nil, err
 	}
 	lowerTarget := pytext.Lower(target)
 	hits := []Ref{}
-	for l, err := range IterMdLinks(scanRoot) {
+	for l, err := range IterMdLinks(layout) {
 		if err != nil {
 			return nil, err
 		}
 		if l.Resolved != target {
+			if l.Kind == okflink.External {
+				continue // never looked up
+			}
 			same, err := sameFileNearMiss(l.Resolved, target, lowerTarget)
 			if err != nil {
 				return nil, err

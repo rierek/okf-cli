@@ -280,3 +280,14 @@ func TestResolveCatalogueRootSymlink(t *testing.T) {
 	check(t, l, root, "b/a.md", "../REAL.md", BodyLink, want{kind: InCatalogue, exists: true, readable: true})
 	check(t, l, root, "b/a.md", "../LINK.md", BodyLink, want{kind: InCatalogue, exists: true})
 }
+
+// A file directly in the catalogue root reads from the root and finds the bundles; any other file
+// outside every bundle finds nothing.
+func TestResolveFromCatalogueRootFile(t *testing.T) {
+	l, root := mini(t)
+	check(t, l, root, "README.md", "alpha/target.md", BodyLink, want{kind: InCatalogue, rel: "alpha/target.md", exists: true, readable: true, bundle: "alpha"})
+	check(t, l, root, "README.md", "/beta/page.md", BodyLink, want{kind: InCatalogue, rel: "beta/page.md", exists: true, readable: true, bundle: "beta"})
+	check(t, l, root, "README.md", "TYPES.md", BodyLink, want{kind: InCatalogue, rel: "TYPES.md", exists: true, readable: true})
+	check(t, l, root, "README.md", "gone/x.md", BodyLink, want{kind: External})
+	check(t, l, root, "_stray/x.md", "../alpha/target.md", BodyLink, want{kind: External})
+}

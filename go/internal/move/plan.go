@@ -10,6 +10,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
@@ -341,7 +342,11 @@ func planWikilinkRewrites(root, oldAbs, newAbs string) ([]WikilinkRecord, []stri
 func PlanRename(root, oldAbs, newAbs string) (*RenamePlan, error) {
 	oldAbs, newAbs = pyAbspath(oldAbs), pyAbspath(newAbs)
 	plan := &RenamePlan{}
-	refs, err := linkscan.BuildRefMatrix(root, oldAbs)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := linkscan.BuildRefMatrix(layout, oldAbs)
 	if err != nil {
 		return nil, err
 	}

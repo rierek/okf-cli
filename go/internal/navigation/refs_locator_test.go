@@ -1,0 +1,95 @@
+package navigation_test
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+// refs runs `okf refs <args>` against the root and returns what it printed.
+func refs(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"refs"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	if _, err := parsed.Handler(root, parsed.Args); err != nil {
+		t.Fatalf("refs %v: %v", args, err)
+	}
+	return out.String()
+}
+
+func refsTree(t *testing.T, marker bool, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	if marker {
+		files[".okf.toml"] = ""
+	}
+	for rel, text := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+const (
+	v02 = "---\nokf_version: \"0.2\"\n---\n"
+	v03 = "---\nokf_version: \"0.3\"\n---\n"
+)
+
+// Spec §6 through the locator: legacy `/<bundle>/` links of 0.2 bundles, `/` from the bundle root in a
+// 0.3 bundle, relative links across bundles, and the Markdown forms of AM #69.
+func TestRefsResolvesPerSpec(t *testing.T) {
+	root := refsTree(t, true, map[string]string{
+		"old/index.md": v02,
+		"old/a.md":     "# A\n",
+		"old/q.md":     "[legacy](/old/a.md)\n",
+		"cur/index.md": v03,
+		"cur/x.md":     "# X\n",
+		"cur/p.md": "[sib](../old/a.md) [root](/x.md) [angle](<x.md> \"T\") [titled](x.md \"T\") []( x.md )\n" +
+			"[wrong](/cur/x.md) [out](../../docs/z.md)\n",
+	})
+	in := refs(t, root, "old/a.md", "--in")
+	for _, want := range []string{"old/q.md  ->  /old/a.md", "cur/p.md  ->  ../old/a.md"} {
+		if !strings.Contains(in, want) {
+			t.Errorf("inbound of old/a.md lacks %q:\n%s", want, in)
+		}
+	}
+	in = refs(t, root, "cur/x.md", "--in")
+	if strings.Count(in, "cur/p.md  ->  x.md") != 3 || !strings.Contains(in, "cur/p.md  ->  /x.md") || strings.Contains(in, "/cur/x.md") {
+		t.Errorf("inbound of cur/x.md:\n%s", in)
+	}
+	out := refs(t, root, "cur/p.md", "--out")
+	if !strings.Contains(out, "../../docs/z.md") || !strings.Contains(out, "[external]") || strings.Contains(out, "z.md  [missing]") {
+		t.Errorf("outbound of cur/p.md:\n%s", out)
+	}
+}
+
+// A root that is one bundle: `/` is the bundle root (the spec example acme_retail).
+func TestRefsInSingleBundle(t *testing.T) {
+	root := refsTree(t, false, map[string]string{
+		"index.md":             v03,
+		"metrics/gm.md":        "# GM\n",
+		"metrics/gm-legacy.md": "[gm](./gm.md)\n",
+		"policies/ms.md":       "[gm](/metrics/gm.md)\n",
+	})
+	in := refs(t, root, "metrics/gm.md", "--in")
+	for _, want := range []string{"policies/ms.md  ->  /metrics/gm.md", "metrics/gm-legacy.md  ->  ./gm.md"} {
+		if !strings.Contains(in, want) {
+			t.Errorf("inbound lacks %q:\n%s", want, in)
+		}
+	}
+}
