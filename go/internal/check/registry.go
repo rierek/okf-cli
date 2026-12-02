@@ -115,7 +115,12 @@ var rules = []Rule{
 	conceptRule("okf/format/actor", SeverityWarning, checkActor),
 	conceptRule("okf/format/timestamp", SeverityWarning, checkTimestamp),
 	conceptRule("okf/format/date-only", SeverityWarning, checkDateOnly),
-	conceptRule("okf/computation/runtime", SeverityError, checkRuntime),
+	conceptRule("okf/computation/runtime", SeverityWarning, checkRuntime),
+	conceptRule("okf/computation/block", SeverityWarning, checkComputationBlock),
+	conceptRule("okf/computation/single-block", SeverityWarning, checkSingleBlock),
+	conceptRule("okf/computation/parameters", SeverityWarning, checkParameters),
+	conceptRule("okf/computation/contract", SeverityWarning, checkContract),
+	conceptRule("okf/computation/attester", SeverityInfo, checkAttester),
 	conceptRuleErr("kc/trust/drift", SeverityWarning, checkDrift),
 }
 

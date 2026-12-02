@@ -23,18 +23,6 @@ func isPyStr(n *yaml.Node) bool {
 	return frontmatter.IsString(n) && n.Style&yaml.TaggedStyle == 0
 }
 
-// computationType is the `type` whose `runtime` is required (OKF §10.2).
-const computationType = "Attested Computation"
-
-// checkRuntime (OKF §10.2): an Attested Computation names its `runtime`; no other field of the type
-// is required.
-func checkRuntime(c *fileCtx) []string {
-	if !c.hasFM || typeOf(c) != computationType || !spec.Absent(frontmatter.Lookup(c.fm, "runtime")) {
-		return nil
-	}
-	return []string{"`" + computationType + "` has no non-empty `runtime`"}
-}
-
 // checkDrift (OKF §5.2 with D45): the body changed in a commit after `generated.at` that did not
 // touch `generated.at` itself, so the provenance may no longer describe the body. Nothing is written.
 func checkDrift(c *fileCtx) ([]string, error) {

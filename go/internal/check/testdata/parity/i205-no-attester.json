@@ -1,0 +1,17 @@
+{
+  "bundle": "i205-no-attester",
+  "okf_version": "0.3",
+  "files_checked": 5,
+  "errors": 0,
+  "warnings": 0,
+  "info": 1,
+  "findings": [
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "info",
+      "code": "I205",
+      "message": "without an attester, consumers cannot show values from this computation as attested (section 10.2)"
+    }
+  ]
+}

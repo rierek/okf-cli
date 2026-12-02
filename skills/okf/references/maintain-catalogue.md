@@ -91,7 +91,12 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/lifecycle/superseded-by` | warning | `superseded_by` is set and `status` is not `deprecated` | Set the status or drop the key |
 | `okf/format/actor`, `okf/format/timestamp` | warning | `generated.by`, `verified[].by` or `sources[].author` is not `<producer>/<version>` or `<scheme>:<id>`; a timestamp key (including `stale_after`) is not an RFC 3339 date-time with an offset or a date | Fix the value |
 | `okf/format/date-only` | warning | `generated.at` or `verified[].at` is a date, not a date-time | Write a date-time |
-| `okf/computation/runtime` | error | Type `Attested Computation` without a non-empty `runtime`; declaring bundles only | Add `runtime` |
+| `okf/computation/runtime` | warning | Type `Attested Computation` without a non-empty `runtime` | Add `runtime` |
+| `okf/computation/block` | warning | An Attested Computation has neither a `computation` field nor a fenced block in its `Computation` section, or both | Keep one of them |
+| `okf/computation/single-block` | warning | Without a `computation` field, the `Computation` section holds more than one fenced block | Keep one block |
+| `okf/computation/parameters` | warning | A `parameters` entry lacks `name` or `type` | Complete the entry |
+| `okf/computation/contract` | warning | `executor` or `attester` is no mapping with a `resource`, or `executor.receipt` is no list | Fix the mapping |
+| `okf/computation/attester` | info | An Attested Computation has no `attester` | Add one to show values as attested |
 | `okf/link/path-field` | warning | A path field (`resource`, `superseded_by`, `sources[].resource`, the computation family of an Attested Computation, a root `license` that is no SPDX expression) names no file of the bundle, host paths like `~/x` included | Fix the path |
 | `okf/link/path-field-fallback` | warning | A bare path field holds only from the bundle root, in a bundle that declares 0.2 or nothing | Write it with a leading `/` |
 | `kc/sync/block` | error | Consumer copy edited, orphaned or malformed | `sync-status` names the state. Edited: move the change into the canon owner, then `sync-update --apply --force`. Owner gone or markers broken: delete the whole consumer copy, then `sync-insert` again |
