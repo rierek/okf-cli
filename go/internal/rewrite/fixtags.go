@@ -14,7 +14,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
-// scanTarget is the target gate of cmd_fix_xml_tags and cmd_fix_crosslinks: a target that is not a
+// scanTarget is the target gate of cmd_fix_xml_tags: a target that is not a
 // directory below the root is not_found (a typo would otherwise scan nothing and exit 0).
 func scanTarget(root, target string) error {
 	if target != "" && !catalogue.RealFS.IsDir(catalogue.Join(root, trimSlashes(target))) {

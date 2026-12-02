@@ -14,7 +14,6 @@ var directory = []Entry{
 	{Name: "check", Group: "maintenance", Summary: "conformance scan: §9 hard rules + local invariants"},
 	{Name: "ctx", Group: "navigation", Summary: "context bundles: curated, ordered reading lists per topic (`ctx` lists them, `ctx <slug>` shows one)"},
 	{Name: "find", Group: "search", Summary: "hybrid ranked search: lexical FTS5/BM25 arm plus semantic arm"},
-	{Name: "fix-crosslinks", Group: "maintenance", Summary: "rewrite links to catalogue-root-absolute form (/bundle/subdir/concept.md)"},
 	{Name: "fix-xml-tags", Group: "maintenance", Summary: "wrap `<tag>`/`<tag>.<tag2>` placeholders in inline code"},
 	{Name: "glossary", Group: "navigation", Summary: "look up terms in the glossary register by name, alias, handle or ID"},
 	{Name: "index", Group: "navigation", Summary: "catalogue TOC (bundle names + one-line descriptions), or one bundle's index.md"},
