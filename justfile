@@ -49,10 +49,6 @@ build:
 pack-check:
     scripts/pack-check.sh
 
-# Offline Eval-Gate: lexikalische Messung auf Wegwerf-Catalogue gegen die eingefrorene Baseline, nur S1-literal-Guard (OKFT-cuj7)
-eval-gate:
-    scripts/eval-gate.sh
-
 # Skill-Evals mit headless omp-Agenten (kostet Tokens): just skill-eval --only write- --models small=claude-haiku-4-5
 skill-eval *ARGS:
     python3 scripts/skill-eval.py {{ARGS}}

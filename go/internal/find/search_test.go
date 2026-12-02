@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"nas/volume1/data/git/okf-tools/go/internal/evalfixture"
 )
 
 func fixtureRoot(t *testing.T) string {
@@ -70,5 +72,32 @@ func TestSearchHitFields(t *testing.T) {
 		if h.Title == "" || h.Tier == "" {
 			t.Errorf("hit %+v lacks title or tier", h)
 		}
+	}
+}
+
+// The literal ranking guard (S1): the exact query for the token in title, heading and body of the
+// S1 fixture puts that fixture first, ahead of S2 to S4 and every other concept.
+func TestLiteralS1RanksFirst(t *testing.T) {
+	t.Setenv("VOYAGE_API_KEY", "")
+	root := t.TempDir()
+	for _, b := range []string{evalfixture.CorrectBundle, evalfixture.WrongBundle} {
+		if err := os.Mkdir(filepath.Join(root, b), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := evalfixture.Seed(root); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Search(root, Options{Query: evalfixture.SeedToken + " ceiling", Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := evalfixture.CorrectBundle + "/" + evalfixture.Prefix + "s1"
+	var got []string
+	for _, h := range r.Hits {
+		got = append(got, h.Path)
+	}
+	if len(got) == 0 || got[0] != want {
+		t.Fatalf("hit order = %v; want %s first", got, want)
 	}
 }
