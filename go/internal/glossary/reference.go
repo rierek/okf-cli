@@ -172,11 +172,7 @@ func (s *Set) brought(term *Record, reg *Register, reach string) []string {
 func hitNames(hits []Hit) []string {
 	names := make([]string, len(hits))
 	for i, h := range hits {
-		shown := h.Handle
-		if shown == "" {
-			shown = h.Scope
-		}
-		names[i] = shown + "#" + h.Record.ID
+		names[i] = pointerOf(h)
 	}
 	return names
 }
