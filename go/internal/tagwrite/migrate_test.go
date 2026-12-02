@@ -68,7 +68,7 @@ func TestMigrateStepsAlone(t *testing.T) {
 		}
 	}
 	all := migrate(t, root)
-	if len(all.Files) != 1 || len(all.Steps) != 4 || all.Steps[0].Step != "status" || all.Steps[1].Step != "sources" || all.Steps[2].Step != "paths" || all.Steps[3].Step != "timestamp" {
+	if len(all.Files) != 1 || strings.Join(stepNames(all), " ") != "status sources paths reserved tags timestamp" {
 		t.Fatalf("all steps: %+v, %d file(s)", all.Steps, len(all.Files))
 	}
 	for _, s := range []string{"+status: deprecated", "+sources:", "+generated:"} {
@@ -87,7 +87,7 @@ func TestMigrateUnknownStepListsTheKnownOnes(t *testing.T) {
 	_, err := runErr(t, root, "migrate", "--step", "bogus")
 	oe := okferr.As(err)
 	if oe == nil || oe.Kind != okferr.InvalidInput || !strings.Contains(oe.Message, "bogus") ||
-		!strings.Contains(oe.Message, "status, sources, paths, timestamp") {
+		!strings.Contains(oe.Message, "status, sources, paths, reserved, tags, timestamp") {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -305,5 +305,96 @@ func TestMigratePathsStep(t *testing.T) {
 	again := migrate(t, root, "--step", "paths")
 	if len(again.Files) != 0 || again.Steps[0].Files != 0 {
 		t.Errorf("a second run plans %d file(s)", len(again.Files))
+	}
+}
+
+func stepNames(r migrateReport) []string {
+	var names []string
+	for _, st := range r.Steps {
+		names = append(names, st.Step)
+	}
+	return names
+}
+
+// Step reserved: frontmatter of a subdirectory index.md or a log.md that is empty or holds only
+// okf_version goes, the body stays byte for byte; other keys stay and are a finding; the root
+// index.md is never touched.
+func TestMigrateReservedStep(t *testing.T) {
+	rootIndex := "---\nokf_version: \"0.2\"\ndescription: d\n---\n\n# Root\n"
+	root := migrateCatalogue(t, "", map[string]string{
+		"b/index.md":        rootIndex,
+		"b/one/index.md":    "---\nokf_version: \"0.2\"\n---\n\n# One\r\n\nBody\n",
+		"b/two/index.md":    "---\n{}\n---\n# Two\n",
+		"b/log.md":          "---\n---\n## Log\n",
+		"b/three/index.md":  "---\ndescription: keep\ntimestamp: 2026-01-01T00:00:00Z\n---\n# Three\n",
+		"b/four/index.md":   "---\nokf_version: \"0.2\"\n---\n",
+		"b/five/index.md":   "# no frontmatter\n",
+		"b/five/concept.md": "---\ntype: Note\n---\nBody\n",
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "reserved", "--apply")
+	if len(r.Files) != 4 || r.Steps[0].Step != "reserved" || r.Steps[0].Files != 4 {
+		t.Fatalf("files %+v steps %+v", r.Files, r.Steps)
+	}
+	for path, want := range map[string]string{
+		"b/index.md":       rootIndex,
+		"b/one/index.md":   "\n# One\r\n\nBody\n",
+		"b/two/index.md":   "# Two\n",
+		"b/log.md":         "## Log\n",
+		"b/three/index.md": "---\ndescription: keep\ntimestamp: 2026-01-01T00:00:00Z\n---\n# Three\n",
+		"b/four/index.md":  "",
+		"b/five/index.md":  "# no frontmatter\n",
+	} {
+		if got := read(t, root, path); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	if len(r.Findings) != 1 || r.Findings[0].Path != "b/three/index.md" || r.Findings[0].Kind != "reserved-frontmatter" ||
+		!strings.Contains(r.Findings[0].Detail, "description, timestamp") {
+		t.Errorf("findings %+v", r.Findings)
+	}
+}
+
+// A file that another step edits keeps its frontmatter: the edit would be lost with the block.
+func TestMigrateReservedKeepsFilesOtherStepsEdit(t *testing.T) {
+	index := "---\n---\n# Idx\n\n## Citations\n\n- [A](a.md)\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/s/index.md": index, "b/a.md": "---\ntype: Note\n---\nA\n"}, "a@b.c")
+	r := migrate(t, root, "--step", "reserved", "--step", "sources", "--apply")
+	if got := read(t, root, "b/s/index.md"); !strings.HasPrefix(got, "---\n") {
+		t.Errorf("frontmatter was dropped from a file another step edits: %q", got)
+	}
+	if len(r.Findings) == 0 || r.Findings[0].Kind != "reserved-frontmatter" {
+		t.Errorf("findings %+v", r.Findings)
+	}
+}
+
+// Step tags: a scalar with commas becomes a flow list; a scalar without a comma, a list and a
+// block scalar stay.
+func TestMigrateTagsStep(t *testing.T) {
+	note := func(tags string) string { return "---\ntype: Note\n" + tags + "---\nBody\n" }
+	root := migrateCatalogue(t, "", map[string]string{
+		"b/index.md": "---\nokf_version: \"0.2\"\n---\n",
+		"b/a.md":     note("tags: alpha, beta,gamma  # three\n"),
+		"b/q.md":     note("tags: \"x, it's, 2024\"\n"),
+		"b/one.md":   note("tags: alpha\n"),
+		"b/list.md":  note("tags: [alpha, beta]\n"),
+		"b/block.md": note("tags: |\n  a, b\n"),
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "tags", "--apply")
+	if len(r.Files) != 2 {
+		t.Fatalf("files %+v", r.Files)
+	}
+	for path, want := range map[string]string{
+		"b/a.md":     note("tags: [alpha, beta, gamma]  # three\n"),
+		"b/q.md":     note("tags: [x, it's, '2024']\n"),
+		"b/one.md":   note("tags: alpha\n"),
+		"b/list.md":  note("tags: [alpha, beta]\n"),
+		"b/block.md": note("tags: |\n  a, b\n"),
+	} {
+		if got := read(t, root, path); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	if len(r.Findings) != 1 || r.Findings[0].Path != "b/block.md" || r.Findings[0].Kind != "not-mechanical" {
+		t.Errorf("findings %+v", r.Findings)
 	}
 }
