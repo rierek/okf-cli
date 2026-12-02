@@ -2,7 +2,6 @@ package check
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -110,43 +109,6 @@ func checkTagsBlockForm(c *fileCtx) []string {
 		return nil
 	}
 	return []string{"tags field uses inline form — local convention requires YAML block-list"}
-}
-
-// checkCrosslinkFormat: cross-links must be catalogue-root-absolute (`/bundle/subdir/concept.md`,
-// the leading `/` is the catalogue root, the Obsidian vault root). It flags relative links, which
-// resolve inconsistently and orphan in Obsidian, and leading-`/` links that do not resolve to a
-// real file from the catalogue root (legacy bundle-relative links and typos). Reserved files are a
-// link source too; the managed index block is masked out first so its generated links never
-// warn. A symlinked external bundle keeps the portable bundle-relative form and is audited in its
-// own repository.
-func checkCrosslinkFormat(c *fileCtx) []string {
-	if info, err := os.Lstat(catalogue.Join(c.root, c.bundle)); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		return nil
-	}
-	scan, _ := MaskCodeSpans(catalogue.MaskManagedBlock(c.body))
-	var relative, dangling []string
-	for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatch(scan, -1) {
-		tgt, _, _ := strings.Cut(m[2], "#")
-		tgt, _, _ = strings.Cut(tgt, "?")
-		tgt = pytext.Strip(tgt)
-		if !strings.HasSuffix(tgt, ".md") || strings.HasPrefix(tgt, "http://") ||
-			strings.HasPrefix(tgt, "https://") || strings.HasPrefix(tgt, "mailto:") {
-			continue
-		}
-		if !strings.HasPrefix(tgt, "/") {
-			relative = append(relative, tgt)
-		} else if !catalogue.RealFS.IsFile(catalogue.Join(c.root, strings.TrimLeft(tgt, "/"))) {
-			dangling = append(dangling, tgt)
-		}
-	}
-	var msgs []string
-	if len(relative) > 0 {
-		msgs = append(msgs, "non catalogue-absolute link(s) (use /bundle/…): "+strings.Join(relative, ", "))
-	}
-	if len(dangling) > 0 {
-		msgs = append(msgs, "catalogue-absolute link(s) not resolving from root: "+strings.Join(dangling, ", "))
-	}
-	return msgs
 }
 
 func checkXMLLikeTags(c *fileCtx) []string {

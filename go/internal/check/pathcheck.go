@@ -44,7 +44,7 @@ func checkPathField(c *fileCtx) []string {
 	var out []string
 	fields, targets := resolvedPathFields(c)
 	for i, f := range fields {
-		if t := targets[i]; (t.Kind == okflink.InBundle || t.Kind == okflink.InCatalogue) && !t.Exists {
+		if t := targets[i]; t.Kind == okflink.InBundle && !t.Exists {
 			if f.Label == "license" {
 				out = append(out, fmt.Sprintf("`license` %s is not an SPDX expression or a file in the bundle", pytext.ReprStr(f.Value.Value)))
 				continue

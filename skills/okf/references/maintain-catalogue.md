@@ -106,7 +106,9 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `kc/type/registered` | warning | Type not in `TYPES.md` (only when `TYPES.md` exists) | Register it or change the type |
 | `kc/tag/registered` | warning | Tag not in `TAGS.md` (only when `TAGS.md` exists) | Section 6 |
 | `kc/frontmatter/english-keys` | warning | Non-English frontmatter key from a fixed list | Rename the key |
-| `kc/link/crosslink-format` | warning | Relative `.md` link, or `/`-link not resolving from the catalogue root | `fix-crosslinks`; fix the rest by hand |
+| `okf/link/resolves` | warning | A body link to a place in the own bundle names no file; images, code, anchors, URLs and links out of the bundle are skipped | Fix the link target |
+| `kc/link/resolves` | warning | A link or path field into another bundle of the catalogue names no file | Fix the link target |
+| `kc/link/legacy-link` | info | A `/<bundle>/…` link of a bundle that declares 0.2 or nothing holds only from the catalogue root | `okf migrate` |
 | `kc/frontmatter/tags-block-form` | warning | Inline `tags: [a, b]` | `normalize-tags --apply` |
 | `kc/markup/xml-like-tags` | warning | Bare `<placeholder>` outside code | `fix-xml-tags` |
 | `kc/link/wikilink-resolvable` | warning | Unresolved or ambiguous `[[...]]`; only for bundles listed in `.okf.toml` `wikilink_checked_bundles = ["<bundle>"]` | Fix the link |

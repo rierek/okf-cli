@@ -94,7 +94,7 @@ sources:
 ## 5. Body
 
 - Start with `# <Title>`. Prefer headings, lists, tables and code fences over long prose.
-- Link concepts as `[Text](/<bundle>/<subdir>/<concept>.md)`. The leading `/` is the catalogue root, so the same form works across bundles. Relative links are warning `kc/link/crosslink-format`; `okf --root <catalogue> fix-crosslinks <bundle>` converts every relative link whose target exists.
+- Link concepts as `[Text](other.md)` relative to the file, or as `[Text](/<subdir>/<concept>.md)` from the bundle root (`/` is the bundle root since 0.3). A link to a missing file in the bundle is warning `okf/link/resolves`.
 - External links stay full URLs.
 - Wrap placeholders such as `<name>` in backticks. Bare ones are warning `kc/markup/xml-like-tags`; `okf --root <catalogue> fix-xml-tags <bundle>` wraps them.
 - Non-markdown files go to `<bundle>/assets/`; anywhere else they are error `kc/asset/placement`.
@@ -178,8 +178,8 @@ Commit only when the user asked: the concept, the regenerated `index.md` files a
 | `ERROR okf/frontmatter/parseable` | The `---` block does not parse as a YAML mapping or is not closed by a `---` line | Fix the block |
 | `ERROR okf/frontmatter/duplicate-key` | A key occurs twice in the block | Delete or rename it |
 | `ERROR kc/name/filename-chars` | Forbidden character in the file name | `rename` to a kebab-case slug |
-| `WARNING kc/link/crosslink-format ... non catalogue-absolute link(s)` | Relative link | `fix-crosslinks <bundle>` |
-| `WARNING kc/link/crosslink-format ... not resolving from root` | `/`-link to a missing file, or bundle-relative form without the bundle name | Correct the path to `/<bundle>/...` by hand |
+| `WARNING okf/link/resolves ... is not in the bundle` | Link to a missing file; a `/` link is rooted at the bundle since 0.3 | Correct the path by hand |
+| `INFO kc/link/legacy-link` | `/<bundle>/…` link that holds only from the catalogue root | `okf migrate` |
 | `WARNING kc/tag/registered` | Tag not in `TAGS.md` | Reuse an existing tag, or `tags --register` |
 | Listing shows the old title or description | `reindex` not run after the edit | `reindex <bundle>` |
 | Another OKF reader rejects the file while `check` passes | Invalid YAML, for example an unquoted `: ` inside a value | Quote the value |
