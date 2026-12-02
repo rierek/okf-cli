@@ -7,10 +7,8 @@ import (
 
 // The shell code that makes a shell call `okf` with the completion environment.
 //
-// okf.bash and okf.fish are argcomplete 3.7.2 shellcode(["okf"], shell=...) as the Python
-// install writes it (pin: packaging/homebrew/okf-cli.rb). okf.zsh is a copy of cli/_okf:
-// go:embed cannot reach outside the module. `just go-completion-scripts` rewrites the three
-// files, `just go-completion-scripts --check` compares them with their sources.
+// The three files are maintained here as source. Each shell sets the completion environment
+// (_ARGCOMPLETE, COMP_LINE, COMP_POINT) and runs okf; protocol.go answers it.
 var (
 	//go:embed okf.zsh
 	zshScript string

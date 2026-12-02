@@ -37,21 +37,9 @@ go-find-smoke: go-build
     grep -q "^rank: 1" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
     printf '%s\n' "$hits" | head -n 3
 
-# zsh-Completion Ende zu Ende im PTY: Go-Binary gegen Python-CLI auf Wegwerf-HOMEs (scripts/completion_check.py)
-completion-check: go-build
-    python3 scripts/completion_check.py --binary {{go_dir}}/{{go_out}} --fixture {{fixture_catalogue}}
-
 # Homebrew-Formel lokal pruefen: aus den Quellen bauen und `brew test` in einem Wegwerf-Tap (scripts/brew-local-check.sh)
 brew-local-check:
     scripts/brew-local-check.sh
-
-# Paritaetsprobe von `okf install`: Python-CLI und Go-Binary Seite an Seite auf Wegwerf-HOMEs (--only NAME, --fast, --list)
-install-parity *ARGS: go-build
-    python3 scripts/install_parity.py {{ARGS}}
-# Die Completion-Skripte des Go-Binarys (go/internal/complete/okf.*) aus cli/_okf und argcomplete 3.7.2
-# neu schreiben; --check vergleicht nur und bricht bei Abweichung ab
-go-completion-scripts *ARGS:
-    uv run --no-project --with argcomplete==3.7.2 python scripts/go_completion_scripts.py {{ARGS}}
 
 # Wheel und sdist nach dist/ bauen (uv build, Backend hatchling laut pyproject.toml)
 build:

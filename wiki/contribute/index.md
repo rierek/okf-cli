@@ -27,8 +27,6 @@ Run `just test` before a pull request. It must be green. Tests never write into 
 | Recipe | What it runs |
 |---|---|
 | `just test` | runs the Go tests of the module |
-| `just go-completion-scripts --check` | checks the generated completion scripts |
-| `just completion-check` | checks shell completion against the Go binary |
 
 Commit titles use `<type>(<scope>): <subject>`, at most 72 bytes.
 

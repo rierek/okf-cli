@@ -1,11 +1,11 @@
 #compdef okf
-# zsh TAB completion for okf, answered by argcomplete inside okf-cli.py.
-# Protocol copied from argcomplete's own zsh shellcode
-# (`register-python-argcomplete`), with one change: COMP_LINE is joined from
-# $words, which zsh fills with the alias already expanded, instead of $BUFFER.
+# zsh TAB completion for okf, answered by the okf binary.
+# The shell passes the line in the completion environment (_ARGCOMPLETE, COMP_LINE,
+# COMP_POINT) and runs okf. COMP_LINE is joined from $words, which zsh fills with the
+# alias already expanded, instead of $BUFFER.
 # So `alias okf='okf --root ~/…'` completes against the root the alias
 # passes, not against whatever catalogue the cwd sits in.
-# Install: `okf install` (puts this file into ~/.zsh/completions, needs argcomplete).
+# Install: `okf install` (puts this file into ~/.zsh/completions).
 local IFS=$'\013'
 local line="${(j: :)words[1,CURRENT]}"
 local -a completions nospace

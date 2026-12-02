@@ -93,9 +93,7 @@ The same report has the full list of 77 entries, each with a reproduction line.
 ```bash
 just test     # the Go tests of the module (`go test ./...`)
 just go-find-smoke      # `okf find` with a PATH that holds no python3 and no uv
-just completion-check   # zsh TAB completion end to end in a PTY: Go binary against the Python CLI, throwaway HOME
 just brew-local-check   # builds packaging/homebrew/okf-cli.rb from source in a throwaway local tap and runs `brew test`
-just install-parity     # `okf install` of the Python CLI and the Go binary side by side in throwaway HOMEs
 just build    # wheel and sdist into dist/ (uv build)
 just check    # conformance scan against a real catalogue
 just prime

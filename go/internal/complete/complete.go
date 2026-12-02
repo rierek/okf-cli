@@ -1,5 +1,5 @@
-// Package complete is the shell completion of the okf binary: the argcomplete environment
-// protocol that cli/_okf and argcomplete's bash and fish code speak, the completers of the
+// Package complete is the shell completion of the okf binary: the completion environment
+// protocol the shell scripts speak (_ARGCOMPLETE, COMP_LINE, COMP_POINT), the completers of the
 // arguments and the script texts of the three shells.
 //
 // A command package wires its value arguments from its Register function:
@@ -7,7 +7,7 @@
 //	complete.Attach([]string{"read"}, "path", complete.Concepts)
 //	complete.Attach([]string{"ctx", "add"}, "slug", complete.CtxSlugs)
 //
-// An argument without a completer offers no values (Python: SuppressCompleter as the default);
+// An argument without a completer offers no values;
 // options, commands, verbs and choices complete without one.
 package complete
 
