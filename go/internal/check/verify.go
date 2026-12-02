@@ -10,6 +10,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
@@ -33,6 +34,13 @@ func runVerify(root string, a *cli.Args) (any, error) {
 	}
 	if catalogue.IsReserved(filepath.Base(ap)) {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s is a reserved file; verify takes a concept", concept)
+	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := layout.RefuseWrite(ap); err != nil {
+		return nil, err
 	}
 	stored, err := os.ReadFile(ap)
 	if err != nil {

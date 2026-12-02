@@ -11,6 +11,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 )
@@ -119,6 +120,13 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	consumerRel := relPath(root, consumerPath)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := layout.RefuseWrite(consumerPath); err != nil {
+		return nil, err
+	}
 	if consumerPath == ownerPath {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s owns `%s` — a canon owner does not consume its own block",
 			consumerRel, blockID)
@@ -192,9 +200,15 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		verb = "updated"
 	}
 
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	var consumers []string // absolute paths in order of first block
 	byConsumer := map[string][]wikisync.SyncHit{}
 	var refused, unresolvable []wikisync.SyncHit
+	var readOnly []okflink.ReadOnlyCount // consumers in published or external bundles: left as they are
+	skippedPath := map[string]bool{}
 	for _, h := range found {
 		switch {
 		case h.Status == "synced":
@@ -205,6 +219,13 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		case (h.Status == "consumer-modified" || h.Status == "both-changed") && !force:
 			refused = append(refused, h)
 		default:
+			if r, ro := layout.ReadOnly(h.Path); ro {
+				if !skippedPath[h.Path] {
+					skippedPath[h.Path] = true
+					readOnly = okflink.CountReadOnly(readOnly, r)
+				}
+				continue
+			}
 			if _, seen := byConsumer[h.Path]; !seen {
 				consumers = append(consumers, h.Path)
 			}
@@ -239,7 +260,8 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		}
 	}
 	result := pyjson.O("applied", apply, "files", diffData(files), "updated", syncRows(updated, false),
-		"refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true))
+		"refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true),
+		"read_only", okflink.ReadOnlyData(readOnly))
 
 	if !a.JSON {
 		w := newOut()
@@ -258,6 +280,9 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		rerun := ""
 		if !apply {
 			rerun = " Re-run with --apply."
+		}
+		for _, c := range readOnly {
+			fmt.Fprintln(w, c.Text())
 		}
 		fmt.Fprintf(w, "sync-update: %d %s, %d refused, %d unresolvable.%s\n", len(updated), verb, len(refused), len(unresolvable), rerun)
 	}
