@@ -81,15 +81,33 @@ func TrustTier(fm *yaml.Node) string {
 	return tier
 }
 
-// IsStale is Python is_stale (OKF §5.5): `stale_after`, the one source, parses and now has reached
-// it. An absent or unparseable `stale_after` is not stale.
-func IsStale(fm *yaml.Node, now time.Time) bool {
-	at, ok := ParseTimestamp(frontmatter.Lookup(fm, "stale_after"))
-	return ok && !now.Before(at)
+// The states Staleness returns.
+const (
+	Fresh     = "fresh"
+	Stale     = "stale"
+	Malformed = "malformed"
+)
+
+// Staleness is the freshness of a concept (OKF §5.5, §11.2), from `stale_after` alone: Stale when it
+// parses as a timestamp and now has reached it, Fresh when it is absent (missing, null or empty) or
+// not yet reached, Malformed when it is present and does not parse. A malformed value is never fresh.
+func Staleness(fm *yaml.Node, now time.Time) string {
+	value := frontmatter.Lookup(fm, "stale_after")
+	if Absent(value) {
+		return Fresh
+	}
+	at, ok := ParseTimestamp(value)
+	switch {
+	case !ok:
+		return Malformed
+	case now.Before(at):
+		return Fresh
+	}
+	return Stale
 }
 
 // TrustFields is Python trust_fields: the `tier` and `stale` values every concept record of
 // `--json` output carries, in that order.
 func TrustFields(fm *yaml.Node, now time.Time) (tier string, stale bool) {
-	return TrustTier(fm), IsStale(fm, now)
+	return TrustTier(fm), Staleness(fm, now) == Stale
 }
