@@ -10,10 +10,11 @@ import (
 
 // Rendered is the content of one glossary block (R19, R31): one line per term, each ending in
 // "\n", a table behind its header. Missing lists the scopes of the registers that a term reference
-// or collection reference of the collection needs and the host does not give: Text then lacks their terms, so no caller
-// may write it into a document. Fallback lists the names of the shown terms that have no alias in
-// the language of the collection and are not flagged language-neutral: they show in the language
-// of the register (D54, D63); empty when the collection names no language.
+// or collection reference of the collection needs and the host does not give: Text then lacks
+// their terms, so no caller may write it into a document. Fallback lists the names of the shown
+// terms that have no alias in the language of the collection and are not flagged language-neutral:
+// they show in the language of the register (D54, D63); empty when the collection names no
+// language.
 type Rendered struct {
 	Text     string
 	Missing  []string
@@ -65,7 +66,7 @@ func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
 // shownIn shows the terms and term references that a collection of register reg reaches. A term of
 // the own register shows in any status, also when a term reference of another register points back
 // at it; one of another register only when foreignOrigin lets it into view. A term shows once
-// (seen). missing lists the scopes of the registers a term reference needs and the set does not hold.
+// (seen). missing lists the scopes of the registers a term reference needs and the set lacks.
 func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (shown []shownTerm, missing []string) {
 	for _, rec := range recs {
 		target, treg := rec, reg
@@ -83,10 +84,8 @@ func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (sh
 		if seen[key] {
 			continue
 		}
-		if treg != s.Own {
-			if _, ok := s.foreignOrigin(target, true); !ok {
-				continue
-			}
+		if !s.inView(target) {
+			continue
 		}
 		seen[key] = true
 		shown = append(shown, shownTerm{target, treg})
@@ -99,7 +98,8 @@ func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (sh
 // sorted by shown name. An own term shows in any status; a term of another register shows only
 // when foreignOrigin lets it into view, never as a draft (R5, D62). Below a term reference, reach
 // `term` brings the referenced children in an unbroken chain (D58). A term reference or
-// collection reference whose register the host does not give shows nothing and is reported in Missing.
+// collection reference whose register the host does not give shows nothing and is reported in
+// Missing.
 func (s *Set) Render(col *Record) Rendered {
 	res := s.Resolve(col)
 	shown, missing := s.shownTerms(res)

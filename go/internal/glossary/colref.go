@@ -11,7 +11,7 @@ import (
 // pointing at the foreign collection. The name is fixed once it is written: the verb run again
 // for the target accepts no name, the stored one or the foreign one, and refuses another. The
 // name must not repeat a handle of the own register, compared by slug. A reference closes no
-// cycle by itself: the write that makes the own collection hold it (assign) is the one refused (R18).
+// cycle by itself: the write that makes the own collection hold it (assign) is refused (R18).
 func (s *Set) planColRef(p *Plan, h Hit, name string, check DependentCheck) *Plan {
 	target := hitNames([]Hit{h})[0]
 	if own := s.directReference(h.Record); own != nil {
@@ -99,9 +99,6 @@ func (s *Set) addColRefs(col *Record, res *Resolution) {
 			res.missing = append(res.missing, gone)
 		}
 		if target == nil || walked[shownKey{reg.Scope, target.ID}] {
-			continue
-		}
-		if !s.inView(target) {
 			continue
 		}
 		walked[shownKey{reg.Scope, target.ID}] = true

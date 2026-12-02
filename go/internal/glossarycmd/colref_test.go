@@ -26,6 +26,13 @@ func colHost(t *testing.T, aRegister, bExtra string, docs map[string]string) (a,
 	for name, text := range docs {
 		files["a/"+name] = text
 	}
+	writeHost(t, dir, files)
+	return filepath.Join(dir, "a"), filepath.Join(dir, "b")
+}
+
+// writeHost writes the files of a host layout under dir and points the user config at it.
+func writeHost(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
 	for name, text := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
 			t.Fatal(err)
@@ -35,7 +42,6 @@ func colHost(t *testing.T, aRegister, bExtra string, docs map[string]string) (a,
 		}
 	}
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
-	return filepath.Join(dir, "a"), filepath.Join(dir, "b")
 }
 
 const aOwn = `{"id": "0001", "kind": "term", "name": "Own", "summary": "Mine.", "status": "approved"}` + "\n"
@@ -219,7 +225,7 @@ func TestCollectionReferenceShowsATermThatTheOriginReferencesBack(t *testing.T) 
 }
 
 // host3 is colHost with a third register c, which a includes with b. b holds Wrap (form table)
-// with a collection reference to c.col.deep and one to d.col.gone, a register the host does not map.
+// with a collection reference to c.col.deep and one to d.col.gone, a register the host lacks.
 func host3(t *testing.T, aRegister string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -237,20 +243,12 @@ func host3(t *testing.T, aRegister string) string {
 {"id": "7001", "kind": "collection", "name": "Deep", "summary": "D.", "members": ["7002"], "form": "list"}
 `,
 	}
-	for name, text := range files {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	writeHost(t, dir, files)
 	return filepath.Join(dir, "a")
 }
 
 // A collection reference follows the references of the origin collection to a third register, takes
-// the form of the collection it names, and reports a register the host lacks instead of showing less.
+// the form of the collection it names, and reports a missing register instead of showing less.
 func TestCollectionReferenceFollowsReferencesOfTheOriginAndReportsMissingRegisters(t *testing.T) {
 	a := host3(t, aOwn+`{"id": "0a03", "kind": "colref", "name": "wrap", "handle": "a.col.wrap", "target": "b.col.wrap#6004"}
 `)
@@ -297,7 +295,8 @@ func TestAssignRefusesANameOfSeveralEntries(t *testing.T) {
 	}
 }
 
-// A rerun of the verb by the name that the reference and its target share is the same target: exit 0, no second entry.
+// A rerun of the verb by the name that the reference and its target share is the same target:
+// exit 0, no second entry.
 func TestReferenceRerunByTheSharedNameIsIdempotent(t *testing.T) {
 	a, _ := colHost(t, aOwn, "", nil)
 	if out := run(t, a, "reference", "b.col.core"); !ok(out) {
@@ -326,15 +325,7 @@ func TestCollectionReferenceKeepsTheReferenceChainsOfTheOrigin(t *testing.T) {
 {"id": "7002", "kind": "term", "name": "Child", "summary": "Below.", "status": "approved", "parents": ["7001"]}
 `,
 	}
-	for name, text := range files {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	writeHost(t, dir, files)
 	b := stdoutOf(run(t, filepath.Join(dir, "b"), "render", "Plus"))
 	a := stdoutOf(run(t, filepath.Join(dir, "a"), "render", "a.col.plus"))
 	if !strings.Contains(b, "**Child**") || !strings.Contains(b, "**Parent**") {
