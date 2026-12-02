@@ -77,7 +77,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/trust/drift": {"", "", "The body changed only together with a new `generated.at`.",
 		"Update `generated.at`, or restore the body."},
 	"okf/bundle/version": {"§12.1", "", "The bundle declares okf_version 0.3.",
-		"Run `okf migrate` for a 0.2 or undeclared bundle; a newer version is checked best effort."},
+		"Run `okf migrate` for a 0.2 or undeclared bundle, then set `okf_version: \"0.3\"` in the root index.md; a newer version is checked best effort."},
 
 	"kc/name/filename-chars": {"", "", "A file name has no character that breaks links or tools.",
 		"Rename the file with `okf rename`."},
@@ -87,7 +87,7 @@ var ruleTexts = map[string]ruleText{
 		"Add the tag to TAGS.md or use a registered one."},
 	"kc/frontmatter/english-keys": {"", "", "Frontmatter keys are English.",
 		"Rename the German key to its English form."},
-	"kc/link/resolves": {"", "", "A link or path field that reaches into another bundle of the catalogue names a file that exists.",
+	"kc/link/resolves": {"", "", "A link or path field that reaches into another bundle of the catalogue names a file that exists. A missing `/<bundle>/…` link of a 0.2 bundle reports under `okf/link/resolves`: no catalogue target proves its intent.",
 		"Point the link at an existing file or remove it."},
 	"kc/link/legacy-link": {"", "", "A `/<bundle>/…` link of a bundle that declares 0.2 or nothing holds only from the catalogue root.",
 		"Run `okf migrate` to rewrite the link for 0.3."},
