@@ -59,7 +59,7 @@ func TestLinkRoundTrip(t *testing.T) {
 		write(t, filepath.Join(root, b, "index.md"), "---\nokf_version: \"0.3\"\n---\n")
 	}
 	names := []string{
-		"plain.md", "sp ace.md", "\u00fc.md", "u\u0308.md", "h#sh.md", "100%.md", "p(a)r.md", "c:o.md",
+		"plain.md", "sp ace.md", "\u00e4.md", "o\u0308.md", "a\u00a0b.md", "h#sh.md", "100%.md", "p(a)r.md", "c:o.md",
 		"a&b.md", "q?x.md", "s;e,m=.md", "sub/deep/nested.md", "sub dir/\u00e4 x.md", "http:x.md",
 	}
 	var files []string
