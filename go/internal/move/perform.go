@@ -196,6 +196,10 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	for _, o := range plan.Outbound {
 		outbound = append(outbound, pyjson.O("old", o.Old, "new", o.New))
 	}
+	pathFields := make([]pyjson.Obj, 0, len(plan.PathFields))
+	for _, f := range plan.PathFields {
+		pathFields = append(pathFields, pyjson.O("source", f.Source, "field", f.Label, "old", f.Old, "new", f.New))
+	}
 	wikilinks := make([]pyjson.Obj, 0, len(wlRewrite))
 	for _, r := range wlRewrite {
 		wikilinks = append(wikilinks, pyjson.O("source", r.Source, "region", r.Region, "raw", r.Raw, "new_raw", r.NewRaw))
@@ -218,7 +222,7 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	}
 	result := pyjson.O(
 		"applied", apply, "old", oldRel, "new", newRel,
-		"inbound", inbound, "outbound", outbound, "wikilinks", wikilinks,
+		"inbound", inbound, "outbound", outbound, "path_fields", pathFields, "wikilinks", wikilinks,
 		"sync_sources", syncSources, "ctx", ctxWhere,
 		"skipped_ambiguous", skipped, "wikilink_collisions", collisions,
 		"turns_ambiguous", turns, "reindex_bundles", plan.Bundles,
@@ -246,6 +250,9 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		for _, o := range plan.Outbound {
 			say("  outbound   %s  ->  %s", o.Old, o.New)
 		}
+		for _, f := range plan.PathFields {
+			say("  path-field %s [%s]   %s  ->  %s", f.Source, f.Label, f.Old, f.New)
+		}
 		for _, r := range wlRewrite {
 			say("  wikilink   %s [%s]   %s  ->  %s", r.Source, r.Region, r.Raw, r.NewRaw)
 		}
@@ -257,9 +264,9 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		}
 		printSkipped()
 		say("  reindex    %s", strings.Join(plan.Bundles, ", "))
-		say("rename (dry-run): %d inbound, %d outbound link(s), %d wikilink(s) (%d skipped-ambiguous), "+
+		say("rename (dry-run): %d inbound, %d outbound link(s), %d path field(s), %d wikilink(s) (%d skipped-ambiguous), "+
 			"%d bundle(s), %d sync source(s). Re-run with --apply.", len(plan.Inbound), len(plan.Outbound),
-			len(wlRewrite), len(wlSkipped), len(plan.Bundles), len(plan.SyncSources))
+			len(plan.PathFields), len(wlRewrite), len(wlSkipped), len(plan.Bundles), len(plan.SyncSources))
 		return result, nil
 	}
 
@@ -318,6 +325,7 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	}
 	say("rewrote %d inbound link(s) in %d file(s), %d outbound link(s)", len(plan.Inbound), info.inboundFiles,
 		len(plan.Outbound))
+	say("rewrote %d path field(s) in %d file(s)", len(plan.PathFields), info.fieldFiles)
 	say("rewrote %d wikilink(s) in %d file(s)", len(wlRewrite), info.wikilinkFiles)
 	say("rewrote %d sync source(s) in %d file(s)", info.syncBlocks, len(plan.SyncSources))
 	if len(ctxWhere) > 0 {
@@ -350,7 +358,8 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 	result.Set("untracked_reason", untrackedReason)
 	result.Set("rewritten", pyjson.O(
 		"inbound_links", len(plan.Inbound), "inbound_files", info.inboundFiles,
-		"outbound_links", len(plan.Outbound), "wikilinks", len(wlRewrite),
+		"outbound_links", len(plan.Outbound), "path_fields", len(plan.PathFields), "path_field_files", info.fieldFiles,
+		"wikilinks", len(wlRewrite),
 		"wikilink_files", info.wikilinkFiles, "sync_sources", info.syncBlocks,
 		"sync_files", len(plan.SyncSources)))
 	result.Set("ctx_not_refreshed", notRefreshed)

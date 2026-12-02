@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
@@ -199,6 +200,7 @@ type moveInfo struct {
 	syncBlocks    int
 	ctxNotes      []ctxNote
 	inboundFiles  int
+	fieldFiles    int
 	wikilinkFiles int
 	reindexed     int
 }
@@ -330,6 +332,32 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 		if err := edit(rel, func(t string) string { return linkRewriteText(t, rw) }); err != nil {
 			return nil, nil, info, err
 		}
+	}
+	var fieldOrder []string
+	byFile := map[string][]PathFieldRewrite{}
+	for _, f := range plan.PathFields {
+		src := final(f.Source)
+		if _, ok := byFile[src]; !ok {
+			fieldOrder = append(fieldOrder, src)
+		}
+		byFile[src] = append(byFile[src], f)
+	}
+	for _, rel := range fieldOrder {
+		t, err := textOf(rel)
+		if err != nil {
+			return nil, nil, info, err
+		}
+		if t == nil {
+			continue
+		}
+		patched := *t
+		for _, f := range byFile[rel] {
+			if patched, err = yamlpatch.Apply(patched, yamlpatch.SetPath(f.Path, yamlpatch.Str(f.New))); err != nil {
+				return nil, nil, info, okferr.Newf(okferr.InvalidInput, "refusing to rewrite %s in %s: %s", f.Label, rel, err)
+			}
+		}
+		ts.set(rel, &patched)
+		info.fieldFiles++
 	}
 	var wlOrder []string
 	wlBySrc := map[string]map[string]string{}
