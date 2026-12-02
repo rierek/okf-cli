@@ -30,7 +30,8 @@ const (
 
 // Bundle is one bundle of a layout. Name is the directory name, `_archive/<name>` for an archived
 // bundle. Version is the declared okf_version, valid when Declared. Legacy is set for a bundle that
-// declares 0.2 or earlier, declares nothing, or declares a value that is not dotted numbers.
+// declares 0.2 or earlier (major.minor only), declares nothing, or declares a value that is not dotted
+// numbers.
 type Bundle struct {
 	Name, Root, Version string
 	Declared, Legacy    bool
@@ -49,7 +50,10 @@ type Layout struct {
 // catalogue.IsBundleDir accepts, plus every `_archive/<name>`, with `.okf.toml` `external` marking
 // bundles); else root index.md frontmatter makes it one bundle; else it is assumed to be one bundle.
 func Open(root string) (*Layout, error) {
-	root = filepath.Clean(root)
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
 	if !catalogue.RealFS.IsDir(root) {
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", root)
 	}
@@ -95,7 +99,10 @@ func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundleDir = filepath.Clean(bundleDir)
+	bundleDir, err = filepath.Abs(bundleDir)
+	if err != nil {
+		return nil, err
+	}
 	if !catalogue.RealFS.IsDir(bundleDir) {
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", bundleDir)
 	}
@@ -149,7 +156,8 @@ func newBundle(name, root string, external bool) Bundle {
 		Legacy: !declared || isLegacy(version), External: external}
 }
 
-// isLegacy reports a version that is 0.2 or earlier or not dotted numbers.
+// isLegacy reports a version whose major.minor is 0.2 or earlier, or that is not dotted numbers.
+// Further parts are ignored: 0.2.1 is legacy, 0.3.1 is not.
 func isLegacy(version string) bool {
 	var nums []int
 	for _, part := range strings.Split(version, ".") {
@@ -159,14 +167,10 @@ func isLegacy(version string) bool {
 		}
 		nums = append(nums, n)
 	}
-	ref := []int{0, 2}
-	for len(nums) < len(ref) {
+	for len(nums) < 2 {
 		nums = append(nums, 0)
 	}
-	for len(ref) < len(nums) {
-		ref = append(ref, 0)
-	}
-	return slices.Compare(nums, ref) <= 0
+	return slices.Compare(nums[:2], []int{0, 2}) <= 0
 }
 
 // hasRootFrontmatter reports a root index.md that opens a frontmatter block.

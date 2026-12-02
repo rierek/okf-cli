@@ -132,7 +132,9 @@ func TestLegacy(t *testing.T) {
 		{`okf_version: "0.3"`, false},
 		{`okf_version: "0.10"`, false},
 		{`okf_version: "1.0"`, false},
-		{`okf_version: "0.2.1"`, false},
+		{`okf_version: "0.3.1"`, false},
+		{`okf_version: "0.2.1"`, true},
+		{`okf_version: "0.2.x"`, true},
 		{`okf_version: "0.2"`, true},
 		{`okf_version: "0.2.0"`, true},
 		{`okf_version: "0.1"`, true},
@@ -221,5 +223,31 @@ func TestOpenMounted(t *testing.T) {
 	}
 	if b := bundle(t, added, "new"); b.Root != mount {
 		t.Errorf("new = %+v", b)
+	}
+}
+
+func TestRelativeRoots(t *testing.T) {
+	root := abs(t, miniCatalogue)
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := Open(miniCatalogue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Root() != root {
+		t.Errorf("Root = %q, want %q", l.Root(), root)
+	}
+	if b, ok := l.BundleOf(filepath.Join(root, "alpha", "links.md")); !ok || b.Name != "alpha" {
+		t.Errorf("BundleOf = %+v, %v", b, ok)
+	}
+	m, err := OpenMounted("../check/testdata/okf-examples/acme_retail", miniCatalogue, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mount := filepath.Join(filepath.Dir(wd), "check", "testdata", "okf-examples", "acme_retail")
+	if b, ok := m.BundleOf(filepath.Join(mount, "index.md")); !ok || b.Name != "alpha" || b.Root != mount {
+		t.Errorf("mounted BundleOf = %+v, %v", b, ok)
 	}
 }
