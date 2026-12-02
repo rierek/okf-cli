@@ -54,6 +54,9 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.InvalidInput, "--by %s is not `<producer>/<version>` or `<scheme>:<id>` (no whitespace)",
 			pytext.ReprStr(by))
 	}
+	if !filepath.IsLocal(bundle) {
+		return nil, okferr.Newf(okferr.InvalidInput, "--bundle %s must be a bundle name inside the catalogue", bundle)
+	}
 	if !catalogue.RealFS.IsDir(catalogue.Join(root, bundle)) {
 		return nil, okferr.Newf(okferr.NotFound, "not a directory: %s", bundle)
 	}
@@ -65,7 +68,7 @@ func run(root string, a *cli.Args) (any, error) {
 	for _, m := range a.StringLists("move") {
 		moves = append(moves, move{filepath.ToSlash(filepath.Clean(m[0])), filepath.ToSlash(filepath.Clean(m[1])), m[2]})
 	}
-	if err := guard(repo, moves); err != nil {
+	if err := guard(repo, root, bundle, moves); err != nil {
 		return nil, err
 	}
 	realRoot, err := filepath.EvalSymlinks(root) // the paths of the repo are real paths
@@ -80,7 +83,14 @@ func run(root string, a *cli.Args) (any, error) {
 	for _, m := range moves {
 		abs[filepath.Join(repo, m.old)] = filepath.Join(repo, m.new)
 	}
-	texts, edits, err := planLinks(layout, repo, abs)
+	// a published copy and an external bundle are not written: the bundle, every source and every
+	// target must lie in a writable one
+	for _, p := range append([]string{filepath.Join(realRoot, bundle)}, mapKeysAndValues(abs)...) {
+		if err := layout.RefuseWrite(p); err != nil {
+			return nil, err
+		}
+	}
+	texts, edits, readOnly, err := planLinks(layout, repo, abs)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +98,9 @@ func run(root string, a *cli.Args) (any, error) {
 	out := pyjson.O("applied", apply)
 	out.Set("moves", moveRows(moves))
 	out.Set("links", linkRows(repo, edits))
+	out.Set("read_only", okflink.ReadOnlyData(readOnly))
 	if !a.JSON {
-		printPlan(moves, repo, edits)
+		printPlan(moves, edits, readOnly)
 	}
 	if !apply {
 		if !a.JSON {
@@ -103,7 +114,7 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	for _, m := range moves {
-		touched, _, err := rewrite.RewritePath(repo, m.old, m.new)
+		touched, _, err := rewrite.RewritePath(realRoot, m.old, m.new)
 		if err != nil {
 			return nil, err
 		}
@@ -148,16 +159,32 @@ func repoRoot(root string) (string, error) {
 	return top, err
 }
 
-// guard refuses the whole run, before any change, at the first move that cannot be made.
-func guard(repo string, moves []move) error {
-	seen := map[string]bool{}
+// guard refuses the whole run, before any change, at the first move that cannot be made. OLD must
+// be a regular file of the repository, not a symbolic link and not reached through one that leaves
+// the repository; NEW must be a local `.md` path whose directory lies inside the bundle.
+func guard(repo, root, bundle string, moves []move) error {
+	bundleDir, err := filepath.EvalSymlinks(filepath.Join(root, bundle))
+	if err != nil {
+		return err
+	}
+	seen, seenOld := map[string]bool{}, map[string]bool{}
 	for _, m := range moves {
 		name := m.old + " -> " + m.new
 		switch {
+		case seenOld[m.old]:
+			return okferr.Newf(okferr.InvalidInput, "move %s: %s is moved twice", name, m.old)
 		case m.typ == "":
 			return okferr.Newf(okferr.InvalidInput, "move %s: the type is empty", name)
-		case !isFile(filepath.Join(repo, m.old)):
+		case !filepath.IsLocal(m.old) || !filepath.IsLocal(m.new):
+			return okferr.Newf(okferr.InvalidInput, "move %s: paths must stay inside the repository (no .. and no absolute path)", name)
+		case !exists(filepath.Join(repo, m.old)):
 			return okferr.Newf(okferr.InvalidInput, "move %s: %s does not exist", name, m.old)
+		case !isRegularInside(repo, filepath.Join(repo, m.old)):
+			return okferr.Newf(okferr.InvalidInput, "move %s: %s is not a regular file inside the repository (a symbolic link is refused)", name, m.old)
+		case !strings.HasSuffix(m.new, ".md"):
+			return okferr.Newf(okferr.InvalidInput, "move %s: %s must end in .md", name, m.new)
+		case !dirInside(bundleDir, filepath.Join(repo, filepath.Dir(m.new))):
+			return okferr.Newf(okferr.InvalidInput, "move %s: %s lies outside the bundle %s", name, m.new, bundle)
 		case git(repo, "ls-files", "--error-unmatch", "--", m.old) != nil:
 			return okferr.Newf(okferr.InvalidInput, "move %s: %s is not tracked by git", name, m.old)
 		case exists(filepath.Join(repo, m.new)) || seen[m.new]:
@@ -165,12 +192,34 @@ func guard(repo string, moves []move) error {
 		case !isFile(filepath.Join(repo, filepath.Dir(m.new), "index.md")):
 			return okferr.Newf(okferr.InvalidInput, "move %s: %s/index.md is missing: create it first", name, filepath.ToSlash(filepath.Dir(m.new)))
 		}
-		seen[m.new] = true
+		seen[m.new], seenOld[m.old] = true, true
 	}
 	return nil
 }
 
 func isFile(p string) bool { i, err := os.Stat(p); return err == nil && i.Mode().IsRegular() }
+
+// isRegularInside reports whether p is a regular file itself (not a link) and its real path lies
+// inside dir, so no directory link on the way leaves it.
+func isRegularInside(dir, p string) bool {
+	if i, err := os.Lstat(p); err != nil || !i.Mode().IsRegular() {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(p)
+	return err == nil && within(dir, real)
+}
+
+// dirInside reports whether the real path of the directory dir lies inside parent (a path that
+// does not exist yet cannot be checked and counts as outside).
+func dirInside(parent, dir string) bool {
+	real, err := filepath.EvalSymlinks(dir)
+	return err == nil && within(parent, real)
+}
+
+func within(parent, p string) bool {
+	r, err := filepath.Rel(parent, p)
+	return err == nil && filepath.IsLocal(r)
+}
 func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
 
 func git(repo string, args ...string) error {
@@ -182,12 +231,16 @@ func git(repo string, args ...string) error {
 }
 
 // planLinks reads every Markdown file of the repo and returns, for each file whose links change,
-// the new text (keyed by its absolute path now) and the edits.
-func planLinks(layout *okflink.Layout, repo string, moves map[string]string) (map[string]string, []linkEdit, error) {
-	texts := map[string]string{}
-	var edits []linkEdit
-	err := walkFiles(repo, func(path string) error {
+// the new text (keyed by its absolute path now) and the edits. A file in a published or external
+// bundle is left as it is and counted in readOnly.
+func planLinks(layout *okflink.Layout, repo string, moves map[string]string) (texts map[string]string, edits []linkEdit, readOnly []okflink.ReadOnlyCount, err error) {
+	texts = map[string]string{}
+	err = walkFiles(repo, func(path string) error {
 		if !strings.HasSuffix(path, ".md") {
+			return nil
+		}
+		if r, ro := layout.ReadOnly(path); ro {
+			readOnly = okflink.CountReadOnly(readOnly, r)
 			return nil
 		}
 		text, ok, err := catalogue.ReadFileVerbatim(path)
@@ -204,7 +257,7 @@ func planLinks(layout *okflink.Layout, repo string, moves map[string]string) (ma
 		}
 		return nil
 	})
-	return texts, edits, err
+	return texts, edits, readOnly, err
 }
 
 func rel(repo, path string) string {
@@ -257,7 +310,7 @@ func applyMoves(repo string, moves []move, abs map[string]string, texts map[stri
 		if err := os.MkdirAll(filepath.Join(repo, filepath.Dir(m.new)), 0o755); err != nil {
 			return err
 		}
-		if err := git(repo, "mv", m.old, m.new); err != nil {
+		if err := git(repo, "mv", "--", m.old, m.new); err != nil {
 			return okferr.Newf(okferr.Internal, "git mv %s %s: %v", m.old, m.new, err)
 		}
 	}
@@ -324,7 +377,7 @@ func leftover(repo string, moves []move) ([]string, error) {
 	return left, err
 }
 
-func printPlan(moves []move, repo string, edits []linkEdit) {
+func printPlan(moves []move, edits []linkEdit, readOnly []okflink.ReadOnlyCount) {
 	var sb strings.Builder
 	sb.WriteString("plan:\n")
 	for _, m := range moves {
@@ -338,7 +391,18 @@ func printPlan(moves []move, repo string, edits []linkEdit) {
 			fmt.Fprintf(&sb, "  %s: ](%s) -> ](%s)\n", e.file, e.from, e.to)
 		}
 	}
+	for _, c := range readOnly {
+		sb.WriteString(c.Text() + "\n")
+	}
 	stdio.Print(sb.String())
+}
+
+func mapKeysAndValues(m map[string]string) []string {
+	var out []string
+	for k, v := range m {
+		out = append(out, k, v)
+	}
+	return out
 }
 
 func moveRows(moves []move) []pyjson.Obj {

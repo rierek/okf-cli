@@ -2,6 +2,7 @@ package rewrite
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -100,6 +101,9 @@ func planRewritePath(scanRoot, old, new string) (touched int, plan []diffs.PlanE
 				continue
 			}
 			ap := catalogue.Join(dirpath, fn)
+			if info, lerr := os.Lstat(ap); lerr != nil || info.Mode()&os.ModeSymlink != 0 {
+				continue // a link would write into its target, which may lie outside the scan root
+			}
 			rel, rerr := filepath.Rel(scanRoot, ap)
 			if rerr != nil {
 				err = rerr

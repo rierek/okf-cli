@@ -128,7 +128,7 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 		t.Errorf("the file was not moved with git mv:\n%s", status)
 	}
 	moved := read(t, dir, "docs/shop/operations/restart-worker.md")
-	if !regexp.MustCompile(`\A---\ntype: Runbook\ntitle: "Restart worker"\ndescription: "Restart the worker when stuck\."\ngenerated: \{ by: agent/1, at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \}\n---\n\n# 1\. Restart worker`).MatchString(moved) {
+	if !regexp.MustCompile(`\A---\ntype: Runbook\ntitle: Restart worker\ndescription: Restart the worker when stuck\.\ngenerated: \{by: agent/1, at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}\n---\n\n# 1\. Restart worker`).MatchString(moved) {
 		t.Errorf("frontmatter of the moved file:\n%s", moved)
 	}
 	for _, want := range []string{"](../../other/note.md#top)", "](../../guide.md)", "](../../../README.md)", "](https://x.y/z)", "](#frag)"} {
@@ -142,7 +142,7 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 	for rel, want := range map[string]string{
 		"docs/guide.md":      "[runbook](shop/operations/restart-worker.md#steps)",
 		"docs/other/note.md": "[runbook](../shop/operations/restart-worker.md)",
-		"README.md":          "[it](docs/shop/operations/restart-worker.md) (see docs/shop/operations/restart-worker.md)",
+		"README.md":          "[it](docs/shop/operations/restart-worker.md) (see docs/runbook.md)",
 	} {
 		if got := read(t, dir, rel); !strings.Contains(got, want) {
 			t.Errorf("%s = %q, want it to contain %q", rel, got, want)
@@ -154,7 +154,7 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 			t.Errorf("%s holds a catalogue-absolute link", rel)
 		}
 	}
-	for _, want := range []string{"frontmatter added: docs/shop/operations/restart-worker.md", "okf --root", "no leftover mentions of old paths"} {
+	for _, want := range []string{"frontmatter added: docs/shop/operations/restart-worker.md", "okf --root", "README.md still mentions docs/runbook.md"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -192,5 +192,122 @@ func TestGuardsRefuseWithExit2NamingTheMoveBeforeAnyChange(t *testing.T) {
 		if after := sh(t, dir, "git", "status", "--porcelain"); after != before {
 			t.Errorf("%s: files changed before the refusal:\n%s", name, after)
 		}
+	}
+}
+
+// A refused run leaves the tree exactly as it was: nothing moved, nothing written.
+func refused(t *testing.T, dir, root string, wantInErr string, moves ...string) {
+	t.Helper()
+	before := sh(t, dir, "git", "status", "--porcelain")
+	args := []string{"--bundle", "shop", "--by", "agent/1", "--apply"}
+	for i := 0; i+2 < len(moves)+1 && i < len(moves); i += 3 {
+		args = append(args, "--move", moves[i], moves[i+1], moves[i+2])
+	}
+	_, err := adoptCmd(t, root, args...)
+	e, ok := err.(*okferr.Error)
+	if !ok || e.Kind.Code() != 2 || !strings.Contains(err.Error(), wantInErr) {
+		t.Fatalf("err = %v; want exit 2 containing %q", err, wantInErr)
+	}
+	if after := sh(t, dir, "git", "status", "--porcelain"); after != before {
+		t.Errorf("a refused run changed files:\n%s", after)
+	}
+}
+
+func TestSymlinkSourceIsRefusedAndItsTargetStaysUntouched(t *testing.T) {
+	dir, root := repo(t)
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	if err := os.WriteFile(outside, []byte("# Secret\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "docs", "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	sh(t, dir, "git", "add", "docs/link.md")
+	sh(t, dir, "git", "commit", "-q", "-m", "link")
+	refused(t, dir, root, "not a regular file inside the repository", "docs/link.md", "docs/shop/operations/link.md", "Note")
+	if got, _ := os.ReadFile(outside); string(got) != "# Secret\n" {
+		t.Errorf("the link target was written: %q", got)
+	}
+	// a directory link that leaves the repository is refused too
+	if err := os.Symlink(filepath.Dir(outside), filepath.Join(dir, "docs", "linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	sh(t, dir, "git", "add", "docs/linkdir")
+	sh(t, dir, "git", "commit", "-q", "-m", "linkdir")
+	refused(t, dir, root, "not a regular file inside the repository", "docs/linkdir/secret.md", "docs/shop/operations/s.md", "Note")
+}
+
+func TestTargetOutsideTheBundleOrNotLocalOrNotMarkdownIsRefused(t *testing.T) {
+	dir, root := repo(t)
+	for name, tc := range map[string]struct{ new, mention string }{
+		"dot dot inside": {"docs/shop/operations/../../other/x.md", "lies outside the bundle shop"},
+		"dot dot escape": {"../escape.md", "paths must stay inside the repository"},
+		"absolute":       {"/tmp/x.md", "paths must stay inside the repository"},
+		"other bundle":   {"docs/other/x.md", "lies outside the bundle shop"},
+		"catalogue root": {"docs/x.md", "lies outside the bundle shop"},
+		"not markdown":   {"docs/shop/operations/x.txt", "must end in .md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			refused(t, dir, root, tc.mention, "docs/runbook.md", tc.new, "Note")
+		})
+	}
+	// the bundle name itself must stay inside the catalogue
+	_, err := adoptCmd(t, root, "--bundle", "../other", "--by", "agent/1", "--move", "docs/runbook.md", "docs/shop/operations/x.md", "Note")
+	if e, ok := err.(*okferr.Error); !ok || e.Kind.Code() != 2 {
+		t.Errorf("--bundle ../other: err = %v; want exit 2", err)
+	}
+}
+
+func TestFileNamedLikeAnOptionMoves(t *testing.T) {
+	dir, root := repo(t)
+	write(t, dir, "docs/-x.md", "# Dash\n\nA file whose name starts with a dash.\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "dash")
+	if out, err := adoptCmd(t, root, "--bundle", "shop", "--by", "agent/1", "--apply",
+		"--move", "docs/-x.md", "docs/shop/operations/-y.md", "Note"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(read(t, dir, "docs/shop/operations/-y.md"), "type: Note") {
+		t.Error("the file was not moved and prepared")
+	}
+}
+
+func TestDuplicateSourceIsRefused(t *testing.T) {
+	dir, root := repo(t)
+	refused(t, dir, root, "is moved twice",
+		"docs/runbook.md", "docs/shop/operations/a.md", "Note", "docs/runbook.md", "docs/shop/operations/b.md", "Note")
+}
+
+func TestPublishedAndExternalBundlesAreNotWritten(t *testing.T) {
+	dir, root := repo(t)
+	write(t, dir, "docs/.okf.toml", "external = [\"other\"]\n[published]\nshop = \"/src/shop\"\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "guarded")
+	// the target bundle is a published copy
+	refused(t, dir, root, "refusing to write into shop", "docs/runbook.md", "docs/shop/operations/a.md", "Note")
+	// a source in an external bundle cannot be moved out
+	write(t, dir, "docs/.okf.toml", "[published]\nother = \"/src/other\"\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "guarded2")
+	refused(t, dir, root, "refusing to write into other", "docs/other/note.md", "docs/shop/operations/n.md", "Note")
+}
+
+// A file in a published bundle that links to a moved file keeps its text; the run reports it.
+func TestLinksInReadOnlyBundlesAreLeftAloneAndCounted(t *testing.T) {
+	dir, root := repo(t)
+	write(t, dir, ".placeholder", "")
+	write(t, dir, "docs/.okf.toml", "[published]\nother = \"/src/other\"\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "published other")
+	before := read(t, dir, "docs/other/note.md")
+	out, err := adoptCmd(t, root, append(moveArgs, "--apply")...)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if read(t, dir, "docs/other/note.md") != before {
+		t.Error("a file of a published bundle was rewritten")
+	}
+	if !strings.Contains(out, "read-only      other  (published copy of /src/other") || !strings.Contains(out, "file(s) skipped") {
+		t.Errorf("the skipped bundle is not reported:\n%s", out)
 	}
 }

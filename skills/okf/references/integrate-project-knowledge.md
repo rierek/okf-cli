@@ -28,7 +28,7 @@ Copy into your task list (todo tool or scratch list), tick one by one:
 - [ ] 2. Scaffold -> done when `check <bundle>` reports `OK — 0 violations` and `index` lists `<bundle>` with its sentence -> on failure: fix `.okf.toml` or `index.md`, rerun step 2
 - [ ] 3. Inventory and classify -> done when the user confirmed a verdict for every markdown file
 - [ ] 4. Plan types and paths -> done when every `bundle` file has a type, subdirectory and slug, and every subdirectory has an `index.md` -> on failure: create the missing index files, recheck step 4
-- [ ] 5. Move each adopted file -> done when every adopted file sits at its new path with frontmatter and `fix-crosslinks --check` reports `0 unresolved link(s)` -> on failure: fix the listed links by hand, rerun step 5.5
+- [ ] 5. Move each adopted file -> done when every adopted file sits at its new path with frontmatter and `check <bundle>` reports `0 violations` -> on failure: fix the listed links by hand, rerun step 5.5
 - [ ] 6. Generate listings and verify -> done when every criterion in section 6 holds -> on failure: back to step 5 (links, references) or step 4 (index files), rerun step 6 until clean
 - [ ] 7. Mount (optional) -> done when `index` on the shared catalogue lists `<bundle>` and `check <bundle>` there is clean -> on failure: fix the link target, rerun step 7
 - [ ] 8. Commit, only when the user asked -> done when `git -C <repo> status --short` lists none of your paths -> on failure: stage the missing paths explicitly
@@ -153,7 +153,6 @@ Delete source directories that are now empty (`rmdir`). An empty directory under
 okf --root <repo>/docs reindex <bundle>
 okf --root <repo>/docs check <bundle>
 okf --root <repo>/docs reindex <bundle> --check
-okf --root <repo>/docs fix-crosslinks <bundle> --check
 okf --root <repo>/docs rewrite-path <old> <new> --scan-root <repo> --check
 git -C <repo> grep -n -F "<old file name>"
 okf --root <repo>/docs refs <bundle>/<subdir>/<slug>.md --scan-root <repo> --in
@@ -166,7 +165,6 @@ Done when:
 
 - `check <bundle>` ends `OK — 0 violations`.
 - `reindex --check` reports `0 stale, 0 uncovered`.
-- `fix-crosslinks --check` reports `0 unresolved link(s)`.
 - `rewrite-path --check` prints `0 file(s) affected (dry-run)` for every `<old>`.
 - `git grep` shows no stale reference (hits in history notes are fine).
 - The two `refs` calls together list every file from the step 5.1 `refs` output: outside the bundle via `--scan-root`, inside the bundle without it.
@@ -188,7 +186,6 @@ okf --root <catalogue> build-index
 - Use an absolute link target. The link name must equal `<bundle>`, so `/<bundle>/...` links resolve from both roots.
 - To aggregate several projects, mount each project bundle the same way. Bundle names must be unique in the catalogue.
 - The catalogue repository stores only the symlink. Commit concept changes in the project repository. On another machine the link dangles until the project is checked out at the same path.
-- `kc/link/crosslink-format` is skipped for symlinked bundles: keep running `check <bundle>` from `<repo>/docs` as well.
 - Unmount: confirm with `test -L <catalogue>/<bundle>`, then `rm <catalogue>/<bundle>`, without a trailing slash and without `-r`.
 
 ## 8. Commit, only when the user asked
