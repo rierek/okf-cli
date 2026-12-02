@@ -4,15 +4,16 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"nas/volume1/data/git/okf-tools/go/internal/find"
 )
 
-// bufferEntry is one buffered hit: a snapshot of the hit fields the hand-off export needs, so the
-// entry survives a root change and a later search that no longer finds the file.
+// bufferEntry is one buffered item: what the buffer view, the preview and the hand-off export draw.
+// A search hit is snapshotted into it (see entryOf in search.go), so the entry survives a root
+// change and a later search that no longer finds the file. It does not depend on the search hit
+// type: an item without a file (Abs, Ref empty) fits as well.
 type bufferEntry struct {
 	id          string // identity: the symlink-free absolute path, see fileID
 	Abs         string // absolute path, in the spelling of the search that found it first
+	Ref         string // `<bundle>/<id>`, the concept reference
 	Title       string
 	Type        string
 	Bundle      string
@@ -33,23 +34,6 @@ func fileID(abs string) string {
 		return filepath.Clean(real)
 	}
 	return filepath.Clean(abs)
-}
-
-// entryOf snapshots hit h.
-func entryOf(h find.Hit) bufferEntry {
-	return bufferEntry{
-		id: fileID(h.Abs), Abs: h.Abs, Title: h.Title, Type: h.Type, Bundle: h.Bundle,
-		Tags: slices.Clone(h.Tags), Description: h.Description,
-		Snippet: h.Snippet, Provenance: h.Provenance, Tier: h.Tier, Stale: h.Stale,
-	}
-}
-
-// hit is the snapshot as the hit the preview pane draws.
-func (e bufferEntry) hit() find.Hit {
-	return find.Hit{
-		Abs: e.Abs, Title: e.Title, Type: e.Type, Bundle: e.Bundle, Tags: e.Tags,
-		Description: e.Description, Snippet: e.Snippet, Provenance: e.Provenance, Tier: e.Tier, Stale: e.Stale,
-	}
 }
 
 // buffer is the session buffer: entries in the order they were added. Bubble Tea copies the model
@@ -106,15 +90,6 @@ func (b buffer) refresh(e bufferEntry) buffer {
 	e.Note, e.Abs = entries[i].Note, entries[i].Abs
 	entries[i] = e
 	return buffer{entries: entries}
-}
-
-// hitIDs are the identities of hits, in order.
-func hitIDs(hits []find.Hit) []string {
-	ids := make([]string, len(hits))
-	for i, h := range hits {
-		ids[i] = fileID(h.Abs)
-	}
-	return ids
 }
 
 // buffered reports whether hit i of the list is in the buffer.
