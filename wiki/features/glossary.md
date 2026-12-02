@@ -31,6 +31,14 @@ Change it with a plan first. `--dry-run` prints the plan and the diff, and write
 $ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
 would add demo.trm.facet#83f7  term  draft
 dry run: the register file stays unchanged
+--- a/b/register.jsonl
++++ b/b/register.jsonl
+@@ -6,4 +6,5 @@
+ {"id": "5f06", "kind": "removed"}
+ {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}
+ {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
++{"id": "83f7", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
+ {"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
 ```
 
 ## Why it matters
@@ -49,7 +57,7 @@ flowchart LR
   R --> X[reference: terms of other projects]
 ```
 
-- [`okf glossary show`](/okf-cli/reference/commands/okf-glossary-show/) finds an entry by name, alias, handle or ID. [`okf glossary list`](/okf-cli/reference/commands/okf-glossary-list/) prints the whole register as one compact index.
+- [`okf glossary show`](/okf-cli/reference/commands/okf-glossary-show/) finds an entry by name, alias, handle or ID. [`okf glossary list`](/okf-cli/reference/commands/okf-glossary-list/) prints the own terms and the terms they reference as one compact index.
 - [`okf glossary add`](/okf-cli/reference/commands/okf-glossary-add/), [`set`](/okf-cli/reference/commands/okf-glossary-set/), [`rename`](/okf-cli/reference/commands/okf-glossary-rename/) and [`remove`](/okf-cli/reference/commands/okf-glossary-remove/) change the register.
 - [`okf glossary assign`](/okf-cli/reference/commands/okf-glossary-assign/) and [`unassign`](/okf-cli/reference/commands/okf-glossary-unassign/) fill collections. [`render`](/okf-cli/reference/commands/okf-glossary-render/) prints one.
 - [`okf glossary insert`](/okf-cli/reference/commands/okf-glossary-insert/) and [`update`](/okf-cli/reference/commands/okf-glossary-update/) keep collections in documents.
@@ -136,11 +144,11 @@ The TUI edits through the same plans as the CLI:
 
 A project uses a term of another project by reference, not by copy.
 
-- `okf glossary reference TARGET` writes a pointer to the foreign term by ID. Reach `term` brings the term; reach `subtree` brings the term and all its approved descendants, as the origin has them now.
+- `okf glossary reference TARGET` writes a pointer to the foreign term by ID. Reach `term` brings the term and those of its children that the own register references as well, in an unbroken chain; reach `subtree` brings the term and all its approved descendants, as the origin has them now.
 - The **host mapping** says where each register lies on this machine: `[registers]` in `~/.config/okf/config.toml`, and `include = ["tem"]` in the `[register]` table of the root. A register without an entry is skipped with a note.
 - The **origin is the authority.** A referenced term shows its full current entry, marked `[referenced from <scope>]`. There is no copy and no local override. A change happens in the origin project.
-- A write in the origin warns about what it changes in other projects. It is never blocked by them.
-- `okf glossary impact TARGET` lists every use of an entry on this host. `okf glossary remove` refuses while it lists a use.
+- A write in the origin (`set`, `rename`, `assign` and the other writes except `remove`) warns about what it changes in other projects. Those projects never block it.
+- `okf glossary impact TARGET` lists every use of an entry on this host. `okf glossary remove` is the exception: it refuses while `impact` lists a use.
 - After the origin renamed a term, the pointer still resolves by ID. `validate data` warns about the old handle; `okf glossary update` and `rename` heal it.
 
 ### Safe writes
