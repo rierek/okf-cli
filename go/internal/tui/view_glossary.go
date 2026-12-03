@@ -28,7 +28,8 @@ type glossaryView struct {
 	open   map[string]bool // keys of the open nodes
 	rows   []grow          // the visible nodes, top down
 	cursor int
-	scroll int // rows the detail pane is scrolled down
+	scroll int         // rows the detail pane is scrolled down
+	layout glossLayout // how tree and cards share the body; v and V step through the ring
 }
 
 // grow is one visible row of the tree.
@@ -178,6 +179,8 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openRemoveDialog()
 	case keybind.Matches(msg, keys.GlossaryMarker):
 		return m.addMarker()
+	case keybind.Matches(msg, keys.Layout):
+		return m.stepLayout(msg.String() == "V"), nil
 	default:
 		dw, innerH := m.glossaryDetailSize()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
@@ -241,6 +244,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
 		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
 		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
+		{keys.Layout, !m.inInput()},
 		{keys.Search, !m.inInput()},
 		{keys.BufferBack, !m.inInput()},
 	})
@@ -264,19 +268,22 @@ func (m model) viewGlossary(w, h int) string {
 	innerW := w - 2
 	head, foot, avail := m.chrome(w, h)
 	div := theme.Dim.Render(strings.Repeat("─", innerW))
-	lw, dw := splitWidths(innerW)
+	lw, dw := m.gloss.layout.widths(innerW)
 	innerH := max(avail-2, 1)
-	body := lipgloss.JoinHorizontal(lipgloss.Top, m.glossaryTree(lw, innerH), m.glossaryDetail(dw, innerH))
+	body := m.glossaryDetail(dw, innerH)
+	if lw > 0 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.glossaryTree(lw, innerH), body)
+	}
 	content := head + "\n" + div + "\n" + m.queryBox(innerW) + "\n" + m.glossaryFilterBar(innerW) + "\n" + body + "\n" + div + "\n" + foot
 	return outerBorder(content, innerW)
 }
 
 // glossaryDetailSize is the outer width of the detail pane and the inner height of the panes, as
-// viewGlossary splits the screen (the glossary has no layout choice, unlike geometry's search).
+// viewGlossary splits the screen in the active glossary layout.
 func (m model) glossaryDetailSize() (dw, innerH int) {
 	w, h := m.size()
 	_, _, avail := m.chrome(w, h)
-	_, dw = splitWidths(w - 2)
+	_, dw = m.gloss.layout.widths(w - 2)
 	return dw, max(avail-2, 1)
 }
 

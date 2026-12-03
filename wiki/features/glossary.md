@@ -139,6 +139,8 @@ An error exits with code 4 (`non_conformant`). Warnings alone exit 0.
 
 `view: glossary` in the command center shows the register as a tree: the own collections, the collection references and the node `Hierarchy (all terms)`. A collection lists its terms, and below each member its descendants, marked `inherited`. The detail pane shows origin and write lock of a term. `f` steps the filter All, Own only, Referenced only; `/` searches. See [Terminal UI](/okf-cli/features/tui/) and the [`okf tui` reference](/okf-cli/reference/commands/tui/) for all keys.
 
+`v` and `V` step through three layouts: a narrow tree beside wide cards, the cards alone, and a wide tree beside narrow cards. In the narrow tree a long name ends in `…`; the wide tree shows it whole. The node under the cursor stays selected.
+
 The TUI edits through the same plans and writes as the CLI. The keys act on own entries only; a term of another project is read-only.
 
 - `e` edits an own term in a form with one row per field that `okf glossary set` changes. It has no name field. `enter` on the description opens a text box that keeps line breaks. `ctrl+s` sends the changed fields as one `set`. Only a change that touches another register is held: the form lists those places, and a second `ctrl+s` writes. Other warnings are written at once and shown in a notice. A refusal stays in the form with its reasons.
