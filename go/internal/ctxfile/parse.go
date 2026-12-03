@@ -25,7 +25,7 @@ var (
 )
 
 // cellPath is the catalogue-relative member path of a link cell destination. A destination is read
-// percent-decoded; a leading `/` is the legacy catalogue-absolute form, anything else is relative to
+// percent-decoded; a leading `/` is the legacy form read from the catalogue root, anything else is relative to
 // the `_ctx/` directory that holds the file (`../b/x.md` is `b/x.md`).
 func cellPath(dest string) string {
 	dest = okflink.UnescapePath(dest)

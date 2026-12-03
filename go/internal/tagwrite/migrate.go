@@ -303,7 +303,7 @@ func (m *migrateRun) sourcesStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 		m.finding(f.path, "sources", "has-sources", "concept already carries sources; rework the citation section by hand")
 	default:
 		// The paths step runs over what this step writes: each resource is checked as the run after
-		// the apply would check it (findings), and one only the v0.2 reading resolves is written in
+		// the apply would check it (findings), and one only the legacy reading resolves is written in
 		// the 0.3 form at once.
 		items := make([]yamlpatch.Value, len(entries))
 		for i, e := range entries {

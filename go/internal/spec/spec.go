@@ -1,4 +1,4 @@
-// Package spec is the OKF v0.2 helper layer (Python okf.spec): the actor and datetime parsers, the
+// Package spec is the OKF spec helper layer (Python okf.spec): the actor and datetime parsers, the
 // readers of `verified`, the trust tier, the staleness test and the one UTC clock that check,
 // the derived output, the filters and `verify` share.
 //

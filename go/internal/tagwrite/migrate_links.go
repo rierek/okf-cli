@@ -23,7 +23,7 @@ func (m *migrateRun) linksSelected() bool {
 
 // bodyLink is one `/` link of a body that the step `links` judges: Rel is its rewrite (empty when it
 // stays), Kind the finding it earns (`ambiguous`, `unresolvable`, `dangling`, or none) with Detail,
-// Fallback whether it resolves only through a v0.2 fallback.
+// Fallback whether it resolves only through a legacy fallback.
 type bodyLink struct {
 	linkscan.MdLink
 	Rel, Suffix  string
@@ -31,7 +31,7 @@ type bodyLink struct {
 	Fallback     bool
 }
 
-// scanLinks judges every catalogue-absolute body link of the file ap (D83). A `/` link that does not
+// scanLinks judges every body link written from the catalogue root of the file ap (D83). A `/` link that does not
 // resolve from the bundle root names the catalogue: it is to become the relative link to that
 // location (D80 encoding), also when the target is missing (`dangling`). One that resolves from the
 // bundle root stays, and is `ambiguous` when its first segment is a sibling bundle. One that resolves

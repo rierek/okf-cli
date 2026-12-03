@@ -134,7 +134,7 @@ func OutboundLinks(layout *okflink.Layout, srcAbs string) ([]Outbound, error) {
 // BuildRefMatrix is every markdown link under scanRoot that resolves to targetAbspath, as
 // (source file relative to the scan root, link target as written) in scan order. Code, comments
 // and sync spans are masked, http(s) and mailto links and anchors are ignored, and both relative
-// and catalogue-root-absolute (leading /) links resolve path-wise.
+// and catalogue-rooted (leading /) links resolve path-wise.
 //
 // A link that spells its target in another case than the disk does counts when it names the same
 // existing file: on a case-insensitive filesystem such a link is live and a rename must rewrite

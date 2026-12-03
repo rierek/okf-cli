@@ -14,7 +14,7 @@ import (
 // pathsStep brings the path fields of a file (§6.2: `resource`, `superseded_by`, `sources[].resource`,
 // the fields of an Attested Computation and, in a root index, `license`) to the form of spec 0.3
 // (D68): a value that names a file of its own bundle reads `/<path from the bundle root>`, one that
-// names a file of another bundle is relative to the file, and a bare value that only the v0.2 fallback
+// names a file of another bundle is relative to the file, and a bare value that only the legacy fallback
 // finds from the bundle root gets its leading `/`. A value that is a URL or already resolves stays.
 // A value that names no file of the bundle or the catalogue (a host path, a hull-relative path,
 // prose) stays unchanged and is a finding of kind `not-a-bundle-path`.
@@ -31,7 +31,7 @@ func (m *migrateRun) pathsStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 }
 
 // checkPathValue is the paths step for one value: the 0.3 form when the value only resolves through the
-// v0.2 fallback (ok), a finding `not-a-bundle-path` when it names no file, nothing otherwise.
+// legacy fallback (ok), a finding `not-a-bundle-path` when it names no file, nothing otherwise.
 func (m *migrateRun) checkPathValue(f *migrateFile, label, raw string) (newRaw string, ok bool) {
 	t := m.layout.Resolve(f.ap, raw, okflink.PathField)
 	switch {

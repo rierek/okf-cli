@@ -62,7 +62,7 @@ func checkPathFieldFallback(c *fileCtx) []string {
 	fields, targets := resolvedPathFields(c)
 	for i, f := range fields {
 		if t := targets[i]; t.Fallback == okflink.BundleRoot && t.Exists {
-			out = append(out, fmt.Sprintf("`%s` %s resolves only from the bundle root, through the v0.2 fallback; write it as /%s",
+			out = append(out, fmt.Sprintf("`%s` %s resolves only from the bundle root, through the legacy fallback; write it as /%s",
 				f.Label, pytext.ReprStr(f.Value.Value), f.Value.Value))
 		}
 	}

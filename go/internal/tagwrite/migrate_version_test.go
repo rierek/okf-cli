@@ -55,7 +55,7 @@ func TestMigrateVersionBlocks(t *testing.T) {
 	root := migrateCatalogue(t, "", files, "a@b.c")
 	r := migrate(t, root, "--step", "version")
 	got := strings.Join(versionFindings(r), "\n")
-	for _, want := range []string{"own/index.md version-blocked", "own/a.md: link /own/b.md resolves only through the v0.2 catalogue reading",
+	for _, want := range []string{"own/index.md version-blocked", "own/a.md: link /own/b.md resolves only through the legacy catalogue reading",
 		`own/dir/d.md: superseded_by "sub/c.md"`, "amb/a.md: ambiguous link /sib/c.md", "noyaml/index.md version-blocked", "no readable frontmatter"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("findings lack %q:\n%s", want, got)

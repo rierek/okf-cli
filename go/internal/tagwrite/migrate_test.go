@@ -264,7 +264,7 @@ func TestMigrateGitGuard(t *testing.T) {
 }
 
 // Step paths: own-bundle values lose the bundle name, sibling-bundle values turn relative, bare
-// values that only the v0.2 fallback finds get a leading `/`; anything else stays and is a finding.
+// values that only the legacy fallback finds get a leading `/`; anything else stays and is a finding.
 func TestMigratePathsStep(t *testing.T) {
 	legacy := "---\nokf_version: \"0.2\"\ndescription: d\n---\n"
 	note := func(fields string) string { return "---\ntype: Note\n" + fields + "---\nBody.\n" }

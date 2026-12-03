@@ -15,7 +15,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
-// isInstantField names the timestamp-valued OKF v0.2 keys. They compare as instants, never as text.
+// isInstantField names the timestamp-valued OKF keys. They compare as instants, never as text.
 func isInstantField(field string) bool {
 	switch field {
 	case "generated.at", "verified.at", "stale_after", "usage_window.from", "usage_window.to",
