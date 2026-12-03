@@ -90,7 +90,7 @@ export function recordTape({ work, name, theme, tape, prepare = () => {}, gifOut
 
 		// One overlay image per video frame (symlinks to the box image of the interval): the concat demuxer of ffmpeg drops
 		// short images, a numbered sequence at the frame rate of the recording does not.
-		// The sequence dir is private to this run: a leftover of an earlier run or a parallel run of the same tape cannot clash with it.
+		// The sequence dir is private to this run: a leftover of an earlier run cannot clash with it.
 		const seq = mkdtempSync(join(work, 'seq', `${name}.${theme}-`));
 		try {
 			const ivs = intervals(parsed, scale).map((iv, i) => {
