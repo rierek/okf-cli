@@ -227,7 +227,7 @@ The two views `view: types` and `view: tags` open only from the command center. 
 | `e` | Edit the own term under the cursor in a form. |
 | `m` | Put the marker pair of the own collection or collection reference under the cursor into the buffer. |
 | `ctrl+d`, `ctrl+u` | Scroll the detail pane. |
-| `v`, `V` | Next or previous layout: tree narrow + cards, cards full screen, tree wide + cards. A name too long for the narrow tree ends in `…`; the cursor stays on its node. |
+| `v`, `V` | Next or previous layout: narrow tree, cards only, wide tree. The cursor stays on its node. |
 | `b`, `esc` | Back to the search. |
 
 - `all registers` lists the terms of included projects that the own project does not reference, as `available` under `Hierarchy (all terms)`. A foreign draft never shows.
