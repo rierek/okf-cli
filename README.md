@@ -16,10 +16,35 @@ Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge ba
 ## Install
 
 ```bash
-brew install okf-cli
+brew install rierek/tap/okf-cli   # prebuilt binary and agent skill, no toolchain
+okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
+okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
 
-Release binaries and a source build: [Installation](https://rierek.github.io/okf-cli/overview/installation/). First steps, command reference and agent onboarding are on the same site.
+Other channels:
+
+- `go install github.com/rierek/okf-cli/go/cmd/okf@latest` (Go 1.26 or newer, without the agent skill).
+- Release binaries for macOS and Linux (`amd64`, `arm64`) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
+
+See [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build.
+
+The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
+
+## Quick start
+
+okf-cli works on a catalogue of bundles and on a single bundle. For a single bundle, such as `bundles/acme_retail` of the [spec repository](https://github.com/open-knowledge-format/open-knowledge-format), pass the bundle directory with `--root` before the command:
+
+```bash
+okf --root bundles/acme_retail check --strict   # OK — 0 violations
+okf --root bundles/acme_retail build-index      # local BM25 index
+okf --root bundles/acme_retail find margin      # ranked results
+okf --root bundles/acme_retail prime            # onboarding text for an agent session
+okf mcp                                         # MCP server on stdio
+```
+
+Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
+
+Link and path forms follow the 0.3 rules: a `/x` path is relative to the bundle root, and `okf migrate` upgrades a 0.2 bundle.
 
 Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.3, so okf-cli 0.3.x). Only the patch number counts CLI releases.
 
@@ -62,6 +87,29 @@ rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambigu
 Catalogue-aware fork inspired by Cole Medin's single-bundle OKF CLI. Related OKF projects: [open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
 
 The Go binary replaced the Python CLI in 0.2.5; the [0.2.5 release page](https://rierek.github.io/okf-cli/releases/v0-2-5/) lists what differs.
+
+## Verification against the reference validator
+
+On 2026-12-03, `validate.py --strict` of the spec repository (`skills/okf-generate/scripts/validate.py`) and `okf check --strict` both report no finding on the four example bundles of the spec repository: `acme_retail`, `crypto_bitcoin`, `ga4` and `stackoverflow`.
+
+```bash
+git clone https://github.com/open-knowledge-format/open-knowledge-format
+python3 open-knowledge-format/skills/okf-generate/scripts/validate.py open-knowledge-format/bundles/acme_retail --strict
+okf --root open-knowledge-format/bundles/acme_retail check --strict
+```
+
+Each rule names its spec section; `okf rule <rule-id>` prints it with the `validate.py` code. The Go tests replay recorded `validate.py` results (`go/internal/check/testdata/parity`); they do not run Python. [How okf conforms](https://rierek.github.io/okf-cli/reference/conformance/).
+
+## Limitations
+
+- **Root choice.** The catalogue root is not inferred from a bundle (see Quick start). With a configured `root`, a command run inside a bundle works on that catalogue unless you pass `--root`.
+- **Cross-bundle links.** A link `../<bundle>/x.md` is an edge of the catalogue. The spec (§6) treats it as external, so a foreign consumer ignores it.
+- **Semantic search is optional and needs a network endpoint.** The default is Voyage and needs `VOYAGE_API_KEY`; any OpenAI-compatible endpoint works. Without a key `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
+- **Not a memory layer, no cloud sources.** okf-cli stores curated context in files. It has no connector for BigQuery or Knowledge Catalog.
+- **Rules without a `validate.py` code.** The `kc/*` rules (ctx, sync, canon blocks) extend the spec and have no reference result to compare with.
+- **Platforms.** macOS and Linux.
+
+Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 
 ## Learn more
 
