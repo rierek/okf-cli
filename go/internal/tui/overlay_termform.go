@@ -19,8 +19,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // formRow is one field of the form. A one-line field keeps its text in the input; the multi-line

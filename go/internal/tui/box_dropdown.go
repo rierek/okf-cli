@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // boxGap is the blank column between two adjacent boxes of a row.

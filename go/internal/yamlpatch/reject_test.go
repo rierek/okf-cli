@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	. "github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // Rejection tests (R-04): a shape the writer cannot patch safely gives a one-line reason and no text.

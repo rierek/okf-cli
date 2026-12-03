@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // Type converts one command-line string into the value stored for an argument (argparse's

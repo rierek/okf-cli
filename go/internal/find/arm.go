@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/semantic"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // rankLexically is Python _rank_lexically: the lexical arm's hits and the scale their score is

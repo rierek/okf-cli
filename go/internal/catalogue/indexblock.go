@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // introMarkerRE matches the start of a line that cannot be an intro paragraph: a comment, a bullet

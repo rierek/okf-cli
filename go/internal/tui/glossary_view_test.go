@@ -13,8 +13,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // The own register of the fixture: terms Alpha (parent of Beta), Gamma (a draft, in no collection),

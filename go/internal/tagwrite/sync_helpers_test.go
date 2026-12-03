@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // runErr is `okf <args>` against the root: stdout and the error of the handler.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // hullFiles is a bundle as its hull source holds it: own-name links, a sibling link, a catalogue-file

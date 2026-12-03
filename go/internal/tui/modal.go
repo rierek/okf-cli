@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // rebaseBg re-opens the Base background colour after every inner ESC[0m reset. Without it, inner

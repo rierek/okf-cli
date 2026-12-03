@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // The host of the impact tests. Register a owns Alpha > Beta > Leaf and the collection Methods

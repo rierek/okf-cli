@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/semantic"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // Options is one search: what `okf find <Query> --limit <Limit> --where <expression>` takes.

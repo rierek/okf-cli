@@ -3,8 +3,8 @@ package spec
 import (
 	"os"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 // DeclaredOkfVersion is Python declared_okf_version: the `okf_version` string in the frontmatter

@@ -11,10 +11,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/semantic"
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // embedVectors is the embedding backend of the semantic refresh; tests replace it, so no test

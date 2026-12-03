@@ -1,8 +1,8 @@
 package rewrite
 
 import (
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 // RewritePath is `okf rewrite-path <old> <new> --scan-root <scanRoot>` run in process and written:

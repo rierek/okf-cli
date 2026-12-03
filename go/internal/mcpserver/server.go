@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 // defaultMaxChars is the ceiling on one result (OKF_MCP_MAX_CHARS overrides it). Beyond it the

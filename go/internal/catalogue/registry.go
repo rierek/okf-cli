@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // RegistryRanks are the values of the rank cell of a registry entry, "—" (an em dash) being the

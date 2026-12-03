@@ -3,7 +3,7 @@ package diffs
 import (
 	"io"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // JSONFiles is the `files` value of a --json result: one {path, old_path, diff} object per entry

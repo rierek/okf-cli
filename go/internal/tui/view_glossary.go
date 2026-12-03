@@ -15,8 +15,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // glossaryView is the data and the cursor of screenGlossary.

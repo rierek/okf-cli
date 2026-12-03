@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // CtxSlugs is Python ctx_slugs: the slugs of the ctx files under <root>/_ctx (every .md that is

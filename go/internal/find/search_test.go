@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/evalfixture"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/evalfixture"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 func fixtureRoot(t *testing.T) string {

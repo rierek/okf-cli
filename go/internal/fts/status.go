@@ -1,8 +1,8 @@
 package fts
 
 import (
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
 )
 
 // Facade of the lexical index for the TUI: the same staleness check as `find` and the same build

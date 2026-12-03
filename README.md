@@ -123,7 +123,7 @@ Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 ```bash
 just test     # the Go tests of the module (`go test ./...`)
 just go-find-smoke      # `okf find` with a PATH that holds no python3 and no uv
-just brew-local-check   # builds packaging/homebrew/okf-cli.rb from source in a throwaway local tap and runs `brew test`
+just brew-local-check   # renders the formula from packaging/homebrew/okf-cli.rb.tmpl, installs the prebuilt host binary in a throwaway local tap and runs `brew test`
 just check    # conformance scan against a real catalogue
 just prime
 just setup    # the okf install plan; add --apply to perform it

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	. "github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 func TestSetPath(t *testing.T) {

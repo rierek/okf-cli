@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 func layoutOf(t *testing.T, root string) *okflink.Layout {

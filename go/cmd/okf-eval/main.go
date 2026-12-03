@@ -18,9 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/evalfixture"
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/evalfixture"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
 )
 
 // findLimit keeps a true rank from being cut off by the default limit of find.

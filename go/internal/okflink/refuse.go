@@ -1,6 +1,6 @@
 package okflink
 
-import "nas/volume1/data/git/okf-tools/go/internal/okferr"
+import "github.com/rierek/okf-cli/go/internal/okferr"
 
 // RefuseWrite is the refusal of a write run whose explicit target abs lies in a published or
 // external bundle: nil when abs may be written. A published copy is rewritten from its source and
