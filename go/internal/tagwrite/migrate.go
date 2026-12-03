@@ -91,7 +91,8 @@ func registerMigrate(app *cli.App) {
 					"<Type>@archive, *@archive, <Type>@topics, <Type>, *@topics, *. Without a rule a file with `timestamp` stays"},
 			{Flags: []string{"--verified"}, Dest: "verified", Action: cli.Append, Metavar: []string{"RULE"},
 				Help: "<selector>[,<selector>…]=<actor>: also append {by: <actor>, at: <timestamp>} to `verified` for the files " +
-					"whose most specific selector (of --actor and --verified) is named here; no other file gets a `verified` event"},
+					"whose most specific selector (of --actor and --verified) is named here; no other file gets a `verified` event. " +
+					"A `human:` actor confirms every selected file as human-reviewed; the preview lists each one as `verified <path>`"},
 			{Flags: []string{"--apply"}, Action: cli.StoreTrue,
 				Help: "write the previewed changes (default: dry-run preview only)"},
 			cli.JSON(),
@@ -119,7 +120,8 @@ type migrateFile struct {
 type migrateRun struct {
 	root       string
 	rules      migrateRules
-	topicRoots map[string]bool // bundle root to: topics/ is a topic root
+	verified   []migrateVerified // the `verified` events the run appends, one per file
+	topicRoots map[string]bool   // bundle root to: topics/ is a topic root
 	layout     *okflink.Layout
 	steps      []migrateStep
 	mounted    bool // the root is a hull source read as a bundle of a catalogue (--mount)
@@ -348,7 +350,11 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 		for i, u := range m.findings {
 			findings[i] = pyjson.O("path", u.path, "step", u.step, "kind", u.kind, "detail", u.detail)
 		}
-		return pyjson.O("applied", apply, "steps", stepData, "files", diffData(files), "findings", findings,
+		events := make([]pyjson.Obj, len(m.verified))
+		for i, v := range m.verified {
+			events[i] = pyjson.O("path", v.path, "by", v.by, "at", v.at)
+		}
+		return pyjson.O("applied", apply, "steps", stepData, "files", diffData(files), "verified", events, "findings", findings,
 			"status_mapping", mapping, "read_only", okflink.ReadOnlyData(m.readOnly)), nil
 	}
 	w := newOut()
@@ -367,6 +373,9 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 		fmt.Fprintf(w, "step %s: %d file(s)\n", s.name, m.changed[s.name])
 	}
 	printDiffs(w, files)
+	for _, v := range m.verified {
+		fmt.Fprintf(w, "verified %s: by %s at %s\n", v.path, v.by, v.at)
+	}
 	for _, u := range m.findings {
 		fmt.Fprintf(w, "finding %s [%s/%s]: %s\n", u.path, u.step, u.kind, u.detail)
 	}

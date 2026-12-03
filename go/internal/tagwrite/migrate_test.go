@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
@@ -21,6 +22,7 @@ type migrateReport struct {
 	}
 	Files    []struct{ Path, Diff string }
 	Findings []struct{ Path, Step, Kind, Detail string }
+	Verified []struct{ Path, By, At string }
 	ReadOnly []struct {
 		Bundle  string
 		Skipped int
@@ -430,7 +432,7 @@ func TestMigrateTimestampActorPrecedence(t *testing.T) {
 		"--actor", "*@topics=process:any-topic", "--actor", "*=human:anyone"}
 	r := migrate(t, root, args...)
 	by := map[string]string{
-		"b/plain.md": "human:note", "b/typeless.md": "human:anyone", "b/Other.md": "human:anyone",
+		"b/plain.md": "human:note", "b/Other.md": "human:anyone",
 		"b/topics/t/n.md": "process:topic", "b/topics/t/g.md": "process:any-topic",
 		"b/topics/_archive/x/n.md": "process:topic",
 		"b/_archive/old/n.md":      "archive:note", "b/_archive/old/topic.md": "archive:any",
@@ -445,8 +447,11 @@ func TestMigrateTimestampActorPrecedence(t *testing.T) {
 			t.Errorf("%s:\n%s\nwant by %s", path, got, actor)
 		}
 	}
+	if got := read(t, root, "b/typeless.md"); got != files["b/typeless.md"] {
+		t.Errorf("a typeless file is named by a rule: %q", got)
+	}
 	again := migrate(t, root, "--step", "timestamp", "--actor", "*=human:anyone")
-	if len(again.Files) != 0 || len(again.Findings) != 0 {
+	if len(again.Files) != 0 || len(again.Findings) != 1 || again.Findings[0].Path != "b/typeless.md" || again.Findings[0].Kind != "no-actor-rule" {
 		t.Errorf("a second run plans %d file(s), %d finding(s)", len(again.Files), len(again.Findings))
 	}
 }
@@ -457,7 +462,7 @@ func TestMigrateTimestampWithoutARuleStays(t *testing.T) {
 		"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": typeless,
 		"b/n.md": "---\ntype: Note\ntimestamp: 2026-03-04\n---\nBody\n",
 	}, "a@b.c")
-	r := migrate(t, root, "--step", "timestamp", "--apply", "--actor", "Note=human:n")
+	r := migrate(t, root, "--step", "timestamp", "--apply", "--actor", "Note=human:n", "--actor", "*=human:x", "--actor", "*@topics=human:t", "--verified", "*=human:x")
 	if got := read(t, root, "b/a.md"); got != typeless {
 		t.Errorf("a typeless file changed: %q", got)
 	}
@@ -715,4 +720,58 @@ func TestMigrateTiersNeverFall(t *testing.T) {
 
 func trustRank(tier string) int {
 	return map[string]int{"unverified": 0, "machine-confirmed": 1, "human-reviewed": 2}[tier]
+}
+
+// A timestamp after now would never be outdated as generated.at or verified.at: the file stays.
+func TestMigrateTimestampInTheFutureStays(t *testing.T) {
+	future := "---\ntype: Note\ntimestamp: 2099-01-01\n---\nB\n"
+	both := "---\ntype: Note\ngenerated: {by: human:z, at: '2026-01-01T00:00:00Z'}\ntimestamp: 2099-01-01T00:00:00Z\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/f.md": future, "b/g.md": both}, "a@b.c")
+	for _, extra := range [][]string{nil, {"--verified", "*=human:erik"}} {
+		r := migrate(t, root, append([]string{"--step", "timestamp", "--actor", "*=human:erik"}, extra...)...)
+		kinds := map[string]string{}
+		for _, f := range r.Findings {
+			kinds[f.Path] = f.Kind
+		}
+		if kinds["b/f.md"] != "timestamp-in-future" || len(r.Verified) != 0 {
+			t.Errorf("%v: findings %+v verified %+v", extra, r.Findings, r.Verified)
+		}
+		for _, f := range r.Files {
+			if f.Path == "b/f.md" {
+				t.Errorf("%v: the file with a future timestamp is planned", extra)
+			}
+		}
+		if extra != nil && kinds["b/g.md"] != "timestamp-in-future" {
+			t.Errorf("generated file: findings %+v", r.Findings)
+		}
+		if extra != nil && strings.Contains(diffOf(r, "b/g.md"), "+verified") {
+			t.Errorf("a future verified event is planned:\n%s", diffOf(r, "b/g.md"))
+		}
+	}
+	// --as-of moves "now": at 2100 the same value is in the past.
+	spec.PinClock(time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
+	t.Cleanup(func() { spec.PinClock(time.Time{}) })
+	late := migrate(t, root, "--step", "timestamp", "--actor", "*=human:erik")
+	if len(late.Files) != 2 || len(late.Findings) != 0 {
+		t.Errorf("--as-of 2100: files %d findings %+v", len(late.Files), late.Findings)
+	}
+}
+
+// The preview lists every file that gets a verified event, one by one.
+func TestMigratePreviewListsEachVerifiedEvent(t *testing.T) {
+	note := "---\ntype: Note\ntimestamp: 2026-03-04\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": note, "b/c.md": note}, "a@b.c")
+	r := migrate(t, root, "--step", "timestamp", "--actor", "*=human:erik", "--verified", "*=human:erik")
+	if len(r.Verified) != 2 || r.Verified[0].Path != "b/a.md" || r.Verified[0].By != "human:erik" || r.Verified[1].Path != "b/c.md" || r.Verified[0].At != "2026-03-04T00:00:00Z" {
+		t.Errorf("verified %+v", r.Verified)
+	}
+	text := run(t, root, "migrate", "--step", "timestamp", "--actor", "*=human:erik", "--verified", "*=human:erik")
+	for _, want := range []string{"verified b/a.md: by human:erik at 2026-03-04T00:00:00Z\n", "verified b/c.md: by human:erik at 2026-03-04T00:00:00Z\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("preview lacks %q:\n%s", want, text)
+		}
+	}
+	if none := migrate(t, root, "--step", "timestamp", "--actor", "*=human:erik"); len(none.Verified) != 0 {
+		t.Errorf("verified without a rule: %+v", none.Verified)
+	}
 }
