@@ -50,8 +50,8 @@ func paletteCommands() []command {
 		{"go: last hit", k.Bottom, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Bottom) }},
 		{"scroll: detail up", k.DetailUp, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.DetailUp) }},
 		{"scroll: detail down", k.DetailDown, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.DetailDown) }},
-		{"next: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().nextLayout(false), nil }},
-		{"previous: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().nextLayout(true), nil }},
+		{"next: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(false), nil }},
+		{"previous: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(true), nil }},
 		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().startSearch() }},
 		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().setFocus(focusQuery) }},
 		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.Filter) }},
@@ -113,6 +113,16 @@ func (m model) toSearch() model {
 	}
 	m.screen = screenSearch
 	return m
+}
+
+// stepLayout steps the layout ring of the glossary view in that view, else of the search screen.
+func (m model) stepLayout(back bool) model {
+	if m.screen == screenGlossary {
+		m.gloss.layout = m.gloss.layout.next(back)
+		m.gloss.scroll = 0
+		return m
+	}
+	return m.toSearch().nextLayout(back)
 }
 
 // pressOnHit presses b on the focused hit of the search screen; without a hit it only says so.

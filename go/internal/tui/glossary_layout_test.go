@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,5 +83,23 @@ func TestGlossaryLayoutGoldens(t *testing.T) {
 	for _, name := range []string{"tree-narrow", "cards-full", "tree-wide"} {
 		assertGolden(t, "glossary-layout-"+name, m)
 		m, _ = press(m, "v")
+	}
+}
+
+// The command center's layout commands step the glossary ring in the glossary view and stay there.
+func TestGlossaryLayoutCommands(t *testing.T) {
+	m := layoutModel(t)
+	run := func(name string) {
+		i := slices.IndexFunc(paletteCommands(), func(c command) bool { return c.name == name })
+		next, _ := paletteCommands()[i].run(m)
+		m = next.(model)
+	}
+	run("previous: layout")
+	if m.screen != screenGlossary || m.gloss.layout != glossTreeWide || m.layout != layoutSplit {
+		t.Fatalf("previous: layout: screen %v, glossary layout %d, search layout %d", m.screen, m.gloss.layout, m.layout)
+	}
+	run("next: layout")
+	if m.screen != screenGlossary || m.gloss.layout != glossTreeNarrow {
+		t.Errorf("next: layout: screen %v, glossary layout %d", m.screen, m.gloss.layout)
 	}
 }

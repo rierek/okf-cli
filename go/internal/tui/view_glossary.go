@@ -180,7 +180,7 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.GlossaryMarker):
 		return m.addMarker()
 	case keybind.Matches(msg, keys.Layout):
-		g.layout = g.layout.next(msg.String() == "V")
+		return m.stepLayout(msg.String() == "V"), nil
 	default:
 		dw, innerH := m.glossaryDetailSize()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
