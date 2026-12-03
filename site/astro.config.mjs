@@ -90,7 +90,7 @@ export default defineConfig({
 						'use-cases',
 						'use-cases/onboard-agents',
 						'use-cases/organize-large-bundles',
-						'use-cases/migrate-to-okf-0-2',
+						'use-cases/migrate-to-okf-0-3',
 						'use-cases/work-with-multiple-bundles',
 						'use-cases/define-canon-knowledge',
 					],
