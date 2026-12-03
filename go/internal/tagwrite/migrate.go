@@ -197,14 +197,16 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 }
 
 // file plans one file: the selected steps in order, all in one Apply. A file that is not UTF-8 or
-// has no readable frontmatter is skipped.
+// has no readable frontmatter is skipped, the latter with a finding `unreadable-frontmatter`.
 func (m *migrateRun) file(ap string) error {
 	text, ok, err := catalogue.ReadFileVerbatim(ap)
 	if err != nil || !ok {
 		return err
 	}
 	doc := frontmatter.Read(text)
-	if doc.Err != "" {
+	if doc.Err != "" { // no step reads it: say so, so a leftover is never silent
+		m.finding(relPath(m.root, ap), "frontmatter", "unreadable-frontmatter",
+			"frontmatter does not parse ("+doc.Err+"); the file is left unchanged")
 		return nil
 	}
 	if doc.Head == "" { // no frontmatter: only the links of the body migrate
