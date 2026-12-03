@@ -81,7 +81,7 @@ just prime
 just setup    # the okf install plan; add --apply to perform it
 ```
 
-`just test` must be green before anything in `go/` or `tests/` is committed. Tests never write into a real catalogue. `just check` and `just prime` take a catalogue root as argument; their default is a personal catalogue path set at the top of the `justfile`.
+`just test` must be green before anything in `go/` or in the fixture catalogue `tests/catalogue/` is committed. Tests never write into a real catalogue. `just check` and `just prime` take a catalogue root as argument; their default is a personal catalogue path set at the top of the `justfile`.
 
 The fixture catalogue for tests and smoke runs is `tests/catalogue/`.
 
