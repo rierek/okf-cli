@@ -321,7 +321,7 @@ func UncoveredIndexDirs(root, target string) ([]string, error) {
 				return nil
 			}
 			if !strings.Contains(text, catalogue.MarkStart) && !strings.Contains(text, catalogue.Exempt) {
-				concepts, err := listConcepts(root, dp, idxName, true, catalogue.RealFS)
+				concepts, err := listConcepts(root, dp, idxName, catalogue.RealFS)
 				if err != nil {
 					failure = err
 					return nil

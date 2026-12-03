@@ -2,7 +2,7 @@
 // (Python okf.catalogue, writer half, and okf.index: plan_reindex, convert_flat_index,
 // init_indexes, uncovered_index_dirs, cmd_reindex).
 //
-// The renderers and the block splice (RenderBlock, RenderTree, ManagedBlockFor,
+// The renderers and the block splice (RenderBlock, ManagedBlockFor,
 // ReplaceManagedBlock), ReindexTree, PlanReindex and CtxIndexSkeleton are what the move core and
 // the ctx commands import; they need neither the command wiring nor a catalogue root outside their
 // arguments. Every reader goes through a catalogue.TreeView, so PlanReindex can plan the managed
@@ -67,7 +67,7 @@ func RenderBlock(subdirs, concepts []catalogue.IndexRow, dirRel string) string {
 		lines = append(lines, line)
 	}
 	for _, r := range subdirs {
-		row(r, "/index.md")
+		row(r, "/"+r.Index)
 	}
 	for _, r := range concepts {
 		row(r, ".md")
@@ -75,18 +75,13 @@ func RenderBlock(subdirs, concepts []catalogue.IndexRow, dirRel string) string {
 	return strings.Join(lines, "\n")
 }
 
-// RenderTree is Python render_tree: the recursive variant of RenderBlock for a managed
-// `index-map.md`. It lists the whole subtree below dir as a nested bullet list, two spaces per
-// level, with the same link form (relative to dir, the directory of the index-map.md) and the same
-// order (subdirectories first, then concepts). Only a subdirectory that carries an index.md is
-// descended into.
-func RenderTree(dir, root string, depth int, view catalogue.TreeView) (string, error) {
-	return renderTree(dir, dir, root, "", "", depth, view)
-}
-
-// renderTree lists the directory dir, which lies rel below top, the directory of the index file. host
-// is the file name of that index file, "" for none: it is not listed in its own block.
-func renderTree(dir, top, root, host, rel string, depth int, view catalogue.TreeView) (string, error) {
+// renderTree is Python render_tree: the recursive variant of RenderBlock for a managed `index-map.md`.
+// It lists the whole subtree below dir as a nested bullet list, two spaces per level, with the same
+// link form (relative to the directory of the index-map.md, rel lying below it) and the same order
+// (subdirectories first, then concepts). Only a subdirectory that carries an index.md (any case) is
+// descended into. host is the file name of the index file of dir; each level leaves its own out of
+// its concept list, since its subdirectory row already links it.
+func renderTree(dir, root, host, rel string, depth int, view catalogue.TreeView) (string, error) {
 	pad := strings.Repeat("  ", depth)
 	var lines []string
 	subs, err := catalogue.ListSubdirsWithIndex(dir, view)
@@ -95,7 +90,7 @@ func renderTree(dir, top, root, host, rel string, depth int, view catalogue.Tree
 	}
 	for _, s := range subs {
 		lines = append(lines, pad+RenderBlock([]catalogue.IndexRow{s}, nil, rel))
-		child, err := renderTree(catalogue.Join(dir, s.Name), top, root, host, path.Join(rel, s.Name), depth+1, view)
+		child, err := renderTree(catalogue.Join(dir, s.Name), root, s.Index, path.Join(rel, s.Name), depth+1, view)
 		if err != nil {
 			return "", err
 		}
@@ -103,7 +98,7 @@ func renderTree(dir, top, root, host, rel string, depth int, view catalogue.Tree
 			lines = append(lines, child)
 		}
 	}
-	concepts, err := listConcepts(root, dir, host, dir == top, view)
+	concepts, err := listConcepts(root, dir, host, view)
 	if err != nil {
 		return "", err
 	}
@@ -120,25 +115,25 @@ func renderTree(dir, top, root, host, rel string, depth int, view catalogue.Tree
 // name on disk.
 func ManagedBlockFor(dir, root, idxName string, view catalogue.TreeView) (string, error) {
 	if pytext.Lower(idxName) == "index-map.md" {
-		return renderTree(dir, dir, root, idxName, "", 0, view)
+		return renderTree(dir, root, idxName, "", 0, view)
 	}
 	subs, err := catalogue.ListSubdirsWithIndex(dir, view)
 	if err != nil {
 		return "", err
 	}
-	concepts, err := listConcepts(root, dir, idxName, true, view)
+	concepts, err := listConcepts(root, dir, idxName, view)
 	if err != nil {
 		return "", err
 	}
 	return RenderBlock(subs, concepts, ""), nil
 }
 
-// listConcepts is the concepts directly in dir without the index file host that holds the block, when
-// the directory is the one of that index file: a concept named INDEX.md hosts a block without
-// being the reserved index.md, and a block never links the file that holds it.
-func listConcepts(root, dir, host string, hostDir bool, view catalogue.TreeView) ([]catalogue.IndexRow, error) {
+// listConcepts is the concepts directly in dir without host, the index file of dir: a concept named
+// INDEX.md hosts a block without being the reserved index.md, and a block never links the file that
+// holds it.
+func listConcepts(root, dir, host string, view catalogue.TreeView) ([]catalogue.IndexRow, error) {
 	rows, err := catalogue.ListDirConcepts(okflink.BundleRootOf(root, dir), dir, view)
-	if err != nil || !hostDir {
+	if err != nil {
 		return rows, err
 	}
 	return slices.DeleteFunc(rows, func(r catalogue.IndexRow) bool { return r.Name+".md" == host }), nil
