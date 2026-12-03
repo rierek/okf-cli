@@ -3,7 +3,7 @@
 // The overlay is ffmpeg `overlay` fed by box images from ImageMagick: this ffmpeg has no drawtext, and vhs has no key overlay.
 // Needs: vhs, ffmpeg, ffprobe, magick (all Homebrew).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { intervals, parseTape, stillLabels } from './timeline.mjs';
 
@@ -90,22 +90,25 @@ export function recordTape({ work, name, theme, tape, prepare = () => {}, gifOut
 
 		// One overlay image per video frame (symlinks to the box image of the interval): the concat demuxer of ffmpeg drops
 		// short images, a numbered sequence at the frame rate of the recording does not.
-		const seq = join(work, 'seq', `${name}.${theme}`);
-		rmSync(seq, { recursive: true, force: true });
-		mkdirSync(seq, { recursive: true });
-		const ivs = intervals(parsed, scale).map((iv, i) => {
-			const png = join(work, 'boxes', `${name}.${theme}.${i}.png`);
-			canvas(work, iv.labels, theme, png);
-			return { ...iv, png };
-		});
-		const frames = Math.ceil(real * FPS);
-		for (let f = 0; f < frames; f++) {
-			const at = (f + 0.5) / FPS;
-			symlinkSync((ivs.find((iv) => at >= iv.from && at < iv.to) ?? ivs.at(-1)).png, join(seq, `${String(f).padStart(5, '0')}.png`));
+		// The sequence dir is private to this run: a leftover of an earlier run or a parallel run of the same tape cannot clash with it.
+		const seq = mkdtempSync(join(work, 'seq', `${name}.${theme}-`));
+		try {
+			const ivs = intervals(parsed, scale).map((iv, i) => {
+				const png = join(work, 'boxes', `${name}.${theme}.${i}.png`);
+				canvas(work, iv.labels, theme, png);
+				return { ...iv, png };
+			});
+			const frames = Math.ceil(real * FPS);
+			for (let f = 0; f < frames; f++) {
+				const at = (f + 0.5) / FPS;
+				symlinkSync((ivs.find((iv) => at >= iv.from && at < iv.to) ?? ivs.at(-1)).png, join(seq, `${String(f).padStart(5, '0')}.png`));
+			}
+			sh('ffmpeg', ['-y', '-v', 'error', '-i', mp4, '-framerate', String(FPS), '-i', join(seq, '%05d.png'), '-filter_complex',
+				`[1:v]format=rgba[k];[0:v][k]overlay=${position}:eof_action=pass,fps=10,scale=1000:-1:flags=lanczos,split[a][b];` +
+				'[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', gifOut]);
+		} finally {
+			rmSync(seq, { recursive: true, force: true });
 		}
-		sh('ffmpeg', ['-y', '-v', 'error', '-i', mp4, '-framerate', String(FPS), '-i', join(seq, '%05d.png'), '-filter_complex',
-			`[1:v]format=rgba[k];[0:v][k]overlay=${position}:eof_action=pass,fps=10,scale=1000:-1:flags=lanczos,split[a][b];` +
-			'[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', gifOut]);
 	}
 
 	for (const still of parsed.stills) {
