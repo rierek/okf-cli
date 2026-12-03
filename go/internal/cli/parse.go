@@ -44,7 +44,7 @@ type run struct {
 }
 
 // parseKnown is parse_known_args: the values of the parser's arguments and the arguments left
-// over, or a *UsageError, or a *HelpOutput when -h ended the parse.
+// over, or a *UsageError, or a *HelpOutput when -h or --version ended the parse.
 func (p *parser) parseKnown(args []string) (map[string]any, []string, error) {
 	return p.parseKnownProbe(args, nil)
 }

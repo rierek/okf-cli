@@ -86,8 +86,8 @@ func (a *App) entry(name string) (Entry, bool) {
 }
 
 // Parse parses the command line (os.Args[1:]) as the Python argparse parser of okf does. On
-// success it names the command with its arguments and handler. A -h/--help request returns a
-// *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
+// success it names the command with its arguments and handler. A -h/--help or --version request
+// returns a *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
 func (a *App) Parse(argv []string) (*Parsed, error) {
 	top := a.topParser()
 	ns, extras, err := top.parseKnown(argv)
