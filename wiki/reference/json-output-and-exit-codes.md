@@ -58,7 +58,7 @@ Observed runs of the error classes on commands that mutate or check a catalogue 
 | `archive` | missing concept | 3 |
 | `ctx add`, `ctx drop`, `ctx move`, `ctx remove`, `ctx rename` | unknown slug | 3 |
 | `ctx create` | slug already exists | 2 |
-| `fix-crosslinks`, `migrate`, `sync-update` | target is not a directory | 3 |
+| `migrate`, `sync-update` | target is not a directory | 3 |
 | `merge-tags`, `normalize-tags`, `remove-tags` | malformed `--where` | 2 |
 | `registry convert` | file other than `TAGS.md` or `TYPES.md` | 2 (usage error) |
 | `rename` | paths without `.md` | 2 |

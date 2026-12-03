@@ -11,7 +11,7 @@ Reorganising a knowledge base by hand breaks links. With `okf rename` and `okf a
 
 ## How it looks
 
-The measured version is okf 0.2.5. The runs below use a throwaway copy of the test catalogue that is also a git repository.
+The runs below are okf 0.3, made with the `okft` test binary on a throwaway copy of the test catalogue that is also a git repository.
 
 Step 1: a dry run. okf prints a diff for each file it would change, then a summary.
 
@@ -27,11 +27,17 @@ $ okf --root <catalogue> rename handbook/overview.md handbook/intro.md
 +Continue with [[intro]].
 --- a/handbook/index.md
 +++ b/handbook/index.md
-@@ -14,7 +14,7 @@
--* [Handbook overview](/okf-cli/handbook/overview.md) - Overview of the handbook
-+* [Handbook overview](/okf-cli/handbook/intro.md) - Overview of the handbook
+@@ -10,11 +10,10 @@
 …
-rename (dry-run): 1 inbound, 0 outbound link(s), 2 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
+-* [Handbook overview](/handbook/overview.md) - Overview of the handbook
++* [Handbook overview](intro.md) - Overview of the handbook
+…
+would move   handbook/overview.md  ->  handbook/intro.md
+  inbound    handbook/index.md   /handbook/overview.md  ->  intro.md
+  wikilink   handbook/getting-started.md [body]   [[overview]]  ->  [[intro]]
+  wikilink   handbook/wiki-notes.md [body]   [[overview]]  ->  [[intro]]
+  reindex    handbook
+rename (dry-run): 1 inbound, 0 outbound link(s), 0 path field(s), 2 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
 ```
 
 After the dry run `git status --short` prints nothing: no file changed.
@@ -42,9 +48,10 @@ Step 2: apply.
 $ okf --root <catalogue> rename handbook/overview.md handbook/intro.md --apply
 moved (git mv)  handbook/overview.md  ->  handbook/intro.md
 rewrote 1 inbound link(s) in 1 file(s), 0 outbound link(s)
+rewrote 0 path field(s) in 0 file(s)
 rewrote 2 wikilink(s) in 2 file(s)
 rewrote 0 sync source(s) in 0 file(s)
-reindexed 0 index file(s) across: handbook
+reindexed 2 index file(s) across: handbook
 staged for commit — run `okf check` before committing.
 ```
 
@@ -52,6 +59,7 @@ staged for commit — run `okf check` before committing.
  M handbook/getting-started.md
  M handbook/index.md
 R  handbook/overview.md -> handbook/intro.md
+ M handbook/ops/index.md
  M handbook/wiki-notes.md
 ```
 
@@ -67,25 +75,39 @@ Run [`okf check`](/okf-cli/features/conformance-checks/) before you commit.
 - **Archive.** [`okf archive`](/okf-cli/reference/commands/okf-archive/) moves a concept to `_archive/<bundle>/`. `okf archive --restore` moves it back. Links are rewritten both ways.
 - **Bulk edits.**
   - [`okf rewrite-path`](/okf-cli/reference/commands/okf-rewrite-path/) replaces a literal path string in text files.
-  - [`okf fix-crosslinks`](/okf-cli/reference/commands/okf-fix-crosslinks/) rewrites links to the catalogue-root-absolute form `/bundle/subdir/concept.md`.
   - [`okf fix-xml-tags`](/okf-cli/reference/commands/okf-fix-xml-tags/) wraps `<tag>` placeholders in inline code.
   - [`okf reindex`](/okf-cli/reference/commands/okf-reindex/) regenerates the marker-bounded index listings.
-  - [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) migrates frontmatter to OKF 0.2.
+  - [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) migrates a bundle to OKF 0.3, step by step.
 
 ## Details
+
+**Spec forms only.** `rename`, `archive`, `reindex` and the tag verbs write the forms of the OKF 0.3 specification. A link that `rename` or `archive` rewrites keeps its form: a relative link stays relative to the file, and a `/` link stays rooted at the bundle root while the concept moves inside its bundle. A link in the 0.2 form `/<bundle>/…` and a link into another bundle become relative (`../<bundle>/…`). The links of the moved concept itself are rebased so that each still reaches its target. The index blocks that `reindex` generates use links relative to the index file. No writer touches `generated` or any other field of the trust set: only `okf verify` appends to `verified`.
+
+**No writes into copies.** A bundle that the catalogue publishes from a source (`[published]` in `.okf.toml`) and a bundle listed under `external` belong to another place: a change here is lost or misplaced. `rename`, `archive`, `reindex`, `migrate` and the tag verbs refuse to write into them. A command with a target in such a bundle exits 2 and names the bundle and the place to change:
+
+```text title="okf rename kc-gov/naming.md kc-gov/names.md --apply"
+$ okf --root <catalogue> rename kc-gov/naming.md kc-gov/names.md --apply
+refusing to write into kc-gov: published copy of /work/gov-source; make the change at the source, /work/gov-source
+[exit 2]
+$ okf --root <catalogue> reindex kc-gov
+refusing to write into kc-gov: published copy of /work/gov-source; run `okf --root /work/gov-source reindex .` there
+[exit 2]
+```
+
+A catalogue-wide run of a tag verb skips such a bundle and reports it: `read-only      kc-gov  (published copy of /work/gov-source — 2 file(s) skipped)`.
 
 An archive dry run lists every change it plans:
 
 ```text title="okf archive: dry run"
 $ okf --root <catalogue> archive handbook/ops/retired-tool
 would move   handbook/ops/retired-tool.md  ->  _archive/handbook/ops/retired-tool.md
-  inbound    _ctx/legacy.md   /handbook/ops/retired-tool.md  ->  /_archive/handbook/ops/retired-tool.md
-  inbound    handbook/getting-started.md   ops/retired-tool.md  ->  /_archive/handbook/ops/retired-tool.md
-  inbound    handbook/ops/index.md   /handbook/ops/retired-tool.md  ->  /_archive/handbook/ops/retired-tool.md
-  outbound   deploy.md  ->  /handbook/ops/deploy.md
+  inbound    _ctx/legacy.md   /handbook/ops/retired-tool.md  ->  ../_archive/handbook/ops/retired-tool.md
+  inbound    handbook/getting-started.md   ops/retired-tool.md  ->  ../_archive/handbook/ops/retired-tool.md
+  inbound    handbook/ops/index.md   retired-tool.md  ->  ../../_archive/handbook/ops/retired-tool.md
+  outbound   deploy.md  ->  ../../../handbook/ops/deploy.md
   ctx        legacy (pos 1)
-  reindex    _archive, handbook
-rename (dry-run): 3 inbound, 1 outbound link(s), 0 wikilink(s) (0 skipped-ambiguous), 2 bundle(s), 0 sync source(s). Re-run with --apply.
+  reindex    _archive/handbook, handbook
+rename (dry-run): 3 inbound, 1 outbound link(s), 0 path field(s), 0 wikilink(s) (0 skipped-ambiguous), 2 bundle(s), 0 sync source(s). Re-run with --apply.
 ```
 
 The dry run is not the same for every command:
@@ -93,7 +115,7 @@ The dry run is not the same for every command:
 | Behaviour | Commands |
 |---|---|
 | Preview first, `--apply` writes | `archive`, `rename`, `migrate`, `merge-tags`, `normalize-tags`, `remove-tags`, `registry convert`, `sync-insert`, `sync-update`, `install` |
-| Write by default, `--check` is the dry run | `fix-crosslinks`, `fix-xml-tags`, `rewrite-path`, `reindex` |
+| Write by default, `--check` is the dry run | `fix-xml-tags`, `rewrite-path`, `reindex` |
 | Write at once, no preview | `verify`, `tags --register`, `build-index`, `visualize`, and the ctx verbs `create`, `add`, `drop`, `move`, `rename`, `remove` |
 
 :::caution
@@ -114,6 +136,6 @@ Frontmatter edits (`migrate` and the tag commands) patch single lines and keep y
 ## Reference
 
 - [`okf rename`](/okf-cli/reference/commands/okf-rename/), [`okf archive`](/okf-cli/reference/commands/okf-archive/), [`okf rewrite-path`](/okf-cli/reference/commands/okf-rewrite-path/)
-- [`okf fix-crosslinks`](/okf-cli/reference/commands/okf-fix-crosslinks/), [`okf fix-xml-tags`](/okf-cli/reference/commands/okf-fix-xml-tags/)
+- [`okf fix-xml-tags`](/okf-cli/reference/commands/okf-fix-xml-tags/)
 - [`okf reindex`](/okf-cli/reference/commands/okf-reindex/), [`okf migrate`](/okf-cli/reference/commands/okf-migrate/)
 - [Dry run](/okf-cli/reference/glossary/#dry-run) and [Apply](/okf-cli/reference/glossary/#apply) in the glossary

@@ -7,7 +7,7 @@ description: "Run one okf binary against several catalogues: pick one per call w
 
 **One binary, any number of catalogues, chosen per call.**
 
-Search terms covered: multiple knowledge bases CLI, `okf --root`, catalogue config, Obsidian vault CLI. Output below comes from okf 0.2.5 against two throwaway catalogues, `a` and `b`; `b` is a copy of `a` without the `recipes` and `kc-gov` bundles.
+Search terms covered: multiple knowledge bases CLI, `okf --root`, catalogue config, Obsidian vault CLI. Output below comes from okf 0.3 (the `okft` test binary) against two throwaway catalogues, `a` and `b`; `b` is a copy of `a` without the `recipes` and `kc-gov` bundles.
 
 ## Set it up
 
@@ -40,14 +40,14 @@ Run the same command against two roots:
 
 ```text title="okf --root a index"
 _ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Welcome to the handbook.
-kc-gov: 
-recipes: 
+handbook: Team handbook: onboarding, operations, security
+kc-gov: Governance rules (canon owners)
+recipes: A few recipes in German and English
 ```
 
 ```text title="okf --root b index"
 _ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Welcome to the handbook.
+handbook: Team handbook: onboarding, operations, security
 ```
 
 Inside a catalogue you need no flag. From `a/handbook/ops`, `okf index` prints the catalogue `a`. With `root = "<path to b>"` in the config, `okf --global index` run from inside `a` prints the catalogue `b`.
