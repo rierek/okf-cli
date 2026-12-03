@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -57,5 +58,21 @@ func TestAsOfPinsTheClock(t *testing.T) {
 	written, _ := os.ReadFile(filepath.Join(root, "b", "a.md"))
 	if !strings.Contains(string(written), "at: 2026-12-01T00:00:00Z") {
 		t.Errorf("verify did not write the pinned instant:\n%s", written)
+	}
+}
+
+// versionLine is the one line `okf --version` prints; the build version in it changes with a release.
+var versionLine = regexp.MustCompile(`^okf-cli \S+ \(OKF spec 0\.3\)\n$`)
+
+func TestVersionFlag(t *testing.T) {
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	if code := run([]string{"--version"}); code != 0 {
+		t.Fatalf("--version exit %d, want 0", code)
+	}
+	if !versionLine.MatchString(out.String()) {
+		t.Errorf("--version printed %q", out.String())
 	}
 }

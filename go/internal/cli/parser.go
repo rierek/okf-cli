@@ -12,6 +12,7 @@ const (
 	kindStoreTrue
 	kindAppend
 	kindHelp
+	kindVersion // --version: prints VersionLine and ends the parse like -h
 	kindParsers // the subparsers action: a command or verb name and the arguments it takes
 )
 

@@ -149,6 +149,7 @@ func (a *App) topParser() *parser {
 		{Flags: []string{"--global"}, Dest: "use_global", Action: StoreTrue, Help: globalHelp},
 		{Flags: []string{"--as-of"}, Dest: "as_of", Type: Instant, Metavar: []string{"INSTANT"}, Help: asOfHelp},
 	}, nil)
+	p.add(&action{kind: kindVersion, dest: "version", flags: []string{"--version"}, help: "show the okf-cli version and exit"})
 	p.raw = true
 	p.epilog = func() string { return RenderOverview(a.entries, overviewWidth, true) }
 	sub := &subparsers{build: a.commandParser}

@@ -1,7 +1,16 @@
 package cli
 
+import "nas/volume1/data/git/okf-tools/go/internal/spec"
+
+// Version is the okf-cli build version; the release task sets the release number.
+const Version = "0.3.0-dev"
+
+// VersionLine is what `okf --version` prints and `okf prime` opens with.
+const VersionLine = "okf-cli " + Version + " (OKF spec " + spec.CurrentVersion + ")"
+
 // topDescription is the text above the option list of okf --help.
 const topDescription = "okf — navigation, search and maintenance for an OKF Knowledge Catalogue.\n" +
+	"This is " + VersionLine + ".\n" +
 	"\n" +
 	"A *catalogue* is a directory whose immediate subdirectories (not starting with\n" +
 	"'.' or '_') are OKF *bundles*. okf is one static binary and needs no runtime.\n" +
@@ -13,4 +22,8 @@ const topDescription = "okf — navigation, search and maintenance for an OKF Kn
 	"Catalogue root: --root (a `~` is expanded), else the nearest catalogue above cwd (.okf.toml,\n" +
 	"or SPEC.md plus TYPES.md, also in a docs/ child), else `root` in $XDG_CONFIG_HOME/okf/config.toml\n" +
 	"(default ~/.config/okf/config.toml). --global takes that configured root and skips the search\n" +
-	"above cwd; it excludes --root.\n"
+	"above cwd; it excludes --root.\n" +
+	"\n" +
+	"Root detection (OKF spec " + spec.CurrentVersion + "), in this order: a catalogue marker makes the root a catalogue;\n" +
+	"else frontmatter in the root index.md makes it one bundle; else it is taken as a single\n" +
+	"bundle, with a note.\n"
