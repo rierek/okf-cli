@@ -26,7 +26,8 @@ export function needTools() {
 
 // `env` is the list of shell lines that set up the tape shell (they run hidden before the first visible key).
 export function composeTape({ work, name, theme, env, body }) {
-	const shots = (s) => s.replace(/^Screenshot\s+(\S+)\s*$/gm, (_, n) => `Screenshot "${work}/shots/${name}-${n}.${theme}.png"`);
+	// vhs takes a Screenshot asynchronously: the next key would already be in the picture, and a Screenshot on the last line is lost.
+	const shots = (s) => s.replace(/^Screenshot\s+(\S+)\s*$/gm, (_, n) => `Screenshot "${work}/shots/${name}-${n}.${theme}.png"\nSleep 500ms`);
 	return `Output "${work}/${name}.${theme}.mp4"
 Set Shell bash
 Set Width ${SIZE.width}
@@ -42,7 +43,9 @@ Type \`${env.join('; ')}\` Enter
 Sleep 300ms
 Set TypingSpeed 110ms
 Show
-${shots(body)}`;
+${shots(body)}
+Sleep 500ms
+`;
 }
 
 let fontFile;
@@ -64,14 +67,14 @@ const canvas = (work, labels, theme, out) => {
 };
 
 // Records `tape` (composed) and writes the GIF to `gifOut` (when given) and every Screenshot with overlay to stillOut(basename)
-// (a path, or null to skip). `prepare` runs before every attempt: each one starts from the same state.
+// (a path, or null to skip). `reuse` keeps the recording of an earlier run in `work`. `prepare` runs before every attempt: each one starts from the same state.
 // vhs sometimes saves a blank screenshot (a few KB of flat colour) or none: record again then.
-export function recordTape({ work, name, theme, tape, prepare = () => {}, gifOut, stillOut = () => null }) {
+export function recordTape({ work, name, theme, tape, prepare = () => {}, gifOut, stillOut = () => null, reuse = false }) {
 	for (const d of ['shots', 'boxes', 'seq']) mkdirSync(join(work, d), { recursive: true });
 	const tapeFile = join(work, `${name}.${theme}.tape`);
 	writeFileSync(tapeFile, tape);
 	const parsed = parseTape(tape);
-	for (let attempt = 1; ; attempt++) {
+	for (let attempt = 1; !reuse; attempt++) {
 		prepare();
 		sh('vhs', [tapeFile], { stdio: ['ignore', 'ignore', 'inherit'] });
 		const blank = parsed.stills.filter((s) => !existsSync(s.name) || statSync(s.name).size < 20000);

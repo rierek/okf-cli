@@ -1,2 +1,3 @@
 {"id": "1b77", "handle": "tem.trm.bundle", "kind": "term", "name": "Bundle", "summary": "A group of deliverables (tem).", "status": "approved"}
+{"id": "2a02", "kind": "termref", "target": "demo.trm.catalogue#0a01", "reach": "subtree"}
 {"id": "9a09", "handle": "tem.trm.veroeffentlicht", "kind": "term", "name": "Veröffentlicht", "summary": "Released to the users (tem).", "status": "approved"}

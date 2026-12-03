@@ -16,7 +16,7 @@ else sed -i.bak '/^# Glossary demo of the approval media/,$d' "$kc/.okf.toml" &&
 rm -rf "$kc/.glossary" "$kc/glossary-demo"
 mkdir -p "$kc/.glossary" "$kc/glossary-demo"
 cp -R "$demo/registers/." "$kc/.glossary/"
-cp "$demo/bundle/language.md" "$kc/glossary-demo/language.md"
+cp "$demo"/bundle/*.md "$kc/glossary-demo/"
 [[ -f $kc/.okf.toml ]] || : > "$kc/.okf.toml"
 cat "$demo/okf-toml.append" >> "$kc/.okf.toml"
 echo "glossary demo in $kc: scope demo, published tem and softarch, bundle glossary-demo"

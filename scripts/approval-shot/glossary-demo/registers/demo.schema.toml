@@ -1,0 +1,3 @@
+# Extension of the demo register: the field "part" takes a child of the term Capability of the project softarch.
+[term.fields]
+part = { type = "enum", enum_from = "softarch.trm.capability#9dc1" }

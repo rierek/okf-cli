@@ -12,7 +12,8 @@
 // out .png = the Screenshot named <shot> (default: the last one); out .gif = the whole recording. Both with the key overlay.
 // Pace: key groups closer than 1.5 s fail the run (an Enter right after a Type is exempt).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,12 +76,21 @@ const env = [
 	`export HOME=${work} XDG_CONFIG_HOME=${work}/cfg XDG_STATE_HOME=${work}/state`, `export OKF=${okf} KC=${kc} OKFT_DIR=${repo.replace(/\/$/, '')} OKFT_ROOT=${kc}`,
 	'okft() { "$OKF" --root "$KC" "$@"; }', ...extra, `cd ${work}/${cwd}`, 'clear',
 ];
+// One recording serves every capture source of a tape: the recording stays in the work dir under a key of everything that
+// shapes it (tape, binary, seed files, theme); the same key reuses it, so a tape with five screenshots records once per theme.
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+const hash = createHash('sha1').update(body).update(theme).update(readFileSync(okf)).update(`${origin}${source}`);
+if (seed) for (const f of walk(join(repo, 'scripts/approval-shot')).filter((f) => !f.endsWith('.tape') && !f.endsWith('.mjs')).sort()) hash.update(readFileSync(f));
+const keyFile = join(work, '.key');
+const key = hash.digest('hex');
+const reuse = existsSync(keyFile) && readFileSync(keyFile, 'utf8') === key && existsSync(join(work, `${name}.${theme}.mp4`));
 const outAbs = resolve(out);
 mkdirSync(dirname(outAbs), { recursive: true });
 const isGif = outAbs.endsWith('.gif');
 recordTape({
-	work, name, theme, tape: composeTape({ work, name, theme, env, body }), prepare,
+	work, name, theme, tape: composeTape({ work, name, theme, env, body }), prepare, reuse,
 	gifOut: isGif ? outAbs : undefined,
 	stillOut: (file) => (!isGif && file === `${name}-${shot}.${theme}.png` ? outAbs : null),
 });
-console.log(`approval-shot: wrote ${out}`);
+writeFileSync(keyFile, key);
+console.log(`approval-shot: wrote ${out}${reuse ? ' (recording reused)' : ''}`);
