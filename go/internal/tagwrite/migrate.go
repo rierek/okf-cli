@@ -196,15 +196,25 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 	return m, nil
 }
 
-// file plans one file: the selected steps in order, all in one Apply. A file that is not UTF-8 or
-// has no readable frontmatter is skipped.
+// file plans one file: the selected steps in order, all in one Apply. A file that is not UTF-8 (finding
+// `not-utf-8`) or has no readable frontmatter (`unreadable-frontmatter`, an unclosed block included) is
+// left as it is.
 func (m *migrateRun) file(ap string) error {
 	text, ok, err := catalogue.ReadFileVerbatim(ap)
-	if err != nil || !ok {
+	if err != nil {
 		return err
 	}
+	if !ok {
+		m.finding(relPath(m.root, ap), "frontmatter", "not-utf-8", "the file is not valid UTF-8; it is left unchanged")
+		return nil
+	}
 	doc := frontmatter.Read(text)
-	if doc.Err != "" {
+	if doc.Err != "" || doc.Unclosed { // no step reads it: say so, so a leftover is never silent
+		reason := "frontmatter does not parse (" + doc.Err + ")"
+		if doc.Unclosed {
+			reason = "the closing `---` line is missing"
+		}
+		m.finding(relPath(m.root, ap), "frontmatter", "unreadable-frontmatter", reason+"; the file is left unchanged")
 		return nil
 	}
 	if doc.Head == "" { // no frontmatter: only the links of the body migrate
@@ -292,9 +302,22 @@ func (m *migrateRun) sourcesStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 	case migrateTruthy(frontmatter.Lookup(f.data, "sources")):
 		m.finding(f.path, "sources", "has-sources", "concept already carries sources; rework the citation section by hand")
 	default:
-		put := yamlpatch.NewKey("sources", yamlpatch.List(entries...))
+		// The paths step runs over what this step writes: each resource is checked as the run after
+		// the apply would check it (findings), and one only the v0.2 reading resolves is written in
+		// the 0.3 form at once.
+		items := make([]yamlpatch.Value, len(entries))
+		for i, e := range entries {
+			resource := e.resource
+			if m.stepSelected("paths") && pathFieldText(resource) {
+				if newRaw, ok := m.checkPathValue(f, fmt.Sprintf("sources[%d].resource", i), resource); ok {
+					resource = newRaw
+				}
+			}
+			items[i] = e.value(resource)
+		}
+		put := yamlpatch.NewKey("sources", yamlpatch.List(items...))
 		if frontmatter.Has(f.data, "sources") {
-			put = yamlpatch.ReplaceKey("sources", "sources", yamlpatch.List(entries...))
+			put = yamlpatch.ReplaceKey("sources", "sources", yamlpatch.List(items...))
 		}
 		return []yamlpatch.Edit{put, yamlpatch.SetBody(newBody)}, nil
 	}

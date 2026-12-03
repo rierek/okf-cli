@@ -4,6 +4,7 @@
 package okflink
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -103,7 +104,8 @@ func Open(root string) (*Layout, error) {
 
 // OpenMounted is Open(catalogueRoot) with the root of the bundle called name replaced by bundleDir:
 // the view of a catalogue in which one bundle is checked or migrated from another place. A name the
-// catalogue lacks is added as a new bundle.
+// catalogue lacks is added as a new bundle. The `[published]` entry of that bundle is dropped: the
+// directory stands for its source, and the copies of the other bundles stay read-only.
 func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
 	l, err := Open(catalogueRoot)
 	if err != nil {
@@ -125,7 +127,9 @@ func OpenMounted(bundleDir, catalogueRoot, name string) (*Layout, error) {
 		bundles = append(bundles, mounted)
 	}
 	mountedLayout := newLayout(l.root, l.kind, bundles)
-	mountedLayout.published = l.published
+	// The mount is the source its published copy is made from: it is authored here, so it is not read-only.
+	mountedLayout.published = maps.Clone(l.published)
+	delete(mountedLayout.published, name)
 	mountedLayout.mountDir, mountedLayout.mountVirtual = bundleDir, filepath.Join(l.root, filepath.FromSlash(name))
 	return mountedLayout, nil
 }

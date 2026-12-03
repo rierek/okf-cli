@@ -3,6 +3,8 @@ package tagwrite
 import (
 	"path/filepath"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
@@ -21,18 +23,31 @@ func (m *migrateRun) pathsStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 	rootIndex := inBundle && filepath.Base(f.ap) == "index.md" && filepath.Dir(f.ap) == bundle.Root
 	var edits []yamlpatch.Edit
 	for _, pf := range spec.PathFields(f.data, rootIndex) {
-		raw := pf.Value.Value
-		t := m.layout.Resolve(f.ap, raw, okflink.PathField)
-		switch {
-		case t.Kind == okflink.URL || t.Kind == okflink.Empty:
-		case t.Kind == okflink.External || !t.Exists:
-			m.finding(f.path, "paths", "not-a-bundle-path",
-				pf.Label+" "+quoteValue(raw)+" names no file of the bundle or the catalogue")
-		case t.Fallback != okflink.NoFallback:
-			edits = append(edits, yamlpatch.SetPath(pathSteps(pf.KeyPath), yamlpatch.Str(m.layout.Link(f.ap, t.Abs, true)+t.Suffix)))
+		if newRaw, ok := m.checkPathValue(f, pf.Label, pf.Value.Value); ok {
+			edits = append(edits, yamlpatch.SetPath(pathSteps(pf.KeyPath), yamlpatch.Str(newRaw)))
 		}
 	}
 	return edits, nil
+}
+
+// checkPathValue is the paths step for one value: the 0.3 form when the value only resolves through the
+// v0.2 fallback (ok), a finding `not-a-bundle-path` when it names no file, nothing otherwise.
+func (m *migrateRun) checkPathValue(f *migrateFile, label, raw string) (newRaw string, ok bool) {
+	t := m.layout.Resolve(f.ap, raw, okflink.PathField)
+	switch {
+	case t.Kind == okflink.URL || t.Kind == okflink.Empty:
+	case t.Kind == okflink.External || !t.Exists:
+		m.finding(f.path, "paths", "not-a-bundle-path", label+" "+quoteValue(raw)+" names no file of the bundle or the catalogue")
+	case t.Fallback != okflink.NoFallback:
+		return m.layout.Link(f.ap, t.Abs, true) + t.Suffix, true
+	}
+	return "", false
+}
+
+// pathFieldText is whether a `sources[].resource` value counts as a path field: it is not empty and holds
+// no whitespace (spec.PathFields), else it is a scope descriptor.
+func pathFieldText(resource string) bool {
+	return resource != "" && !strings.ContainsFunc(resource, unicode.IsSpace)
 }
 
 // pathSteps is the key path of a path field as SetPath takes it: list indexes are ints.

@@ -77,6 +77,8 @@ func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
 		}
 		if ok {
 			blockers = append(blockers, m.versionBlockers(ap, relPath(m.root, ap), text)...)
+		} else {
+			blockers = append(blockers, relPath(m.root, ap)+": not valid UTF-8, links not migrated")
 		}
 	}
 	text, ok, err := catalogue.ReadFileVerbatim(indexAbs)
@@ -128,7 +130,7 @@ func keepsVersion(b okflink.Bundle) string {
 func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 	var out []string
 	doc := frontmatter.Read(text)
-	if doc.Err != "" { // file() plans nothing for it: its links and paths are not migrated
+	if doc.Err != "" || doc.Unclosed { // file() plans nothing for it: its links and paths are not migrated
 		out = append(out, path+": unreadable frontmatter, links not migrated")
 	}
 	for _, l := range m.scanLinks(ap, doc.Body) {

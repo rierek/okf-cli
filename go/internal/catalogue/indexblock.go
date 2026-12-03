@@ -63,6 +63,8 @@ func Collapse(s string) string { return pytext.Collapse(s) }
 // or a subdirectory (name is its directory name).
 type IndexRow struct {
 	Title, Name, Description string
+	// Index is the on-disk name of the index file of a subdirectory row, in the case it was found.
+	Index string
 }
 
 // sortByTitle is rows.sort(key=lambda x: x[0].casefold()): a stable sort by case-folded title.
@@ -104,7 +106,7 @@ func ListDirConcepts(bundleRoot, dirpath string, fs TreeView) ([]IndexRow, error
 		if !IsConcept(fn, fm) {
 			continue
 		}
-		rows = append(rows, IndexRow{m.Title, strings.TrimSuffix(fn, ".md"), m.Description})
+		rows = append(rows, IndexRow{Title: m.Title, Name: strings.TrimSuffix(fn, ".md"), Description: m.Description})
 	}
 	sortByTitle(rows)
 	return rows, nil
@@ -179,7 +181,7 @@ func ListSubdirsWithIndex(dirpath string, fs TreeView) ([]IndexRow, error) {
 		if h1 == "" {
 			h1 = name
 		}
-		rows = append(rows, IndexRow{h1, name, desc})
+		rows = append(rows, IndexRow{Title: h1, Name: name, Description: desc, Index: idxName})
 	}
 	sortByTitle(rows)
 	return rows, nil

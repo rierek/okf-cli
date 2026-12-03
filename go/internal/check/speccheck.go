@@ -24,9 +24,14 @@ func isPyStr(n *yaml.Node) bool {
 }
 
 // checkDrift (OKF §5.2 with D45): the body changed in a commit after `generated.at` that did not
-// touch `generated.at` itself, so the provenance may no longer describe the body. Nothing is written.
+// touch `generated.at` itself, so the provenance may no longer describe the body. A file of a published
+// copy or an external bundle is not measured: its history is the copy time, not the authoring (D94).
+// Nothing is written.
 func checkDrift(c *fileCtx) ([]string, error) {
 	if !c.hasFM {
+		return nil, nil
+	}
+	if _, readOnly := c.run.layout.ReadOnly(c.ap); readOnly {
 		return nil, nil
 	}
 	generated := frontmatter.Lookup(c.fm, "generated")
