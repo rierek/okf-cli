@@ -17,11 +17,14 @@ const (
 
 // Finding is one fault a check reports. Subject is the entry or the document it concerns (a
 // handle or ID, a file path); Check is the name of the check that found it and is set by Validate.
+// Message names the problem in plain words and holds the document, line and handle; Fix says what
+// to do about it.
 type Finding struct {
 	Check    string
 	Severity Severity
 	Subject  string
 	Message  string
+	Fix      string
 }
 
 // CheckNames are the checks of `validate`, in the order they run when none is named.

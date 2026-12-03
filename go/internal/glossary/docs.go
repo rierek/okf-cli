@@ -166,10 +166,11 @@ func (s *Set) updateText(text string) (string, []BlockReport) {
 
 // blockEval is what a block of a text is against the register: Status is error (no usable
 // collection), skipped (the host lacks a register), updated (the content differs from the current
-// render) or unchanged. Col, Rendered and Body (the render in the line ending of the block) are set
-// for the last two.
+// render) or unchanged. Problem is set for error. Col, Rendered and Body (the render in the line
+// ending of the block) are set for the last two.
 type blockEval struct {
 	BlockReport
+	Problem  *BlockProblem
 	Col      *Record
 	Rendered Rendered
 	Body     string
@@ -179,8 +180,8 @@ type blockEval struct {
 func (s *Set) evalBlock(text string, b Block) blockEval {
 	ev := blockEval{BlockReport: BlockReport{Line: b.Line, Handle: b.Handle}}
 	col, problem := s.Own.markerCollection(b.Handle)
-	if problem != "" {
-		ev.Status, ev.Message = BlockError, problem
+	if problem != nil {
+		ev.Status, ev.Message, ev.Problem = BlockError, problem.Message, problem
 		return ev
 	}
 	ev.Rendered = s.Render(col)
@@ -199,8 +200,9 @@ func (s *Set) evalBlock(text string, b Block) blockEval {
 }
 
 // markerCollection is the collection or collection reference a marker handle stands for: an entry
-// of this register that the handle names (D55, D61). A problem text says why there is none.
-func (r *Register) markerCollection(handle string) (*Record, string) {
+// of this register that the handle names (D55, D61). A problem says why there is none; its Line is
+// not set.
+func (r *Register) markerCollection(handle string) (*Record, *BlockProblem) {
 	var hits []Hit
 	for _, h := range r.Lookup(handle).Hits {
 		if h.Match == MatchHandle {
@@ -209,13 +211,19 @@ func (r *Register) markerCollection(handle string) (*Record, string) {
 	}
 	switch {
 	case len(hits) == 0:
-		return nil, fmt.Sprintf("marker %q not resolvable to a collection", handle)
+		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q not resolvable to a collection", handle),
+			Plain: fmt.Sprintf("the glossary block %s names no collection of the register", handle),
+			Fix:   "correct the handle in the start marker, or add the collection to the register"}
 	case len(hits) > 1:
-		return nil, fmt.Sprintf("marker %q is ambiguous", handle)
+		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q is ambiguous", handle),
+			Plain: fmt.Sprintf("the glossary block %s names more than one entry of the register", handle),
+			Fix:   "write the handle of the collection in the start marker so that it names one entry"}
 	case hits[0].Record.Kind != KindCollection && hits[0].Record.Kind != KindColRef:
-		return nil, fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind}))
+		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind})),
+			Plain: fmt.Sprintf("the glossary block %s names a %s, but a block shows a collection", handle, kindWords([]Kind{hits[0].Record.Kind})),
+			Fix:   "write the handle of a collection in the start marker"}
 	}
-	return hits[0].Record, ""
+	return hits[0].Record, nil
 }
 
 func registers(scopes []string) string {

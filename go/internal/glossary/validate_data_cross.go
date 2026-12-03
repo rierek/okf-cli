@@ -23,7 +23,7 @@ func (d *dataCheck) crossHierarchy() {
 		for i, n := range path {
 			names[i] = n.label()
 		}
-		message := "hierarchy cycle across registers: " + strings.Join(names, " -> ")
+		message := "terms of different registers are part of a loop of parent links: " + strings.Join(names, " -> ")
 		if len(group) > len(path)-1 {
 			held := make([]string, len(group))
 			for i, n := range group {
@@ -31,7 +31,7 @@ func (d *dataCheck) crossHierarchy() {
 			}
 			message += fmt.Sprintf(" (the group holds %d terms: %s)", len(group), strings.Join(held, ", "))
 		}
-		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: group[0].label(), Message: message})
+		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: group[0].label(), Message: message, Fix: "remove one parent link in the loop"})
 	}
 	for _, scope := range unchecked {
 		d.env.Note(uncheckedNote(scope))

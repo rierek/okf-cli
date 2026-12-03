@@ -41,28 +41,29 @@ func (s *Set) checkDoc(e *Env, doc document) []Finding {
 		Finding
 	}
 	var all []found
-	add := func(line int, severity Severity, format string, a ...any) {
-		all = append(all, found{line, Finding{Severity: severity, Subject: doc.rel, Message: fmt.Sprintf("line %d: ", line) + fmt.Sprintf(format, a...)}})
+	add := func(line int, severity Severity, problem, fix string) {
+		all = append(all, found{line, Finding{Severity: severity, Subject: doc.rel, Message: fmt.Sprintf("%s (%s, line %d)", problem, doc.rel, line), Fix: fix}})
 	}
 	blocks, problems := ScanBlocks(doc.text)
 	for _, p := range problems {
-		add(p.Line, SeverityError, "%s", p.Message)
+		add(p.Line, SeverityError, p.Plain, p.Fix)
 	}
 	for _, b := range blocks {
 		ev := s.evalBlock(doc.text, b)
 		switch ev.Status {
 		case BlockError:
-			add(b.Line, SeverityError, "%s", ev.Message)
+			add(b.Line, SeverityError, ev.Problem.Plain, ev.Problem.Fix)
 			continue
 		case BlockSkipped:
 			e.Note(fmt.Sprintf("%s: line %d: block %s skipped: %s", doc.rel, b.Line, b.Handle, ev.Message))
 			continue
 		case BlockUpdated:
-			add(b.Line, SeverityError, "block %s is out of date; run `okf glossary update`", b.Handle)
+			add(b.Line, SeverityError, fmt.Sprintf("the glossary block for %s %s no longer matches the register", kindWords([]Kind{ev.Col.Kind}), b.Handle), "run okf glossary update to rewrite the block")
 		}
 		if fb := ev.Rendered.Fallback; len(fb) > 0 {
-			add(b.Line, SeverityWarning, "block %s shows names in %q; no %[2]q alias for %d terms, shown in the language of the register: %s",
-				b.Handle, ev.Col.NamesLang, len(fb), strings.Join(fb, ", "))
+			add(b.Line, SeverityWarning, fmt.Sprintf("the glossary block for %s %s shows names in %q, but %d terms have no alias in that language and appear in the language of the register: %s",
+				kindWords([]Kind{ev.Col.Kind}), b.Handle, ev.Col.NamesLang, len(fb), strings.Join(fb, ", ")),
+				fmt.Sprintf("add a %q alias to those terms, or change the language of the names of the collection", ev.Col.NamesLang))
 		}
 	}
 	slices.SortStableFunc(all, func(a, b found) int { return a.line - b.line })

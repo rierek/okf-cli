@@ -1,5 +1,5 @@
 $ okf glossary validate --json
 exit: 0
 --- stdout
-{"command": "glossary validate", "ok": true, "data": {"findings": [{"check": "schema", "severity": "warning", "subject": ".okf.toml", "message": "glossary.scopes.demo.sources: obsolete key, no longer read; the register is declared by [register]; remove it"}, {"check": "schema", "severity": "warning", "subject": ".okf.toml", "message": "glossary.scopes.demo.global: obsolete key, no longer read; the register is declared by [register]; remove it"}], "count": {"errors": 0, "warnings": 2}}, "warnings": [], "error": null}
+{"command": "glossary validate", "ok": true, "data": {"findings": [{"check": "schema", "severity": "warning", "subject": ".okf.toml", "message": ".okf.toml still has the old setting glossary.scopes.demo.sources, which is no longer read", "fix": "delete that line; the register is declared by the [register] table"}, {"check": "schema", "severity": "warning", "subject": ".okf.toml", "message": ".okf.toml still has the old setting glossary.scopes.demo.global, which is no longer read", "fix": "delete that line; the register is declared by the [register] table"}], "count": {"errors": 0, "warnings": 2}}, "warnings": [], "error": null}
 --- stderr

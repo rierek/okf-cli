@@ -25,9 +25,9 @@ func (d *dataCheck) identity() {
 			removed := slices.IndexFunc(group, func(r Record) bool { return r.Kind == KindRemoved })
 			live := slices.IndexFunc(group, func(r Record) bool { return r.Kind != KindRemoved })
 			if removed >= 0 && live >= 0 {
-				d.err(&group[live], "ID %s is the ID of a removed entry (%s) and is never given out again", group[live].ID, where)
+				d.err(&group[live], fmt.Sprintf("uses the ID %s, which belonged to an entry that was removed (%s) and is never reused", group[live].ID, where), "give this entry another unused ID, or restore the removed entry's line")
 			} else {
-				d.err(&group[0], "duplicate ID %s on %s", group[0].ID, where)
+				d.err(&group[0], fmt.Sprintf("shares the ID %s with another entry (%s)", group[0].ID, where), "give one of the entries another unused ID")
 			}
 		}
 		i = j
@@ -60,7 +60,7 @@ func (d *dataCheck) hierarchy() {
 		rec := byID[id]
 		for _, p := range rec.Parents {
 			if parent := byID[p]; parent != nil && rec.Status == "approved" && parent.Status == "draft" {
-				d.err(rec, "approved but its parent %s is draft", d.label(parent))
+				d.err(rec, fmt.Sprintf("is approved, but its parent term %s is still a draft", d.label(parent)), fmt.Sprintf("approve %s first, or set this term back to draft", d.label(parent)))
 			}
 		}
 	}
@@ -87,7 +87,7 @@ func (d *dataCheck) hierarchy() {
 				for _, member := range append(slices.Clone(loop), p) {
 					names = append(names, d.label(byID[member]))
 				}
-				d.err(byID[p], "hierarchy cycle: %s", strings.Join(names, " -> "))
+				d.err(byID[p], "is part of a loop of parent links: "+strings.Join(names, " -> "), "remove one parent link in the loop")
 			}
 		}
 		path = path[:len(path)-1]
@@ -132,6 +132,6 @@ func (d *dataCheck) words() {
 		for i, p := range g {
 			parts[i] = fmt.Sprintf("%s %q of %s", p.kind, p.text, d.label(p.term))
 		}
-		d.err(g[0].term, "word clash: %s", strings.Join(parts, "; "))
+		d.err(g[0].term, "shares a word with other places in the register, but every word may belong to one term only: "+strings.Join(parts, "; "), "change or remove one of the names, aliases or avoid words so each is used once")
 	}
 }

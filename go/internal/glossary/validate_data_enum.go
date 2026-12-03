@@ -36,7 +36,7 @@ func (d *dataCheck) enums() {
 				continue
 			}
 			if why := set.enumProblem(f, sp, value); why != "" {
-				d.err(rec, "%s: %s", f.Name, why)
+				d.err(rec, fmt.Sprintf("has the field %s with a value that does not fit: %s", f.Name, why), fmt.Sprintf("set %s to a value the origin term offers", f.Name))
 			}
 		}
 	}

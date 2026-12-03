@@ -76,17 +76,34 @@ func checkData(e *Env) ([]Finding, error) {
 	d.stale()
 	if d.aroundErr != nil {
 		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: reg.Scope,
-			Message: "the registers around this one could not be opened, so the checks across registers did not run (hierarchy, enumeration values, stale handles): " + d.aroundErr.Error()})
+			Message: "the other registers could not be opened, so the checks that compare registers did not run (parent links across registers, enumeration values, stale handles): " + d.aroundErr.Error(),
+			Fix:     "remove the cause named above, then run okf glossary validate data again"})
 	}
 	return d.findings, nil
 }
 
-func (d *dataCheck) report(severity Severity, rec *Record, format string, a ...any) {
-	d.findings = append(d.findings, Finding{Severity: severity, Subject: d.label(rec), Message: fmt.Sprintf(format, a...)})
+// report adds a finding about a record. problem finishes the sentence "<the record> ...", fix says
+// what to do about it.
+func (d *dataCheck) report(severity Severity, rec *Record, problem, fix string) {
+	d.findings = append(d.findings, Finding{Severity: severity, Subject: d.label(rec), Message: d.where(rec) + " " + problem, Fix: fix})
 }
 
-func (d *dataCheck) err(rec *Record, format string, a ...any) {
-	d.report(SeverityError, rec, format, a...)
+func (d *dataCheck) err(rec *Record, problem, fix string) {
+	d.report(SeverityError, rec, problem, fix)
+}
+
+// where names a record for a reader of a finding: what it is, its handle or ID, and the line of the
+// register file that holds it.
+func (d *dataCheck) where(rec *Record) string {
+	return fmt.Sprintf("%s %s (%s, line %d)", d.noun(rec), d.label(rec), d.reg.File, rec.Line)
+}
+
+// noun is what a record is, in words.
+func (d *dataCheck) noun(rec *Record) string {
+	if rec.Kind == KindRemoved {
+		return "removed entry"
+	}
+	return kindWords([]Kind{rec.Kind})
 }
 
 // label names an entry in a finding: its handle, or its ID when it has no name to form one.
@@ -114,7 +131,7 @@ func held(rec *Record) map[string]any {
 // record checks one record against the merged schema of its kind.
 func (d *dataCheck) record(rec *Record) error {
 	if !idPattern.MatchString(rec.ID) {
-		d.err(rec, "ID %q is not four hex digits", rec.ID)
+		d.err(rec, fmt.Sprintf("has the ID %q, which is not four hex digits", rec.ID), "change the ID to four lowercase hex digits (0-9, a-f) that no other entry uses")
 	}
 	fields := held(rec)
 	// A faulty extension may have lost fields in the reading (a misspelled table): every field of
@@ -125,9 +142,9 @@ func (d *dataCheck) record(rec *Record) error {
 				continue
 			}
 			if slices.Contains(fieldOrder, name) {
-				d.err(rec, "%s: not a field of a %s", name, rec.Kind)
+				d.err(rec, fmt.Sprintf("has the field %s, which does not belong to a %s", name, d.noun(rec)), fmt.Sprintf("delete the field %s from the line", name))
 			} else {
-				d.err(rec, "%s: unknown field, neither in the core schema nor in the extension", name)
+				d.err(rec, fmt.Sprintf("has the field %s, which the schema does not define", name), fmt.Sprintf("delete the field %s from the line, or define it in the schema extension beside the register", name))
 			}
 		}
 	}
@@ -137,7 +154,7 @@ func (d *dataCheck) record(rec *Record) error {
 		case ok && v != "": // an empty text is as good as none
 			d.value(rec, f, v)
 		case f.Required:
-			d.err(rec, "%s: required field is missing", f.Name)
+			d.err(rec, fmt.Sprintf("is missing the required field %s", f.Name), fmt.Sprintf("add a value for %s to the line", f.Name))
 		}
 	}
 	if rec.Kind == KindTerm {
@@ -147,8 +164,8 @@ func (d *dataCheck) record(rec *Record) error {
 }
 
 var typeNames = map[string]string{
-	"id": "a string", "handle": "a string", "string": "a string", "text": "a string", "choice": "a string", "pointer": "a string", "enum": "a string",
-	"bool": "true or false", "strings": "a list of strings", "pointers": "a list of strings",
+	"id": "text", "handle": "text", "string": "text", "text": "text", "choice": "text", "pointer": "text", "enum": "text",
+	"bool": "true or false", "strings": "a list of texts", "pointers": "a list of texts",
 }
 
 // value checks the value of one field by the type the schema gives it. Enumerations, aliases and
@@ -176,7 +193,7 @@ func (d *dataCheck) value(rec *Record, f Field, v any) {
 		ok = isIDs
 	}
 	if !ok {
-		d.err(rec, "%s: must be %s", f.Name, typeNames[f.Type])
+		d.err(rec, fmt.Sprintf("has the field %s with the wrong kind of value; it must be %s", f.Name, typeNames[f.Type]), fmt.Sprintf("rewrite the value of %s as %s", f.Name, typeNames[f.Type]))
 		return
 	}
 	switch f.Type {
@@ -184,7 +201,7 @@ func (d *dataCheck) value(rec *Record, f Field, v any) {
 		d.choice(rec, f, s)
 	case "text":
 		if n := sentences(s); f.MaxSentences > 0 && n > f.MaxSentences {
-			d.report(SeverityWarning, rec, "%s: %d sentences, more than %d", f.Name, n, f.MaxSentences)
+			d.report(SeverityWarning, rec, fmt.Sprintf("has a %s of %d sentences; %d at most are expected", f.Name, n, f.MaxSentences), fmt.Sprintf("shorten the %s to %d sentences or fewer", f.Name, f.MaxSentences))
 		}
 	case "pointer":
 		d.pointer(rec, f, s)
@@ -198,9 +215,9 @@ func (d *dataCheck) value(rec *Record, f Field, v any) {
 func (d *dataCheck) choice(rec *Record, f Field, s string) {
 	switch {
 	case f.Name == "status" && s == "deprecated":
-		d.err(rec, "status: deprecated does not exist; remove the entry or keep it approved (allowed: %s)", strings.Join(f.Values, ", "))
+		d.err(rec, "has the status deprecated, which the register does not have", fmt.Sprintf("set the status to one of %s, or remove the term with okf glossary remove", strings.Join(f.Values, ", ")))
 	case len(f.Values) > 0 && !slices.Contains(f.Values, s):
-		d.err(rec, "%s: %q is not one of %s", f.Name, s, strings.Join(f.Values, ", "))
+		d.err(rec, fmt.Sprintf("has the value %q in the field %s, which is not allowed", s, f.Name), fmt.Sprintf("set %s to one of %s", f.Name, strings.Join(f.Values, ", ")))
 	}
 }
 
@@ -222,11 +239,12 @@ func (d *dataCheck) pointer(rec *Record, f Field, id string) {
 	switch {
 	case slices.ContainsFunc(live, func(t *Record) bool { return slices.Contains(f.TargetKind, string(t.Kind)) }):
 	case len(live) > 0:
-		d.err(rec, "%s: %s points to a %s; allowed: %s", f.Name, id, live[0].Kind, strings.Join(f.TargetKind, ", "))
+		d.err(rec, fmt.Sprintf("has the field %s pointing to %s, which is a %s, not one of the kinds it may point to (%s)", f.Name, id, kindWords([]Kind{live[0].Kind}), strings.Join(f.TargetKind, " or ")),
+			fmt.Sprintf("point %s to an entry of the allowed kind", f.Name))
 	case removed:
-		d.err(rec, "%s: %s points to a removed entry", f.Name, id)
+		d.err(rec, fmt.Sprintf("has the field %s pointing to %s, which was removed", f.Name, id), fmt.Sprintf("point %s to an entry that still exists, or delete the field", f.Name))
 	default:
-		d.err(rec, "%s: %s points to no entry of the register", f.Name, id)
+		d.err(rec, fmt.Sprintf("has the field %s pointing to %s, which no entry of this register has", f.Name, id), fmt.Sprintf("correct the ID in %s, or delete the field", f.Name))
 	}
 }
 
@@ -236,12 +254,11 @@ func (d *dataCheck) pointer(rec *Record, f Field, id string) {
 func (d *dataCheck) references(rec *Record) error {
 	field, _ := d.env.Schema.Field(KindTerm, "references")
 	for i, ref := range rec.References {
-		where := fmt.Sprintf("references[%d]", i+1)
 		if !slices.Contains(field.Values, ref.Type) {
-			d.err(rec, "%s: unknown type %q (types: %s)", where, ref.Type, strings.Join(field.Values, ", "))
+			d.err(rec, fmt.Sprintf("has reference %d with the type %q, which does not exist", i+1, ref.Type), "use one of the types "+strings.Join(field.Values, ", "))
 		}
 		if ref.Target == "" {
-			d.err(rec, "%s: no target", where)
+			d.err(rec, fmt.Sprintf("has reference %d without a target", i+1), "add the target (a URL or a file path) or delete the reference")
 			continue
 		}
 		if schemeTarget.MatchString(ref.Target) {
@@ -265,9 +282,9 @@ func (d *dataCheck) references(rec *Record) error {
 			rel = "."
 		}
 		if !filepath.IsLocal(rel) {
-			d.err(rec, "%s: target %q leaves the %s", where, ref.Target, what)
+			d.err(rec, fmt.Sprintf("has reference %d with the target %q, which points outside the %s", i+1, ref.Target, what), "use a path inside the "+what)
 		} else if _, err := os.Stat(filepath.Join(base, rel)); err != nil {
-			d.err(rec, "%s: target %q does not exist in the %s", where, ref.Target, what)
+			d.err(rec, fmt.Sprintf("has reference %d with the target %q, which does not exist in the %s", i+1, ref.Target, what), "correct the path, or delete the reference")
 		}
 	}
 	return nil
