@@ -166,3 +166,25 @@ func TestMigrateMountRefusesSourceInsideTheCatalogue(t *testing.T) {
 		t.Errorf("the published copy was written:\n%s", got)
 	}
 }
+
+// A case-changed spelling of the catalogue (case-insensitive file system) is the same directory.
+func TestMigrateMountRefusesCaseChangedCatalogueSpelling(t *testing.T) {
+	cat := catalogueWith(t, "[published]\nown = \"/src/own\"\n", prefixed("own/", hullFiles()))
+	parent := filepath.Dir(cat)
+	swapped := filepath.Join(filepath.Dir(parent), strings.ToLower(filepath.Base(parent)), filepath.Base(cat))
+	if swapped == cat {
+		swapped = filepath.Join(filepath.Dir(parent), strings.ToUpper(filepath.Base(parent)), filepath.Base(cat))
+	}
+	if info, err := os.Stat(swapped); err != nil || swapped == cat {
+		t.Skip("case-sensitive file system")
+	} else if orig, _ := os.Stat(cat); !os.SameFile(info, orig) {
+		t.Skip("case-sensitive file system")
+	}
+	_, err := runErr(t, filepath.Join(swapped, "own"), "migrate", "--mount", filepath.Join(cat, "own"), "--apply")
+	if e := okferr.As(err); e == nil || e.Kind != okferr.InvalidInput {
+		t.Errorf("case-changed root: %v", err)
+	}
+	if got := read1(t, cat, "own/top.md"); got != hullFiles()["top.md"] {
+		t.Errorf("the published copy was written:\n%s", got)
+	}
+}
