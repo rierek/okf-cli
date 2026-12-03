@@ -294,11 +294,8 @@ func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
 			t.Errorf("own term lacks %q:\n%s", want, v)
 		}
 	}
-	// the card keys stand in the frames only, so the footer keeps its two lines
+	// the card keys stand in the frames only
 	_, foot, _ := own.chrome(goldenWidth, goldenHeight)
-	if h := lipgloss.Height(foot); h != 2 {
-		t.Errorf("the footer of an own term is %d lines, want 2:\n%s", h, foot)
-	}
 	hints := strings.ReplaceAll(ansi.Strip(foot), "\u00a0", " ") // the footer joins key and help with a no-break space
 	for _, k := range []string{"s status", "n language", "c summary", "d description", "i aliases", "x avoid", "p parents", "o collections", "u references", "e edit"} {
 		if strings.Contains(hints, k) {

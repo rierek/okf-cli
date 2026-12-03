@@ -86,11 +86,9 @@ func statusText(status string) string {
 // that it reads without colour.
 const indirectSuffix = " (indirect)"
 
-// indirectMark is indirectSuffix, muted, for a collection (or collection reference) c that holds the
-// term of n only through a nested collection, a parent or a collection reference, "" for a collection
-// that lists the term, or an own term reference to it, as a member: the memberships the `o` editor
-// of the Collections line changes.
-func (m model) indirectMark(c *glossary.Record, n *gnode) string {
+// memberIDs are the IDs under which an own collection lists the term of n: an own term reference to
+// it, and the term itself when it is an own term.
+func (m model) memberIDs(n *gnode) []string {
 	ids := make([]string, 0, len(n.refs)+1)
 	for _, r := range n.refs {
 		ids = append(ids, r.ID)
@@ -98,6 +96,13 @@ func (m model) indirectMark(c *glossary.Record, n *gnode) string {
 	if n.reg == m.gloss.set.Own {
 		ids = append(ids, n.rec.ID)
 	}
+	return ids
+}
+
+// indirectMark is indirectSuffix, muted, for a collection (or collection reference) c that holds the
+// term only through a nested collection, a parent or a collection reference, "" for a collection that
+// lists one of ids as a member: the memberships the `o` editor of the Collections line changes.
+func indirectMark(c *glossary.Record, ids []string) string {
 	if c.Kind == glossary.KindCollection && slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(c.Members, id) }) {
 		return ""
 	}
@@ -363,9 +368,10 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 		}
 	}
 	var cols, colLines []string
+	ids := m.memberIDs(n)
 	for _, c := range m.gloss.holds[tkey(reg, rec)] {
 		cols = append(cols, c.Name)
-		colLines = append(colLines, c.Name+m.indirectMark(c, n))
+		colLines = append(colLines, c.Name+indirectMark(c, ids))
 	}
 	partOf := "-"
 	if len(cols) > 0 {
