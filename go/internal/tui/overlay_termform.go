@@ -24,8 +24,8 @@ import (
 )
 
 // formRow is one field of the form. A one-line field keeps its text in the input; the multi-line
-// description keeps it in text, and its input only shows it on one line (a break as ↵). was is the
-// text as the form opened.
+// fields, summary and description, keep it in text, and their input only shows it on one line (a
+// break as ↵). was is the text as the form opened.
 type formRow struct {
 	name  string
 	in    textinput.Model
@@ -124,7 +124,7 @@ func (m model) openTermForm() (tea.Model, tea.Cmd) {
 	return m.withFormTick(m.focusFormRow())
 }
 
-// focusFormRow focuses the input of the row under the cursor; the multi-line row has no input to focus.
+// focusFormRow focuses the input of the row under the cursor; a multi-line row (summary, description) has no input to focus.
 func (m model) focusFormRow() tea.Cmd {
 	if r := &m.termForm.rows[m.termForm.cursor]; !r.multi {
 		return r.in.Focus() // in place: the caller owns the slice (a fresh form, or a clone)
@@ -144,8 +144,8 @@ func (f termForm) assignments() []string {
 }
 
 // keyTermForm handles a key while the form is open (full capture): ctrl+s saves, esc closes, tab
-// and enter step to the next field (enter opens the text box on the summary or the description), shift+tab to the
-// previous one; every other key goes to the field under the cursor.
+// and enter step to the next field (enter opens the text box on the summary or the description),
+// shift+tab to the previous one; every other key goes to the field under the cursor.
 func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	f := m.termForm
 	switch {
