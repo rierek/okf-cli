@@ -40,7 +40,7 @@ export const nav: NavEntry[] = [
 			{ title: 'Onboard Agents', description: 'Give a fresh session the catalogue map', href: '/use-cases/onboard-agents/' },
 			{ title: 'Organize large Bundles', description: 'Tags, links and canon drift under control', href: '/use-cases/organize-large-bundles/' },
 			{ title: 'Migrate to OKF 0.3', description: 'Bring a catalogue to the 0.3 format', href: '/use-cases/migrate-to-okf-0-3/' },
-			{ title: 'Work with multiple bundles', description: 'One binary, many catalogues, chosen per call', href: '/use-cases/work-with-multiple-bundles/' },
+			{ title: 'Work with multiple bundles', description: 'One binary, many catalogues', href: '/use-cases/work-with-multiple-bundles/' },
 			{ title: 'Define canon knowledge', description: 'Write a rule once, use it in projects', href: '/use-cases/define-canon-knowledge/' },
 		],
 	},
