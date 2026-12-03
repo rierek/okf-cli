@@ -23,6 +23,11 @@ test: go-test
 go-test:
     go test -C {{go_dir}} ./...
 
+# Abnahmewurzel fuer die Glossar-TUI nach DIR schreiben (Term-Verweis, verschachtelte Sammlung, Sammlungsverweis, fremder Term); danach mit dem ausgegebenen Aufruf starten
+tui-demo-root DIR:
+    OKFT_DEMO_ROOT={{absolute_path(DIR)}} go test -C {{go_dir}} ./internal/tui -run '^TestDemoRoot$' -count=1
+    @echo 'XDG_CONFIG_HOME={{absolute_path(DIR)}}/config OKFT_ROOT={{absolute_path(DIR)}}/own okft tui'
+
 # Go-Binary bauen (statisch, ohne cgo) nach go/bin/okf
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf
