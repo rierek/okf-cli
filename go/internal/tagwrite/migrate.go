@@ -3,6 +3,7 @@ package tagwrite
 import (
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -85,6 +86,8 @@ func registerMigrate(app *cli.App) {
 			{Flags: []string{"--step"}, Dest: "steps", Action: cli.Append, Metavar: []string{"NAME"},
 				Help: "run only this step; repeatable. Steps, in the order they run: " +
 					strings.Join(migrateStepNames(), ", ") + " (default: all)"},
+			{Flags: []string{"--mount"}, Metavar: []string{"PATH"},
+				Help: "migrate the root, a single bundle, as the bundle at PATH of its catalogue: its own name, the sibling bundles and the catalogue config come from there; only files under --root are written"},
 			{Flags: []string{"--apply"}, Action: cli.StoreTrue,
 				Help: "write the previewed changes (default: dry-run preview only)"},
 			cli.JSON(),
@@ -92,6 +95,7 @@ func registerMigrate(app *cli.App) {
 		Handler: runMigrate,
 	})
 	complete.Attach([]string{"migrate"}, "target", complete.Scopes)
+	complete.Attach([]string{"migrate"}, "mount", complete.Dirs)
 }
 
 // migrateFinding is one point of a file that a step cannot settle: {path, step, kind, detail}.
@@ -113,6 +117,7 @@ type migrateRun struct {
 	hist     *history.History
 	layout   *okflink.Layout
 	steps    []migrateStep
+	mounted  bool // the root is a hull source read as a bundle of a catalogue (--mount)
 	plan     []diffs.PlanEntry
 	findings []migrateFinding
 	changed  map[string]int
@@ -156,22 +161,24 @@ func migrateAuthors(root string) (map[string]string, error) {
 // stored text in memory, one change per file. A file in a read-only bundle (external or a published
 // copy) is left out and counted. A file whose edits the writer refuses ends the run before
 // anything is written.
-func planMigrate(root, target string, steps []migrateStep) (*migrateRun, error) {
+func planMigrate(root, target, mount string, steps []migrateStep) (*migrateRun, error) {
 	authors, err := migrateAuthors(root)
 	if err != nil {
 		return nil, err
 	}
-	layout, err := okflink.Open(root)
+	layout, err := openMigrateLayout(root, mount)
 	if err != nil {
 		return nil, err
 	}
-	if target != "" {
+	// A mounted source is written under its own root only: the mount target is where its copy lies,
+	// and that copy being published or external is no reason to refuse the source.
+	if target != "" && mount == "" {
 		if err := layout.RefuseWrite(catalogue.Join(root, target)); err != nil {
 			return nil, err
 		}
 	}
 	m := &migrateRun{root: root, authors: authors, hist: history.New(root), layout: layout, steps: steps,
-		changed: map[string]int{}, counts: map[string]int{}}
+		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}}
 	defer m.hist.Close()
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
@@ -180,7 +187,7 @@ func planMigrate(root, target string, steps []migrateStep) (*migrateRun, error) 
 	var candidates []string
 	for _, scope := range scopes {
 		for ap := range catalogue.IterAllMd(scope.Path, false) {
-			if r, ro := layout.ReadOnly(ap); ro {
+			if r, ro := layout.ReadOnly(ap); ro && !m.mounted {
 				m.readOnly = okflink.CountReadOnly(m.readOnly, r)
 				continue
 			}
@@ -370,7 +377,7 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	m, err := planMigrate(root, target, steps)
+	m, err := planMigrate(root, target, a.String("mount"), steps)
 	if err != nil {
 		return nil, err
 	}
@@ -433,4 +440,26 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 	}
 	fmt.Fprintf(w, "migrate: %s %d file(s), %d finding(s)%s\n", verb, len(files), len(m.findings), tail)
 	return nil, nil
+}
+
+// openMigrateLayout is the layout of a run: the root's own, or with a mount the root, a single bundle,
+// standing in the place of the bundle at mount of that bundle's catalogue (its parent directory). A
+// mount that is no bundle directory of a catalogue is invalid_input before anything is planned.
+func openMigrateLayout(root, mount string) (*okflink.Layout, error) {
+	own, err := okflink.Open(root)
+	if err != nil || mount == "" {
+		return own, err
+	}
+	if own.Kind() == okflink.Catalogue {
+		return nil, okferr.Newf(okferr.InvalidInput, "--mount needs a root that is a single bundle, not a catalogue: %s", root)
+	}
+	if mount, err = filepath.Abs(mount); err != nil {
+		return nil, err
+	}
+	kc := filepath.Dir(mount)
+	if !catalogue.HasMarker(kc) || !catalogue.RealFS.IsDir(mount) || !catalogue.IsBundleDir(filepath.Base(mount)) {
+		return nil, okferr.Newf(okferr.InvalidInput, "--mount %s names no bundle directory of a catalogue (%s needs a catalogue marker and %s must be a bundle directory)",
+			mount, kc, filepath.Base(mount))
+	}
+	return okflink.OpenMounted(root, kc, filepath.Base(mount))
 }

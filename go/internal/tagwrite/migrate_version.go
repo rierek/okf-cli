@@ -60,7 +60,7 @@ func (m *migrateRun) planVersions(candidates []string, target string) error {
 // wholeBundleInScope is whether the target (a bundle, or the whole catalogue when empty) covers all of b.
 func (m *migrateRun) wholeBundleInScope(b okflink.Bundle, target string) bool {
 	t := strings.Trim(filepath.ToSlash(filepath.Clean(target)), "/")
-	return t == "" || t == "." || t == b.Name || m.layout.Kind() != okflink.Catalogue
+	return t == "" || t == "." || (!m.mounted && (t == b.Name || m.layout.Kind() != okflink.Catalogue))
 }
 
 func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
@@ -135,6 +135,8 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 		switch {
 		case l.Kind == "ambiguous":
 			out = append(out, path+": ambiguous link "+l.Target)
+		case l.Kind == "unresolvable" && m.layout.Kind() != okflink.Catalogue:
+			out = append(out, path+": link "+l.Target+" cannot be read without the catalogue (--mount)")
 		case l.Fallback && !m.stepSelected("links"):
 			out = append(out, path+": link "+l.Target+" resolves only through the v0.2 catalogue reading")
 		}

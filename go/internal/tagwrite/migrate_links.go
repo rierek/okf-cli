@@ -38,9 +38,6 @@ type bodyLink struct {
 // nowhere stays (`unresolvable`). URLs, anchors, relative links, wikilinks and every dead zone (code,
 // comments, sync spans) are none; a managed `okf:index` block is read by the same rule.
 func (m *migrateRun) scanLinks(ap, body string) []bodyLink {
-	if m.layout.Kind() != okflink.Catalogue {
-		return nil
-	}
 	src, ok := m.layout.BundleOf(ap)
 	if !ok {
 		return nil
@@ -56,6 +53,13 @@ func (m *migrateRun) scanLinks(ap, body string) []bodyLink {
 			continue
 		}
 		bl := bodyLink{MdLink: l, Suffix: suffix}
+		if m.layout.Kind() != okflink.Catalogue { // a single bundle knows no catalogue: a `/` link that misses may name one
+			if !m.layout.Resolve(ap, l.Target, okflink.BodyLink).Exists {
+				bl.Kind, bl.Detail = "unresolvable", "link "+l.Target+" does not resolve from the bundle root and the catalogue is unknown (--mount <catalogue>/<name> reads it): kept"
+				out = append(out, bl)
+			}
+			continue
+		}
 		if t := m.layout.Resolve(ap, l.Target, okflink.BodyLink); t.Exists && t.Fallback == okflink.NoFallback {
 			first, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 			if first != src.Name && m.isBundle(first) {
