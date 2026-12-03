@@ -14,7 +14,7 @@ Type "clear"
 Sleep 600ms
 Enter
 Sleep 1500ms
-Type "okft glossary rename Catalogue Verzeichnis --dry-run | grep -v '^ '"
+Type "okft glossary rename Catalogue Verzeichnis"
 Sleep 600ms
 Enter
 Sleep 2s

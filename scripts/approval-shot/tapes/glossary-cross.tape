@@ -43,6 +43,10 @@ Type "okft glossary show 9a09"
 Sleep 600ms
 Enter
 Sleep 2s
+Type "okft glossary show Veröffentlicht; echo exit $?"
+Sleep 600ms
+Enter
+Sleep 2s
 Type "okft glossary validate | grep stale"
 Sleep 600ms
 Enter
