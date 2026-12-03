@@ -36,13 +36,13 @@ description: "Read these first when joining the widget project"
 
 | pos | mode | path | comment |
 |---|---|---|---|
-| 1 | pflicht | [overview](/<bundle>/architecture/overview.md) |  |
-| 2 | pflicht | [use-postgres](/<bundle>/decisions/use-postgres.md) | why the storage looks like this |
-| - | nachschlag | [glossary](/<bundle>/reference/glossary.md) | look up terms as needed |
+| 1 | pflicht | [overview](../<bundle>/architecture/overview.md) |  |
+| 2 | pflicht | [use-postgres](../<bundle>/decisions/use-postgres.md) | why the storage looks like this |
+| - | nachschlag | [glossary](../<bundle>/reference/glossary.md) | look up terms as needed |
 ```
 
 - Modes are literal CLI values: `pflicht` = required entry, read in order, positions `1..n`. `nachschlag` = reference entry, consulted when needed, position `-`.
-- A path is a catalogue concept, written as a `/`-link, or any other file, written as a code span.
+- A path is a catalogue concept, written as a link relative to the `_ctx/` directory (`../<bundle>/<concept>.md`), or any other file, written as a code span. The old `/<bundle>/…` form still reads, but okf writes the relative one.
 - `type: Context` must be registered in `TYPES.md` when that file exists, else `check` warns `kc/type/registered`. Add the row ``| `Context` | Curated reading list (ctx) |``.
 - Slug: lowercase letters, digits and hyphens. Reserved: the ctx verb names and `index`, `log`, `readme`, `index-map`.
 

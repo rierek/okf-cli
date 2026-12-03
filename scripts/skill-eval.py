@@ -33,7 +33,7 @@ TOOLS = "read,bash,edit,write,grep,glob"
 SYSTEM_NOTE = ("Non-interactive run: nobody can answer questions. Where you would ask the user, "
                "state your assumption in your final reply and continue. Work only inside the "
                "current directory unless a path is given.")
-REF_NAMES = r"\b(context-bundles|create-bundle|integrate-project-knowledge|maintain-catalogue|migrate-bundle-to-v0\.2|write-concepts)\.md"
+REF_NAMES = r"\b(context-bundles|create-bundle|integrate-project-knowledge|maintain-catalogue|migrate-bundle-to-v0\.3|write-concepts)\.md"
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 
 

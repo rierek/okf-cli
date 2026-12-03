@@ -80,6 +80,7 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/reserved/log-heading` | error | A `## ` line of a `log.md` is no `YYYY-MM-DD` date | Write the date |
 | `okf/reserved/log-order` | warning | A `log.md` does not run newest date first | Reorder the dates |
 | `okf/bundle/root-index` | warning | The bundle has no root `index.md`, or it has no frontmatter or no `okf_version` | Add them |
+| `okf/bundle/version` | info | The bundle declares `okf_version` 0.2 or older, or none | `okf migrate` (migrate-bundle-to-v0.3.md) |
 | `kc/name/filename-chars` | error | `# ^ [ ] \| \ : ? * " < > %` in a file name | `rename` |
 | `kc/asset/placement` | error | Non-markdown file outside `<bundle>/assets/` | Move it into `assets/` |
 | `okf/provenance/source-resource` | warning | A `sources` entry is no mapping or lacks a non-empty `resource` (a single mapping counts as a list of one) | Fix the entry |
@@ -119,7 +120,7 @@ Output: one `ERROR` or `WARNING` line per finding, then `OK — 0 violations` or
 | `okf/trust/current` | info | Every valid `verified` event is older than `generated.at`, so the concept reads as unverified | Verify it again |
 | `kc/trust/drift` | warning | The body changed in a commit after `generated.at` that did not change `generated.at`; frontmatter-only commits and renames do not count; local profile only; needs git, else one note | Regenerate or review the concept, then set a new `generated.at` |
 
-Limits: `check` does not parse YAML (only the delimiters), does not see wikilinks unless opted in, does not report directories without `index.md`, and reports the OKF v0.2 rules (`okf/provenance/*`, `okf/trust/*`, `okf/lifecycle/*`, `okf/format/*`, `okf/computation/*`) only in a bundle whose root `index.md` declares `okf_version: "0.2"`, quoted: an unquoted `0.2` is a number and declares nothing. `check` never writes; record a confirmation with `verify`, never by editing `verified` for the sake of a clean `check`. `kc/link/crosslink-format` skips bundles that are symlinks.
+Limits: `check` does not parse YAML (only the delimiters), does not see wikilinks unless opted in and does not report directories without `index.md`. It applies the provenance, trust, lifecycle, format and computation rules (`okf/provenance/*`, `okf/trust/*`, `okf/lifecycle/*`, `okf/format/*`, `okf/computation/*`) to every bundle, whatever version it declares. `check` never writes; record a confirmation with `verify`, never by editing `verified` for the sake of a clean `check`.
 
 ## 4. Listings: reindex
 
@@ -203,9 +204,9 @@ okf --root <catalogue> check
 
    A nested directory: run steps 1 to 4 for it first.
 4. Only `index.md` is left: delete it and the directory. Git catalogue: `git -C <catalogue> rm -f <bundle>/<old-dir>/index.md` (`-f` because `rename` already rewrote its listing). Otherwise: `rm <catalogue>/<bundle>/<old-dir>/index.md`, then `rmdir <catalogue>/<bundle>/<old-dir>`. A listing file is not a concept, so hard rule 4 does not apply.
-5. For each link from step 2: `okf --root <catalogue> rewrite-path "/<bundle>/<old-dir>/index.md" "/<new-bundle>/<new-dir>/index.md" --check`, then the same without `--check`.
+5. For each hand-written link from step 2: edit the link by hand so that it resolves from the file that holds it (`rewrite-path` cannot do this: the relative target differs per file).
 6. `okf --root <catalogue> reindex <bundle>` and `okf --root <catalogue> reindex <new-bundle>`.
-7. Verify with `check`, `reindex <new-bundle> --check`, `fix-crosslinks --check`, `wikilinks --unresolved` and `ctx check`. Done when all are clean; otherwise fix and rerun step 7.
+7. Verify with `check`, `reindex <new-bundle> --check`, `wikilinks --unresolved` and `ctx check`. Done when all are clean; otherwise fix and rerun step 7.
 
 - Rename a bundle: move every directory and every root concept of `<bundle>` into `<new-bundle>` this way, then delete `<bundle>/index.md` (and `INDEX-MAP.md`) and the empty directory as in step 4.
 - Merge bundle A into bundle B: the same with B as destination. First compare the file names of both: `rename` refuses an existing destination without `--force`.
@@ -226,17 +227,14 @@ okf --root <catalogue> archive --restore _archive/<bundle>/<concept-id>.md --app
 ## 10. Links
 
 ```bash
-okf --root <catalogue> fix-crosslinks <target> --check
-okf --root <catalogue> fix-crosslinks <target>
-okf --root <catalogue> fix-crosslinks <target> --include-reserved
 okf --root <catalogue> wikilinks <target> --unresolved
 okf --root <catalogue> rewrite-path "<old path>" "<new path>" --check
 okf --root <catalogue> rewrite-path "<old path>" "<new path>"
 ```
 
-- `fix-crosslinks` rewrites links to the `/<bundle>/<subdir>/<concept>.md` form when the target exists, and reports the rest as `unresolved` without guessing. Repair those by hand. Reserved files are skipped unless `--include-reserved`, which rewrites their prose but never the generated block.
+- A link must resolve from the file that holds it: `other.md` or `../<subdir>/other.md` inside a bundle, `../<bundle>/<subdir>/other.md` across bundles. `check` reports a missing target (`okf/link/resolves`, `kc/link/resolves`) and a link of the old catalogue-wide form `/<bundle>/…` in a bundle that declares 0.2 or nothing (`kc/link/legacy-link`). Repair the first by hand; `okf migrate` rewrites the second (migrate-bundle-to-v0.3.md). `rename`, `archive` and `reindex` write relative links themselves.
 - `wikilinks` reports `[[...]]` links as `resolved`, `ambiguous` or `unresolved`. `refs` never sees wikilinks and `check` only for opted-in bundles; run `wikilinks` before renaming a concept that wikilinks may target.
-- `rewrite-path` replaces a literal string in `.md`, code and config files under `--scan-root <dir>` (default `--root`). It matches only where the string is not glued to letters, digits, `_`, `.`, `/` or `-`, so `../<old>` does not match `<old>`, and a directory prefix such as `/<bundle>/` matches nothing. It skips `.git`, `node_modules` and dot-directories, resolves nothing and does not reindex. For catalogue links pass the `/`-prefixed form (`/<bundle>/<old>.md`); `<bundle>/<old>.md` does not match inside it. Use it for mentions that `rename` cannot reach.
+- `rewrite-path` replaces a literal string in `.md`, code and config files under `--scan-root <dir>` (default `--root`). It matches only where the string is not glued to letters, digits, `_`, `.`, `/` or `-`, so `../<old>` does not match `<old>`, and a directory prefix such as `/<bundle>/` matches nothing. It skips `.git`, `node_modules` and dot-directories, resolves nothing and does not reindex. Use it for mentions outside link targets, in code and config, that `rename` cannot reach; it does not fit relative links, which differ per file.
 
 ## 11. Placeholders
 
@@ -249,7 +247,7 @@ Wraps bare `<tag>` and `<tag>.<tag2>` placeholders outside code in backticks (wa
 
 ## 12. Stale content
 
-In a bundle declaring `okf_version: "0.2"`, `check` warns `okf/lifecycle/stale-after` for every concept whose `stale_after` has passed, and `list --where "staleness = stale"` (or `find`, `recent`) selects them in any bundle; `tier` and `staleness` (`fresh`, `stale` or `malformed`) are also keys of every concept record in `--json` output. For a bundle without the declaration, list the values with POSIX tools and compare each `stale_after` with the current UTC time; a concept is stale when now is at or past that instant:
+`check` reports `okf/lifecycle/stale-after` for every concept whose `stale_after` has passed, and `list --where "staleness = stale"` (or `find`, `recent`) selects them; `tier` and `staleness` (`fresh`, `stale` or `malformed`) are also keys of every concept record in `--json` output. To list the values yourself, use POSIX tools and compare each `stale_after` with the current UTC time; a concept is stale when now is at or past that instant:
 
 ```bash
 okf --root <catalogue> list --where "staleness = stale"
@@ -274,7 +272,7 @@ Run periodically and before a release of the catalogue. Copy into your task list
 
 - [ ] `okf --root <catalogue> check --strict` -> done when `OK — 0 violations` -> on failure: fix per section 3, rerun
 - [ ] `okf --root <catalogue> reindex <bundle> --check`, per bundle -> done when it reports `0 stale, 0 uncovered` -> on failure: `reindex <bundle>` (stale) or add the marker pair (uncovered), rerun
-- [ ] `okf --root <catalogue> fix-crosslinks --check` -> done when `0 file(s) would rewrite, 0 unresolved link(s)` -> on failure: run it without `--check`, repair unresolved links by hand, rerun
+- [ ] `okf --root <catalogue> check --strict` shows no `okf/link/*`, `kc/link/*` or `okf/bundle/version` finding -> done when none is left -> on failure: fix the links by hand, or run `okf migrate` for a bundle on an old version, rerun
 - [ ] `okf --root <catalogue> wikilinks --unresolved` -> done when `0 ambiguous, 0 unresolved` -> on failure: fix the links, rerun
 - [ ] `okf --root <catalogue> sync-status` -> done when exit 0 -> on failure: section 3, `kc/sync/block` and `kc/sync/stale` rows, rerun
 - [ ] `okf --root <catalogue> ctx check --stale` -> done when `OK — 0 violations` and every stale warning is reviewed -> on failure: context-bundles.md failure modes, rerun
