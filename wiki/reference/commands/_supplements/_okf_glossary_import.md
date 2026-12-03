@@ -32,7 +32,7 @@ A term cell or bold text is the whole name. A parenthesis stays part of it (`Wid
 
 The report has one line per entry and per skipped line, in the order of the file. Nothing is dropped silently.
 
-- `imported NAME as draft`: the term is in the plan. A note in parentheses tells what the import left out (a parent that is missing, ambiguous or would make a loop).
+- `imported NAME as draft`: the term is in the plan and the write happened. With `--dry-run` the line reads `would import NAME as draft`. A note in parentheses tells what the import left out (a parent that is missing, ambiguous or would make a loop).
 - `skipped line N: NAME: …`: the entry is skipped. Its name, an alias or an `avoid` entry equals the name, an alias or an `avoid` entry of another term (case-blind, by slug), and the note names that term as `handle#id`. The other term may be one of the register or an earlier entry of the same file. A missing name or definition is a reason too. The first entry of the file wins over a later one with the same words.
 - `skipped line N: unreadable line: …`: a line in the zone matches no pattern of the shape: a bullet that is no entry, a table row with a missing cell, an indented continuation line.
 
@@ -40,7 +40,7 @@ A second run on the same file imports nothing: every entry is skipped with a not
 
 ## Options
 
-- `--dry-run`: print the same report, then `dry run: the register file stays unchanged`; write nothing.
+- `--dry-run`: print the same report with `would import` for `imported`, then `dry run: the register file stays unchanged`; write nothing.
 
 ## Example
 
