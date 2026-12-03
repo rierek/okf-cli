@@ -131,6 +131,7 @@ type migrateRun struct {
 	counts     map[string]int
 	readOnly   []okflink.ReadOnlyCount
 	blocking   []migrateFinding // planned files git could not restore: they refuse --apply
+	bumped     map[string]bool  // root index.md paths whose bundle the step version moves to 0.3
 }
 
 // planMigrate is Python _plan over the §3.2 file set: every .md file of every own bundle under the
@@ -151,7 +152,7 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 		}
 	}
 	m := &migrateRun{root: root, rules: rules, topicRoots: map[string]bool{}, layout: layout, steps: steps,
-		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}}
+		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}, bumped: map[string]bool{}}
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
 		return nil, err

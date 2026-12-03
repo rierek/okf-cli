@@ -113,6 +113,7 @@ func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
 		m.plan = append(m.plan, planEntry(indexPath, text, bumped))
 	}
 	m.changed["version"]++
+	m.bumped[indexPath] = true
 	return nil
 }
 
@@ -154,4 +155,19 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 		}
 	}
 	return out
+}
+
+// VersionBumps is the root index.md paths (relative to root) whose bundle a plain `okf migrate` of the
+// whole of root moves to 0.3. A legacy bundle missing from it stays: a blocker holds it, or nothing
+// of it is in the run. It writes nothing.
+func VersionBumps(root, mount string) (map[string]bool, error) {
+	root, err := filepath.Abs(root) // the walk yields absolute paths: a relative root would misplace every relative path
+	if err != nil {
+		return nil, err
+	}
+	m, err := planMigrate(root, "", mount, migrateSteps, migrateRules{})
+	if err != nil {
+		return nil, err
+	}
+	return m.bumped, nil
 }

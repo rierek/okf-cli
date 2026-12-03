@@ -74,7 +74,7 @@ func runCheck(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ReportFindings(kept, a.Bool("strict"), a.JSON)
+	return ReportFindings(kept, a.Bool("strict"), a.JSON, MigrateAdvised(root, a.String("mount"), kept))
 }
 
 // Scan is the findings of `okf check <target>` after the ignore patterns of the catalogue config and

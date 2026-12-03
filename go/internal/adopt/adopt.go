@@ -129,7 +129,7 @@ func run(root string, a *cli.Args) (any, error) {
 	}
 	if !a.JSON {
 		stdio.Printf("$ okf --root %s check %s\n", root, bundle)
-		_, _ = check.ReportFindings(findings, false, false) // the findings are the report, not a failure of adopt
+		_, _ = check.ReportFindings(findings, false, false, check.MigrateAdvised(root, "", findings)) // the findings are the report, not a failure of adopt
 	}
 	left, err := leftover(layout, repo, moves)
 	if err != nil {
