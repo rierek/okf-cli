@@ -92,7 +92,7 @@ func skippedData(list []glossary.Skipped) []pyjson.Obj {
 }
 
 // importText is the report: one line per entry and per skipped line, in the order of the file.
-// A dry run prints the same lines and says that it wrote nothing.
+// A dry run prints the same lines, worded as plan (`would import`), and says that it wrote nothing.
 func importText(imp *glossary.Import, dry bool) string {
 	type row struct {
 		line int
@@ -100,7 +100,11 @@ func importText(imp *glossary.Import, dry bool) string {
 	}
 	var rows []row
 	for _, t := range imp.Imported {
-		text := fmt.Sprintf("imported %s as draft", t.Name)
+		verb := "imported"
+		if dry {
+			verb = "would import"
+		}
+		text := fmt.Sprintf("%s %s as draft", verb, t.Name)
 		if t.Note != "" {
 			text += " (" + t.Note + ")"
 		}

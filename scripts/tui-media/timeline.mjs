@@ -46,7 +46,7 @@ export function parseTape(source) {
 		else if (lower === 'type') {
 			const text = JSON.parse(rest);
 			const step = at ? seconds(at) : speed;
-			const slot = { start: t, end: 0, labels: [] };
+			const slot = { start: t, end: 0, labels: [], typed: true };
 			[...text].forEach((_, i) => {
 				slot.labels.push({ t: t + i * step, text: [...text].slice(0, i + 1).join('') });
 			});
@@ -94,4 +94,16 @@ export function intervals({ slots, duration }, scale = 1) {
 export function stillLabels({ slots }, t) {
 	const last = slots.filter((s) => s.start < t).slice(-1)[0];
 	return last ? [labelAt(last, t)] : [];
+}
+
+export const MIN_GAP = 1.5; // seconds between two key groups, so the PO can follow key and effect (FORMAT.md section 7)
+
+// Key groups that follow the previous group too fast: [{ label, gap }]. An Enter right after a typed string is exempt.
+export function slowKeys({ slots }) {
+	return slots.slice(1).flatMap((s, i) => {
+		const prev = slots[i];
+		const gap = s.start - prev.labels.at(-1).t;
+		const label = s.labels[0].text;
+		return gap < MIN_GAP - 1e-9 && !(prev.typed && label === 'enter') ? [{ label, gap }] : [];
+	});
 }

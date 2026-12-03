@@ -39,7 +39,7 @@ func writeAll(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-// owner is a legacy (0.2) bundle whose canon block carries a relative link, a catalogue-absolute one,
+// owner is a legacy (0.2) bundle whose canon block carries a relative link, a catalogue-rooted one,
 // an anchor link and a URL; cons is a 0.3 bundle.
 func syncCatalogue(t *testing.T, ownerPayload string) string {
 	root := t.TempDir()

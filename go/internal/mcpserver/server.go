@@ -33,14 +33,18 @@ func Register(app *cli.App) {
 	}})
 }
 
-// Serve answers MCP requests on stdin and stdout until the client closes the connection. Every
-// tool call starts bin.
+// Serve answers MCP requests on stdin and stdout until the client closes the connection; the
+// requests read before the end of the input are answered first. Every tool call starts bin.
 func Serve(ctx context.Context, bin string) error {
+	return serve(ctx, bin, &mcp.StdioTransport{})
+}
+
+func serve(ctx context.Context, bin string, t mcp.Transport) error {
 	max, err := maxChars()
 	if err != nil {
 		return err
 	}
-	return New(bin, max).Run(ctx, &mcp.StdioTransport{})
+	return New(bin, max).Run(ctx, replyFirst{t})
 }
 
 func maxChars() (int, error) {

@@ -30,7 +30,7 @@ func checkIndexFrontmatter(c *fileCtx) []string {
 	if !c.info.Known || c.fn != "index.md" || c.isBundleRootIndex() || !c.opensFrontmatter() {
 		return nil
 	}
-	return []string{"an index.md below the bundle root has no frontmatter"}
+	return []string{"an index.md below the bundle root must have no frontmatter"}
 }
 
 // checkLogFrontmatter (§9): a log.md has no frontmatter.
@@ -38,7 +38,7 @@ func checkLogFrontmatter(c *fileCtx) []string {
 	if c.fn != "log.md" || !c.opensFrontmatter() {
 		return nil
 	}
-	return []string{"log.md has no frontmatter"}
+	return []string{"log.md must have no frontmatter"}
 }
 
 // logHeadings are the `## ` headings of a log text with their stripped text.

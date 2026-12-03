@@ -93,3 +93,13 @@ docs-capture: go-build
 docs-tui-media *ARGS: go-build
     node --test scripts/tui-media/timeline.test.mjs
     node scripts/tui-media/build.mjs {{ARGS}}
+
+# Rezept, das `just -g approval capture` je Medium ruft: Terminal-Ablaeufe von okf und okf tui als PNG oder GIF (Tape, Kopf, Takt: scripts/approval-shot/shot.mjs).
+# kind: tape. target: scripts/approval-shot/tapes/<name>.tape[#<shot>][?theme=dark]. Nur `after` (der Checkout von head). Braucht vhs, ffmpeg, ImageMagick.
+approval-shot kind target at out: go-build
+    node --test scripts/tui-media/timeline.test.mjs
+    node scripts/approval-shot/shot.mjs {{ quote(kind) }} {{ quote(target) }} {{ quote(at) }} {{ quote(out) }}
+
+# Glossar-Demo (Register demo, veroeffentlichte Register tem und softarch, ein Dokument mit Block) in einen WEGWERF-Katalog schreiben, Standard ~/.cache/okft-catalogue; setzt die Demo bei jedem Lauf zurueck
+glossary-demo-seed catalogue="":
+    scripts/approval-shot/seed-glossary.sh {{ catalogue }}

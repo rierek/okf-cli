@@ -61,8 +61,9 @@ func semanticCoverageLine(root string, paths []string, thorough bool) (string, e
 func renderCatalogueState(root string, bundles []okflink.Bundle, thorough bool) (string, error) {
 	var paths []string
 	for _, b := range bundles {
+		prefix := catalogue.IDPrefix(root, catalogue.BundleDir{Name: b.Name, Root: b.Root})
 		for cid := range catalogue.IterConcepts(b.Root, true) {
-			paths = append(paths, b.Name+"/"+cid)
+			paths = append(paths, prefix+cid)
 		}
 	}
 	lines := []string{"## This catalogue", "", "root: " + root,

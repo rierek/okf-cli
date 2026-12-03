@@ -22,8 +22,9 @@ func Coverage(root string) (cov tagvec.Coverage, ok bool, err error) {
 	}
 	var paths []string
 	for _, b := range bundles {
+		prefix := catalogue.IDPrefix(root, b)
 		for cid := range catalogue.IterConcepts(b.Root, true) {
-			paths = append(paths, b.Name+"/"+cid)
+			paths = append(paths, prefix+cid)
 		}
 	}
 	return tagvec.SemanticCoverage(root, paths)

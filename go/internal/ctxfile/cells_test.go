@@ -1,6 +1,8 @@
 package ctxfile
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -83,5 +85,25 @@ func TestCtxRoundTripOfLegacyFile(t *testing.T) {
 	_, again, _ := ParseCtx(text)
 	if !slices.Equal(paths(again), paths(entries)) {
 		t.Errorf("members changed: %v vs %v", paths(again), paths(entries))
+	}
+}
+
+// A path reached through a symlinked root that is itself the bundle becomes bundle-relative, with
+// no bundle segment: the form every other command resolves under that root.
+func TestNormalizeThroughSymlinkedSingleBundleRoot(t *testing.T) {
+	real := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(real, "metrics"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "metrics", "m.md"), []byte("---\ntype: Metric\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "acme")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := CtxNormalizePath(link, filepath.Join(real, "metrics", "m.md"), true)
+	if !ok || got != "metrics/m.md" {
+		t.Errorf("CtxNormalizePath = %q, %v; want metrics/m.md", got, ok)
 	}
 }

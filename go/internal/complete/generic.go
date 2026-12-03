@@ -89,8 +89,9 @@ func concepts(c Context, suffix string) []Candidate {
 	}
 	var out []string
 	for _, b := range list {
+		prefix := lead + catalogue.IDPrefix(c.Root, b)
 		for id := range catalogue.IterConcepts(b.Root, true) {
-			out = append(out, lead+b.Name+"/"+id+suffix)
+			out = append(out, prefix+id+suffix)
 		}
 	}
 	sort.Strings(out)

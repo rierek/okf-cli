@@ -59,3 +59,34 @@ func TestMarkedRootListsChildBundles(t *testing.T) {
 		t.Errorf("ResolveScopes labels = %v, %v", labels, err)
 	}
 }
+
+// The id prefix of a bundle's concepts: its name under a catalogue marker, none when the root is
+// itself the bundle, whether its index carries frontmatter or the root has none (D80).
+func TestIDPrefix(t *testing.T) {
+	for name, tc := range map[string]struct {
+		files []string
+		index string // content of the root index.md, written when not empty
+		want  string
+	}{
+		"marker catalogue":            {[]string{".okf.toml", "acme/x.md"}, "", "acme/"},
+		"root with index frontmatter": {[]string{"x.md"}, "---\ntype: Bundle\n---\n", ""},
+		"root without index":          {[]string{"x.md"}, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "acme")
+			write(t, root, tc.files...)
+			if tc.index != "" {
+				if err := os.WriteFile(filepath.Join(root, "index.md"), []byte(tc.index), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bundles, err := catalogue.TopBundles(root)
+			if err != nil || len(bundles) != 1 {
+				t.Fatalf("TopBundles = %v, %v; want one bundle", bundles, err)
+			}
+			if got := catalogue.IDPrefix(root, bundles[0]); got != tc.want {
+				t.Errorf("IDPrefix = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}

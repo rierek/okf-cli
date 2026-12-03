@@ -47,11 +47,14 @@ func TestImportTwiceImportsNothingAndNamesTheTermInTheWay(t *testing.T) {
 	}
 }
 
-func TestImportDryRunPrintsTheSameReportAndWritesNothing(t *testing.T) {
+func TestImportDryRunPrintsTheReportAsPlanAndWritesNothing(t *testing.T) {
 	root := rootCopy(t, "root")
 	before := registerFile(t, root)
 	dry := run(t, root, "import", importFixture("table.md"), "--dry-run")
 	golden(t, "import-dry-run-table", dry)
+	if !strings.Contains(dry, "would import Swift as draft\n") || strings.Contains(dry, "imported ") {
+		t.Errorf("a dry run writes nothing and says would import: %s", dry)
+	}
 	if registerFile(t, root) != before {
 		t.Fatal("dry run wrote")
 	}
@@ -62,7 +65,7 @@ func TestImportDryRunPrintsTheSameReportAndWritesNothing(t *testing.T) {
 		out, _, _ = strings.Cut(out, "--- stderr\n")
 		return out
 	}
-	if report(dry) != report(real) {
+	if report(strings.ReplaceAll(dry, "would import ", "imported ")) != report(real) {
 		t.Errorf("dry run and real run print one report:\n%s\n%s", dry, real)
 	}
 	if registerFile(t, root) == before {

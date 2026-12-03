@@ -1,7 +1,7 @@
 // Run: node --test scripts/tui-media/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { intervals, parseTape, stillLabels } from './timeline.mjs';
+import { intervals, parseTape, slowKeys, stillLabels } from './timeline.mjs';
 
 const tape = `
 Set TypingSpeed 100ms
@@ -43,4 +43,11 @@ test('intervals cover the video, newest boxes last', () => {
 test('a still shows the key that led to it, not the key right after it', () => {
 	const p = parseTape('Set TypingSpeed 100ms\nType "r"\nScreenshot a\nType "l"\n');
 	assert.deepEqual(stillLabels(p, p.stills[0].t), ['r']);
+});
+
+test('slowKeys flags key groups under 1.5 s apart, not Enter after typing', () => {
+	const ok = parseTape('Set TypingSpeed 100ms\nType "ls"\nSleep 500ms\nEnter\nSleep 2s\nDown\nSleep 1500ms\nDown\n');
+	assert.deepEqual(slowKeys(ok), []);
+	const fast = parseTape('Set TypingSpeed 100ms\nDown\nSleep 1s\nDown\nType "x"\nSleep 2s\nEscape\n');
+	assert.deepEqual(slowKeys(fast).map((s) => s.label), ['↓', 'x']);
 });

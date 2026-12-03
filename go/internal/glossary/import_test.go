@@ -186,6 +186,24 @@ func TestImportLinkedKeepsLinkAsDocumentationReference(t *testing.T) {
 	}
 }
 
+// A list line whose term is a link reads like a bold one: the label is the term, the target is the
+// documentation reference, ` — `, ` - ` and `: ` separate the definition.
+func TestImportLinkedLabelLines(t *testing.T) {
+	text := "- [Facet](/f.md) — One side. More.\n- [Tier](https://x.org/t) - A level.\n- [Rung](/r.md): A step. → [other](/o.md)\n- [Bare] — no link\n"
+	imp := emptyRegister(t).PlanImport(text, nil)
+	if got := importedNames(imp); !slices.Equal(got, []string{"Facet", "Tier", "Rung"}) || !slices.Equal(skippedLines(imp), []int{4}) {
+		t.Fatalf("%+v", imp)
+	}
+	for i, want := range []string{"/f.md", "https://x.org/t", "/o.md"} {
+		if got := imp.Plan.Changes[i].Entry.References; len(got) != 1 || got[0] != (Reference{"documentation", want}) {
+			t.Errorf("entry %d: %+v", i, got)
+		}
+	}
+	if imp.Plan.Changes[0].Entry.Summary != "One side." {
+		t.Errorf("%+v", imp.Plan.Changes[0].Entry)
+	}
+}
+
 func TestImportRefusesFileWithoutEntries(t *testing.T) {
 	imp := emptyRegister(t).PlanImport("# Title\n\nJust prose.\n", nil)
 	if !imp.Plan.Refused() || len(imp.Plan.Changes) != 0 {

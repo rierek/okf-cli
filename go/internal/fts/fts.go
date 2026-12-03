@@ -85,8 +85,9 @@ func walkCorpus(root string, includeTopics bool, visit func(concept) error) erro
 		return err
 	}
 	for _, b := range bundles {
+		prefix := catalogue.IDPrefix(root, b)
 		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
-			if err := visit(concept{path: b.Name + "/" + cid, cid: cid, abs: ap}); err != nil {
+			if err := visit(concept{path: prefix + cid, cid: cid, abs: ap}); err != nil {
 				return err
 			}
 		}

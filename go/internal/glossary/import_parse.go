@@ -200,6 +200,10 @@ func endsWithAbbreviation(before []rune) bool {
 // The grammar of the `linked` shape. The zone is every `- ` line after the frontmatter:
 //
 //   - **Term** — Definition. → [text](/target.md)
+//   - [Term](/target.md) — Definition.
+//
+// The second form takes the link label as the term and the link target as the reference; the
+// separator is ` — `, ` - ` or `: `. A trailing `→ [text](/other.md)` link wins over the target of the label.
 //
 // In both shapes the term is the whole cell or bold text, a parenthesis included: `Widget (blue)`
 // and `Widget (red)` are two terms.
@@ -208,6 +212,7 @@ var (
 	defHeads    = []string{"definition", "bedeutung"}
 	reSeparator = regexp.MustCompile(`^\|[ :|-]*-[ :|-]*$`)
 	reLinked    = regexp.MustCompile(`^- \*\*(.+?)\*\* — (.+)$`)
+	reLabelled  = regexp.MustCompile(`^- \[([^\]]+)\]\(([^()\s]+)\)(?: — | - |: )(.+)$`)
 	reLink      = regexp.MustCompile(` → \[[^\]]*\]\(([^()\s]+)\)$`)
 )
 
@@ -332,12 +337,17 @@ func parseLinked(text string) (entries []mdEntry, bad []mdBad) {
 			continue
 		default:
 			inEntry = true
+			name, body, link := "", "", ""
 			if m := reLinked.FindStringSubmatch(line); m != nil {
-				body, link := m[2], ""
+				name, body = m[1], m[2]
+			} else if m := reLabelled.FindStringSubmatch(line); m != nil {
+				name, link, body = m[1], m[2], m[3]
+			}
+			if name != "" {
 				if at := reLink.FindStringSubmatchIndex(body); at != nil {
 					body, link = body[:at[0]], body[at[2]:at[3]]
 				}
-				if e, ok = termEntry(m[1], strings.TrimSpace(body)); ok {
+				if e, ok = termEntry(name, strings.TrimSpace(body)); ok {
 					e.link = link
 				}
 			}
