@@ -20,11 +20,11 @@
 ││   [0m[;m│[0m documents of this root are scanned                                                     [;m│[0m[0m   ││
 ││   [0m[;m│[0m enter/y: rename   esc/n: change the name                                               [;m│[0m[0m───╯│
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m───╮│
-││                                     ││ -                                                       ││
-││                                     │╰─────────────────────────────────────────────────────────╯│
-│╰─────────────────────────────────────╯╭─ Members ───────────────────────────────────────────────╮│
+││                           ││ -                                                                 ││
+││                           │╰───────────────────────────────────────────────────────────────────╯│
+│╰───────────────────────────╯╭─ Members ─────────────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · R rename entry · D remove register entry · m marker to buffer · / query field · │
-│b/esc back to search                                                                              │
+│a all registers · R rename entry · D remove register entry · m marker to buffer · v/V layout ·    │
+│/ query field · b/esc back to search                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
