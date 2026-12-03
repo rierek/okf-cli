@@ -27,11 +27,16 @@ Type "okft glossary show 'base dir'"
 Sleep 600ms
 Enter
 Sleep 2s
+Screenshot show
+Type "clear"
+Sleep 600ms
+Enter
+Sleep 1500ms
 Type "okft glossary show 1b02"
 Sleep 600ms
 Enter
 Sleep 2s
-Screenshot show
+Screenshot id
 Type "clear"
 Sleep 600ms
 Enter
