@@ -10,5 +10,5 @@ Enter
 Sleep 4s
 Type "okft check okf-OKF_cli | tail -1"
 Enter
-Sleep 5s
+Sleep 6s
 Screenshot published
