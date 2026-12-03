@@ -1,5 +1,6 @@
 {"id": "06fc", "handle": "okfcli.trm.head-card", "kind": "term", "name": "Head card", "aliases": [{"name": "Kopfkarte", "lang": "de"}], "summary": "The first card of a node: name and handle, with the kind badge in the top border.", "status": "draft", "parents": ["c343"]}
 {"id": "1269", "kind": "removed"}
+{"id": "12bf", "handle": "okfcli.trm.multi-value-field", "kind": "term", "name": "Multi-value field", "aliases": [{"name": "Mehrwertfeld", "lang": "de"}], "summary": "A field that can hold several values, such as Parents, Collections or References; a text card shows one value per line.", "status": "draft"}
 {"id": "1851", "handle": "okfcli.trm.root", "kind": "term", "name": "Root", "summary": "The catalogue directory a command works on.", "status": "approved", "aliases": [{"name": "catalogue root"}], "references": [{"type": "documentation", "target": "wiki/reference/configuration.md"}]}
 {"id": "1b9c", "handle": "okfcli.trm.card-row", "kind": "term", "name": "Card row", "aliases": [{"name": "Reihe", "lang": "de"}], "summary": "Several short cards side by side in one row, each with an equal share of the width.", "status": "draft"}
 {"id": "1d33", "handle": "okfcli.trm.filter-bar", "kind": "term", "name": "Filter bar", "aliases": [{"name": "Filterleiste", "lang": "de"}], "summary": "The row of two choice cards above the tree: which terms show and in which registers the search looks.", "status": "draft"}
@@ -9,6 +10,7 @@
 {"id": "28fe", "kind": "removed"}
 {"id": "2f77", "handle": "okfcli.trm.bundle", "kind": "term", "name": "Bundle", "summary": "A directory of concept pages inside a catalogue. A bundle groups pages of one subject.", "status": "draft"}
 {"id": "45c2", "handle": "okfcli.col.configuration", "kind": "collection", "name": "Configuration", "summary": "The files and names that wire registers to a root.", "description": "Scope is also reachable through Register entries: one term in two collections.", "form": "table", "members": ["73b2", "99fd", "1851", "fddc"]}
+{"id": "49a3", "handle": "okfcli.trm.relations-card", "kind": "term", "name": "Relations card", "aliases": [{"name": "Beziehungskarte", "lang": "de"}], "summary": "The text card of a node that lists its Parents, its Collections and its membership, one value per line.", "status": "draft", "parents": ["c378"]}
 {"id": "49ce", "handle": "okfcli.col.aos-methodology", "kind": "colref", "name": "AOS methodology", "target": "softarch.col.aos-methodology#d445"}
 {"id": "51bd", "kind": "termref", "target": "softarch.trm.adr#c194", "reach": "term"}
 {"id": "59d4", "handle": "okfcli.trm.frontmatter", "kind": "term", "name": "Frontmatter", "summary": "the YAML block at the top of a concept page.", "status": "draft"}
