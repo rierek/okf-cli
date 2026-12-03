@@ -10,9 +10,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// statusTones is the tone of a status in the Catppuccin Mocha palette of the TUI.
-var statusTones = map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"}
-
+// The colours are the Catppuccin Mocha tones of theme.StatusTones, the ones the TUI pills use.
 var mocha, _ = theme.ByName("mocha")
 
 // painter colours a status for the text answer; a status without a colour stays plain.
@@ -34,7 +32,7 @@ func profilePainter(profile termenv.Profile) painter {
 		return plain
 	}
 	return func(status string) string {
-		tone, ok := statusTones[status]
+		tone, ok := theme.StatusTones[status]
 		if !ok {
 			return status
 		}

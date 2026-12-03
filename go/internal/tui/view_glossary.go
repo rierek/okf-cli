@@ -343,11 +343,11 @@ func (n *gnode) tags() string {
 func (m model) glossaryDetail(outerW, innerH int) string {
 	pane := previewPane(m.glossaryDetailRows(max(outerW-4, 1)), m.gloss.scroll, outerW, innerH)
 	n := m.gloss.focused()
-	if n == nil || m.kindBadge(n) == "" {
+	if n == nil || badgeKind(n) == "" {
 		return pane
 	}
 	_, rest, _ := strings.Cut(pane, "\n")
-	return boxTopBorderBadge("Preview", m.kindBadge(n), outerW, lipgloss.NewStyle().Foreground(theme.Overlay)) + "\n" + rest
+	return boxTopBorderBadge("Preview", kindBadge(badgeKind(n)), outerW, lipgloss.NewStyle().Foreground(theme.Overlay)) + "\n" + rest
 }
 
 // glossaryDetailRows are the rows of the detail pane at text width w: the head, the summary right
@@ -378,7 +378,7 @@ func (m model) glossaryDetailRows(w int) []string {
 	case nodeCollection:
 		rows = append(rows, m.collectionRows(n, w)...)
 	case nodeColRef:
-		rows = append(rows, pillField("kind", []string{pill("collection reference", kindColour("reference"))}, w)...)
+		rows = append(rows, pillField("kind", []string{pill(kindTone("reference"), "collection reference")}, w)...)
 		rows = append(rows, m.colRefOriginRows(n, w)...)
 		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
 		field("target", orDash(n.rec.Target))
@@ -440,7 +440,7 @@ func (m model) collectionRows(n *gnode, w int) []string {
 		}
 	}
 	rows := summaryRows(n.rec.Summary, w)
-	rows = append(rows, pillField("kind", []string{pill("collection", kindColour("collection"))}, w)...)
+	rows = append(rows, pillField("kind", []string{pill(kindTone("collection"), "collection")}, w)...)
 	for _, f := range [][2]string{
 		{"handle", own.HandleOf(n.rec) + "#" + n.rec.ID},
 		{"form", orDash(n.rec.Form)},
@@ -470,9 +470,9 @@ func (m model) termRows(n *gnode, w int) []string {
 	handle := reg.HandleOf(rec) + "#" + rec.ID
 	rows := summaryRows(rec.Summary, w)
 	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	kind := pill("term", kindColour("term"))
+	kind := pill(kindTone("term"), "term")
 	if n.ref != nil {
-		kind = pill("term reference", kindColour("reference"))
+		kind = pill(kindTone("reference"), "term reference")
 		rows = append(rows, theme.Header.Render(truncate("reference to "+handle, w)), "")
 	}
 	aliases := make([]string, len(rec.Aliases))
@@ -500,7 +500,9 @@ func (m model) termRows(n *gnode, w int) []string {
 			rows = append(rows, detailField("stands under", " collection reference "+n.via, w)...)
 		}
 	}
-	field("handle", handle)
+	if n.ref == nil { // the head `reference to <handle>` names it already
+		field("handle", handle)
+	}
 	field("avoid", orDash(strings.Join(rec.Avoid, ", ")))
 	if reg == set.Own {
 		field("own parents", orDash(strings.Join(m.parentNames(rec), ", ")))

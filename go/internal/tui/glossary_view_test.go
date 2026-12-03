@@ -11,8 +11,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
 // The own register of the fixture: terms Alpha (parent of Beta), Gamma (a draft, in no collection),
@@ -512,5 +514,51 @@ func TestGlossaryDetailShowsBadgeSummaryAndPills(t *testing.T) {
 	}
 	if strings.Contains(ref, "owned") || strings.Contains(ref, "origin own") {
 		t.Errorf("the term reference reads as owned:\n%s", ref)
+	}
+}
+
+// hasColour reports whether s sets the foreground (ground 38) or background (48) to hex in true
+// colour; lipgloss rounds a channel by one at times, so a channel may differ by 1.
+func hasColour(s, ground, hex string) bool {
+	v, _ := strconv.ParseUint(hex[1:], 16, 32)
+	want := [3]int{int(v >> 16 & 0xff), int(v >> 8 & 0xff), int(v & 0xff)}
+	for _, m := range regexp.MustCompile(ground+`;2;(\d+);(\d+);(\d+)`).FindAllStringSubmatch(s, -1) {
+		ok := true
+		for i := range want {
+			got, _ := strconv.Atoi(m[i+1])
+			ok = ok && got-want[i] >= -1 && got-want[i] <= 1
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// The badge of each kind has a colour of its own, and a status pill the colour of its status, from
+// the active flavour: on latte too, where the status tones differ from mocha.
+func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer func() { p, _ := theme.ByName("mocha"); theme.Apply(p) }()
+	for _, flavour := range []string{"mocha", "latte"} {
+		p, _ := theme.ByName(flavour)
+		theme.Apply(p)
+		seen := map[string]string{}
+		for kind, tone := range map[string]string{"project": "mauve", "collection": "blue", "term": "teal", "reference": "pink"} {
+			badge := kindBadge(kind)
+			if !hasColour(badge, "48", p.Hex(tone)) {
+				t.Errorf("%s badge %q lacks the background of %s %s", flavour, kind, tone, p.Hex(tone))
+			}
+			if other, dup := seen[tone]; dup {
+				t.Errorf("%s: %s and %s share a colour", flavour, kind, other)
+			}
+			seen[tone] = kind
+		}
+		for status, tone := range map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"} {
+			if pill := statusPill(status); !hasColour(pill, "38", p.Hex(tone)) {
+				t.Errorf("%s pill of %q = %q, want the colour of %s %s", flavour, status, pill, tone, p.Hex(tone))
+			}
+		}
 	}
 }

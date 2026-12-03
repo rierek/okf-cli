@@ -12,78 +12,70 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// statusColours are the Catppuccin Mocha colours of the statuses; the CLI paints them the same.
-var statusColours = map[string]lipgloss.Color{
-	glossary.StatusApproved: "#a6e3a1",
-	glossary.StatusDraft:    "#fab387",
-	"removed":               "#6c7086",
+// pill is a "● name": the dot in the tone, the name in the tone where that reads on the base of the
+// flavour (theme.ToneText).
+func pill(tone, name string) string {
+	return lipgloss.NewStyle().Foreground(theme.ToneColor(tone)).Render("● ") + lipgloss.NewStyle().Foreground(theme.ToneText(tone)).Render(name)
 }
 
-// pill is a coloured "● name".
-func pill(name string, col lipgloss.Color) string {
-	return lipgloss.NewStyle().Foreground(col).Render("● " + name)
-}
-
-// statusPill is the pill of a status; an unknown status takes the hashed colour of its name.
+// statusPill is the pill of a status; an unknown status takes the hashed tone of its name.
 func statusPill(status string) string {
-	if col, ok := statusColours[status]; ok {
-		return pill(status, col)
+	if tone, ok := theme.StatusTones[status]; ok {
+		return pill(tone, status)
 	}
 	return tagSwatch(status)
 }
 
-// tagSwatch is a pill in a colour hashed from the name (stable across renders and runs).
+// tagSwatch is a pill in a tone hashed from the name (stable across renders and runs).
 func tagSwatch(name string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
-	pal := []lipgloss.Color{theme.Mauve, theme.Peach, theme.Green, theme.Blue, theme.Teal, theme.Yellow, theme.Pink, theme.Sapphire}
-	return pill(name, pal[h.Sum32()%uint32(len(pal))])
+	tones := []string{"mauve", "peach", "green", "blue", "teal", "yellow", "pink", "sapphire"}
+	return pill(tones[h.Sum32()%uint32(len(tones))], name)
 }
 
-// kindColour is the colour of a kind: project, collection, term and reference.
-func kindColour(kind string) lipgloss.Color {
+// kindTone is the tone of a kind: project, collection, term and reference.
+func kindTone(kind string) string {
 	switch kind {
 	case "project":
-		return theme.Mauve
+		return "mauve"
 	case "collection":
-		return theme.Blue
+		return "blue"
 	case "reference":
-		return theme.Pink
+		return "pink"
 	}
-	return theme.Teal // term
+	return "teal" // term
 }
 
-// kindBadge is the badge of a node in the top right of the detail pane, "" for a node that is no
-// project, collection, term or reference.
-func (m model) kindBadge(n *gnode) string {
-	kind := ""
+// badgeKind is the kind a node shows as its badge, "" for a node that is no project, collection,
+// term or reference.
+func badgeKind(n *gnode) string {
 	switch n.kind {
 	case nodeRoot:
-		kind = "project"
+		return "project"
 	case nodeCollection:
-		kind = "collection"
+		return "collection"
 	case nodeColRef:
-		kind = "reference"
+		return "reference"
 	case nodeTerm:
-		kind = "term"
 		if n.ref != nil {
-			kind = "reference"
+			return "reference"
 		}
-	default:
-		return ""
+		return "term"
 	}
-	return lipgloss.NewStyle().Bold(true).Background(kindColour(kind)).Foreground(theme.Base).Render(" " + kind + " ")
+	return ""
 }
 
-// boxTopBorderBadge is boxTopBorder with the styled badge right before the corner.
+// kindBadge is the label of a kind on its tone, for the top right of the detail pane.
+func kindBadge(kind string) string {
+	return theme.ToneBadge(kindTone(kind)).Render(" " + kind + " ")
+}
+
+// boxTopBorderBadge is boxTopBorder with the styled, non-empty badge right before the corner.
 func boxTopBorderBadge(label, badge string, width int, frame lipgloss.Style) string {
-	if badge == "" {
-		return boxTopBorder(label, width, frame)
-	}
 	badgeW := ansi.StringWidth(badge)
 	labelText := clampVisible(label, max(width-badgeW-9, 0))
 	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
