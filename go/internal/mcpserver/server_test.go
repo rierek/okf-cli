@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -444,21 +445,24 @@ type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
 
-// A client may pipe its requests and close stdin at once: every request read before the end of the
-// input still gets its reply.
-func TestRepliesSurviveEndOfInput(t *testing.T) {
-	input := strings.Join([]string{
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"po","version":"0"}}}`,
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-	}, "\n") + "\n"
+// serveInput runs the server on input, closed at once after its last line, and returns the ids of the
+// replies, sorted, and the number of tools of the tools/list replies.
+func serveInput(t *testing.T, lines ...string) (ids []string, toolCount int) {
+	t.Helper()
 	var out bytes.Buffer
-	transport := replyFirst{&mcp.IOTransport{Reader: io.NopCloser(strings.NewReader(input)), Writer: nopWriteCloser{&out}}}
-	if err := New("okf", defaultMaxChars).Run(context.Background(), transport); err != nil {
-		t.Fatal(err)
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(context.Background(), "okf", &mcp.IOTransport{
+			Reader: io.NopCloser(strings.NewReader(strings.Join(lines, "\n") + "\n")), Writer: nopWriteCloser{&out}})
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("server still running after the end of its input")
 	}
-	var ids []string
-	tools := 0
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
 		var m struct {
 			ID     json.RawMessage `json:"id"`
@@ -470,10 +474,31 @@ func TestRepliesSurviveEndOfInput(t *testing.T) {
 			t.Fatalf("reply %q: %v", line, err)
 		}
 		ids = append(ids, string(m.ID))
-		tools += len(m.Result.Tools)
+		toolCount += len(m.Result.Tools)
 	}
 	slices.Sort(ids)
-	if !slices.Equal(ids, []string{"1", "2"}) || tools != 21 {
-		t.Fatalf("reply ids %v with %d tools, want [1 2] with 21 (stdout %q)", ids, tools, out.String())
+	return ids, toolCount
+}
+
+const (
+	initializeLine  = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"po","version":"0"}}}`
+	initializedLine = `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+	toolsListLine   = `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
+)
+
+// A client may pipe its requests and close stdin at once: every request read before the end of the
+// input still gets its reply.
+func TestRepliesSurviveEndOfInput(t *testing.T) {
+	ids, toolCount := serveInput(t, initializeLine, initializedLine, toolsListLine)
+	if !slices.Equal(ids, []string{"1", "2"}) || toolCount != len(tools) {
+		t.Fatalf("reply ids %v with %d tools, want [1 2] with %d", ids, toolCount, len(tools))
+	}
+}
+
+// Two requests with one id (a client bug) must not keep the server waiting for a reply it never writes.
+func TestDuplicateRequestIdDoesNotHangAtEndOfInput(t *testing.T) {
+	ids, _ := serveInput(t, initializeLine, initializedLine, toolsListLine, toolsListLine)
+	if len(ids) < 2 || ids[0] != "1" {
+		t.Fatalf("reply ids %v, want the replies of the initialize and the tools/list", ids)
 	}
 }
