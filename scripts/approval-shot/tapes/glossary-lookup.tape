@@ -10,6 +10,15 @@ Type "clear"
 Sleep 600ms
 Enter
 Sleep 1500ms
+Type "NO_COLOR=1 okft glossary list | head -n 5"
+Sleep 600ms
+Enter
+Sleep 2s
+Screenshot nocolor
+Type "clear"
+Sleep 600ms
+Enter
+Sleep 1500ms
 Type "okft glossary show Wurzel"
 Sleep 600ms
 Enter

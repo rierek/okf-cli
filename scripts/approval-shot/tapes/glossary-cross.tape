@@ -47,7 +47,7 @@ Type "okft glossary show Veröffentlicht; echo exit $?"
 Sleep 600ms
 Enter
 Sleep 2s
-Type "okft glossary validate | grep stale"
+Type "okft glossary validate | grep 'now called'"
 Sleep 600ms
 Enter
 Sleep 2s
@@ -55,7 +55,7 @@ Type "okft glossary update"
 Sleep 600ms
 Enter
 Sleep 2s
-Type "okft glossary validate | grep -c stale"
+Type "okft glossary validate | grep -c 'now called'"
 Sleep 600ms
 Enter
 Sleep 2s
