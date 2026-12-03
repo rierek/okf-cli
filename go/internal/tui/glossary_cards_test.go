@@ -158,3 +158,45 @@ func TestGlossaryCardGoldens(t *testing.T) {
 		}
 	}
 }
+
+// When the other cards alone overflow the pane (stacked rows at the golden size), the description
+// stays whole: the pane scrolls, a cut would only hide text.
+func TestGlossaryDescriptionStaysWholeWhenCardsOverflow(t *testing.T) {
+	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
+	dw, innerH := m.glossaryDetailSize()
+	cards := m.glossaryCards(dw, innerH+2)
+	text := ansi.Strip(strings.Join(cards, "\n"))
+	if len(cards) <= innerH+2 || strings.Contains(text, "…") || !strings.Contains(text, "aleph.") {
+		t.Errorf("%d card lines in a pane of %d; description cut:\n%s", len(cards), innerH+2, text)
+	}
+}
+
+// ctrl+d scrolls the detail pane to its last card at the width the glossary screen draws, whatever
+// layout the search screen left behind.
+func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
+	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
+	m.layout = layoutDetail // geometry's detail pane is the full width: fewer card lines
+	for range 20 {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		m = next.(model)
+	}
+	dw, innerH := m.glossaryDetailSize()
+	pane := strings.Split(ansi.Strip(m.glossaryDetail(dw, innerH)), "\n")
+	if last := pane[len(pane)-1]; !strings.HasPrefix(last, "╰") {
+		t.Errorf("after ctrl+d the pane ends in %q, not the bottom of the last card", last)
+	}
+}
+
+// A long member pointer and a long head name end in "…" instead of a silent cut.
+func TestGlossaryLongValuesEndInEllipsis(t *testing.T) {
+	long := strings.Repeat("Longname", 12)
+	own := strings.ReplaceAll(ownRegister, `"name":"Alpha"`, `"name":"`+long+`"`)
+	m := glossaryOn(t, glossaryFixture(t, own))
+	members := ansi.Strip(strings.Join(walkTo(t, m, "Basics").glossaryCards(60, 1000), "\n"))
+	if !strings.Contains(members, "demo.trm.longname") || !strings.Contains(members, "…") {
+		t.Errorf("a long member pointer is cut without …:\n%s", members)
+	}
+	if head := ansi.Strip(walkTo(t, m, "Basics", long).glossaryCards(60, 1000)[1]); !strings.Contains(head, "…") {
+		t.Errorf("a long name in the head card is cut without …: %q", head)
+	}
+}

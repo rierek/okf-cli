@@ -179,7 +179,7 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.GlossaryMarker):
 		return m.addMarker()
 	default:
-		_, dw, innerH := m.geometry()
+		dw, innerH := m.glossaryDetailSize()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
 			g.scroll = next
 			m.gloss = g
@@ -269,6 +269,15 @@ func (m model) viewGlossary(w, h int) string {
 	body := lipgloss.JoinHorizontal(lipgloss.Top, m.glossaryTree(lw, innerH), m.glossaryDetail(dw, innerH))
 	content := head + "\n" + div + "\n" + m.queryBox(innerW) + "\n" + m.glossaryFilterBar(innerW) + "\n" + body + "\n" + div + "\n" + foot
 	return outerBorder(content, innerW)
+}
+
+// glossaryDetailSize is the outer width of the detail pane and the inner height of the panes, as
+// viewGlossary splits the screen (the glossary has no layout choice, unlike geometry's search).
+func (m model) glossaryDetailSize() (dw, innerH int) {
+	w, h := m.size()
+	_, _, avail := m.chrome(w, h)
+	_, dw = splitWidths(w - 2)
+	return dw, max(avail-2, 1)
 }
 
 // glossaryTree is the tree pane: one row per visible node, indented by depth.

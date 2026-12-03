@@ -109,14 +109,17 @@ func (m model) glossaryCards(w, h int) []string {
 		tail = append(tail, strings.Split(panelBox(c.label, strings.Join(c.lines, "\n"), w), "\n")...)
 	}
 	if desc != nil {
-		out = append(out, strings.Split(panelBox(desc.label, strings.Join(cutLines(desc.lines, h-len(out)-len(tail)-2, inner), "\n"), w), "\n")...)
+		// cut only when the other cards fit: else the pane scrolls anyway and the text stays whole
+		if rest := h - len(out) - len(tail) - 2; rest >= 1 {
+			desc.lines = cutLines(desc.lines, rest, inner)
+		}
+		out = append(out, strings.Split(panelBox(desc.label, strings.Join(desc.lines, "\n"), w), "\n")...)
 	}
 	return append(out, tail...)
 }
 
-// cutLines keeps at most n lines (at least one); a cut text ends in "…" within w cells.
+// cutLines keeps at most n lines (n ≥ 1); a cut text ends in "…" within w cells.
 func cutLines(lines []string, n, w int) []string {
-	n = max(n, 1)
 	if len(lines) <= n {
 		return lines
 	}
@@ -126,15 +129,15 @@ func cutLines(lines []string, n, w int) []string {
 }
 
 // headCard is `Name · Handle` with the kind badge; the handle goes to a line of its own when both do
-// not fit on one.
+// not fit on one, and a line still too long ends in "…".
 func (m model) headCard(n *gnode, handle string, w int) string {
 	w = max(w, 8)
-	content := theme.Header.Render(n.label)
+	content := theme.Header.Render(truncate(n.label, w-4))
 	if handle != "" {
 		if ansi.StringWidth(n.label+valueSep+handle) <= w-4 {
 			content += valueSep + handle
 		} else {
-			content += "\n" + handle
+			content += "\n" + truncate(handle, w-4)
 		}
 	}
 	const label = "Name · Handle"
@@ -173,12 +176,17 @@ func textCard(label, text string, w int) card {
 	return card{label, strings.Split(wrapText(text, w), "\n")}
 }
 
-// listCard is a card of one value per line; no value shows as a dash.
-func listCard(label string, values []string) card {
+// listCard is a card of one value per line at text width w; a longer value ends in "…", no value
+// shows as a dash.
+func listCard(label string, values []string, w int) card {
 	if len(values) == 0 {
 		return card{label, []string{"-"}}
 	}
-	return card{label, values}
+	lines := make([]string, len(values))
+	for i, v := range values {
+		lines[i] = truncate(v, w)
+	}
+	return card{label, lines}
 }
 
 // fieldsCard is a card of labelled fields at text width w, one value per line under a label column
@@ -260,7 +268,7 @@ func (m model) collectionCards(n *gnode, w int) (string, [][]gridCell, []card, *
 	rows := [][]gridCell{{{"Form", orDash(n.rec.Form)}, {"Terms", fmt.Sprint(n.count)}}}
 	desc := textCard("Description", n.rec.Description, w)
 	return own.HandleOf(n.rec) + "#" + n.rec.ID, rows, []card{textCard("Summary", n.rec.Summary, w)}, &desc,
-		[]card{listCard("Members", members)}
+		[]card{listCard("Members", members, w)}
 }
 
 // colRefCards are the cards of a collection reference: the terms it brings, and its origin and write
@@ -338,7 +346,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	if len(refs) > 0 {
 		refLabel += valueSep + fmt.Sprint(len(refs))
 	}
-	after := []card{fieldsCard("Relations", w, relations...), listCard(refLabel, refs)}
+	after := []card{fieldsCard("Relations", w, relations...), listCard(refLabel, refs, w)}
 	if reg != set.Own {
 		origin := []field{
 			{"origin", []string{n.origin + valueSep + "project " + reg.Scope}},
