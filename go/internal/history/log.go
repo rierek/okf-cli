@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
@@ -144,7 +145,21 @@ func (l *scopeLog) changes(ev event) (body, generated bool, err error) {
 	}
 	oldAt, oldHas := generatedAt(old)
 	newAt, newHas := generatedAt(added)
-	return old.Body != added.Body, oldHas != newHas || (oldHas && !oldAt.Equal(newAt)), nil
+	return withoutDestinations(old.Body) != withoutDestinations(added.Body), oldHas != newHas || (oldHas && !oldAt.Equal(newAt)), nil
+}
+
+// withoutDestinations is the body with the destination of every link and image cut out, link text
+// kept: a commit that only rewrites where links point (a migration, a rename) changed no content
+// (D94). The links are those of linkscan.MdLinks, inline and reference definitions.
+func withoutDestinations(body string) string {
+	var b strings.Builder
+	pos := 0
+	for _, l := range linkscan.MdLinks(body) {
+		b.WriteString(body[pos:l.Start])
+		pos = l.End
+	}
+	b.WriteString(body[pos:])
+	return b.String()
 }
 
 // generatedAt is the `generated.at` instant of a version, when it has a valid one.
