@@ -228,7 +228,7 @@ func TestCardSaveShowsARefusal(t *testing.T) {
 
 // A finding without a kind holds the write: the hold fails closed.
 func TestCardSaveHoldsAFindingWithoutAKind(t *testing.T) {
-	r := &fieldPlan{plan: &glossary.Plan{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}}
+	r := &fieldPlan{plans: []*glossary.Plan{{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}}}
 	if !r.held() || len(r.findings(false)) != 0 {
 		t.Errorf("held %v, notices %q: a finding of no kind must hold", r.held(), r.findings(false))
 	}
@@ -479,11 +479,11 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 			m, _ = press(m, "ctrl+s")
 		}
 		_, data := cliGlossary(t, viaCLI, "set", term, c.field+"="+c.value, "--dry-run")
-		if got := planBytes(t, r.plan); got != data {
+		if got := planBytes(t, r.plans[0]); got != data {
 			t.Errorf("%s: TUI plan\n%s\nCLI plan\n%s", c.field, got, data)
 		}
 		if m.overlay == overlayFieldConfirm {
-			if planBytes(t, m.pending.plan) != data {
+			if planBytes(t, m.pending.plans[0]) != data {
 				t.Errorf("%s: the held plan differs from the CLI plan", c.field)
 			}
 			m, _ = press(m, "enter")
@@ -509,31 +509,110 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 	}
 }
 
-// Criterion 5 for Collections, which `set` does not change: the line editor unassigns the dropped
-// collection and assigns the added one with the plans of `okf glossary unassign|assign --json`,
-// and leaves the register the two CLI calls leave.
+// Criterion 5 for Collections, which `set` does not change: the line editor plans the unassign of
+// the dropped collection and the assign of the added one before it writes, each equal to `okf
+// glossary unassign|assign --json`, and leaves the register the two CLI calls leave.
 func TestCollectionsLineEditorEqualsUnassignAndAssign(t *testing.T) {
-	const term, basics, outer = "demo.trm.alpha#a001", "demo.col.basics#a006", "demo.col.outer#a007"
+	const term, basics, outer = "demo.trm.alpha#a001", "demo.col.basics", "demo.col.outer"
 	viaCard, viaCLI := editRoot(t), editRoot(t)
 	m, _ := press(termOn(t, viaCard, "Alpha"), "o")
 	if m.overlay != overlayText || m.text.area.Value() != basics {
 		t.Fatalf("o: overlay %v, lines %q, want the line editor with %s", m.overlay, m.text.area.Value(), basics)
 	}
-	first := m.planMembership(fieldEdit{term, "Alpha", "collections"}, membershipChanges([]string{basics}, []string{outer}))
-	if _, data := cliGlossary(t, viaCLI, "unassign", basics, term, "--dry-run"); planBytes(t, first.plan) != data {
-		t.Errorf("TUI plan\n%s\nCLI plan\n%s", planBytes(t, first.plan), data)
+	r := m.planMembership(fieldEdit{term, "Alpha", "collections"}, m.membershipChanges("a001", []string{outer}))
+	if len(r.plans) != 2 {
+		t.Fatalf("%d plans, want unassign and assign", len(r.plans))
+	}
+	for i, verb := range [][]string{{"unassign", basics}, {"assign", outer}} {
+		if _, data := cliGlossary(t, viaCLI, verb[0], verb[1], term, "--dry-run"); planBytes(t, r.plans[i]) != data {
+			t.Errorf("%s: TUI plan\n%s\nCLI plan\n%s", verb[0], planBytes(t, r.plans[i]), data)
+		}
+		if code, out := cliGlossary(t, viaCLI, verb[0], verb[1], term); code != 0 {
+			t.Fatalf("%s: CLI exit %d, data %s", verb[0], code, out)
+		}
 	}
 	m.text.area.SetValue(outer)
 	if m, _ = press(m, "ctrl+s"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
 		t.Fatalf("overlay %v, toast %+v: want written", m.overlay, m.toast)
 	}
-	for _, verb := range [][]string{{"unassign", basics}, {"assign", outer}} {
-		if code, out := cliGlossary(t, viaCLI, verb[0], verb[1], term); code != 0 {
-			t.Fatalf("%s: CLI exit %d, data %s", verb[0], code, out)
-		}
-	}
 	if a, b := register(t, viaCard), register(t, viaCLI); a != b {
 		t.Errorf("register files differ:\n%s\n--- CLI\n%s", a, b)
+	}
+}
+
+// soloRoot is editRoot with the own collection Solo, which a collection reference of ext points at:
+// a term that joins Solo changes what ext reaches.
+func soloRoot(t *testing.T) string {
+	own := ownRegister + `{"id":"a009","kind":"collection","name":"Solo","form":"list","members":[]}
+`
+	ext := extPointing + `{"id":"e0c2","kind":"colref","name":"Solo","target":"demo.col.solo#a009"}
+`
+	return fixture(t, own, map[string]string{"ext": ext})
+}
+
+// Collections writes all its steps or none: a line that names no collection refuses the whole save
+// (the unassign before it included); a collection named twice is assigned once; a name for a
+// collection the term is already in writes nothing; esc in the box that a later step opens leaves
+// the register byte for byte as it was, and enter writes every step.
+func TestCollectionsLineEditorWritesAllOrNothing(t *testing.T) {
+	root := soloRoot(t)
+	before := register(t, root)
+	save := func(name, lines string) model {
+		node := termOn(t, root, "Alpha")
+		node = walkTo(t, node, append([]string{"Hierarchy (all terms)"}, strings.Split(name, "/")...)...)
+		m, _ := press(node, "o")
+		m.text.area.SetValue(lines)
+		m, _ = press(m, "ctrl+s")
+		return m
+	}
+	if m := save("Alpha", "Nope"); m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "nothing written") || register(t, root) != before {
+		t.Errorf("typo: toast %+v, register changed %v", m.toast, register(t, root) != before)
+	}
+	if m := save("Alpha", "Basics"); m.toast != nil || register(t, root) != before {
+		t.Errorf("same collection by name: toast %+v, register changed %v", m.toast, register(t, root) != before)
+	}
+	m := save("Alpha/Beta", "Outer\ndemo.col.solo")
+	if m.overlay != overlayFieldConfirm || len(m.pending.plans) != 2 || register(t, root) != before {
+		t.Fatalf("overlay %v, register changed %v: want the box before any write", m.overlay, register(t, root) != before)
+	}
+	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+		t.Fatalf("esc at the box of step 2: register changed %v", register(t, root) != before)
+	}
+	m, _ = press(m, "enter")
+	if got := changedLines(t, before, register(t, root)); len(got) != 2 || !strings.Contains(got[0], `"a002"`) || !strings.Contains(got[1], `"a002"`) {
+		t.Fatalf("enter: changed %q, want Outer and Solo with Beta", got)
+	}
+	twice := register(t, root)
+	if m := save("Gamma", "Basics\ndemo.col.basics"); m.toast == nil || m.toast.kind != toastInfo {
+		t.Fatalf("duplicate: toast %+v, want written once", m.toast)
+	}
+	if got := changedLines(t, twice, register(t, root)); len(got) != 1 || !strings.Contains(got[0], `"a003"`) {
+		t.Errorf("duplicate: changed %q", got)
+	}
+}
+
+// A parent that is a term reference shows as its target and saves back unchanged; after the parents
+// change, which moves the node in the tree, the cursor stays on the term.
+func TestParentsLineEditorKeepsTermReferenceAndCursor(t *testing.T) {
+	root := editRoot(t)
+	m, _ := press(walkTo(t, termOn(t, root, "Alpha"), "Hierarchy (all terms)", "Shared", "Delta"), "p")
+	if got := m.text.area.Value(); got != "ext.trm.shared#e001" {
+		t.Fatalf("parents of Delta: lines %q", got)
+	}
+	m.text.area.SetValue("ext.trm.shared#e001\nAlpha")
+	if m, _ = press(m, "ctrl+s"); m.toast == nil || m.toast.kind != toastInfo {
+		t.Fatalf("toast %+v, want written", m.toast)
+	}
+	if !strings.Contains(register(t, root), `"parents": ["a005", "a001"]`) {
+		t.Errorf("register:\n%s", register(t, root))
+	}
+	if n := m.gloss.focused(); n == nil || n.rec == nil || n.rec.ID != "a004" {
+		t.Errorf("cursor on %v after the parents change, want Delta", n)
+	}
+	g, _ := press(termOn(t, root, "Gamma"), "p") // Gamma moves below Alpha: its node key changes
+	g.text.area.SetValue("Alpha")
+	if g, _ = press(g, "ctrl+s"); g.gloss.focused() == nil || g.gloss.focused().label != "Gamma" {
+		t.Errorf("cursor on %v after Gamma got a parent, want Gamma", g.gloss.focused())
 	}
 }
 
@@ -545,21 +624,23 @@ func TestLineEditorOpensOneValuePerLine(t *testing.T) {
 	before := register(t, root)
 	alpha := termOn(t, root, "Alpha")
 	for key, want := range map[string]string{
-		"i": "Alef@he\nA", "x": "Alfa\nfirst", "u": "source=greek.alphabet\nsee=latin.a", "o": "demo.col.basics#a006",
+		"i": "Alef@he\nA", "x": "Alfa\nfirst", "u": "source=greek.alphabet\nsee=latin.a", "o": "demo.col.basics",
 	} {
 		m, _ := press(alpha, key)
 		if m.overlay != overlayText || m.text.area.Value() != want {
 			t.Fatalf("%s: overlay %v, lines %q, want %q", key, m.overlay, m.text.area.Value(), want)
 		}
 		m.text.area.SetValue("\n" + strings.ReplaceAll(want, "\n", "  \n\n ") + "\n")
-		for _, keys := range [][]string{{"esc"}, {"ctrl+s"}} {
-			if next, _ := press(m, keys...); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
-				t.Errorf("%s %v: overlay %v, toast %+v, register changed %v", key, keys, next.overlay, next.toast, register(t, root) != before)
-			}
+		if next, _ := press(m, "ctrl+s"); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+			t.Errorf("%s unchanged: overlay %v, toast %+v, register changed %v", key, next.overlay, next.toast, register(t, root) != before)
+		}
+		m.text.area.SetValue("Changed")
+		if next, _ := press(m, "esc"); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+			t.Errorf("%s esc: overlay %v, toast %+v, register changed %v", key, next.overlay, next.toast, register(t, root) != before)
 		}
 	}
 	beta, _ := press(walkTo(t, alpha, "Hierarchy (all terms)", "Alpha", "Beta"), "p")
-	if got := beta.text.area.Value(); got != "demo.trm.alpha#a001" {
+	if got := beta.text.area.Value(); got != "demo.trm.alpha" {
 		t.Errorf("parents of Beta: lines %q", got)
 	}
 	assertGolden(t, "glossary-lines-parents", withTestRoot(beta))

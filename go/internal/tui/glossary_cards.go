@@ -176,15 +176,21 @@ func rowCards(cells []gridCell, keys map[string]string, w int) []string {
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
 }
 
+// menuCards are the cards whose key opens a value menu: only they end in a dropdown arrow.
+var menuCards = []string{"Status", "Language-neutral"}
+
 // cellCard is one single-line card of a row in w cells. An editable cell has a fixed height, so its
-// key goes into the bottom border (R5), and a dropdown arrow ▾ ends its value line.
+// key goes into the bottom border (R5); a cell with a value menu ends its value line in ▾.
 func cellCard(c gridCell, key string, w int) string {
 	w = max(w, 8)
 	if key == "" {
 		return panelBox(c.label, truncate(c.value, w-4), w)
 	}
-	val := truncate(c.value, w-6)
-	content := val + strings.Repeat(" ", max(w-6-ansi.StringWidth(val), 0)) + " " + theme.Chevron.Render("▾")
+	content := truncate(c.value, w-4)
+	if slices.Contains(menuCards, c.label) {
+		val := truncate(c.value, w-6)
+		content = val + strings.Repeat(" ", max(w-6-ansi.StringWidth(val), 0)) + " " + theme.Chevron.Render("▾")
+	}
 	frame := cardFrame()
 	return panelBoxWith(boxTopBorder(c.label, w, frame), boxBottomBorder(key, w, frame), content, w)
 }

@@ -9,6 +9,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -245,16 +246,46 @@ func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 	return m.showToast(toastInfo, done, "", false)
 }
 
-// reloadGlossary shows the tree of set; the cursor stays on its node, or on the row where the
-// node was when it is gone.
+// reloadGlossary shows the tree of set; the cursor stays on its node. When the node is gone (its
+// key holds the path, so a parent or membership change moves it), the cursor goes to the first node
+// of the same entry (register and ID), its branch opened, else to the row where the node was.
 func (m model) reloadGlossary(set *glossary.Set) model {
-	was, key := m.gloss.cursor, m.gloss.cursorKey()
+	was, key, old := m.gloss.cursor, m.gloss.cursorKey(), m.gloss.focused()
 	m.gloss.set = set
 	m = m.rebuildGlossary()
-	if m.gloss.cursorKey() != key {
-		m.gloss.cursor = min(was, max(len(m.gloss.rows)-1, 0))
+	if m.gloss.cursorKey() == key {
+		return m
+	}
+	m.gloss.cursor = min(was, max(len(m.gloss.rows)-1, 0))
+	if old == nil || old.rec == nil || old.reg == nil {
+		return m
+	}
+	path := entryPath(m.gloss.root, old.reg.Scope, old.rec.ID)
+	if path == nil {
+		return m
+	}
+	for _, n := range path[:len(path)-1] {
+		m.gloss.open[n.key] = true
+	}
+	m = m.reflowGlossary()
+	if i := slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n == path[len(path)-1] }); i >= 0 {
+		m.gloss.cursor = i
 	}
 	return m
+}
+
+// entryPath is the path from n to the first node (depth first) of the entry with the register scope
+// and the ID; nil when the tree has none.
+func entryPath(n *gnode, scope, id string) []*gnode {
+	if n.rec != nil && n.reg != nil && n.rec.ID == id && n.reg.Scope == scope {
+		return []*gnode{n}
+	}
+	for _, c := range n.children {
+		if p := entryPath(c, scope, id); p != nil {
+			return append([]*gnode{n}, p...)
+		}
+	}
+	return nil
 }
 
 // addMarker is the marker key: the collection under the cursor puts its empty marker pair into the
