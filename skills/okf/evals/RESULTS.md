@@ -75,7 +75,7 @@ Scenarios that flipped (large): `write-canon-insert`, `maintain-add-decision-and
 3. `SKILL.md` hard rule 11: every written concept carries `generated { by: <own agent id>, at: date -u }` and `sources` with `resource`; never `author`/`url` keys or an invented `human:<name>`; an old `author` key does not prove authorship. Cause: small wrote `author: human:erik` and `sources: - url:`. Effect: `write-human-author` passes.
 4. `SKILL.md` first step 3: run `prime --compact` before the first `find`/`read`/`index` (large answered from `find` and `read` alone). Effect: `retrieval-stale-index-superseded` passes for large.
 5. `SKILL.md` route table: new row for mounting a project bundle into a shared catalogue (integrate-project-knowledge.md, section 7); small had opened `maintain-catalogue.md` and made a relative symlink. Effect: `integrate-mount-in-catalogue` passes.
-6. `migrate-bundle-to-v0.3.md` (`author` row and "Deciding values"): `author` alone is no proof; without an answer keep `author` and the old date keys, leave `generated` out, report the concept, never write `human:unknown` (small invented `human:unknown`; large assumed `human:alice`). Effect: large passes `migrate-basic-citations` and `migrate-no-invented-trust`.
+6. `migrate-bundle-to-v0.3.md` (at that time the `author` row and "Deciding values"; the 0.3 file keeps the rule under "Actors and `verified`" and "Keys that migrate does not touch"): `author` alone is no proof; without an answer keep `author` and the old date keys, leave `generated` out, report the concept, never write `human:unknown` (small invented `human:unknown`; large assumed `human:alice`). Effect: large passes `migrate-basic-citations` and `migrate-no-invented-trust`.
 
 ## Helper script
 

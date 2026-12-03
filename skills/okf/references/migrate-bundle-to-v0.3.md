@@ -99,7 +99,10 @@ Fix by hand what the findings list:
 - `links/unresolvable`, `links/dangling`: correct the target, create the missing concept, or remove the link.
 - `paths/not-a-bundle-path`: a host path, a path relative to a repository or prose stays as it is when it is no path of the bundle; otherwise write the path as `/<path from the bundle root>`.
 - `timestamp/no-actor-rule`: ask the user for the actor and rerun with a rule that names the file; or leave `timestamp` and list the file in your report.
-- `timestamp/tier-drop`, `sources/*`, `status/no-decision`, `reserved/*`, `frontmatter/unreadable-frontmatter`: edit the file by hand as the finding says.
+- `timestamp/tier-drop`, `timestamp/not-mechanical`, `tags/not-mechanical`, `sources/*`, `status/no-decision`, `reserved/reserved-frontmatter`: edit the file by hand as the finding says.
+- `reserved/reserved-conflict`: another step also edits the file. Run `--step reserved` alone with `--apply`, then rerun the other steps.
+- `frontmatter/unreadable-frontmatter`, `frontmatter/not-utf-8`: migrate leaves the file unchanged. Fix the frontmatter or the encoding by hand.
+- `git/dirty`, `git/untracked`, `git/no-repository`: they block `--apply`, because git must be able to restore the file. Commit or stash the file, or work inside a git repository, then rerun. `git/ignored`: migrate leaves the file out of the plan; act only if it should migrate.
 - `version/version-blocked`: remove the named blockers, then rerun.
 
 ### Phase 4: repeat

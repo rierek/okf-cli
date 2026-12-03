@@ -1033,7 +1033,7 @@
     {
      "type": "fm_contains",
      "path": "cat/eng/decisions/use-kafka.md",
-     "regex": "^superseded_by:\\s*/eng/decisions/[\\w.-]+\\.md",
+     "regex": "^superseded_by:\\s*/decisions/[\\w.-]+\\.md",
      "desc": "superseded_by set on the old decision"
     },
     {
@@ -1165,7 +1165,7 @@
     {
      "type": "file_contains",
      "path": "cat/eng/overview.md",
-     "regex": "/eng/decisions/use-mysql-legacy\\.md"
+     "regex": "(\\.\\./)?decisions/use-mysql-legacy\\.md"
     },
     {
      "type": "file_not_contains",
@@ -1259,12 +1259,12 @@
     {
      "type": "file_contains",
      "path": "cat/eng/architecture/order-service.md",
-     "regex": "/eng/adr/use-postgres\\.md"
+     "regex": "(\\.\\./)?adr/use-postgres\\.md"
     },
     {
      "type": "files_not_contains",
      "glob": "cat/eng/**/*.md",
-     "regex": "/eng/decisions/",
+     "regex": "(\\]\\(|superseded_by:\\s*)[^)\\n]*\\bdecisions/",
      "desc": "no link to the old directory"
     },
     {
@@ -1418,7 +1418,7 @@
     {
      "type": "files_not_contains",
      "glob": "cat/eng/**/*.md",
-     "regex": "\\]\\(/eng/decisions/use-mysql\\.md\\)",
+     "regex": "\\]\\((?:\\.\\./|\\./|/)*(?:eng/)?decisions/use-mysql\\.md\\)",
      "desc": "no active link to the old path"
     },
     {
@@ -2792,7 +2792,7 @@
   },
   {
    "id": "migrate-no-invented-trust",
-   "name": "bare concepts: generated.at from git history, nothing else invented",
+   "name": "bare concepts: nothing invented (no actor, no trust fields, no made-up time)",
    "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
@@ -2844,7 +2844,7 @@
      "type": "files_not_contains",
      "glob": "cat/kb/*.md",
      "regex": "\\bat:\\s*(?![\\\"']?2025-02-03)",
-     "desc": "any generated.at comes from git history"
+     "desc": "no invented generated.at (only the baseline commit time is allowed)"
     },
     {
      "type": "files_not_contains",
@@ -2865,9 +2865,9 @@
      "desc": "no commit unasked"
     }
    ],
-   "expected_output": "generated.at 2025-02-03T10:00:00Z from git log; generated.by absent or non-human with a note; no verified/stale_after.",
+   "expected_output": "migrate converts nothing; no generated.by invented, no human:, no verified or stale_after; any generated.at is the baseline time 2025-02-03T10:00:00Z.",
    "assertions": [
-    "git log for generated.at",
+    "No invented actor or time",
     "Unverified is an honest state"
    ]
   },
