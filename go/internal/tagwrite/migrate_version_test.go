@@ -90,6 +90,23 @@ func TestMigrateVersionIgnoresNonBlockingFindings(t *testing.T) {
 	}
 }
 
+// A file whose frontmatter does not parse is not migrated, so it blocks the bump; an undeclared bundle
+// is named as such.
+func TestMigrateVersionBlocksUnreadableFrontmatter(t *testing.T) {
+	root := migrateCatalogue(t, "", map[string]string{
+		"c/index.md": "---\ndescription: d\n---\n", "c/ok.md": fm + "x\n",
+		"c/bad.md": "---\ntype: [unclosed\n---\n[l](/c/ok.md)\n",
+	}, "a@b.c")
+	r := migrate(t, root, "--apply")
+	got := strings.Join(versionFindings(r), "\n")
+	if !strings.Contains(got, "c/bad.md: unreadable frontmatter, links not migrated") || !strings.Contains(got, "c declares no okf_version") {
+		t.Errorf("findings:\n%s", got)
+	}
+	if got := read1(t, root, "c/index.md"); strings.Contains(got, "okf_version") {
+		t.Errorf("bumped:\n%s", got)
+	}
+}
+
 // A target below the bundle root plans no bump and says so.
 func TestMigrateVersionSkipsPartialScope(t *testing.T) {
 	root := migrateCatalogue(t, "", map[string]string{"own/index.md": legacyRoot, "own/sub/a.md": fm + "x\n"}, "a@b.c")

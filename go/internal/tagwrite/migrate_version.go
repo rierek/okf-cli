@@ -47,7 +47,7 @@ func (m *migrateRun) planVersions(candidates []string, target string) error {
 		}
 		if !m.wholeBundleInScope(b, target) {
 			m.finding(relPath(m.root, filepath.Join(b.Root, "index.md")), "version", "version-skipped",
-				b.Name+" keeps okf_version "+quoteValue(b.Version)+": bundle not fully in scope")
+				keepsVersion(b)+": bundle not fully in scope")
 			continue
 		}
 		if err := m.planVersion(b, byBundle[b.Root]); err != nil {
@@ -89,7 +89,7 @@ func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
 		blockers = append(blockers, "the root index.md has no readable frontmatter to hold okf_version")
 	}
 	if len(blockers) > 0 {
-		m.finding(indexPath, "version", "version-blocked", b.Name+" keeps okf_version "+quoteValue(b.Version)+": "+strings.Join(blockers, "; "))
+		m.finding(indexPath, "version", "version-blocked", keepsVersion(b)+": "+strings.Join(blockers, "; "))
 		return nil
 	}
 	// the root index as the other steps leave it
@@ -114,12 +114,23 @@ func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
 	return nil
 }
 
+// keepsVersion is the start of a version finding: the bundle and the version it keeps.
+func keepsVersion(b okflink.Bundle) string {
+	if !b.Declared {
+		return b.Name + " declares no okf_version"
+	}
+	return b.Name + " keeps okf_version " + quoteValue(b.Version)
+}
+
 // versionBlockers are the reasons file ap keeps its bundle at its declared version: an `ambiguous`
 // body link, and a v0.2 fallback (a body link or path field that only the legacy reading resolves) that
 // no selected step rewrites.
 func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 	var out []string
 	doc := frontmatter.Read(text)
+	if doc.Err != "" { // file() plans nothing for it: its links and paths are not migrated
+		out = append(out, path+": unreadable frontmatter, links not migrated")
+	}
 	for _, l := range m.scanLinks(ap, doc.Body) {
 		switch {
 		case l.Kind == "ambiguous":
