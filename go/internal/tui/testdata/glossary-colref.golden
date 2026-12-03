@@ -7,22 +7,22 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ──────────────────────────────────────  term  ─╮│
 ││  - demo  own project                ││Brought                                                  ││
-││    + Basics  collection · 4         ││origin      available · project ext                      ││
-││    + Outer  collection · 4          ││write lock  read-only: the term belongs to project ext,  ││
-││    - Extcol  reference · 2          ││            change it there                              ││
-││▸     + Brought  [ext] available ·…  ││stands under collection reference Extcol                 ││
-││    + Hierarchy (all terms)          ││handle      ext.trm.brought#e004                         ││
-││                                     ││status      approved                                     ││
-││                                     ││summary     Brought by a collection reference.           ││
-││                                     ││description -                                            ││
-││                                     ││aliases     -                                            ││
+││    + Basics  collection · 4         ││Brought by a collection reference.                       ││
+││    + Outer  collection · 4          ││                                                         ││
+││    - Extcol  reference · 2          ││status      ● approved                                   ││
+││▸     + Brought  [ext] available ·…  ││kind        ● term                                       ││
+││    + Hierarchy (all terms)          ││aliases     -                                            ││
+││                                     ││collections ● Extcol                                     ││
+││                                     ││origin      available · project ext                      ││
+││                                     ││write lock  read-only: the term belongs to project ext,  ││
+││                                     ││            change it there                              ││
+││                                     ││stands under collection reference Extcol                 ││
+││                                     ││handle      ext.trm.brought#e004                         ││
 ││                                     ││avoid       -                                            ││
 ││                                     ││children    -                                            ││
-││                                     ││collections Extcol                                       ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
+││                                     ││description -                                            ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │

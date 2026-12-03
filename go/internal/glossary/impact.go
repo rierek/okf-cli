@@ -482,7 +482,7 @@ func (im *impactor) viaReference(direct map[string]bool) (uses []Use, notes []st
 	blocks, notes, err := im.blockUses(s, func(handle string, col *Record) (bool, []string, string) {
 		shown, missing := s.blockShows(col, term)
 		if shown {
-			if other, problem := gone.Own.markerCollection(handle); problem == "" {
+			if other, problem := gone.Own.markerCollection(handle); problem == nil {
 				shown, _ = gone.blockShows(other, term)
 				shown = !shown
 			}
@@ -647,7 +647,7 @@ func (im *impactor) blockUses(s *Set, test func(handle string, col *Record) (boo
 		blocks, _ := ScanBlocks(doc.text)
 		for _, b := range blocks {
 			col, problem := s.Own.markerCollection(b.Handle)
-			if problem != "" { // a broken marker is a finding of `validate docs`, not a use
+			if problem != nil { // a broken marker is a finding of `validate docs`, not a use
 				continue
 			}
 			shown, missing, via := test(b.Handle, col)

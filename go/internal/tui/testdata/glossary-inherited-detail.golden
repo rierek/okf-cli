@@ -7,18 +7,18 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ──────────────────────────────────────  term  ─╮│
 ││  - demo  own project                ││Beta                                                     ││
-││    - Basics  collection · 4         ││origin      own                                          ││
-││      - Alpha                        ││handle      demo.trm.beta#a002                           ││
-││▸         Beta  inherited            ││status      approved                                     ││
-││      - Shared  [ext] referenced ·…  ││summary     Second letter.                               ││
-││          Delta  inherited           ││description -                                            ││
-││    - Outer  collection · 4          ││aliases     -                                            ││
-││      - Basics  collection · 4       ││avoid       -                                            ││
-││        - Alpha                      ││own parents Alpha                                        ││
-││            Beta  inherited          ││collections Basics, Outer                                ││
-││        + Shared  [ext] referenced…  ││                                                         ││
+││    - Basics  collection · 4         ││Second letter.                                           ││
+││      - Alpha                        ││                                                         ││
+││▸         Beta  inherited            ││status      ● approved                                   ││
+││      - Shared  [ext] referenced ·…  ││kind        ● term                                       ││
+││          Delta  inherited           ││aliases     -                                            ││
+││    - Outer  collection · 4          ││collections ● Basics  ● Outer                            ││
+││      - Basics  collection · 4       ││handle      demo.trm.beta#a002                           ││
+││        - Alpha                      ││avoid       -                                            ││
+││            Beta  inherited          ││own parents Alpha                                        ││
+││        + Shared  [ext] referenced…  ││description -                                            ││
 ││    - Extcol  reference · 2          ││                                                         ││
 ││      + Brought  [ext] available ·…  ││                                                         ││
 ││    + Hierarchy (all terms)          ││                                                         ││

@@ -2,6 +2,9 @@ $ okf glossary show Aktivität
 exit: 0
 --- stdout
 ham.trm.aktivitaet#1b01  term  [own]
+  ## summary ##
   Aktivität — What a person does (ham).
+
+  ## Fields ##
   status: approved
 --- stderr

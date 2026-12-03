@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
@@ -27,17 +28,59 @@ func FindingOf(ruleID, path, message string) Finding {
 	panic("check: no rule " + pytext.ReprStr(ruleID) + " is registered")
 }
 
+// ruleCount is one row of the summary: a rule, its severity and how many findings it has.
+type ruleCount struct {
+	rule, severity string
+	count          int
+}
+
+// summarize counts the findings per rule: errors before warnings before info, within a severity
+// the most findings first, then by rule ID.
+func summarize(findings []Finding) []ruleCount {
+	var rows []ruleCount
+	for _, f := range findings {
+		i := slices.IndexFunc(rows, func(r ruleCount) bool { return r.rule == f.Rule })
+		if i < 0 {
+			rows = append(rows, ruleCount{f.Rule, f.Severity, 0})
+			i = len(rows) - 1
+		}
+		rows[i].count++
+	}
+	slices.SortFunc(rows, func(a, b ruleCount) int {
+		if ra, rb := severityRank(a.severity), severityRank(b.severity); ra != rb {
+			return ra - rb
+		}
+		if a.count != b.count {
+			return b.count - a.count
+		}
+		return strings.Compare(a.rule, b.rule)
+	})
+	return rows
+}
+
+// fixOf is the one-line fix hint of a rule ("" for an ID no rule registers).
+func fixOf(ruleID string) string {
+	if r := ruleByID(ruleID); r != nil {
+		return r.Fix
+	}
+	return ""
+}
+
 // ReportFindings is Python report_findings, the one place that decides what counts: a finding
 // counts when its severity is error, or a warning under strict; an info finding never counts and
-// strict never changes a severity. Errors come before warnings and warnings before info, each
-// group by path, ties in input order, so the order does not depend on the walk of the file system.
-// A JSON row carries the `spec` and `fix` of its rule; the text report ends with one fix line per
-// distinct rule, before the count.
+// strict never changes a severity. Errors come before warnings and warnings before info, each group by path, ties in input order, so
+// the order does not depend on the walk of the file system.
 //
-// In text mode the report is written to stdout and the data is nil; in JSON mode the data is
-// {"findings": [...]} and nothing is written. When any finding counts the error is the
-// non_conformant class, carrying the data in JSON mode: the report is out before the error, so it
-// is never lost to the exit.
+// The text report has a summary table (rule, severity, count, what to do; errors first, then the most findings), the
+// findings grouped by rule in the same order as a table of path and message, the next step where a
+// rule names one, and the totals as the last line: `<n> VIOLATIONS (<counted severities>) · also listed: <the others>`, or
+// `OK — 0 violations` when nothing counts. It has no escape sequences, terminal or not. In JSON mode
+// the data is {"findings": [...], "summary": [...]}: one row per finding with the `spec` and `fix` of
+// its rule, and one row per rule with its severity, count and fix; nothing is written.
+//
+// In text mode the report is written to stdout and the data is nil. When any finding counts the
+// error is the non_conformant class, carrying the data in JSON mode: the report is out before the
+// error, so it is never lost to the exit.
 func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 	counting := 0
 	for _, f := range findings {
@@ -52,39 +95,44 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		}
 		return strings.Compare(a.Path, b.Path)
 	})
+	summary := summarize(findings)
 	if asJSON {
 		rows := make([]pyjson.Obj, len(ordered))
 		for i, f := range ordered {
-			var specSection, fix string
+			var specSection string
 			if r := ruleByID(f.Rule); r != nil {
-				specSection, fix = r.Spec, r.Fix
+				specSection = r.Spec
 			}
 			rows[i] = pyjson.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message,
-				"spec", specSection, "fix", fix)
+				"spec", specSection, "fix", fixOf(f.Rule))
 		}
-		result := pyjson.O("findings", rows)
+		perRule := make([]pyjson.Obj, len(summary))
+		for i, s := range summary {
+			perRule[i] = pyjson.O("rule", s.rule, "severity", s.severity, "count", s.count, "fix", fixOf(s.rule))
+		}
+		result := pyjson.O("findings", rows, "summary", perRule)
 		if counting > 0 {
 			return nil, okferr.WithResult(okferr.NonConformant, "", result)
 		}
 		return result, nil
 	}
 	var sb strings.Builder
-	for _, f := range ordered {
-		fmt.Fprintf(&sb, "%-9s%-20s %s  (%s)\n", strings.ToUpper(f.Severity), f.Rule, f.Path, f.Message)
-	}
-	var shown []string
-	for _, f := range ordered {
-		if r := ruleByID(f.Rule); r != nil && !slices.Contains(shown, f.Rule) {
-			shown = append(shown, f.Rule)
-			section := ""
-			if r.Spec != "" {
-				section = " (" + r.Spec + ")"
+	if len(findings) > 0 {
+		writeSummary(&sb, summary)
+		for _, s := range summary {
+			sb.WriteByte('\n')
+			writeGroup(&sb, s, ordered)
+		}
+		sb.WriteByte('\n')
+		for _, s := range summary {
+			if next, ok := nextSteps[s.rule]; ok {
+				fmt.Fprintf(&sb, "Next: %s\n", next)
+				break
 			}
-			fmt.Fprintf(&sb, "FIX %s%s: %s\n", f.Rule, section, r.Fix)
 		}
 	}
 	if counting > 0 {
-		fmt.Fprintf(&sb, "%d VIOLATIONS\n", counting)
+		fmt.Fprintf(&sb, "%d VIOLATIONS %s\n", counting, totals(summary, strict))
 	} else {
 		sb.WriteString("OK — 0 violations\n")
 	}
@@ -93,6 +141,103 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		return nil, okferr.New(okferr.NonConformant, "")
 	}
 	return nil, nil
+}
+
+// width is the display width of s in runes; the report pads by it, so a non-ASCII path keeps its column.
+func width(s string) int { return utf8.RuneCountInString(s) }
+
+func padTo(s string, n int) string { return s + strings.Repeat(" ", max(n-width(s), 0)) }
+
+// hintWidth is the width at which the WHAT TO DO column wraps; a continuation line keeps the column.
+const hintWidth = 72
+
+// wrap breaks text at spaces into lines of at most n runes; a word longer than n stays whole.
+func wrap(text string, n int) []string {
+	var lines []string
+	line := ""
+	for _, w := range strings.Fields(text) {
+		if line != "" && width(line)+1+width(w) > n {
+			lines = append(lines, line)
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += w
+	}
+	return append(lines, line)
+}
+
+// writeSummary writes the table rule, severity, count, what to do; count is right-aligned and a long
+// hint wraps inside its column.
+func writeSummary(sb *strings.Builder, summary []ruleCount) {
+	ruleW, countW := width("RULE"), width("COUNT")
+	for _, s := range summary {
+		ruleW = max(ruleW, width(s.rule))
+	}
+	indent := strings.Repeat(" ", ruleW+2+width("SEVERITY")+2+countW+2)
+	row := func(rule, severity, count, fix string) {
+		lines := wrap(fix, hintWidth)
+		fmt.Fprintf(sb, "%s  %s  %s  %s\n", padTo(rule, ruleW), padTo(severity, width("SEVERITY")),
+			strings.Repeat(" ", countW-width(count))+count, lines[0])
+		for _, l := range lines[1:] {
+			sb.WriteString(indent + l + "\n")
+		}
+	}
+	row("RULE", "SEVERITY", "COUNT", "WHAT TO DO")
+	for _, s := range summary {
+		row(s.rule, s.severity, fmt.Sprint(s.count), fixOf(s.rule))
+	}
+}
+
+// maxPathColumn caps the path column of a group: a longer path overruns its row and leaves the other rows narrow.
+const maxPathColumn = 60
+
+// writeGroup writes the findings of one rule as a table of path and message under the rule name.
+func writeGroup(sb *strings.Builder, s ruleCount, ordered []Finding) {
+	fmt.Fprintf(sb, "%s (%s, %d)\n", s.rule, s.severity, s.count)
+	pathW := width("PATH")
+	for _, f := range ordered {
+		if f.Rule == s.rule {
+			pathW = max(pathW, min(width(f.Path), maxPathColumn))
+		}
+	}
+	fmt.Fprintf(sb, "  %s  %s\n", padTo("PATH", pathW), "MESSAGE")
+	for _, f := range ordered {
+		if f.Rule == s.rule {
+			fmt.Fprintf(sb, "  %s  %s\n", padTo(f.Path, pathW), f.Message)
+		}
+	}
+}
+
+// totals names the severities that count (errors, plus warnings under strict) in parentheses and the
+// others after "also listed": "(175 errors) · also listed: 1316 warnings, 704 info".
+func totals(summary []ruleCount, strict bool) string {
+	var counted, listed []string
+	for _, sev := range []string{SeverityError, SeverityWarning, SeverityInfo} {
+		n := 0
+		for _, s := range summary {
+			if s.severity == sev {
+				n += s.count
+			}
+		}
+		text := fmt.Sprintf("%d %s", n, sev)
+		if n != 1 && sev != SeverityInfo {
+			text += "s"
+		}
+		switch {
+		case n == 0:
+		case sev == SeverityError || strict && sev == SeverityWarning:
+			counted = append(counted, text)
+		default:
+			listed = append(listed, text)
+		}
+	}
+	out := "(" + strings.Join(counted, ", ") + ")"
+	if len(listed) > 0 {
+		out += " · also listed: " + strings.Join(listed, ", ")
+	}
+	return out
 }
 
 // severityRank orders the severities in a report: error, warning, info.

@@ -1,8 +1,9 @@
 // The term form: overlayTermForm edits the fields of an own term of the glossary view. It is an
 // adapter on the core: ctrl+s sends the fields the author changed as one `set`, through
 // Set.PlanSet and Plan.Apply, the same two calls `okf glossary set` makes. The form has no write
-// path of its own and no name field: a name changes only through rename. The description may span
-// lines, which a one-line input cannot hold: it is edited in the text box (overlayText).
+// path of its own and no name field: a name changes only through rename. The summary and the
+// description may span lines, which a one-line input cannot hold: they are edited in the text box
+// (overlayText), which has the size of the form.
 
 package tui
 
@@ -23,8 +24,8 @@ import (
 )
 
 // formRow is one field of the form. A one-line field keeps its text in the input; the multi-line
-// description keeps it in text, and its input only shows it on one line (a break as ↵). was is the
-// text as the form opened.
+// fields, summary and description, keep it in text, and their input only shows it on one line (a
+// break as ↵). was is the text as the form opened.
 type formRow struct {
 	name  string
 	in    textinput.Model
@@ -89,6 +90,7 @@ const (
 	formTickEvery  = 500 * time.Millisecond
 	formLabelW     = 17 // the longest field name, language_neutral, and a space
 	marqueeRest    = 4  // ticks a scrolled value rests at its end
+	summaryKey     = "summary"
 	descriptionKey = "description"
 )
 
@@ -107,7 +109,7 @@ func (m model) openTermForm() (tea.Model, tea.Cmd) {
 	}
 	f := termForm{term: set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, seq: m.termForm.seq + 1}
 	for _, field := range set.FormFields(n.rec) {
-		r := formRow{name: field.Name, was: field.Value, multi: field.Name == descriptionKey, text: field.Value}
+		r := formRow{name: field.Name, was: field.Value, multi: field.Name == descriptionKey || field.Name == summaryKey, text: field.Value}
 		r.in = textinput.New()
 		r.in.Prompt, r.in.CharLimit = "", 0
 		if r.multi {
@@ -122,7 +124,7 @@ func (m model) openTermForm() (tea.Model, tea.Cmd) {
 	return m.withFormTick(m.focusFormRow())
 }
 
-// focusFormRow focuses the input of the row under the cursor; the multi-line row has no input to focus.
+// focusFormRow focuses the input of the row under the cursor; a multi-line row (summary, description) has no input to focus.
 func (m model) focusFormRow() tea.Cmd {
 	if r := &m.termForm.rows[m.termForm.cursor]; !r.multi {
 		return r.in.Focus() // in place: the caller owns the slice (a fresh form, or a clone)
@@ -142,8 +144,8 @@ func (f termForm) assignments() []string {
 }
 
 // keyTermForm handles a key while the form is open (full capture): ctrl+s saves, esc closes, tab
-// and enter step to the next field (enter opens the text box on the description), shift+tab to the
-// previous one; every other key goes to the field under the cursor.
+// and enter step to the next field (enter opens the text box on the summary or the description),
+// shift+tab to the previous one; every other key goes to the field under the cursor.
 func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	f := m.termForm
 	switch {
@@ -153,7 +155,7 @@ func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay, m.termForm = overlayNone, termForm{seq: f.seq}
 		return m, nil
 	case keybind.Matches(msg, keys.Run) && f.rows[f.cursor].multi:
-		return m.editDescription()
+		return m.editFormText()
 	case keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.Run):
 		return m.stepForm(1)
 	case keybind.Matches(msg, keys.FocusOut):
@@ -178,16 +180,18 @@ func (m model) stepForm(delta int) (tea.Model, tea.Cmd) {
 	return m.withFormTick(m.focusFormRow())
 }
 
-// editDescription opens the text box on the description. Saving puts the text back into the row
-// and returns to the form; esc returns to the form with the row as it was.
-func (m model) editDescription() (tea.Model, tea.Cmd) {
+// editFormText opens the text box on the multi-line field under the cursor, summary or
+// description. Saving puts the text back into the row and returns to the form; esc returns to the
+// form with the row as it was.
+func (m model) editFormText() (tea.Model, tea.Cmd) {
 	at := m.termForm.cursor
 	back := func(m model) (model, tea.Cmd) {
 		m.overlay = overlayTermForm
 		next, cmd := m.withFormTick(nil)
 		return next.(model), cmd
 	}
-	m, cmd := m.openText("termform", "Description: "+m.termForm.name, m.termForm.rows[at].text, func(m model, text string) (model, tea.Cmd) {
+	title := strings.ToUpper(m.termForm.rows[at].name[:1]) + m.termForm.rows[at].name[1:] + ": " + m.termForm.name
+	m, cmd := m.openText("termform", title, m.termForm.rows[at].text, func(m model, text string) (model, tea.Cmd) {
 		rows := slices.Clone(m.termForm.rows)
 		// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
 		if text != strings.ReplaceAll(rows[at].text, "\t", "    ") {
@@ -246,7 +250,7 @@ func (m model) writeTermForm(r *formResult) (tea.Model, tea.Cmd) {
 }
 
 // formValueW is the width of the value column of the form.
-func (m model) formValueW() int { return max(m.termFormWidth()-2-formLabelW-2, 8) } // box padding, label, cursor mark
+func (m model) formValueW() int { return max(m.stableWidth()-2-formLabelW-2, 8) } // box padding, label, cursor mark
 
 // scrolls reports whether row i is shown scrolled: every row without the focus, and the multi-line
 // row, which has no cursor to follow, whatever it is.
@@ -300,15 +304,12 @@ func marquee(value string, w, tick int) string {
 	return ansi.Truncate(ansi.TruncateLeft(value, offset, ""), w, "…")
 }
 
-// termFormWidth is the outer width of the form box.
-func (m model) termFormWidth() int { return clampModalWidth(88, m.width) }
-
 // termFormBox is the form overlay: a row per field, the plan's refusals or preview, the key hints.
-// The rows and the notice share the height of the terminal: the notice is cut with a count of the
+// The rows and the notice share the body of the stable box: the notice is cut with a count of the
 // lines left out, and the rows scroll around the cursor.
 func (m model) termFormBox() string {
 	f := m.termForm
-	width, valueW := m.termFormWidth(), m.formValueW()
+	valueW := m.formValueW()
 	rows := make([]string, len(f.rows))
 	for i, r := range f.rows {
 		label := theme.Muted.Render(fmt.Sprintf("%-*s", formLabelW, r.name))
@@ -328,9 +329,8 @@ func (m model) termFormBox() string {
 		}
 		rows[i] = mark + label + value
 	}
-	_, h := m.size()
-	body := max(h-6, 4) // the terminal less the border, the title and the footer
-	notice := f.noticeLines(width - 2)
+	body := m.stableRows()
+	notice := f.noticeLines(m.stableWidth() - 2)
 	if room := max(body-min(len(rows), 3)-1, 1); len(notice) > room {
 		kept := notice[:room-1]
 		notice = append(slices.Clone(kept), theme.Dim.Render(fmt.Sprintf("… %d more", len(notice)-len(kept))))
@@ -348,7 +348,7 @@ func (m model) termFormBox() string {
 		hint = theme.Accent.Render("enter") + theme.Dim.Render(": edit text   ") + hint
 	}
 	footer := theme.Accent.Render("ctrl+s") + theme.Dim.Render(": save   ") + hint + theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
-	return modalBox(theme.Header.Render("Edit term: "+f.name)+"\n"+text+"\n"+footer, width, theme.Mauve)
+	return m.stableBox("Edit term: "+f.name, text, footer, theme.Mauve)
 }
 
 // noticeLines are the lines under the rows for the plan of the last save, while the fields still

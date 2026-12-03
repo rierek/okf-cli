@@ -192,3 +192,28 @@ func TestExportGoldens(t *testing.T) {
 		t.Errorf("file differs from stdout:\n%s", file)
 	}
 }
+
+// R4: the piped answer and --json carry no escape sequence.
+func TestPipedAndJSONAnswersCarryNoEscapeSequence(t *testing.T) {
+	root := rootCopy(t, "root")
+	for _, args := range [][]string{{"list"}, {"show", "Root"}, {"show", "Schablone"}, {"list", "--json"}, {"show", "Root", "--json"}} {
+		if out := run(t, root, args...); strings.Contains(out, "\x1b") {
+			t.Errorf("okf glossary %v carries an escape sequence:\n%q", args, out)
+		}
+	}
+}
+
+// A wide character fills two cells: the columns of the list and the keys of show align by display width.
+func TestListAlignsWideCharacters(t *testing.T) {
+	root := rootCopy(t, "root")
+	file := filepath.Join(root, "b", "register.jsonl")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := `{"id": "00aa", "handle": "demo.trm.go", "kind": "term", "name": "日本語 Go", "summary": "A wide name.", "status": "approved"}` + "\n"
+	if err := os.WriteFile(file, append([]byte(line), data...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "list-wide", run(t, root, "list"))
+}

@@ -10,8 +10,11 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
 // The own register of the fixture: terms Alpha (parent of Beta), Gamma (a draft, in no collection),
@@ -185,7 +188,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("the tree row of Beta does not say inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"own parents Alpha", "collections Basics, Outer"} {
+	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
@@ -455,6 +458,8 @@ func TestGlossaryGoldens(t *testing.T) {
 
 	assertGolden(t, "glossary-inherited-detail", walkTo(t, m, "Basics", "Alpha", "Beta"))
 	assertGolden(t, "glossary-referenced-detail", walkTo(t, m, "Basics", "Shared"))
+	assertGolden(t, "glossary-term-detail", walkTo(t, m, "Basics", "Alpha"))
+	assertGolden(t, "glossary-collection-detail", walkTo(t, m, "Basics"))
 
 	hier := walkTo(t, m, "Hierarchy (all terms)")
 	hier.gloss.open["root/hierarchy"] = true
@@ -462,4 +467,98 @@ func TestGlossaryGoldens(t *testing.T) {
 	assertGolden(t, "glossary-filter-referenced", filtered)
 	all, _ := press(hier, "a")
 	assertGolden(t, "glossary-all-registers", walkTo(t, all, "Hierarchy (all terms)", "Unref"))
+}
+
+// detailHead is the lines of the detail pane before its first blank row, and its top border.
+func detailHead(m model) (top string, rows []string) {
+	pane := strings.Split(m.glossaryDetail(60, 20), "\n")
+	return pane[0], pane[1:]
+}
+
+// The detail pane shows the kind badge in its top border, the summary right below the head, and
+// status, kind, aliases and collections as pills; a term reference reads `reference to <handle>`
+// with its origin project and write lock, and never `owned`.
+func TestGlossaryDetailShowsBadgeSummaryAndPills(t *testing.T) {
+	m := glossaryModel(t)
+	for _, c := range []struct {
+		path  []string
+		badge string
+	}{
+		{nil, " project "},
+		{[]string{"Basics"}, " collection "},
+		{[]string{"Basics", "Alpha"}, " term "},
+		{[]string{"Basics", "Shared"}, " reference "},
+		{[]string{"Extcol"}, " reference "},
+	} {
+		if top, _ := detailHead(walkTo(t, m, c.path...)); !strings.HasSuffix(top, c.badge+" ─╮") || lipgloss.Width(top) != 60 {
+			t.Errorf("top border of %v = %q, want the badge %q before the corner at width 60", c.path, top, c.badge)
+		}
+	}
+
+	term := walkTo(t, m, "Basics", "Alpha")
+	_, rows := detailHead(term)
+	if !strings.Contains(rows[0], "Alpha") || !strings.Contains(rows[1], "First letter.") {
+		t.Errorf("the summary is not right below the head: %q", rows[:2])
+	}
+	for _, want := range []string{"status ● approved", "kind ● term", "collections ● Basics ● Outer"} {
+		if d := detailText(term); !strings.Contains(d, want) {
+			t.Errorf("detail of Alpha lacks the pill %q:\n%s", want, d)
+		}
+	}
+
+	ref := detailText(walkTo(t, m, "Basics", "Shared"))
+	for _, want := range []string{"reference to ext.trm.shared#e001", "project ext", "write lock"} {
+		if !strings.Contains(ref, want) {
+			t.Errorf("detail of the term reference lacks %q:\n%s", want, ref)
+		}
+	}
+	if strings.Contains(ref, "owned") || strings.Contains(ref, "origin own") {
+		t.Errorf("the term reference reads as owned:\n%s", ref)
+	}
+}
+
+// hasColour reports whether s sets the foreground (ground 38) or background (48) to hex in true
+// colour; lipgloss rounds a channel by one at times, so a channel may differ by 1.
+func hasColour(s, ground, hex string) bool {
+	v, _ := strconv.ParseUint(hex[1:], 16, 32)
+	want := [3]int{int(v >> 16 & 0xff), int(v >> 8 & 0xff), int(v & 0xff)}
+	for _, m := range regexp.MustCompile(ground+`;2;(\d+);(\d+);(\d+)`).FindAllStringSubmatch(s, -1) {
+		ok := true
+		for i := range want {
+			got, _ := strconv.Atoi(m[i+1])
+			ok = ok && got-want[i] >= -1 && got-want[i] <= 1
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// The badge of each kind has a colour of its own, and a status pill the colour of its status, from
+// the active flavour: on latte too, where the status tones differ from mocha.
+func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer func() { p, _ := theme.ByName("mocha"); theme.Apply(p) }()
+	for _, flavour := range []string{"mocha", "latte"} {
+		p, _ := theme.ByName(flavour)
+		theme.Apply(p)
+		seen := map[string]string{}
+		for kind, tone := range map[string]string{"project": "mauve", "collection": "blue", "term": "teal", "reference": "pink"} {
+			badge := kindBadge(kind)
+			if !hasColour(badge, "48", p.Hex(tone)) {
+				t.Errorf("%s badge %q lacks the background of %s %s", flavour, kind, tone, p.Hex(tone))
+			}
+			if other, dup := seen[tone]; dup {
+				t.Errorf("%s: %s and %s share a colour", flavour, kind, other)
+			}
+			seen[tone] = kind
+		}
+		for status, tone := range map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"} {
+			if pill := statusPill(status); !hasColour(pill, "38", p.Hex(tone)) {
+				t.Errorf("%s pill of %q = %q, want the colour of %s %s", flavour, status, pill, tone, p.Hex(tone))
+			}
+		}
+	}
 }

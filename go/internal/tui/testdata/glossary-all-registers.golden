@@ -7,21 +7,21 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ all registers                              ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ──────────────────────────────────────  term  ─╮│
 ││      - Shared  [ext] referenced ·…  ││Unref                                                    ││
-││          Delta  inherited           ││origin      available · project ext                      ││
-││    - Outer  collection · 4          ││write lock  read-only: the term belongs to project ext,  ││
-││      - Basics  collection · 4       ││            change it there                              ││
-││        - Alpha                      ││handle      ext.trm.unref#e002                           ││
-││            Beta  inherited          ││status      approved                                     ││
-││        + Shared  [ext] referenced…  ││summary     Nobody references it.                        ││
-││    - Extcol  reference · 2          ││description -                                            ││
-││      + Brought  [ext] available ·…  ││aliases     -                                            ││
-││    - Hierarchy (all terms)          ││avoid       -                                            ││
-││      + Alpha                        ││children    -                                            ││
-││        Gamma  draft                 ││collections -                                            ││
-││      + Shared  [ext] referenced ·…  ││                                                         ││
-││      + Brought  [ext] available     ││                                                         ││
+││          Delta  inherited           ││Nobody references it.                                    ││
+││    - Outer  collection · 4          ││                                                         ││
+││      - Basics  collection · 4       ││status      ● approved                                   ││
+││        - Alpha                      ││kind        ● term                                       ││
+││            Beta  inherited          ││aliases     -                                            ││
+││        + Shared  [ext] referenced…  ││collections -                                            ││
+││    - Extcol  reference · 2          ││origin      available · project ext                      ││
+││      + Brought  [ext] available ·…  ││write lock  read-only: the term belongs to project ext,  ││
+││    - Hierarchy (all terms)          ││            change it there                              ││
+││      + Alpha                        ││handle      ext.trm.unref#e002                           ││
+││        Gamma  draft                 ││avoid       -                                            ││
+││      + Shared  [ext] referenced ·…  ││children    -                                            ││
+││      + Brought  [ext] available     ││description -                                            ││
 ││▸       Unref  [ext] available       ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│

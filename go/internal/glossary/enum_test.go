@@ -100,7 +100,7 @@ func TestEnumFollowsTheCurrentOriginWithoutAChangeHere(t *testing.T) {
 	wantOneFinding(t, enumFindings(t, root), "is not a child of "+aosFrom)
 	// deleted: the origin keeps a tombstone
 	rewriteOrigin(t, root, strings.Replace(enumOrigin, `{"id": "2c02", "kind": "term", "name": "Child B", "summary": "S.", "status": "approved", "parents": ["6b1b"]}`, `{"id": "2c02", "kind": "removed"}`, 1))
-	wantOneFinding(t, enumFindings(t, root), "was removed in register softarch")
+	wantOneFinding(t, enumFindings(t, root), "was removed from register softarch")
 	// a new child of the origin becomes a value at once
 	rewriteOrigin(t, root, enumOrigin+`{"id": "6d06", "kind": "term", "name": "Child C", "summary": "S.", "status": "approved", "parents": ["6b1b"]}`+"\n")
 	if err := os.WriteFile(filepath.Join(root, "ham.jsonl"), []byte(`{"id": "1b01", "handle": "ham.trm.thing", "kind": "term", "name": "Thing", "summary": "S.", "status": "approved", "part": "softarch.trm.child-c#6d06"}
@@ -115,7 +115,7 @@ func TestEnumFollowsTheCurrentOriginWithoutAChangeHere(t *testing.T) {
 
 func TestEnumStatusFilter(t *testing.T) {
 	field := `{ type = "enum", enum_from = "` + aosFrom + `", enum_status = ["draft"] }`
-	wantOneFinding(t, enumFindings(t, enumRoot(t, field, refA, refA)), "has status approved; the field takes draft")
+	wantOneFinding(t, enumFindings(t, enumRoot(t, field, refA, refA)), "has the status approved, but the field accepts only terms with the status draft")
 	field = `{ type = "enum", enum_from = "` + aosFrom + `", enum_status = ["approved"] }`
 	if got := enumFindings(t, enumRoot(t, field, refA, refA)); len(got) != 0 {
 		t.Errorf("a value with the filtered status passes: %q", got)
@@ -151,7 +151,7 @@ func TestEnumStatusOfTheValueTermGivesNoWarning(t *testing.T) {
 func TestEnumForeignDraftIsNoValue(t *testing.T) {
 	draft := "softarch.trm.draft-child#4c04"
 	root := enumRoot(t, childField, draft, draft)
-	wantOneFinding(t, enumFindings(t, root), "a foreign draft is no value")
+	wantOneFinding(t, enumFindings(t, root), "drafts of other registers are not allowed as values")
 
 	set, err := OpenAll(root)
 	if err != nil {
@@ -252,7 +252,7 @@ func TestEnumOriginRegisterMissingIsANote(t *testing.T) {
 func TestEnumOriginThatIsAForeignDraftMakesEveryValueAnError(t *testing.T) {
 	root := enumRoot(t, childField, refA, refA)
 	rewriteOrigin(t, root, strings.Replace(enumOrigin, `"name": "AOS", "summary": "S.", "status": "approved"`, `"name": "AOS", "summary": "S.", "status": "draft"`, 1))
-	wantOneFinding(t, enumFindings(t, root), "the origin term "+aosFrom+" is removed or not visible")
+	wantOneFinding(t, enumFindings(t, root), "the term "+aosFrom+", which the field takes its values from, was removed or cannot be seen")
 }
 
 func TestSetCannotEmptyARequiredEnumField(t *testing.T) {

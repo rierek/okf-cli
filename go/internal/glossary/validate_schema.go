@@ -25,7 +25,8 @@ func checkSchema(e *Env) ([]Finding, error) {
 				findings = append(findings, Finding{
 					Severity: SeverityWarning,
 					Subject:  ".okf.toml",
-					Message:  "glossary.scopes." + name + "." + key + ": obsolete key, no longer read; the register is declared by [register]; remove it",
+					Message:  ".okf.toml still has the old setting glossary.scopes." + name + "." + key + ", which is no longer read",
+					Fix:      "delete that line; the register is declared by the [register] table",
 				})
 			}
 		}

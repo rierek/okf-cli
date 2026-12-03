@@ -59,8 +59,9 @@ func assertFormGolden(t *testing.T, name string, m model) {
 	assertGolden(t, name, m)
 }
 
-// describe replaces the description of the form, which the cursor stands on, through the text box.
-func describe(t *testing.T, m model, text string) model {
+// editText replaces the summary or the description of the form, which the cursor stands on,
+// through the text box.
+func editText(t *testing.T, m model, text string) model {
 	t.Helper()
 	m, _ = press(m, "enter")
 	if m.overlay != overlayText {
@@ -88,9 +89,9 @@ func TestTermFormSavesChangedFieldsAsOneSet(t *testing.T) {
 	root := formRoot(t)
 	before := register(t, root)
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
-	m = fill(m, "A new summary.")
+	m = editText(t, m, "A new summary.")
 	m, _ = press(m, "tab")
-	m = describe(t, m, "A new description.")
+	m = editText(t, m, "A new description.")
 	m, _ = press(m, "ctrl+s")
 	if m.overlay != overlayNone || m.toast == nil || m.toast.title != "Written" {
 		t.Fatalf("overlay %v, toast %+v: want the form closed and written", m.overlay, m.toast)
@@ -156,7 +157,7 @@ func TestTermFormWritesAtOnceWithAnOwnWarning(t *testing.T) {
 	root := formRoot(t)
 	before := register(t, root)
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
-	m = fill(m, "One. Two. Three. Four.")
+	m = editText(t, m, "One. Two. Three. Four.")
 	m, _ = press(m, "ctrl+s")
 	if m.overlay != overlayNone || register(t, root) == before {
 		t.Fatalf("overlay %v: want the write at once", m.overlay)
@@ -171,7 +172,7 @@ func TestTermFormShowsRefusals(t *testing.T) {
 	root := formRoot(t)
 	before := register(t, root)
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
-	m, _ = press(m, "ctrl+k") // an empty summary is refused
+	m = editText(t, m, "") // an empty summary is refused
 	m, _ = press(m, "ctrl+s")
 	if m.overlay != overlayTermForm || register(t, root) != before {
 		t.Fatalf("overlay %v: a refusal keeps the form and writes nothing", m.overlay)
@@ -236,7 +237,7 @@ func TestTermFormScrollsUnfocusedRows(t *testing.T) {
 	const long = "Starts here and goes on and on and on, and on, and on, then ends with a unique tail: ZEBRA."
 	root := formRoot(t)
 	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
-	m = fill(m, long)
+	m = editText(t, m, long)
 	m, _ = press(m, "tab") // the summary no longer has the focus
 	if view := m.View(); !strings.Contains(view, "Starts here") || strings.Contains(view, "ZEBRA") {
 		t.Errorf("tick 0 shows the start only:\n%s", view)
@@ -330,9 +331,9 @@ func TestTermFormAndCLILeaveEqualRegisterFiles(t *testing.T) {
 	viaForm, viaCLI := formRoot(t), formRoot(t)
 
 	m := formOn(t, viaForm, "Hierarchy (all terms)", "Gamma")
-	m = fill(m, "Third letter, changed.")
+	m = editText(t, m, "Third letter, changed.")
 	m, _ = press(m, "tab")
-	m = describe(t, m, "Some words.")
+	m = editText(t, m, "Some words.")
 	m, _ = press(m, "tab", "tab", "tab", "tab", "tab")
 	m = fill(m, "third, c")
 	if !slices.Equal(m.termForm.assignments(), edit) {
@@ -412,7 +413,7 @@ func multiForm(t *testing.T) (model, string) {
 // A multi-line description stays as it is when another field is saved.
 func TestTermFormKeepsAMultiLineDescriptionWhenAnotherFieldChanges(t *testing.T) {
 	m, root := multiForm(t)
-	m = fill(m, "A new summary.")
+	m = editText(t, m, "A new summary.")
 	if got := m.termForm.assignments(); len(got) != 1 || !strings.HasPrefix(got[0], "summary=") {
 		t.Fatalf("assignments %q: only the summary changed", got)
 	}
@@ -441,7 +442,7 @@ func TestTermFormEditsTheDescriptionInTheTextBox(t *testing.T) {
 	if m.termForm.rows[1].text != multiLine || len(m.termForm.assignments()) != 0 {
 		t.Fatalf("untouched save: row %q, assignments %q", m.termForm.rows[1].text, m.termForm.assignments())
 	}
-	m = describe(t, m, "Changed one.\nChanged two.\nThree.")
+	m = editText(t, m, "Changed one.\nChanged two.\nThree.")
 	if !strings.Contains(m.View(), "Changed one.↵Changed two.↵") {
 		t.Errorf("the row does not show the breaks as ↵:\n%s", m.View())
 	}
@@ -456,7 +457,7 @@ func TestTermFormBoxFitsASmallTerminal(t *testing.T) {
 	m := formOn(t, formRoot(t), "Hierarchy (all terms)", "Gamma")
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = next.(model)
-	m = fill(m, "A summary that changes.")
+	m = editText(t, m, "A summary that changes.")
 	plan := &glossary.Plan{}
 	for i := range 30 {
 		plan.Findings = append(plan.Findings, glossary.ImpactFinding{Message: "dependent register ext: entry " + strings.Repeat("x", i) + " breaks", Kind: glossary.FindingDependent})
@@ -523,5 +524,48 @@ func TestTermFormHoldsAFindingWithoutAKind(t *testing.T) {
 	r := &formResult{plan: plan}
 	if !r.held() || len(r.findings(false)) != 0 {
 		t.Errorf("held %v, notices %q: a finding of no kind must hold", r.held(), r.findings(false))
+	}
+}
+
+// The form, the text box of the summary, the text box of the description and the dialogs of the
+// glossary view have one width and one height, so that moving between them does not resize the box.
+func TestFormEditorsAndDialogsShareOneBoxSize(t *testing.T) {
+	root := formRoot(t)
+	size := func(box string) [2]int { return [2]int{lipgloss.Width(box), lipgloss.Height(box)} }
+
+	m := formOn(t, root, "Hierarchy (all terms)", "Alpha")
+	want := size(m.termFormBox())
+	assertFormGolden(t, "glossary-box-form", m)
+
+	summary, _ := press(m, "enter") // the cursor stands on the summary
+	if summary.overlay != overlayText || !strings.HasPrefix(summary.text.title, "Summary: ") {
+		t.Fatalf("enter on the summary: overlay %v, title %q, want the text box", summary.overlay, summary.text.title)
+	}
+	if got := size(summary.textBox()); got != want {
+		t.Errorf("summary editor %v, form %v", got, want)
+	}
+	assertFormGolden(t, "glossary-box-summary", summary)
+
+	description, _ := press(m, "tab", "enter")
+	if description.overlay != overlayText || !strings.HasPrefix(description.text.title, "Description: ") {
+		t.Fatalf("enter on the description: overlay %v, title %q", description.overlay, description.text.title)
+	}
+	if got := size(description.textBox()); got != want {
+		t.Errorf("description editor %v, form %v", got, want)
+	}
+	assertFormGolden(t, "glossary-box-description", description)
+
+	dlg := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Alpha")
+	dlg, _ = press(dlg, "R")
+	if got := size(dlg.glossaryDialogBox()); got != want {
+		t.Errorf("rename dialog (name) %v, form %v", got, want)
+	}
+	dlg, _ = press(typeName(dlg, "Zed"), "enter")
+	if got := size(dlg.glossaryDialogBox()); dlg.gdlg.stage != stageReview || got != want {
+		t.Errorf("rename dialog (review, stage %v) %v, form %v", dlg.gdlg.stage, got, want)
+	}
+	rm, _ := press(walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Alpha"), "D")
+	if got := size(rm.glossaryDialogBox()); got != want {
+		t.Errorf("remove dialog %v, form %v", got, want)
 	}
 }

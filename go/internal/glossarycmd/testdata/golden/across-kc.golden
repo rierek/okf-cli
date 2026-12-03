@@ -4,10 +4,16 @@ exit: 0
 2 hits:
 
 ham.trm.aktivitaet#1b01  term  [published]
+  ## summary ##
   Aktivität — What a person does (ham).
+
+  ## Fields ##
   status: approved
 
 tem.trm.aktivitaet#1b01  term  [published]
+  ## summary ##
   Aktivität — What happens in a project (tem, published).
+
+  ## Fields ##
   status: approved
 --- stderr

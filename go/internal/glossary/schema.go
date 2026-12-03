@@ -104,7 +104,11 @@ var core = sync.OnceValue(func() coreDef {
 		}
 		f, problems := parseField(key[3], file.Kinds[key[1]].Fields[key[3]], nil)
 		if len(problems) > 0 {
-			panic(fmt.Sprintf("glossary: core-schema.toml %s.%s: %s", key[1], key[3], strings.Join(problems, "; ")))
+			texts := make([]string, len(problems))
+			for i, p := range problems {
+				texts[i] = p.text
+			}
+			panic(fmt.Sprintf("glossary: core-schema.toml %s.%s %s", key[1], key[3], strings.Join(texts, "; ")))
 		}
 		def.Fields[Kind(key[1])] = append(def.Fields[Kind(key[1])], f)
 	}
@@ -156,7 +160,7 @@ func LoadSchema(root, registerFile string) (*Schema, error) {
 	s.ExtFile = rel
 	var raw map[string]any
 	if err := toml.Unmarshal(data, &raw); err != nil {
-		s.fault("", "not valid TOML: %v", err)
+		s.fault("", fmt.Sprintf("is not valid TOML (%v)", err), "correct the syntax of the file; until it parses, none of its fields counts")
 		return s, nil
 	}
 	for _, key := range slices.Sorted(maps.Keys(raw)) {
@@ -166,65 +170,67 @@ func LoadSchema(root, registerFile string) (*Schema, error) {
 		case "references":
 			s.addReferenceTypes(raw[key])
 		default:
-			s.fault(key, "unknown table; an extension holds [term.fields], [collection.fields] and [references]")
+			s.fault(fmt.Sprintf("table [%s]", key), "is unknown", "rename or remove it; an extension holds only [term.fields], [collection.fields] and [references]")
 		}
 	}
 	return s, nil
 }
 
-// fault records an error of the extension file; where names the table or field it concerns.
-func (s *Schema) fault(where, format string, a ...any) {
-	message := fmt.Sprintf(format, a...)
-	if where != "" {
-		message = where + ": " + message
+// fault records an error of the extension file. what names the table, field or key it concerns
+// (empty for the file as a whole); problem finishes the sentence "<what> ..." in plain words; fix
+// says what to do.
+func (s *Schema) fault(what, problem, fix string) {
+	message := "the schema extension " + s.ExtFile + " " + problem
+	if what != "" {
+		message = "the schema extension " + s.ExtFile + ": " + what + " " + problem
 	}
-	s.Findings = append(s.Findings, Finding{Severity: SeverityError, Subject: s.ExtFile, Message: message})
+	s.Findings = append(s.Findings, Finding{Severity: SeverityError, Subject: s.ExtFile, Message: message, Fix: fix})
 }
 
 // addKind reads the table `[<kind>.fields]` of the extension.
 func (s *Schema) addKind(kind Kind, table any) {
 	t, ok := table.(map[string]any)
 	if !ok {
-		s.fault(string(kind), "must be a table with [%s.fields]", kind)
+		s.fault(fmt.Sprintf("table [%s]", kind), "is not a table", fmt.Sprintf("write it as the table [%s.fields]", kind))
 		return
 	}
 	for _, key := range slices.Sorted(maps.Keys(t)) {
 		if key != "fields" {
-			s.fault(string(kind)+"."+key, "unknown key; an extension holds only [%s.fields]", kind)
+			s.fault(fmt.Sprintf("table [%s.%s]", kind, key), "is unknown", fmt.Sprintf("remove it; [%s] holds only [%s.fields]", kind, kind))
 		}
 	}
 	raw, present := t["fields"]
 	fields, ok := raw.(map[string]any)
 	if !ok {
 		if present {
-			s.fault(string(kind)+".fields", "must be a table of fields")
+			s.fault(fmt.Sprintf("[%s.fields]", kind), "is not a table", "write it as a table with one line per field")
 		} else {
-			s.fault(string(kind), "needs a [%s.fields] table", kind)
+			s.fault(fmt.Sprintf("table [%s]", kind), fmt.Sprintf("has no [%s.fields] table", kind), fmt.Sprintf("add [%s.fields] with the fields you want, or remove [%s]", kind, kind))
 		}
 		return
 	}
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		where := string(kind) + "." + name
+		where := fmt.Sprintf("field %s.%s", kind, name)
 		if owner, clash := coreOwner(kind, name); clash {
 			if owner == kind {
-				s.fault(where, "redefines a core field; an extension only adds fields, never redefines, renames or removes one")
+				s.fault(where, "redefines a field the register already has", "remove it; an extension only adds new fields, it never redefines, renames or removes one")
 			} else {
-				s.fault(where, "is the name of a core field of %s; an extension only adds fields", owner)
+				s.fault(where, fmt.Sprintf("uses a name that the register already uses for a field of %s entries", owner), "choose another name; an extension only adds new fields")
 			}
 			continue
 		}
 		if !fieldName.MatchString(name) {
-			s.fault(where, "field names are lowercase letters, digits and underscores, starting with a letter")
+			s.fault(where, "has an invalid name", "use lowercase letters, digits and underscores, starting with a letter")
 		}
 		f, problems := parseField(name, fields[name], s.statuses())
 		if f.System {
-			problems = append(problems, "attribute \"system\" is for core fields: the CLI maintains them")
+			problems = append(problems, fieldProblem{`sets the attribute "system", which only the register's own fields use`, `remove the attribute "system"`})
 		}
 		if slices.Contains([]string{"id", "handle", "aliases", "references"}, f.Type) {
-			problems = append(problems, "types id, handle, aliases and references are for core fields")
+			problems = append(problems, fieldProblem{fmt.Sprintf("has the type %q, which only the register's own fields use", f.Type), "choose another type, for example string or text"})
 		}
 		for _, p := range problems {
-			s.fault(where, "%s", p)
+			s.fault(where, p.text, p.fix)
 		}
 		f.Ext = true
 		s.Kinds[kind] = append(s.Kinds[kind], f)
@@ -253,12 +259,12 @@ func (s *Schema) addReferenceTypes(table any) {
 	t, _ := table.(map[string]any)
 	for _, key := range slices.Sorted(maps.Keys(t)) {
 		if key != "types" {
-			s.fault("references."+key, "unknown key; an extension holds only [references] types")
+			s.fault(fmt.Sprintf("table [references] key %q", key), "is unknown", `remove it; [references] holds only types = ["name", ...]`)
 		}
 	}
 	types, _ = stringList(t["types"])
 	if len(types) == 0 {
-		s.fault("references", `needs types = ["name", ...]`)
+		s.fault("table [references]", "lists no types", `add types = ["name", ...] with the reference types you want, or remove [references]`)
 		return
 	}
 	i := slices.IndexFunc(s.Kinds[KindTerm], func(f Field) bool { return f.Type == "references" })
@@ -266,11 +272,11 @@ func (s *Schema) addReferenceTypes(table any) {
 	for _, t := range types {
 		switch {
 		case !referenceType.MatchString(t):
-			s.fault("references", "type %q: lowercase letters, digits and hyphens, starting with a letter", t)
+			s.fault("table [references]", fmt.Sprintf("has the type %q, which is not a valid name", t), "use lowercase letters, digits and hyphens, starting with a letter")
 		case slices.Contains(coreTypes, t):
-			s.fault("references", "type %q is a core type", t)
+			s.fault("table [references]", fmt.Sprintf("lists the type %q, which the register already has", t), "remove it from the list")
 		case slices.Contains(s.Kinds[KindTerm][i].Values, t):
-			s.fault("references", "type %q is listed twice", t)
+			s.fault("table [references]", fmt.Sprintf("lists the type %q twice", t), "remove the second entry")
 		default:
 			s.Kinds[KindTerm][i].Values = append(s.Kinds[KindTerm][i].Values, t)
 		}
@@ -292,27 +298,30 @@ func stringList(v any) ([]string, bool) {
 	return out, true
 }
 
+// fieldProblem is one fault of a field definition: text finishes the sentence "the field ..." in
+// plain words, fix says what to do.
+type fieldProblem struct{ text, fix string }
+
 // parseField reads one field definition, an inline table of attributes. It returns what it could
-// read and the faults of the definition, each a short message. statuses are the values an enum
-// field may filter by.
-func parseField(name string, raw any, statuses []string) (Field, []string) {
+// read and the faults of the definition. statuses are the values an enum field may filter by.
+func parseField(name string, raw any, statuses []string) (Field, []fieldProblem) {
 	f := Field{Name: name}
 	m, ok := raw.(map[string]any)
 	if !ok {
-		return f, []string{"a field is an inline table such as { type = \"string\" }"}
+		return f, []fieldProblem{{"is not an inline table", `write the field like name = { type = "string" }`}}
 	}
-	var problems []string
-	bad := func(format string, a ...any) { problems = append(problems, fmt.Sprintf(format, a...)) }
+	var problems []fieldProblem
+	bad := func(text, fix string) { problems = append(problems, fieldProblem{text, fix}) }
 	for _, key := range slices.Sorted(maps.Keys(m)) {
 		if !slices.Contains(fieldAttrs, key) {
-			bad("unknown attribute %q", key)
+			bad(fmt.Sprintf("has the attribute %q, which does not exist", key), "remove the attribute or fix its spelling; the attributes are "+strings.Join(fieldAttrs, ", "))
 		}
 	}
 	text := func(key string) string {
 		v, present := m[key]
 		s, isString := v.(string)
 		if present && !isString {
-			bad("attribute %q must be a string", key)
+			bad(fmt.Sprintf("has the attribute %q, which must be text in quotes", key), fmt.Sprintf("write %s = \"...\"", key))
 		}
 		return s
 	}
@@ -320,7 +329,7 @@ func parseField(name string, raw any, statuses []string) (Field, []string) {
 		v, present := m[key]
 		b, isBool := v.(bool)
 		if present && !isBool {
-			bad("attribute %q must be true or false", key)
+			bad(fmt.Sprintf("has the attribute %q, which must be true or false", key), fmt.Sprintf("write %s = true or %s = false", key, key))
 		}
 		return b
 	}
@@ -331,7 +340,7 @@ func parseField(name string, raw any, statuses []string) (Field, []string) {
 		}
 		l, isList := stringList(v)
 		if !isList {
-			bad("attribute %q must be a list of strings", key)
+			bad(fmt.Sprintf("has the attribute %q, which must be a list of texts", key), fmt.Sprintf(`write %s = ["a", "b"]`, key))
 		}
 		return l
 	}
@@ -342,49 +351,52 @@ func parseField(name string, raw any, statuses []string) (Field, []string) {
 		if n, isInt := v.(int64); isInt && n > 0 {
 			f.MaxSentences = int(n)
 		} else {
-			bad("attribute \"max_sentences\" must be a positive integer")
+			bad(`has the attribute "max_sentences", which must be a whole number above 0`, "write max_sentences = 3, for example")
 		}
 	}
 
-	if !slices.Contains(fieldTypes, f.Type) {
-		bad("unknown type %q (types: %s)", f.Type, strings.Join(fieldTypes, ", "))
+	switch {
+	case f.Type == "":
+		bad("has no type", `add type = "string", for example; the types are `+strings.Join(fieldTypes, ", "))
+	case !slices.Contains(fieldTypes, f.Type):
+		bad(fmt.Sprintf("has the type %q, which does not exist", f.Type), "choose one of "+strings.Join(fieldTypes, ", "))
 	}
 	if (f.Type == "choice" || f.Type == "references") && len(f.Values) == 0 {
-		bad("%s fields need values", f.Type)
+		bad(fmt.Sprintf("has the type %s but lists no values", f.Type), `add values = ["a", "b"] with the allowed values`)
 	}
 	if f.Type == "pointer" || f.Type == "pointers" {
 		if len(f.TargetKind) == 0 {
-			bad("pointer fields declare target_kind, a non-empty list of kinds")
+			bad("is a pointer without a target_kind", `add target_kind = ["term"] with the kinds it may point to`)
 		}
 		for _, k := range f.TargetKind {
 			if !slices.Contains(kinds[:len(kinds)-1], Kind(k)) { // a tombstone is no target
-				bad("target_kind %q is no kind of record (kinds: term, collection, termref, colref)", k)
+				bad(fmt.Sprintf("has a target_kind %q, which is not a kind of entry", k), "use term, collection, termref or colref")
 			}
 		}
 		if f.Scope == "" {
-			bad("pointer fields declare scope: register (an ID of this register) or foreign (handle#id)")
+			bad("is a pointer without a scope", `add scope = "register" for entries of this register or scope = "foreign" for entries of another register`)
 		}
 	} else {
 		if len(f.TargetKind) > 0 {
-			bad("target_kind belongs to pointer fields")
+			bad("has a target_kind, which only pointers use", "remove target_kind or change the type to pointer or pointers")
 		}
 		if f.Scope != "" {
-			bad("scope belongs to pointer fields")
+			bad("has a scope, which only pointers use", "remove scope or change the type to pointer or pointers")
 		}
 	}
 	if !slices.Contains([]string{"", "register", "foreign"}, f.Scope) {
-		bad("scope must be register or foreign")
+		bad(fmt.Sprintf("has the scope %q, which does not exist", f.Scope), "use register or foreign")
 	}
 	if f.Type == "enum" {
 		if !enumFrom.MatchString(f.EnumFrom) {
-			bad("enum fields need enum_from = \"<handle>#<id>\" of a term")
+			bad("is an enumeration without a valid enum_from", `add enum_from = "demo.trm.colour#1a2b", the name and the ID of the term whose children are the allowed values`)
 		}
 		if !slices.Contains([]string{"", "children", "descendants"}, f.EnumDepth) {
-			bad("enum_depth must be children or descendants")
+			bad(fmt.Sprintf("has the enum_depth %q, which does not exist", f.EnumDepth), "use children or descendants")
 		}
 		for _, st := range f.EnumStatus {
 			if !slices.Contains(statuses, st) {
-				bad("enum_status %q is no status (%s)", st, strings.Join(statuses, ", "))
+				bad(fmt.Sprintf("has the enum_status %q, which is not a status of the register", st), "use one of "+strings.Join(statuses, ", "))
 			}
 		}
 	}

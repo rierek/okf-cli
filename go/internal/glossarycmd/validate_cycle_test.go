@@ -17,7 +17,7 @@ func TestAddWorksOverAnExistingHierarchyCycle(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "b", "register.jsonl"), []byte(register), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	const cycle = "error: data: demo.trm.alpha: hierarchy cycle: demo.trm.alpha -> demo.trm.beta -> demo.trm.alpha\n"
+	const cycle = "error: term demo.trm.alpha (b/register.jsonl, line 1) is part of a loop of parent links: demo.trm.alpha -> demo.trm.beta -> demo.trm.alpha\n"
 	if out := run(t, root, "validate", "data"); !strings.Contains(out, "exit: 4\n") || !strings.Contains(out, cycle) {
 		t.Fatalf("validate data must report the cycle: %s", out)
 	}
@@ -33,7 +33,7 @@ func TestAddWorksOverAnExistingHierarchyCycle(t *testing.T) {
 		t.Errorf("register has %d lines, want 4", got)
 	}
 	out := run(t, root, "validate", "data")
-	if !strings.Contains(out, cycle) || !strings.Contains(out, "validate data: 1 errors, 0 warnings\n") {
+	if !strings.Contains(out, cycle) || !strings.Contains(out, "validate data: 1 error, 0 warnings\n") {
 		t.Errorf("after the writes validate data must report only the old cycle: %s", out)
 	}
 }

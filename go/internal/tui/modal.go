@@ -63,6 +63,28 @@ func clampModalWidth(pref, termW int) int {
 	return w
 }
 
+// stableWidth is the width of the glossary form, the text box and the glossary dialogs: one box
+// size, so that moving between them does not make the box jump.
+func (m model) stableWidth() int { return clampModalWidth(88, m.width) }
+
+// stableRows is the number of body rows of those boxes: 10, fewer on a short terminal (the border,
+// the title and the footer take four rows, the screen around the box four more).
+func (m model) stableRows() int {
+	if m.height <= 0 {
+		return 10
+	}
+	return min(10, max(m.height-8, 3))
+}
+
+// stableBox frames body in the box of stableWidth and stableRows: a shorter body is padded with
+// blank rows, so the box keeps its height.
+func (m model) stableBox(title, body, footer string, border lipgloss.Color) string {
+	if n := lipgloss.Height(body); n < m.stableRows() {
+		body += strings.Repeat("\n", m.stableRows()-n)
+	}
+	return modalBox(theme.Header.Render(title)+"\n"+body+"\n"+footer, m.stableWidth(), border)
+}
+
 // menuList renders a selection list with a ▸ cursor (Accent) before the active entry. render(i,
 // selected) returns the entry text after the cursor. Every line ends with "\n".
 func menuList(n, cursor int, render func(i int, selected bool) string) string {

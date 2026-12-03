@@ -11,31 +11,39 @@ All outputs on this page come from okf 0.3. They were run with the `okft` test b
 
 ## How it looks
 
-```text title="okf --root <catalogue> check recipes"
-ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
-WARNING  okf/lifecycle/status recipes/bread.md  (`status` is 'todo', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  okf/link/resolves    recipes/drafts/ideas.md  (link target 'pie.md' is not in the bundle)
-WARNING  okf/bundle/root-index recipes/index.md  (add okf_version: "0.3" to the root index.md)
-WARNING  kc/frontmatter/tags-block-form recipes/overview.md  (tags field uses inline form — local convention requires YAML block-list)
-WARNING  okf/lifecycle/status recipes/pasta.md  (`status` is 'active', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  okf/link/path-field  recipes/salad.md  (`superseded_by` 'recipes/soup' does not resolve to a file in the bundle)
-WARNING  okf/lifecycle/superseded-by recipes/salad.md  (`superseded_by` has a meaning only with `status: deprecated`)
-WARNING  kc/frontmatter/tags-block-form recipes/soup.md  (tags field uses inline form — local convention requires YAML block-list)
-WARNING  kc/markup/xml-like-tags recipes/soup.md  (angle-bracket placeholder(s) not in code-fence: <size>)
-WARNING  okf/lifecycle/status recipes/soup.md  (`status` is 'obsolete', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  kc/tag/registered    recipes/stew.md  (tag `misc` not registered in TAGS.md)
-WARNING  kc/frontmatter/english-keys recipes/stew.md  (German frontmatter key(s): beschreibung, titel)
-WARNING  okf/link/path-field  recipes/stew.md  (`superseded_by` 'handbook/ops/deploy' does not resolve to a file in the bundle)
-WARNING  okf/lifecycle/superseded-by recipes/stew.md  (`superseded_by` has a meaning only with `status: deprecated`)
-INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate`; its step version sets okf_version to 0.3)
-INFO     kc/link/legacy-link  recipes/overview.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
-INFO     kc/link/legacy-link  recipes/soup.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
-INFO     okf/frontmatter/extension-prefix recipes/stew.md  (extension keys without the `x-` prefix: beschreibung, titel)
-1 VIOLATIONS
+```text title="okf --root <catalogue> check recipes (summary, first group, last lines)"
+RULE                              SEVERITY  COUNT  WHAT TO DO
+kc/asset/placement                error         1  Move the asset into `assets/`.
+okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
+kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
+okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
+okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root;
+                                                   a host path names nothing in the bundle.
+kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
+kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
+kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
+okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or
+                                                   create it.
+okf/link/resolves                 warning       1  Fix the link target or create the file.
+kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
+okf/bundle/version                info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                                   sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                                   legacy fallback and holds no ambiguous link. A newer version is checked
+                                                   best effort.
+okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules`
+                                                   in .okf.toml.
+
+kc/asset/placement (error, 1)
+  PATH                  MESSAGE
+  recipes/shopping.txt  non-md file outside assets/
+…
+
+Next: okf migrate
+1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
 [exit 4]
 ```
 
-Each line has the form `SEVERITY  rule-id  path  (message)`. The last line counts the violations. Here the count is 1: only the `ERROR` line counts. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
+The report has four parts. A **summary table** lists each failing rule with its severity, its count and what to do. Errors come first, then warnings, then info; within a severity the rule with the most findings comes first. Below it, the findings sit **grouped by rule** as a table of path and message, in the order of the summary. A **next step** follows where one command clears a rule, such as `okf migrate` for a bundle that declares an older `okf_version`. The last line gives the count and the severities behind it: in parentheses what counts, then `also listed` what only prints. Here the count is 1: only the `error` finding counts, and the 14 warnings and 4 info findings are listed. A run without a counting finding ends with `OK — 0 violations`. The layout has no colour and no escape sequence, so a pipe and a terminal show the same text. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
 
 ## Why it matters
 
@@ -45,7 +53,7 @@ Each line has the form `SEVERITY  rule-id  path  (message)`. The last line count
 
 - **A finding per rule and file.** Pass `<bundle>` or `<bundle>/<subdir>` to limit the scan. Without a target, `okf check` scans the whole catalogue.
 - **Tuning.** `--ignore PATTERN` suppresses a rule: an exact rule ID or a prefix ending in `*` (`kc/*`, `okf/link/*`). The option is repeatable. Suppressed findings neither print nor count. `--strict` counts warnings toward the exit code.
-- **A JSON envelope for CI.** `--json` prints one envelope. The findings are in `data.findings`, each with `rule`, `severity`, `path` and `message`. When findings exist, the envelope has `ok: false` and the same data rides in the error (`error.kind` is `non_conformant`).
+- **A JSON envelope for CI.** `--json` prints one envelope. The findings are in `data.findings`, each with `rule`, `severity`, `path` and `message`. `data.summary` has one row per rule with `rule`, `severity`, `count` and `fix`, in the order of the text summary. When findings exist, the envelope has `ok: false` and the same data rides in the error (`error.kind` is `non_conformant`).
 - **Verification dates.** `okf verify --by ACTOR <bundle>/<concept-id>` records that a person or process checked a concept against its sources. It appends `{by, at}` to the `verified` list in the frontmatter. It writes at once, without a preview.
 - **A wikilink report.** `okf wikilinks` lists every Obsidian `[[…]]` link with its status: `resolved`, `ambiguous` or `unresolved`.
 
@@ -71,7 +79,7 @@ unresolved body        handbook/getting-started.md  [[does-not-exist]]
 
 - **Two rule families.** Rule IDs that start with `okf/` check the [OKF 0.3 specification](/okf-cli/reference/conformance/): frontmatter, concepts, trust and lifecycle fields, links and path fields, reserved files, Attested Computations. IDs that start with `kc/` are local invariants of a catalogue, such as registered tags and types, ctx bundle health, sync blocks and the drift of `generated`.
 - **Where the rules run.** The `okf/` rules run on every bundle, whatever `okf_version` it declares, and on a directory that is a single bundle. The version only picks the link reading: a bundle that declares 0.3 resolves `/` and bare path values as §6 says; a bundle that declares 0.2 or nothing also gets the 0.2 fallbacks: a `/<bundle>/…` link that holds only from the catalogue root is reported as `INFO kc/link/legacy-link`, a bare path field that holds only from the bundle root as `okf/link/path-field-fallback`, and `okf/bundle/version` points to `okf migrate`. The `kc/` rules run only in a catalogue (a root with `.okf.toml`, or `SPEC.md` with `TYPES.md`), in bundles that are not listed under `external`, and not on files below a `_`-prefixed directory or `assets/`.
-- **Severity.** `ERROR` sets the exit code: unreadable or duplicate frontmatter, frontmatter in a reserved file, and the `kc/` structure errors. `WARNING` prints, but changes the exit code only with `--strict`. `INFO` prints and never counts.
+- **Severity.** `error` sets the exit code: unreadable or duplicate frontmatter, frontmatter in a reserved file, and the `kc/` structure errors. `warning` prints, but changes the exit code only with `--strict`. `info` prints and never counts.
 - **Trust and lifecycle fields.** The rules read `generated`, `sources`, `verified`, `status`, `superseded_by` and `stale_after`. Example: `okf/trust/generated` reports a `generated` field without a non-empty `by`; `okf/lifecycle/status` reports a `status` outside draft, stable and deprecated. See [Frontmatter and types](/okf-cli/reference/frontmatter-and-types/).
 - **Links.** `okf/link/resolves` reports a link in the body whose target lies in the bundle and does not exist. `okf/link/path-field` does the same for path fields such as `resource` and `superseded_by`. A link that leaves the bundle root is no business of the `okf/` rules; `kc/link/resolves` reports a missing target in another bundle of the catalogue.
 - **Exit code.** Findings that count give exit 4 (`NonConformant`). A target that is not a directory gives exit 3. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).

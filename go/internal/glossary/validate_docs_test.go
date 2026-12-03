@@ -31,7 +31,7 @@ func validateDocs(t *testing.T, root string) *Report {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return report
+	return withFixes(t, report)
 }
 
 func TestValidateDocsAcceptsABlockThatEqualsTheRender(t *testing.T) {
@@ -47,8 +47,8 @@ func TestValidateDocsReportsAnUnresolvableHandleWithDocumentAndHandle(t *testing
 		"b.md": "<!-- okf:glossary demo.trm.gate -->\nx\n" + closeMark + "\n",
 	})
 	got := messages(validateDocs(t, root), SeverityError)
-	want := "a.md | line 1: marker \"demo.col.nowhere\" not resolvable to a collection\n" +
-		"b.md | line 1: marker \"demo.trm.gate\" names a term, not a collection"
+	want := "a.md | the glossary block demo.col.nowhere names no collection of the register (a.md, line 1)\n" +
+		"b.md | the glossary block demo.trm.gate names a term, but a block shows a collection (b.md, line 1)"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -58,7 +58,7 @@ func TestValidateDocsReportsAnAmbiguousHandle(t *testing.T) {
 	twin := shelf + `{"id": "1c09", "kind": "collection", "name": "Entrances", "summary": "Twin.", "members": [], "form": "list"}
 `
 	root := docsRoot(t, twin, map[string]string{"a.md": "<!-- okf:glossary demo.col.entrances -->\nx\n" + closeMark + "\n"})
-	if got := messages(validateDocs(t, root), SeverityError); got != `a.md | line 1: marker "demo.col.entrances" is ambiguous` {
+	if got := messages(validateDocs(t, root), SeverityError); got != `a.md | the glossary block demo.col.entrances matches more than one entry of the register (a.md, line 1)` {
 		t.Errorf("got %q", got)
 	}
 }
@@ -72,7 +72,7 @@ func TestValidateDocsAcceptsACRLFBlockThatEqualsItsRender(t *testing.T) {
 
 func TestValidateDocsReportsADamagedMarker(t *testing.T) {
 	root := docsRoot(t, shelf, map[string]string{"a.md": "text\n" + closeMark + "\n"})
-	if got := messages(validateDocs(t, root), SeverityError); !strings.HasPrefix(got, "a.md | line 2: ") {
+	if got := messages(validateDocs(t, root), SeverityError); !strings.HasSuffix(got, "(a.md, line 2)") {
 		t.Errorf("got %q", got)
 	}
 }
@@ -82,8 +82,8 @@ func TestValidateDocsReportsAStaleBlockAndARenamedTerm(t *testing.T) {
 	renamed := strings.Replace(shelf, `"name": "Gate"`, `"name": "Portcullis"`, 1)
 	root := docsRoot(t, renamed, map[string]string{"a.md": "x\n" + stale, "b.md": blockOf(t, shelf, "1c01")})
 	got := messages(validateDocs(t, root), SeverityError)
-	want := "a.md | line 2: block demo.col.entrances is out of date; run `okf glossary update`\n" +
-		"b.md | line 1: block demo.col.entrances is out of date; run `okf glossary update`"
+	want := "a.md | the glossary block for collection demo.col.entrances no longer matches the register (a.md, line 2)\n" +
+		"b.md | the glossary block for collection demo.col.entrances no longer matches the register (b.md, line 1)"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -98,12 +98,12 @@ func TestValidateDocsWarnsOncePerBlockForLanguageFallbackAndSparesNeutralTerms(t
 	if n := r.Count(SeverityWarning); n != 2 {
 		t.Fatalf("one warning per block, got %d: %v", n, r.Findings)
 	}
-	if m := r.Findings[0].Message; !strings.HasSuffix(m, `no "de" alias for 3 terms, shown in the language of the register: bolt, Door, Latch`) {
+	if m := r.Findings[0].Message; !strings.Contains(m, `but 3 terms have no alias in that language and appear in the language of the register: bolt, Door, Latch`) {
 		t.Errorf("message %q", m)
 	}
 	neutral := strings.Replace(shelf, `"name": "Door",`, `"name": "Door", "language_neutral": true,`, 1)
 	r = validateDocs(t, docsRoot(t, neutral, map[string]string{"a.md": blockOf(t, neutral, "1c03")}))
-	if m := r.Findings[0].Message; len(r.Findings) != 1 || !strings.HasSuffix(m, "no \"de\" alias for 2 terms, shown in the language of the register: bolt, Latch") {
+	if m := r.Findings[0].Message; len(r.Findings) != 1 || !strings.Contains(m, "but 2 terms have no alias in that language and appear in the language of the register: bolt, Latch") {
 		t.Errorf("a neutral term is left out: %v", r.Findings)
 	}
 }
@@ -114,7 +114,7 @@ func TestValidateDocsSkipsABlockOfAnUnavailableRegisterWithANote(t *testing.T) {
 `
 	root := docsRoot(t, far, map[string]string{"a.md": "<!-- okf:glossary demo.col.far -->\nstale\n" + closeMark + "\n"})
 	r := validateDocs(t, root)
-	if len(r.Findings) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "a.md: line 1: block demo.col.far skipped: needs register 'gone'") {
+	if len(r.Findings) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "the glossary block demo.col.far (a.md, line 1) was not checked: it needs register 'gone'") {
 		t.Errorf("findings %v, notes %v", r.Findings, r.Notes)
 	}
 }

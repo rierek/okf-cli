@@ -4,6 +4,10 @@ package check
 // validate.py code ("" when none), what it checks and how to clear a finding.
 type ruleText struct{ spec, code, summary, fix string }
 
+// nextSteps names the command that clears every finding of a rule, for the rules where one command does.
+// A report ends with the next step of the first such rule, by count.
+var nextSteps = map[string]string{"okf/bundle/version": "okf migrate"}
+
 // ruleTexts keys the texts by rule ID; init copies them onto the registry entries.
 var ruleTexts = map[string]ruleText{
 	"okf/frontmatter/parseable": {"§4", "E002", "The frontmatter block of a file is closed by a `---` line and parses as a YAML mapping.",

@@ -58,6 +58,7 @@ func init() { Apply(palettes["mocha"]) }
 // Apply puts the palette p in force and rebuilds every style derived from it. A user accent
 // (SetAccent) does not survive: call SetAccent afterwards.
 func Apply(p Palette) {
+	active = p
 	for c, tone := range map[*lipgloss.Color]string{
 		&Rosewater: "rosewater", &Flamingo: "flamingo", &Pink: "pink", &Mauve: "mauve",
 		&Red: "red", &Maroon: "maroon", &Peach: "peach", &Yellow: "yellow",

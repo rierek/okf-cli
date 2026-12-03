@@ -237,7 +237,7 @@ func TestRenameReportsAMarkerItCannotUse(t *testing.T) {
 	}
 	out := run(t, root, "rename", "Entrances", "Gateways")
 	_, stderr, _ := strings.Cut(out, "--- stderr\n")
-	if !strings.Contains(out, "exit: 0\n") || !strings.Contains(stderr, "docs/broken.md:3: block demo.col.exits has no closing marker") {
+	if !strings.Contains(out, "exit: 0\n") || !strings.Contains(stderr, "docs/broken.md:3: the glossary block demo.col.exits is never closed") {
 		t.Errorf("a marker problem of a changed document is reported: %s", out)
 	}
 	if got := readFile(t, root, "docs/broken.md"); got != strings.Replace(broken, "entrances", "gateways", 1) {

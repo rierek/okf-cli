@@ -206,8 +206,8 @@ func TestWritesOverAnExistingCycleAcrossRegisters(t *testing.T) {
 		t.Fatalf("a write that does not touch the cycle goes through: %s", out)
 	}
 	out := run(t, a, "validate", "data")
-	if ok(out) || !strings.Contains(out, "hierarchy cycle across registers: a.trm.top#0001 -> b.trm.mid#b002 -> a.trm.top#0001\n") ||
-		!strings.Contains(out, "validate data: 1 errors") {
+	if ok(out) || !strings.Contains(out, "terms of different registers are part of a loop of parent links: a.trm.top#0001 -> b.trm.mid#b002 -> a.trm.top#0001\n") ||
+		!strings.Contains(out, "validate data: 1 error, 0 warnings") {
 		t.Errorf("validate data reports the cycle once: %s", out)
 	}
 }
@@ -332,8 +332,8 @@ func TestValidateDataKeepsOwnFindingsWhenTheSetCannotBeOpened(t *testing.T) {
 `
 	a := crossHost(t, own, "", ", 7")
 	out := run(t, a, "validate", "data")
-	if !strings.Contains(out, "exit: 4\n") || !strings.Contains(out, "hierarchy cycle: a.trm.x -> a.trm.y -> a.trm.x") ||
-		strings.Count(out, "could not be opened") != 1 || !strings.Contains(out, "[register] include entry 7") {
+	if !strings.Contains(out, "exit: 4\n") || !strings.Contains(out, "is part of a loop of parent links: a.trm.x -> a.trm.y -> a.trm.x") ||
+		strings.Count(out, "could not be opened") != 1 || !strings.Contains(out, "include entry 7 in .okf.toml has no valid scope name") {
 		t.Errorf("own cycle reported, one error finding names why the other registers were not opened: %s", out)
 	}
 }

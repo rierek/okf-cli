@@ -97,20 +97,3 @@ func TestRuleUnknownID(t *testing.T) {
 		t.Errorf("exit %d: %s", code, out)
 	}
 }
-
-// The text report ends with one fix line per distinct rule, before the count.
-func TestCheckTextPrintsFixLines(t *testing.T) {
-	root := tree(t, map[string]string{
-		"index.md": index3,
-		"a.md":     "---\ntype: Note\ntype: Note\n---\n",
-		"b.md":     "---\ntype: Note\ntitle: A\ntitle: B\n---\n",
-	})
-	out, _ := run(t, root)
-	fix := "FIX okf/frontmatter/duplicate-key (§4): "
-	if strings.Count(out, fix) != 1 {
-		t.Fatalf("want one fix line:\n%s", out)
-	}
-	if strings.Index(out, fix) < strings.LastIndex(out, "ERROR") || strings.Index(out, fix) > strings.Index(out, "VIOLATIONS") {
-		t.Errorf("fix line out of place:\n%s", out)
-	}
-}

@@ -4,7 +4,15 @@
 - `data` checks the records of the register.
 - `docs` checks the glossary blocks in the documents of the root.
 
-Every finding is one line `<severity>: <check>: <entry or document>: <message>`. The output ends with a count line, `validate: 2 errors, 1 warnings` (`validate schema: …` for a named check).
+Every finding is two lines. The first, `<severity>: <problem>`, names the problem in plain words and holds the document, line or entry it concerns. The second, indented, starts with `fix:` and says what to do:
+
+```text
+error: the glossary block for collection demo.col.basics no longer matches the register (glossary-demo/language.md, line 11)
+  fix: run okf glossary update to rewrite the block
+validate: 1 error, 0 warnings
+```
+
+The output ends with a count line, `validate: 2 errors, 1 warning` (`validate schema: …` for a named check); the noun is singular for one (`1 error`, `1 warning`).
 
 - An **error** makes the call exit with `non_conformant` (exit code 4).
 - **Warnings** alone exit 0.
@@ -65,14 +73,15 @@ A bad extension file never changes the field set that `validate data` reads: eve
 
 A reference target with a scheme (`https://…`, `mailto:…`, any case) is not a path: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
 
-A cycle across registers is one finding per group of terms that hold each other up, however entangled: the message gives one closed path and, when the group is larger, lists all its terms (`hierarchy cycle across registers: a.trm.x#0001 -> b.trm.y#0002 -> a.trm.x#0001`). A cycle in the register does not block a write: the write verbs never run this check. Registers the hierarchy check could not read or enter are named in the notes (`skip register '<scope>'`, `hierarchy: register '<scope>' not checked`). When the registers around the own one cannot be opened at all (a malformed `[register] include` or `[published]` entry, an unreadable user config), the checks across registers (hierarchy, enumeration values, stale handles) do not run. The findings of the own register stand and one more error finding names the reason, so the exit code is 4. A register that is only missing from the host mapping or has no file stays a note.
+A cycle across registers is one finding per group of terms that hold each other up, however entangled: the message gives one closed path and, when the group is larger, lists all its terms (`terms of different registers are part of a loop of parent links: a.trm.x#0001 -> b.trm.y#0002 -> a.trm.x#0001`). A cycle in the register does not block a write: the write verbs never run this check. Registers the hierarchy check could not read or enter are named in the notes (`skip register '<scope>'`, `hierarchy: register '<scope>' not checked`). When the registers around the own one cannot be opened at all (a malformed `[register] include` or `[published]` entry, an unreadable user config), the checks across registers (hierarchy, enumeration values, stale handles) do not run. The findings of the own register stand and one more error finding names the reason, so the exit code is 4. A register that is only missing from the host mapping or has no file stays a note.
 
 ## Stale handles
 
 `validate data` also checks the pointers of the own register to other registers: the `target` of term references and collection references and the extension fields with `scope = "foreign"` (`handle#id`). When the origin renamed an entry, the ID still finds it but the handle of the pointer is old. `validate data` prints one warning for each such pointer and names the current handle:
 
 ```text
-warning: data: 3333: target: stale handle orig.trm.old-name#aa11, the entry is now orig.trm.new-name#aa11 (okf glossary update heals it)
+warning: term reference 3333 (register.jsonl, line 3) has the field target pointing to another register by the handle orig.trm.old-name#aa11, but that entry is now called orig.trm.new-name#aa11
+  fix: run okf glossary update to correct the handle
 ```
 
 - A stale handle is a warning, never an error. `okf glossary update` and `okf glossary rename` replace it with the current handle.
@@ -101,52 +110,52 @@ A term that is approved later is no finding for a value on it. When the register
 
 ## Obsolete `.okf.toml` keys
 
-The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged to the former Markdown glossary and have no effect. `validate schema` reports each one that the `.okf.toml` still holds as one warning (`glossary.scopes.<name>.sources: obsolete key …`); other keys give no finding. Declare the register with `[register]` instead.
+The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged to the former Markdown glossary and have no effect. `validate schema` reports each one that the `.okf.toml` still holds as one warning (`.okf.toml still has the old setting glossary.scopes.<name>.sources, which is no longer read`); other keys give no finding. Declare the register with `[register]` instead.
 
 ## validate docs
 
-`validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. The subject of a finding is the document; the message starts with `line N:`, the line of the marker. Nothing is written.
+`validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. The message names the document and the line of the marker in brackets at its end (`(docs/stale.md, line 3)`). Nothing is written.
 
-**`marker "<handle>" not resolvable to a collection`**
+**`the glossary block <handle> names no collection of the register`**
 
 - Severity: error
 - When: the handle names no collection of the own register
 
-**`marker "<handle>" is ambiguous`**
+**`the glossary block <handle> matches more than one entry of the register`**
 
 - Severity: error
 - When: the handle names more than one record
 
-**`marker "<handle>" names a <kind>, not a collection`**
+**`the glossary block <handle> names a <kind>, but a block shows a collection`**
 
 - Severity: error
 - When: the handle names a term, a term reference or another kind
 
-**A damaged marker**
+**A damaged marker** (`the end marker of a glossary block has no start marker before it`, `the glossary block <handle> is never closed`, `this line looks like the start marker of a glossary block but is written wrongly`, and the same for the end marker)
 
 - Severity: error
 - When: a marker without partner, or a marker line that is no valid opening or closing marker
 
-**`` block <handle> is out of date; run `okf glossary update` ``**
+**`the glossary block for collection <handle> no longer matches the register`** (fix: `run okf glossary update to rewrite the block`)
 
 - Severity: error
 - When: the content of the block differs from the current render, for instance after a rename in the register or an edit by hand
 
-**`block <handle> shows names in "<lang>"; no "<lang>" alias for N terms, shown in the language of the register: …`**
+**`the glossary block for collection <handle> shows names in "<lang>", but N terms have no alias in that language and appear in the language of the register: …`**
 
 - Severity: warning
 - When: the collection has `names_lang` and shown terms lack an alias in that language; one warning per block, listing the terms
 
 A term with the flag `language_neutral` counts as translated and is left out of the language warning. A block that is out of date gets no second finding for the same fault; a block with a language warning that is up to date gets the warning only.
 
-A block of a collection that needs a register the host does not give (a term reference into a register that is not included or not mapped) is skipped: it gets no finding, and a `note:` line on stderr names the document, the block and the register (`block demo.col.far skipped: needs register 'gone', not available on this host`). An unavailable register never makes a block out of date.
+A block of a collection that needs a register the host does not give (a term reference into a register that is not included or not mapped) is skipped: it gets no finding, and a `note:` line on stderr names the document, the block and the register (`the glossary block demo.col.far (docs/far.md, line 3) was not checked: it needs register 'gone', which is not available on this host`, followed by an indented `fix:` line). An unavailable register never makes a block out of date.
 
 Without a declared register the check reports nothing and the note about the missing declaration shows.
 
 ## JSON output
 
-`--json` prints one envelope. `data.findings[]` holds `check`, `severity` (`error` or `warning`), `subject` and `message`; `data.count` holds `errors` and `warnings`. With an error `ok` is `false`, `error.kind` is `non_conformant` and `data` is still set; the exit code is 4. Notes go to `warnings` of the envelope.
+`--json` prints one envelope. `data.findings[]` holds `check`, `severity` (`error` or `warning`), `subject`, `message` (the problem line) and `fix` (the fix line); `data.count` holds `errors` and `warnings`. With an error `ok` is `false`, `error.kind` is `non_conformant` and `data` is still set; the exit code is 4. Notes go to `warnings` of the envelope.
 
 ```json
-{"command": "glossary validate", "ok": false, "data": {"findings": [{"check": "schema", "severity": "error", "subject": "registers/okfcli.schema.toml", "message": "term.status: redefines a core field; an extension only adds fields, never redefines, renames or removes one"}], "count": {"errors": 1, "warnings": 0}}, "warnings": [], "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+{"command": "glossary validate", "ok": false, "data": {"findings": [{"check": "schema", "severity": "error", "subject": "registers/okfcli.schema.toml", "message": "the schema extension registers/okfcli.schema.toml: field term.status redefines a field the register already has", "fix": "remove it; an extension only adds new fields, it never redefines, renames or removes one"}], "count": {"errors": 1, "warnings": 0}}, "warnings": [], "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
 ```

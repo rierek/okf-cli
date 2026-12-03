@@ -69,12 +69,20 @@ const (
 
 func concept(extra string) string { return "---\ntype: Note\n" + gen + extra + "---\nBody.\n" }
 
-// lines of the text report that name a rule, as "RULE path".
+// findings of the text report, as "SEVERITY RULE path": the rows of the grouped tables, each under
+// the header `RULE (severity, n)` of its group, in report order.
 func findings(out string) []string {
 	var got []string
+	var rule, severity string
 	for _, l := range strings.Split(out, "\n") {
-		if f := strings.Fields(l); len(f) >= 3 && strings.Contains(f[1], "/") && (f[0] == "ERROR" || f[0] == "WARNING" || f[0] == "INFO") {
-			got = append(got, f[0]+" "+f[1]+" "+f[2])
+		f := strings.Fields(l)
+		switch {
+		case len(f) == 3 && strings.HasPrefix(f[1], "(") && strings.HasSuffix(f[1], ",") && strings.HasSuffix(f[2], ")"):
+			rule, severity = f[0], strings.ToUpper(strings.Trim(f[1], "(,"))
+		case strings.HasPrefix(l, "  ") && len(f) >= 2 && f[0] != "PATH" && rule != "":
+			got = append(got, severity+" "+rule+" "+f[0])
+		case l == "":
+			rule = ""
 		}
 	}
 	return got
@@ -202,14 +210,14 @@ func TestStagingFilesGetOnlyOKFFindings(t *testing.T) {
 	}
 }
 
-// Criterion 6: info never counts, also under --strict, and sorts after the warnings.
-func TestInfoNeverCountsAndSortsLast(t *testing.T) {
+// Criterion 6: info never counts, also under --strict.
+func TestInfoNeverCounts(t *testing.T) {
 	clean := tree(t, map[string]string{
 		"index.md": "---\nokf_version: \"0.4\"\n---\n", // newer than the checker: an info finding only
 		"a.md":     concept(""),
 	})
 	out, code := run(t, clean, "--strict")
-	if code != 0 || !strings.Contains(out, "INFO") || !strings.Contains(out, "0 violations") {
+	if code != 0 || !strings.Contains(out, " info ") || !strings.Contains(out, "0 violations") {
 		t.Errorf("only info: exit %d\n%s", code, out)
 	}
 	mixed := tree(t, map[string]string{
@@ -219,10 +227,9 @@ func TestInfoNeverCountsAndSortsLast(t *testing.T) {
 		"z/index.md": index3,
 		"z/y.md":     concept("tags: [t]\n"),
 	})
-	out, code = run(t, mixed)
-	got := findings(out)
-	if code != 0 || len(got) < 2 || !strings.HasPrefix(got[len(got)-1], "INFO") || !strings.HasPrefix(got[0], "WARNING") {
-		t.Errorf("exit %d, findings %v", code, got)
+	_, code = run(t, mixed)
+	if code != 0 {
+		t.Errorf("exit %d", code)
 	}
 	_, code = run(t, mixed, "--strict")
 	if code == 0 {
@@ -317,7 +324,7 @@ func TestRelativeRoot(t *testing.T) {
 	want, _ := run(t, filepath.Join(parent, "cat"))
 	t.Chdir(parent)
 	got, _ := run(t, "cat")
-	if got != want || !strings.Contains(got, "INFO") || !strings.Contains(got, "okf/lifecycle/status") {
+	if got != want || !strings.Contains(got, " info ") || !strings.Contains(got, "okf/lifecycle/status") {
 		t.Errorf("relative root:\n%s\nabsolute root:\n%s", got, want)
 	}
 }

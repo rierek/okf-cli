@@ -29,6 +29,17 @@ func writeRoot(t *testing.T, root, okfToml string, extra map[string]string) stri
 	return root
 }
 
+// withFixes fails the test for a finding that says no fix: every finding names what to do.
+func withFixes(t *testing.T, report *Report) *Report {
+	t.Helper()
+	for _, f := range report.Findings {
+		if f.Fix == "" {
+			t.Errorf("finding without a fix: %+v", f)
+		}
+	}
+	return report
+}
+
 func validateWith(t *testing.T, okfToml string, extension string, names ...string) *Report {
 	t.Helper()
 	files := map[string]string{}
@@ -39,7 +50,7 @@ func validateWith(t *testing.T, okfToml string, extension string, names ...strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	return report
+	return withFixes(t, report)
 }
 
 func messages(report *Report, severity Severity) string {
@@ -108,7 +119,7 @@ func TestExtensionCannotRedefineACoreField(t *testing.T) {
 	} {
 		report := validateWith(t, registerToml, ext, "schema")
 		got := messages(report, SeverityError)
-		if !strings.Contains(got, "b/demo.schema.toml | term.status: ") {
+		if !strings.Contains(got, "b/demo.schema.toml | the schema extension b/demo.schema.toml: field term.status ") {
 			t.Errorf("extension %q: errors = %q, want one naming term.status", ext, got)
 		}
 	}
@@ -120,7 +131,7 @@ func TestExtensionCannotRedefineACoreField(t *testing.T) {
 
 func TestExtensionFieldNameOfAnotherKindsCoreFieldIsRefused(t *testing.T) {
 	got := messages(validateWith(t, registerToml, "[term.fields]\nform = { type = \"string\" }\n", "schema"), SeverityError)
-	if !strings.Contains(got, "term.form: is the name of a core field of collection") {
+	if !strings.Contains(got, "field term.form uses a name that the register already uses for a field of collection entries") {
 		t.Errorf("errors = %q", got)
 	}
 }
@@ -132,7 +143,7 @@ func TestExtensionPointerNeedsATargetKind(t *testing.T) {
 		"[term.fields]\nsee = { type = \"pointer\", target_kind = [\"widget\"] }\n",
 	} {
 		got := messages(validateWith(t, registerToml, ext, "schema"), SeverityError)
-		if !strings.Contains(got, "term.see: ") {
+		if !strings.Contains(got, "field term.see ") {
 			t.Errorf("extension %q: errors = %q, want one naming term.see", ext, got)
 		}
 	}
@@ -140,12 +151,12 @@ func TestExtensionPointerNeedsATargetKind(t *testing.T) {
 
 func TestExtensionFaults(t *testing.T) {
 	for _, c := range []struct{ ext, want string }{
-		{"[term.fields]\nx = { type = \"nope\" }\n", "term.x: unknown type"},
-		{"[term.fields]\nx = { type = \"string\", colour = 1 }\n", "term.x: unknown attribute"},
-		{"[term.fields]\nx = { type = \"choice\" }\n", "term.x: choice fields need values"},
-		{"[collection.fields]\nx = { type = \"string\", scope = \"moon\" }\n", "collection.x: scope must be"},
-		{"[term.fields]\nx = { type = \"enum\", enum_from = \"nowhere\" }\n", "term.x: enum fields need enum_from"},
-		{"[widget.fields]\nx = { type = \"string\" }\n", "widget: unknown table"},
+		{"[term.fields]\nx = { type = \"nope\" }\n", "field term.x has the type \"nope\", which does not exist"},
+		{"[term.fields]\nx = { type = \"string\", colour = 1 }\n", "field term.x has the attribute \"colour\", which does not exist"},
+		{"[term.fields]\nx = { type = \"choice\" }\n", "field term.x has the type choice but lists no values"},
+		{"[collection.fields]\nx = { type = \"string\", scope = \"moon\" }\n", "field collection.x has the scope \"moon\""},
+		{"[term.fields]\nx = { type = \"enum\", enum_from = \"nowhere\" }\n", "field term.x is an enumeration without a valid enum_from"},
+		{"[widget.fields]\nx = { type = \"string\" }\n", "table [widget] is unknown"},
 		{"[term.fields]\nx = {\n", "not valid TOML"},
 	} {
 		got := messages(validateWith(t, registerToml, c.ext, "schema"), SeverityError)
@@ -164,7 +175,7 @@ func TestExtensionAddsReferenceTypesButNotCoreOnes(t *testing.T) {
 		t.Errorf("the core reference types changed: %v", core.Values)
 	}
 	got := messages(validateWith(t, registerToml, "[references]\ntypes = [\"code\"]\n", "schema"), SeverityError)
-	if !strings.Contains(got, "references: type \"code\" is a core type") {
+	if !strings.Contains(got, "lists the type \"code\", which the register already has") {
 		t.Errorf("errors = %q", got)
 	}
 }
@@ -204,7 +215,7 @@ func TestObsoleteKeysOfAScopeTableAreReportedOnePerKey(t *testing.T) {
 		if f.Severity != SeverityWarning || f.Subject != ".okf.toml" {
 			t.Errorf("finding %+v: want a warning on .okf.toml", f)
 		}
-		keys = append(keys, f.Message[:strings.Index(f.Message, ":")])
+		keys = append(keys, strings.TrimSuffix(strings.TrimPrefix(f.Message[:strings.Index(f.Message, ", which")], ".okf.toml still has the old setting "), ""))
 	}
 	if want := []string{"glossary.scopes.x.sources", "glossary.scopes.x.global", "glossary.scopes.y.global"}; !slices.Equal(keys, want) {
 		t.Errorf("obsolete findings for %v, want %v", keys, want)

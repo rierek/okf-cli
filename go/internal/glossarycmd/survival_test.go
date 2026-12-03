@@ -78,9 +78,9 @@ func TestForeignRenameTheIDAndTheOldPointerResolveTheBareOldHandleFindsNothing(t
 func TestForeignRenameValidateWarnsOncePerStalePointerThenUpdateHealsIt(t *testing.T) {
 	dep, orig := renamedHost(t)
 	out := run(t, dep, "validate", "data")
-	if strings.Count(out, "stale handle") != 2 || !strings.Contains(out, "exit: 0\n") || // criterion 4: a warning, no error
-		!strings.Contains(out, "warning: data: dep.trm.local: needs: stale handle orig.trm.old-name#aa11, the entry is now orig.trm.new-name#aa11") ||
-		!strings.Contains(out, "warning: data: 3333: target: stale handle orig.trm.old-name#aa11, the entry is now orig.trm.new-name#aa11") {
+	if strings.Count(out, "but that entry is now called") != 2 || !strings.Contains(out, "exit: 0\n") || // criterion 4: a warning, no error
+		!strings.Contains(out, "warning: term dep.trm.local (register.jsonl, line 1) has the field needs pointing to another register by the handle orig.trm.old-name#aa11, but that entry is now called orig.trm.new-name#aa11") ||
+		!strings.Contains(out, "warning: term reference 3333 (register.jsonl, line 3) has the field target pointing to another register by the handle orig.trm.old-name#aa11, but that entry is now called orig.trm.new-name#aa11") {
 		t.Fatalf("validate data warns once for each stale pointer: %s", out)
 	}
 
@@ -100,7 +100,7 @@ func TestForeignRenameValidateWarnsOncePerStalePointerThenUpdateHealsIt(t *testi
 	if tree(t, orig) != foreign { // criterion 10
 		t.Error("update changed a file outside the own root")
 	}
-	if out = run(t, dep, "validate", "data"); strings.Contains(out, "stale handle") || !strings.Contains(out, "exit: 0\n") { // criterion 8
+	if out = run(t, dep, "validate", "data"); strings.Contains(out, "but that entry is now called") || !strings.Contains(out, "exit: 0\n") { // criterion 8
 		t.Errorf("no stale-handle warning after update: %s", out)
 	}
 	if out = run(t, dep, "update"); strings.Contains(out, "healed") { // nothing left to heal

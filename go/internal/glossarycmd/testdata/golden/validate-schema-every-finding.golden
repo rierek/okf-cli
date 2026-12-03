@@ -1,0 +1,107 @@
+$ okf glossary validate schema
+exit: 4
+--- stdout
+error: the schema extension b/register.schema.toml: table [references] key "typez" is unknown
+  fix: remove it; [references] holds only types = ["name", ...]
+error: the schema extension b/register.schema.toml: table [references] lists the type "code", which the register already has
+  fix: remove it from the list
+error: the schema extension b/register.schema.toml: table [references] lists the type "a" twice
+  fix: remove the second entry
+error: the schema extension b/register.schema.toml: table [references] has the type "Bad", which is not a valid name
+  fix: use lowercase letters, digits and hyphens, starting with a letter
+error: the schema extension b/register.schema.toml: field term.Bad-Name has an invalid name
+  fix: use lowercase letters, digits and underscores, starting with a letter
+error: the schema extension b/register.schema.toml: field term.choice has the type choice but lists no values
+  fix: add values = ["a", "b"] with the allowed values
+error: the schema extension b/register.schema.toml: field term.colour has the attribute "hue", which does not exist
+  fix: remove the attribute or fix its spelling; the attributes are type, required, system, values, target_kind, scope, max_sentences, enum_from, enum_depth, enum_status
+error: the schema extension b/register.schema.toml: field term.empty has no type
+  fix: add type = "string", for example; the types are id, handle, string, text, bool, choice, enum, pointer, pointers, aliases, strings, references
+error: the schema extension b/register.schema.toml: field term.flagged has the attribute "required", which must be true or false
+  fix: write required = true or required = false
+error: the schema extension b/register.schema.toml: field term.form uses a name that the register already uses for a field of collection entries
+  fix: choose another name; an extension only adds new fields
+error: the schema extension b/register.schema.toml: field term.idtype has the type "id", which only the register's own fields use
+  fix: choose another type, for example string or text
+error: the schema extension b/register.schema.toml: field term.kinds is an enumeration without a valid enum_from
+  fix: add enum_from = "demo.trm.colour#1a2b", the name and the ID of the term whose children are the allowed values
+error: the schema extension b/register.schema.toml: field term.kinds has the enum_depth "deep", which does not exist
+  fix: use children or descendants
+error: the schema extension b/register.schema.toml: field term.kinds has the enum_status "nonsense", which is not a status of the register
+  fix: use one of draft, approved
+error: the schema extension b/register.schema.toml: field term.listed has the attribute "values", which must be a list of texts
+  fix: write values = ["a", "b"]
+error: the schema extension b/register.schema.toml: field term.listed has the type choice but lists no values
+  fix: add values = ["a", "b"] with the allowed values
+error: the schema extension b/register.schema.toml: field term.notable is not an inline table
+  fix: write the field like name = { type = "string" }
+error: the schema extension b/register.schema.toml: field term.quoted has the attribute "type", which must be text in quotes
+  fix: write type = "..."
+error: the schema extension b/register.schema.toml: field term.quoted has no type
+  fix: add type = "string", for example; the types are id, handle, string, text, bool, choice, enum, pointer, pointers, aliases, strings, references
+error: the schema extension b/register.schema.toml: field term.see is a pointer without a target_kind
+  fix: add target_kind = ["term"] with the kinds it may point to
+error: the schema extension b/register.schema.toml: field term.see is a pointer without a scope
+  fix: add scope = "register" for entries of this register or scope = "foreign" for entries of another register
+error: the schema extension b/register.schema.toml: field term.see2 has a target_kind "widget", which is not a kind of entry
+  fix: use term, collection, termref or colref
+error: the schema extension b/register.schema.toml: field term.see2 has the scope "moon", which does not exist
+  fix: use register or foreign
+error: the schema extension b/register.schema.toml: field term.sentences has the attribute "max_sentences", which must be a whole number above 0
+  fix: write max_sentences = 3, for example
+error: the schema extension b/register.schema.toml: field term.status redefines a field the register already has
+  fix: remove it; an extension only adds new fields, it never redefines, renames or removes one
+error: the schema extension b/register.schema.toml: field term.stray has a target_kind, which only pointers use
+  fix: remove target_kind or change the type to pointer or pointers
+error: the schema extension b/register.schema.toml: field term.stray has a scope, which only pointers use
+  fix: remove scope or change the type to pointer or pointers
+error: the schema extension b/register.schema.toml: field term.sys sets the attribute "system", which only the register's own fields use
+  fix: remove the attribute "system"
+error: the schema extension b/register.schema.toml: field term.unknowntype has the type "nope", which does not exist
+  fix: choose one of id, handle, string, text, bool, choice, enum, pointer, pointers, aliases, strings, references
+validate schema: 29 errors, 0 warnings
+--- stderr
+
+$ okf glossary validate schema
+exit: 4
+--- stdout
+error: the schema extension b/register.schema.toml: table [collection.extra] is unknown
+  fix: remove it; [collection] holds only [collection.fields]
+error: the schema extension b/register.schema.toml: [collection.fields] is not a table
+  fix: write it as a table with one line per field
+error: the schema extension b/register.schema.toml: table [references] key "typez" is unknown
+  fix: remove it; [references] holds only types = ["name", ...]
+error: the schema extension b/register.schema.toml: table [references] lists no types
+  fix: add types = ["name", ...] with the reference types you want, or remove [references]
+error: the schema extension b/register.schema.toml: table [term] is not a table
+  fix: write it as the table [term.fields]
+error: the schema extension b/register.schema.toml: table [widget] is unknown
+  fix: rename or remove it; an extension holds only [term.fields], [collection.fields] and [references]
+validate schema: 6 errors, 0 warnings
+--- stderr
+
+$ okf glossary validate schema
+exit: 4
+--- stdout
+error: the schema extension b/register.schema.toml: table [term] has no [term.fields] table
+  fix: add [term.fields] with the fields you want, or remove [term]
+validate schema: 1 error, 0 warnings
+--- stderr
+
+$ okf glossary validate schema
+exit: 4
+--- stdout
+error: the schema extension b/register.schema.toml is not valid TOML (toml: line 3 (last key "term.fields.x"): unexpected '=': key name appears blank)
+  fix: correct the syntax of the file; until it parses, none of its fields counts
+validate schema: 1 error, 0 warnings
+--- stderr
+
+$ okf glossary validate schema
+exit: 0
+--- stdout
+warning: .okf.toml still has the old setting glossary.scopes.demo.sources, which is no longer read
+  fix: delete that line; the register is declared by the [register] table
+warning: .okf.toml still has the old setting glossary.scopes.demo.global, which is no longer read
+  fix: delete that line; the register is declared by the [register] table
+validate schema: 0 errors, 2 warnings
+--- stderr

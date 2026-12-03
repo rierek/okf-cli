@@ -134,7 +134,7 @@ func TestRenderOfACollectionReferenceAddsOwnChildren(t *testing.T) {
 	if line := lineOf(t, a, "a.jsonl", `"colref"`); !strings.Contains(line, `"target": "b.col.core#5001"`) {
 		t.Fatalf("the stored target is stale before update: %q", line)
 	}
-	if out := run(t, a, "validate"); !strings.Contains(out, "stale handle b.col.core") {
+	if out := run(t, a, "validate"); !strings.Contains(out, "by the handle b.col.core#5001, but that entry is now called b.col.kernel#5001") {
 		t.Errorf("validate warns about the stale colref target: %s", out)
 	}
 	if out := run(t, a, "update"); !ok(out) || !strings.Contains(out, "doc.md:3  a.col.core-terms  unchanged\n") {

@@ -138,7 +138,7 @@ func TestUpdateWithAnUnresolvableMarkerExitsNonZeroAndRefreshesTheOthers(t *test
 	bad := "<!-- okf:glossary demo.col.nope -->\nstale\n" + closeBlock
 	root := blockRoot(t, map[string]string{"x.md": bad + "mid\n" + openEntrances + "stale\n" + closeBlock})
 	out := run(t, root, "update")
-	if !strings.Contains(out, "exit: 2\n") || !strings.Contains(out, `marker "demo.col.nope" not resolvable to a collection`) {
+	if !strings.Contains(out, "exit: 2\n") || !strings.Contains(out, `the glossary block demo.col.nope names no collection of the register`) {
 		t.Errorf("error and non-zero exit: %s", out)
 	}
 	doc := readFile(t, root, "x.md")

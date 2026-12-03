@@ -1,0 +1,11 @@
+$ okf glossary list
+exit: 0
+--- stdout
+Term Reference     Term       Status
+demo.trm.go        日本語 Go  approved
+demo.trm.root      Root       approved
+demo.trm.okf-toml  okf.toml   draft
+demo.trm.groesse   Größe      approved
+demo.trm.template  Template   approved
+demo.trm.pattern   Pattern    draft
+--- stderr

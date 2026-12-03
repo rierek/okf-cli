@@ -5,21 +5,21 @@
 ││/ name, alias, summary, id or handle                                                            ││
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
-││ All     [0m[;m╭────────────────────────────────────────────────────────────────────────────╮[0m[0m       ▾ ││
-│╰─────────[0m[;m│[0m Rename collection Basics                                                   [;m│[0m[0m─────────╯│
-│╭─ Glossar[0m[;m│[0m New handle  demo.col.fundamentals#a006                                     [;m│[0m[0m─────────╮│
-││  - demo [0m[;m│[0m Old handle  demo.col.basics#a006                                           [;m│[0m[0m         ││
-││▸   + Bas[0m[;m│[0m                                                                            [;m│[0m[0m         ││
-││    + Out[0m[;m│[0m Rewrites:                                                                  [;m│[0m[0m         ││
-││    + Ext[0m[;m│[0m   register.jsonl  (1 record)                                               [;m│[0m[0m         ││
-││    + Hie[0m[;m│[0m   docs/guide.md                                                            [;m│[0m[0m         ││
-││         [0m[;m│[0m                                                                            [;m│[0m[0m         ││
-││         [0m[;m│[0m Warning: dependent registers not checked: registers this host does not     [;m│[0m[0m         ││
-││         [0m[;m│[0m map in okf.config.toml: not known, not checked; documents of other         [;m│[0m[0m         ││
-││         [0m[;m│[0m roots: only the documents of this root are scanned                         [;m│[0m[0m         ││
-││         [0m[;m│[0m                                                                            [;m│[0m[0m         ││
-││         [0m[;m│[0m enter/y: rename   esc/n: change the name                                   [;m│[0m[0m         ││
-││         [0m[;m╰────────────────────────────────────────────────────────────────────────────╯[0m[0m         ││
+││ All                                         ▾ │ │ own + referenced                           ▾ ││
+│╰───[0m[;m╭────────────────────────────────────────────────────────────────────────────────────────╮[0m[0m───╯│
+│╭─ G[0m[;m│[0m Rename collection Basics                                                               [;m│[0m[0m  ─╮│
+││  -[0m[;m│[0m New handle  demo.col.fundamentals#a006                                                 [;m│[0m[0m   ││
+││▸  [0m[;m│[0m Old handle  demo.col.basics#a006                                                       [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m Rewrites:                                                                              [;m│[0m[0m   ││
+││   [0m[;m│[0m   register.jsonl  (1 record)                                                           [;m│[0m[0m   ││
+││   [0m[;m│[0m   docs/guide.md                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m Warning: dependent registers not checked: registers this host does not map in          [;m│[0m[0m   ││
+││   [0m[;m│[0m okf.config.toml: not known, not checked; documents of other roots: only the            [;m│[0m[0m   ││
+││   [0m[;m│[0m documents of this root are scanned                                                     [;m│[0m[0m   ││
+││   [0m[;m│[0m enter/y: rename   esc/n: change the name                                               [;m│[0m[0m   ││
+││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m   ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│

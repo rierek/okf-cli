@@ -99,7 +99,7 @@ func TestUpdateReportsAnUnresolvableMarkerAndStillRefreshesTheOthers(t *testing.
 	for _, r := range reports {
 		status = append(status, r.Status)
 	}
-	if !slices.Equal(status, []string{BlockError, BlockError, BlockUpdated}) || !strings.Contains(reports[1].Message, "names a term, not a collection") {
+	if !slices.Equal(status, []string{BlockError, BlockError, BlockUpdated}) || !strings.Contains(reports[1].Message, "names a term, but a block shows a collection") {
 		t.Errorf("reports %+v", reports)
 	}
 }

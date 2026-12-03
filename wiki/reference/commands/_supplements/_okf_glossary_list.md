@@ -1,4 +1,4 @@
-`okf glossary list` prints the project language as a compact index: one line per term with handle, name and status, and no description. An agent reads it once per session and fetches a full entry with `okf glossary show` only when it needs one.
+`okf glossary list` prints the project language as a compact index: an aligned table under the header `Term Reference  Term  Status`, one row per term with handle, name and status, and no description. An agent reads it once per session and fetches a full entry with `okf glossary show` only when it needs one.
 
 - The **own terms** come first, drafts included, in the order of the register file (by ID).
 - Then the terms of the included registers that the own register **references** (a term reference points at them). Their handle carries the scope of the register they come from.
@@ -10,10 +10,13 @@
 
 ```text
 $ okf glossary list
-ham.trm.aktivitaet	Aktivität	approved
-ham.trm.cafe	Cafe	approved
-softarch.trm.capability	Capability	approved
+Term Reference           Term        Status
+ham.trm.aktivitaet       Aktivität   approved
+ham.trm.cafe             Cafe        approved
+softarch.trm.capability  Capability  approved
 ```
+
+On a terminal the status is coloured (Catppuccin Mocha: approved green, draft peach, removed grey) unless `NO_COLOR` is set. A pipe and `--json` carry no escape sequence.
 
 ## JSON output
 
