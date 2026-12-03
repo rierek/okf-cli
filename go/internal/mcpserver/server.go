@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -59,11 +58,7 @@ func maxChars() (int, error) {
 // New builds the server with the 21 tools; each call starts bin and rejects an answer of more than
 // maxChars characters.
 func New(bin string, maxChars int) *mcp.Server {
-	version := "dev"
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
-		version = bi.Main.Version
-	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "okf", Version: version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "okf", Version: cli.Version}, nil)
 	for _, t := range tools {
 		desc, err := descriptions.ReadFile("descriptions/" + t.Name + ".txt")
 		if err != nil {
