@@ -42,14 +42,16 @@ func (s *Set) parentIndexOf(reg *Register) *parentIndex {
 // subtree is the branch below a term: its descendants in the origin as it stands, and the ones in
 // view (see visibleSubtree).
 type subtree struct {
-	all     []*Record
-	has     map[*Record]bool
-	visible []*Record
+	all         []*Record
+	has         map[*Record]bool
+	visible     []*Record
+	visibleDone bool
 }
 
 // branchOf computes the subtree of a term of register reg once per Set: the descendants by the
 // parent links of that register, where a parent may be the term itself or a term reference of reg
-// that names it. It reads the origin as it stands and holds no visibility rule. A cycle that was
+// that names it. It reads the origin as it stands and holds no visibility rule (visibleSubtree
+// adds it, so foreignOrigin may ask branchOf while the visible part is built). A cycle that was
 // written by hand ends the walk.
 func (s *Set) branchOf(term *Record, reg *Register) *subtree {
 	if b := s.subtrees[term]; b != nil {
@@ -73,12 +75,7 @@ func (s *Set) branchOf(term *Record, reg *Register) *subtree {
 	if s.subtrees == nil {
 		s.subtrees = map[*Record]*subtree{}
 	}
-	s.subtrees[term] = b // before the visibility test: foreignOrigin asks inSubtree again
-	for _, rec := range b.all {
-		if s.inView(rec) {
-			b.visible = append(b.visible, rec)
-		}
-	}
+	s.subtrees[term] = b
 	return b
 }
 
@@ -90,21 +87,22 @@ func (s *Set) inSubtree(term *Record, reg *Register, rec *Record) bool {
 // visibleSubtree lists the descendants of a term as the own register sees them: a foreign draft is
 // no part of it (R5, D62). The caller must not change the slice.
 func (s *Set) visibleSubtree(term *Record, reg *Register) []*Record {
-	return s.branchOf(term, reg).visible
-}
-
-// refsTo lists the term references of register reg whose origin is the term, direct or through a
-// chain.
-func (s *Set) refsTo(reg *Register, term *Record) []*Record {
-	var out []*Record
-	for i := range reg.Records {
-		if ref := &reg.Records[i]; ref.Kind == KindTermRef {
-			if origin, _, _ := s.termOrigin(ref); origin == term {
-				out = append(out, ref)
+	b := s.branchOf(term, reg)
+	if !b.visibleDone {
+		b.visibleDone = true
+		for _, rec := range b.all {
+			if s.inView(rec) {
+				b.visible = append(b.visible, rec)
 			}
 		}
 	}
-	return out
+	return b.visible
+}
+
+// refsTo lists the term references of register reg whose origin is the term, direct or through a
+// chain. The caller must not change the slice.
+func (s *Set) refsTo(reg *Register, term *Record) []*Record {
+	return s.refIndexOf(reg).byOrigin[term]
 }
 
 // Pointers shows the in-register pointers of reg as Register.Pointers does and leaves out a term of
