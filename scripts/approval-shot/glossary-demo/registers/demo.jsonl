@@ -1,0 +1,11 @@
+{"id": "0a01", "handle": "demo.trm.catalogue", "kind": "term", "name": "Catalogue", "aliases": [{"name": "Katalog", "lang": "de"}], "summary": "A directory whose subdirectories are bundles.", "status": "approved"}
+{"id": "1b02", "handle": "demo.trm.bundle", "kind": "term", "name": "Bundle", "summary": "A folder of concept pages inside a catalogue.", "status": "approved", "parents": ["0a01"]}
+{"id": "2c03", "handle": "demo.trm.concept", "kind": "term", "name": "Concept", "summary": "One Markdown page with frontmatter.", "status": "approved", "parents": ["1b02"]}
+{"id": "3d04", "handle": "demo.trm.root", "kind": "term", "name": "Root", "aliases": [{"name": "catalogue root"}, {"name": "Wurzel", "lang": "de"}], "avoid": ["base dir"], "summary": "The catalogue directory a command works on.", "status": "approved", "references": [{"type": "documentation", "target": "glossary-demo/language.md"}]}
+{"id": "4e05", "handle": "demo.trm.register", "kind": "term", "name": "Register", "summary": "The JSONL file that holds the terms of a project.", "description": "One line per entry, sorted by ID.", "status": "draft"}
+{"id": "5f06", "handle": "demo.col.basics", "kind": "collection", "name": "Basics", "summary": "The words every reader needs first.", "members": ["0a01", "1b02", "3d04"], "form": "list"}
+{"id": "6a07", "kind": "termref", "target": "tem.trm.veroeffentlicht#9a09", "reach": "term"}
+{"id": "7b08", "handle": "demo.col.practice-words", "kind": "colref", "name": "Practice words", "target": "softarch.col.practice#c3d4"}
+{"id": "8c09", "handle": "demo.col.reading-list", "kind": "collection", "name": "Reading list", "summary": "Basics plus the concept page.", "members": ["5f06", "2c03"], "form": "table"}
+{"id": "9d0a", "handle": "demo.trm.adapter", "kind": "term", "name": "Adapter", "summary": "A CLI verb or the TUI on top of the core.", "status": "draft", "parents": ["6a07"]}
+{"id": "a1b2", "kind": "removed"}

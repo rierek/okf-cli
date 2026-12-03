@@ -1,0 +1,4 @@
+{"id": "5e5e", "handle": "softarch.trm.interface", "kind": "term", "name": "Interface", "summary": "A boundary between two parts (softarch).", "status": "approved"}
+{"id": "9dc1", "handle": "softarch.trm.capability", "kind": "term", "name": "Capability", "summary": "What a system can do (softarch).", "status": "approved"}
+{"id": "bb0b", "handle": "softarch.trm.hidden", "kind": "term", "name": "Hidden", "summary": "A draft the other projects never see.", "status": "draft"}
+{"id": "c3d4", "handle": "softarch.col.practice", "kind": "collection", "name": "Practice", "summary": "Words of the architecture practice.", "members": ["5e5e", "9dc1"], "form": "list"}
