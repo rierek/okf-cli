@@ -24,11 +24,11 @@ func TestSyncInsertRebasesLinks(t *testing.T) {
 	}
 }
 
-// A block materialised before the change (catalogue-absolute links, hash over those bytes) is
+// A block materialised before the change (catalogue-rooted links, hash over those bytes) is
 // current; so is its relative-form twin; sync-update reformats it and counts it.
 func TestSyncUpdateReformatsLinkFormOnly(t *testing.T) {
 	root := syncCatalogue(t, legacyPayload)
-	// the old byte copy: catalogue-absolute links, marker hash over the payload as it stands
+	// the old byte copy: catalogue-rooted links, marker hash over the payload as it stands
 	if _, err := runErr(t, root, "sync-insert", "cons/sub/c", "own/owner", "blk", "--apply"); err != nil {
 		t.Fatal(err)
 	}

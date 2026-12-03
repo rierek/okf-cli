@@ -47,7 +47,7 @@ func TestRebaseAndNormalize(t *testing.T) {
 }
 
 // A relative link that misses has a lexical target and is rebased like one that hits; a rooted miss
-// in a legacy bundle reads catalogue-absolute.
+// in a legacy bundle reads catalogue-rooted.
 func TestRebaseMissesAndExternalNormalize(t *testing.T) {
 	files := map[string]string{
 		"old/index.md":  "---\nokf_version: \"0.2\"\n---\n",

@@ -70,7 +70,7 @@ func TestResolveLegacyBundle(t *testing.T) {
 		{"../beta/page.md", want{kind: InCatalogue, rel: "beta/page.md", exists: true, readable: true, bundle: "beta"}},
 		{"../_archive", want{kind: InCatalogue, rel: "_archive", exists: true}},
 		{"../../outside.md", want{kind: External}},
-		// a legacy bundle reads a `/` value as catalogue-absolute when the bundle-root reading misses
+		// a legacy bundle reads a `/` value as catalogue-rooted when the bundle-root reading misses
 		{"/alpha/target.md", want{kind: InBundle, rel: "alpha/target.md", exists: true, readable: true, bundle: "alpha", fallback: LegacyCatalogue}},
 		// %2F is decoded before the value is rooted, as validate.py does
 		{"%2Fx.md", want{kind: InBundle, rel: "alpha/x.md", exists: true, readable: true, bundle: "alpha"}},

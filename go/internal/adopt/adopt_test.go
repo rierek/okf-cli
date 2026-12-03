@@ -148,10 +148,10 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 			t.Errorf("%s = %q, want it to contain %q", rel, got, want)
 		}
 	}
-	// no link of the moved files and their neighbours uses the catalogue-absolute form
+	// no link of the moved files and their neighbours uses the catalogue-rooted form
 	for _, rel := range []string{"docs/shop/operations/restart-worker.md", "docs/guide.md", "docs/other/note.md"} {
 		if regexp.MustCompile(`\]\(/`).MatchString(read(t, dir, rel)) {
-			t.Errorf("%s holds a catalogue-absolute link", rel)
+			t.Errorf("%s holds a catalogue-rooted link", rel)
 		}
 	}
 	for _, want := range []string{"frontmatter added: docs/shop/operations/restart-worker.md", "okf --root", "README.md still mentions docs/runbook.md"} {
@@ -159,8 +159,8 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "fix-crosslinks") {
-		t.Errorf("adopt must run no fix-crosslinks step:\n%s", out)
+	if strings.Contains(out, "crosslinks") {
+		t.Errorf("adopt must run no crosslinks step:\n%s", out)
 	}
 }
 
