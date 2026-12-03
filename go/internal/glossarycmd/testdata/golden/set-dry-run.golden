@@ -12,3 +12,4 @@ dry run: the register file stays unchanged
 -{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
 +{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "approved"}
 --- stderr
+note: dependent registers not checked: register 'other': no entry in okf.config.toml; registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned

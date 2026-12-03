@@ -1,0 +1,30 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
+││/ name, alias, summary, id or handle                                                            ││
+│╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
+│╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
+││ All                                         ▾ │ │ own + referenced                           ▾ ││
+│╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+││  - demo  own project                ││Beta                                                     ││
+││    - Basics  collection · 4         ││origin      own                                          ││
+││      + Alpha                        ││handle      demo.trm.beta#a002                           ││
+││      - Shared  [ext] referenced ·…  ││status      approved                                     ││
+││          Delta  inherited           ││summary     Second letter.                               ││
+││    - Outer  collection · 4          ││description -                                            ││
+││      - Basics  collection · 4       ││aliases     -                                            ││
+││        - Alpha                      ││avoid       -                                            ││
+││▸           Beta  inherited          ││own parents Alpha                                        ││
+││        + Shared  [ext] referenced…  ││collections Basics, Outer                                ││
+││    - Extcol  reference · 2          ││                                                         ││
+││      + Brought  [ext] available ·…  ││                                                         ││
+││    + Hierarchy (all terms)          ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · e edit term ·        │
+│R rename entry · D remove register entry · / query field · b/esc back to search                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

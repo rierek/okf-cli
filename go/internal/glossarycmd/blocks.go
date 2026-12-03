@@ -38,7 +38,7 @@ func insertVerb() cli.Verb {
 		Args: []cli.Arg{
 			{Dest: "doc", Metavar: []string{"DOC"}, Help: "document, relative to the root"},
 			{Dest: "collection", Metavar: []string{"COLLECTION"}, Help: "name, alias, handle or ID of the collection"},
-			docsDryRunFlag(), cli.JSON(),
+			docsDryRunFlag("the documents"), cli.JSON(),
 		},
 	}
 }
@@ -52,18 +52,20 @@ func updateVerb() cli.Verb {
 			"marker in a fenced code block is no block. A block whose handle names no collection is " +
 			"reported and left as it is, the other blocks are still updated, and the command exits " +
 			"non-zero. A block that needs a register the host does not give is skipped with a note. " +
-			"--dry-run prints the diffs and writes nothing.",
+			"The register is healed in the same step: a pointer to an entry of another register whose " +
+			"handle is stale (the origin renamed the entry) gets the current handle; nothing outside the " +
+			"own root is written. --dry-run prints the diffs and writes nothing.",
 		Args: []cli.Arg{
 			{Dest: "docs", Nargs: cli.ZeroOrMore, Metavar: []string{"DOC"}, Help: "documents, relative to the root (default: all)"},
-			docsDryRunFlag(), cli.JSON(),
+			docsDryRunFlag("the documents and the register"), cli.JSON(),
 		},
 	}
 }
 
-// docsDryRunFlag is `--dry-run` of the verbs that write documents, not the register file.
-func docsDryRunFlag() cli.Arg {
+// docsDryRunFlag is `--dry-run` of the verbs that write documents: unchanged names what stays as it is.
+func docsDryRunFlag(unchanged string) cli.Arg {
 	flag := dryRunFlag()
-	flag.Help = "print the diffs and leave the documents unchanged"
+	flag.Help = "print the diffs and leave " + unchanged + " unchanged"
 	return flag
 }
 
@@ -114,7 +116,7 @@ func runInsert(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answerDocs(root, []*glossary.DocEdit{edit}, a)
+	return answerDocs(root, nil, []*glossary.DocEdit{edit}, a)
 }
 
 // runUpdate is `glossary update`.
@@ -127,20 +129,39 @@ func runUpdate(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answerDocs(root, edits, a)
+	plan, stale := set.PlanHeal()
+	return answerDocs(root, &healing{plan, stale}, edits, a)
 }
+
+// healing is the register part of `update` (R13): the plan that replaces the stale handles of
+// pointers to other registers, and the pointers it replaces.
+type healing struct {
+	plan  *glossary.Plan
+	stale []glossary.StaleHandle
+}
+
+// registerPlan is the register plan to write; nil for insert, which changes documents only.
+func (h *healing) registerPlan() *glossary.Plan {
+	if h == nil {
+		return nil
+	}
+	return h.plan
+}
+
+// changed reports whether the register file changes.
+func (h *healing) changed() bool { return h != nil && len(h.plan.Changes) > 0 }
 
 // answerDocs ends insert and update: the documents are written unless the run is dry, then the
 // answer is printed. A document with an unusable block is written all the same, that block as it
 // was; the run then ends with an error that carries the answer.
-func answerDocs(root string, edits []*glossary.DocEdit, a *cli.Args) (any, error) {
+func answerDocs(root string, heal *healing, edits []*glossary.DocEdit, a *cli.Args) (any, error) {
 	dry := a.Bool("dry_run")
 	if !dry {
-		if err := glossary.ApplyDocs(root, edits); err != nil {
+		if err := glossary.ApplyUpdate(root, heal.registerPlan(), edits); err != nil {
 			return nil, err
 		}
 	}
-	data := docsData(edits, !dry && slices.ContainsFunc(edits, (*glossary.DocEdit).Changed))
+	data := docsData(edits, heal, !dry && (heal.changed() || slices.ContainsFunc(edits, (*glossary.DocEdit).Changed)))
 	failed := 0
 	for _, e := range edits {
 		for _, b := range e.Blocks {
@@ -150,7 +171,7 @@ func answerDocs(root string, edits []*glossary.DocEdit, a *cli.Args) (any, error
 		}
 	}
 	if !a.JSON {
-		stdio.Print(docsText(edits, dry))
+		stdio.Print(docsText(edits, heal, dry))
 	}
 	if failed > 0 {
 		return nil, okferr.WithResult(okferr.InvalidInput, fmt.Sprintf("%d block(s) or marker(s) left as they were", failed), data)
@@ -162,8 +183,17 @@ func answerDocs(root string, edits []*glossary.DocEdit, a *cli.Args) (any, error
 }
 
 // docsText is a line per block, then for a dry run the diffs.
-func docsText(edits []*glossary.DocEdit, dry bool) string {
+func docsText(edits []*glossary.DocEdit, heal *healing, dry bool) string {
 	var sb strings.Builder
+	if heal != nil {
+		for _, s := range heal.stale {
+			word := "healed"
+			if dry {
+				word = "would heal"
+			}
+			fmt.Fprintf(&sb, "%s %s  %s: %s to %s\n", word, s.Record.ID, s.Field, s.From, s.To)
+		}
+	}
 	for _, e := range edits {
 		for _, b := range e.Blocks {
 			status := b.Status
@@ -181,7 +211,14 @@ func docsText(edits []*glossary.DocEdit, dry bool) string {
 		}
 	}
 	if dry {
-		sb.WriteString("dry run: the documents stay unchanged\n")
+		if heal != nil {
+			sb.WriteString("dry run: the documents and the register stay unchanged\n")
+		} else {
+			sb.WriteString("dry run: the documents stay unchanged\n")
+		}
+		if heal.changed() {
+			sb.WriteString(heal.plan.Diff())
+		}
 		for _, e := range edits {
 			sb.WriteString(e.Diff())
 		}
@@ -190,7 +227,7 @@ func docsText(edits []*glossary.DocEdit, dry bool) string {
 }
 
 // docsData is the answer for the envelope: every document with its blocks.
-func docsData(edits []*glossary.DocEdit, applied bool) pyjson.Obj {
+func docsData(edits []*glossary.DocEdit, heal *healing, applied bool) pyjson.Obj {
 	files := make([]pyjson.Obj, len(edits))
 	for i, e := range edits {
 		blocks := make([]pyjson.Obj, len(e.Blocks))
@@ -202,7 +239,15 @@ func docsData(edits []*glossary.DocEdit, applied bool) pyjson.Obj {
 		}
 		files[i] = pyjson.O("path", e.Path, "changed", e.Changed(), "blocks", blocks)
 	}
-	return pyjson.O("applied", applied, "files", files)
+	data := pyjson.O("applied", applied, "files", files)
+	if heal != nil {
+		healed := make([]pyjson.Obj, len(heal.stale))
+		for i, s := range heal.stale {
+			healed[i] = pyjson.O("id", s.Record.ID, "field", s.Field, "from", s.From, "to", s.To)
+		}
+		data.Set("healed", healed)
+	}
+	return data
 }
 
 func orEmpty(s []string) []string {

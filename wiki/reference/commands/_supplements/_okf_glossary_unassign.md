@@ -30,3 +30,9 @@ dry run: the register file stays unchanged
 ## JSON output
 
 `--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `okf glossary add` does, and in addition `terms[]` with the pointers of the terms that leave the collection (the handle, `handle#id` for a term reference); it is empty when nothing leaves.
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`unassign` warns about the collection references and collections of other registers that no longer reach the term and its descendants (`b.col.oset#b003 no longer reaches o.trm.root#0001`).

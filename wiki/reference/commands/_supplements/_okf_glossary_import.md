@@ -60,3 +60,9 @@ skipped line 27: Feder: name "Feder" is taken: name "Feder" of demo.trm.feder#60
 ## JSON output
 
 `--json` prints the plan of the verb as `okf glossary add` does (`verb`, `scope`, `file`, `changes[]`, `refusals[]`, `findings[]`, `applied`) and adds `source` (the file), `shape`, `imported[]` (`line`, `name`, `id`, `handle`, and `note` when the import left something out) and `skipped[]` (`line`, `reason`, and for an entry `name` and `term`, the `handle#id` of the term in the way). `--dry-run --json` has `applied: false`.
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`import` creates draft terms. A draft is invisible to other registers, so `import` prints a dependent warning only when a term it adds changes what another register reaches; in practice it prints none. The check still runs once for the whole file.

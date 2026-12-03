@@ -10,10 +10,11 @@ import (
 
 // Rendered is the content of one glossary block (R19, R31): one line per term, each ending in
 // "\n", a table behind its header. Missing lists the scopes of the registers that a term reference
-// of the collection needs and the host does not give: Text then lacks their terms, so no caller
-// may write it into a document. Fallback lists the names of the shown terms that have no alias in
-// the language of the collection and are not flagged language-neutral: they show in the language
-// of the register (D54, D63); empty when the collection names no language.
+// or collection reference of the collection needs and the host does not give: Text then lacks
+// their terms, so no caller may write it into a document. Fallback lists the names of the shown
+// terms that have no alias in the language of the collection and are not flagged language-neutral:
+// they show in the language of the register (D54, D63); empty when the collection names no
+// language.
 type Rendered struct {
 	Text     string
 	Missing  []string
@@ -26,10 +27,10 @@ type shownTerm struct {
 	reg *Register
 }
 
-// Collection finds the one collection of the register that a query names: name, alias, handle or
-// ID. A query that finds none or several is invalid input.
+// Collection finds the one collection or collection reference of the register that a query names:
+// name, alias, handle or ID. A query that finds none or several is invalid input.
 func (r *Register) Collection(query string) (*Record, error) {
-	col, problem := r.pick("collection", query, []Kind{KindCollection})
+	col, problem := r.pick("collection", query, []Kind{KindCollection, KindColRef})
 	if problem != "" {
 		return nil, okferr.New(okferr.InvalidInput, problem)
 	}
@@ -38,34 +39,75 @@ func (r *Register) Collection(query string) (*Record, error) {
 
 type shownKey struct{ scope, id string }
 
-// Render renders a collection of the own register as the content of a block: its terms (nested
-// collections and descendants resolved, each term once), in the form of the outermost collection,
-// sorted by shown name. An own term shows in any status; a term of another register shows only
-// when foreignOrigin lets it into view, never as a draft (R5, D62). A term reference whose
-// register the host does not give is not shown and is reported in Missing.
-func (s *Set) Render(col *Record) Rendered {
-	res := s.Own.Resolve(col)
-	var out Rendered
-	var shown []shownTerm
-	seen := map[shownKey]bool{} // two term references may point at one term
-	for _, rec := range res.Terms {
-		if rec.Kind != KindTermRef {
-			shown = append(shown, shownTerm{rec, s.Own})
-			continue
+// shownTerms are the terms a resolution shows, in the order of the resolution: an own term in any
+// status, a term reference as the term it points at, once by origin and only when foreignOrigin
+// lets it into view (never a foreign draft, R5, D62), with its branch for reach `subtree`; then
+// the terms of other registers that its collection references bring. missing lists, sorted, the
+// scopes of the registers a reference needs and the set does not hold. Render and the membership
+// plans both count through it, so they agree.
+func (s *Set) shownTerms(res Resolution) (shown []shownTerm, missing []string) {
+	seen := map[shownKey]bool{} // two references may point at one term
+	shown, missing = s.shownIn(s.Own, res.Terms, seen)
+	for _, t := range res.foreign {
+		if key := (shownKey{t.reg.Scope, t.rec.ID}); !seen[key] {
+			seen[key] = true
+			shown = append(shown, t)
 		}
-		target, reg, missing := s.termRefTarget(rec)
-		if missing != "" && !slices.Contains(out.Missing, missing) {
-			out.Missing = append(out.Missing, missing)
+	}
+	for _, scope := range res.missing {
+		if !slices.Contains(missing, scope) {
+			missing = append(missing, scope)
+		}
+	}
+	slices.Sort(missing)
+	return shown, missing
+}
+
+// shownIn shows the terms and term references that a collection of register reg reaches. A term of
+// the own register shows in any status, also when a term reference of another register points back
+// at it; one of another register only when foreignOrigin lets it into view. A term shows once
+// (seen). missing lists the scopes of the registers a term reference needs and the set lacks.
+func (s *Set) shownIn(reg *Register, recs []*Record, seen map[shownKey]bool) (shown []shownTerm, missing []string) {
+	for _, rec := range recs {
+		target, treg := rec, reg
+		if rec.Kind == KindTermRef {
+			var gone string
+			target, treg, gone = s.termOrigin(rec)
+			if gone != "" && !slices.Contains(missing, gone) {
+				missing = append(missing, gone)
+			}
 		}
 		if target == nil {
 			continue
 		}
-		if _, ok := s.foreignOrigin(target, true); ok && !seen[shownKey{reg.Scope, target.ID}] {
-			seen[shownKey{reg.Scope, target.ID}] = true
-			shown = append(shown, shownTerm{target, reg})
+		if !s.inView(target) {
+			continue
+		}
+		brought := []*Record{target}
+		if rec.Reach == ReachSubtree { // the branch below the term, as far as it is in view (R44)
+			brought = append(brought, s.visibleSubtree(target, treg)...)
+		}
+		for _, term := range brought {
+			if key := (shownKey{treg.Scope, term.ID}); !seen[key] {
+				seen[key] = true
+				shown = append(shown, shownTerm{term, treg})
+			}
 		}
 	}
-	slices.Sort(out.Missing)
+	return shown, missing
+}
+
+// Render renders a collection of the own register as the content of a block: its terms (nested
+// collections and descendants resolved, each term once), in the form of the outermost collection,
+// sorted by shown name. An own term shows in any status; a term of another register shows only
+// when foreignOrigin lets it into view, never as a draft (R5, D62). Below a term reference, reach
+// `term` brings the referenced children in an unbroken chain (D58). A term reference or
+// collection reference whose register the host does not give shows nothing and is reported in
+// Missing.
+func (s *Set) Render(col *Record) Rendered {
+	res := s.Resolve(col)
+	shown, missing := s.shownTerms(res)
+	out := Rendered{Missing: missing}
 	label := func(t shownTerm) string { return nameIn(t.rec, res.NamesLang) }
 	slices.SortStableFunc(shown, func(a, b shownTerm) int {
 		return cmp.Compare(strings.ToLower(label(a)), strings.ToLower(label(b)))
@@ -99,26 +141,6 @@ func (s *Set) Render(col *Record) Rendered {
 		out.Text += l + "\n"
 	}
 	return out
-}
-
-// termRefTarget is the term of another register that a term reference points at, with its
-// register. It has no target when the register holds no such term; missing is then the scope of
-// the register when the set does not hold it at all.
-func (s *Set) termRefTarget(ref *Record) (rec *Record, reg *Register, missing string) {
-	m := pointer.FindStringSubmatch(ref.Target)
-	if m == nil {
-		return nil, nil, ""
-	}
-	i := slices.IndexFunc(s.Others, func(r *Register) bool { return r.Scope == m[1] })
-	if i < 0 {
-		return nil, nil, m[1]
-	}
-	for _, rec := range s.Others[i].ByID(m[2]) {
-		if rec.Kind == KindTerm {
-			return rec, s.Others[i], ""
-		}
-	}
-	return nil, nil, ""
 }
 
 // nameIn is the name a term shows in a language: the alias of that language when there is one,

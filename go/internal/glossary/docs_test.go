@@ -199,3 +199,13 @@ func TestPlanUpdateWithoutPathsFindsTheMarkedDocumentsOfTheRoot(t *testing.T) {
 		t.Errorf("a missing document is not found: %v", err)
 	}
 }
+
+// The marker pair the TUI puts into the buffer is one empty block of the handle that the scan reads
+// back: no problem, no content.
+func TestMarkerPairIsOneEmptyBlockOfTheHandle(t *testing.T) {
+	text := "text\n\n" + MarkerPair("demo.col.entrances") + "\nmore\n"
+	blocks, problems := ScanBlocks(text)
+	if len(problems) != 0 || len(blocks) != 1 || blocks[0].Handle != "demo.col.entrances" || blocks[0].Content(text) != "" {
+		t.Fatalf("blocks = %+v, problems = %+v; want one empty block of demo.col.entrances", blocks, problems)
+	}
+}

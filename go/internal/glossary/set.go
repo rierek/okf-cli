@@ -10,16 +10,19 @@ import (
 // fields (id, handle, kind) or the name, which only `rename` changes.
 var settable = []string{"summary", "description", "status", "aliases", "language_neutral", "parents", "avoid", "references"}
 
-// PlanSet plans the change of fields of one term of the register: term is a name, alias, handle or
-// ID, each assignment `field=value`. All assignments make one replaced line. A list field (aliases,
-// avoid, references, parents) takes comma-separated items and is replaced as a whole; an empty
-// value empties a list or description. Text fields are normalised as `add` does, and the words of
-// new aliases and avoid entries must be free in the register (D101). Status takes only `approved`:
-// `draft` is a start value that no verb sets (D74), and there is no other status (D75). New
-// parents may not make a cycle, and an approved term needs approved parents (R11). A summary of
-// more than three sentences is written with a warning (D76).
-func (r *Register) PlanSet(term string, assignments []string, check DependentCheck) *Plan {
+// planSetOwn plans the change of fields of one term of the own register: term is a name, alias,
+// handle or ID, each assignment `field=value`. All assignments make one replaced line. A list field
+// (aliases, avoid, references, parents) takes comma-separated items and is replaced as a whole; an
+// empty value empties a list or description. Text fields are normalised as `add` does, and the
+// words of new aliases and avoid entries must be free in the register (D101). Status takes only
+// `approved`: `draft` is a start value that no verb sets (D74), and there is no other status (D75).
+// New parents may not make a cycle, also not through other registers, and an approved term needs
+// approved parents (R11). The enumeration values of the term are checked against the registers of
+// the set. A summary of more than three sentences is written with a warning (D76).
+func (s *Set) planSetOwn(term string, assignments []string, check DependentCheck) *Plan {
+	r := s.Own
 	p := r.newPlan("set")
+	p.set = s
 	if len(p.Refusals) > 0 {
 		return p
 	}
@@ -67,6 +70,7 @@ func (r *Register) PlanSet(term string, assignments []string, check DependentChe
 	if v, ok := vals["references"]; ok {
 		rec.References = p.normReferences(splitList(v))
 	}
+	p.enumValues(s, &rec, vals)
 	if v, ok := vals["parents"]; ok {
 		rec.Parents = p.normParents(splitList(v), rec.Status, rec.ID)
 	} else if rec.Status == StatusApproved && old.Status != StatusApproved {
@@ -103,8 +107,10 @@ func (p *Plan) parseAssignments(in []string) map[string]string {
 			p.refuse(fmt.Sprintf("field %q is given twice", field), "")
 		case field == "name":
 			p.refuse("name: a name changes only through rename", "")
+		case known && f.Ext && f.Type != "enum":
+			p.refuse(fmt.Sprintf("field %q: set does not change extension fields, except enumeration fields", field), "")
 		case known && f.Ext:
-			p.refuse(fmt.Sprintf("field %q: set does not change extension fields", field), "")
+			vals[field] = value
 		case known && f.System:
 			p.refuse(fmt.Sprintf("%s: a system field the CLI maintains; set never changes it", field), "")
 		case !slices.Contains(settable, field):

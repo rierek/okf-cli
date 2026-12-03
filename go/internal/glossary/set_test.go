@@ -13,7 +13,7 @@ func planSet(t *testing.T, term string, assignments ...string) (*Plan, []byte) {
 	t.Helper()
 	reg, data := fixture(t)
 	reg.File = "b/register.jsonl"
-	return reg.PlanSet(term, assignments, nil), data
+	return solo(reg).PlanSet(term, assignments, nil), data
 }
 
 func TestSetChangesSeveralFieldsInOneReplacedLine(t *testing.T) {
@@ -107,11 +107,11 @@ func TestSetRefusesParentsThatMakeACycle(t *testing.T) {
 	}
 	reg.File = "b/register.jsonl"
 	for _, parent := range []string{"B", "C"} {
-		if p := reg.PlanSet("A", []string{"parents=" + parent}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "cycle") {
+		if p := solo(reg).PlanSet("A", []string{"parents=" + parent}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "cycle") {
 			t.Errorf("A under %s (a descendant) must be refused as a cycle: %+v", parent, p)
 		}
 	}
-	if p := reg.PlanSet("C", []string{"parents=A,B"}, nil); p.Refused() {
+	if p := solo(reg).PlanSet("C", []string{"parents=A,B"}, nil); p.Refused() {
 		t.Errorf("a second ancestor makes no cycle: %+v", p.Refusals)
 	}
 }
@@ -170,8 +170,10 @@ func TestSummaryOverThreeSentencesWritesWithAWarningNamingTheTerm(t *testing.T) 
 func TestDependentCheckFindingsJoinTheSummaryWarning(t *testing.T) {
 	reg, _ := fixture(t)
 	reg.File = "b/register.jsonl"
-	warn := func(*Plan) []ImpactFinding { return []ImpactFinding{{Message: "other.trm.x uses it"}} }
-	p := reg.PlanSet("Template", []string{"summary=One. Two. Three. Four."}, warn)
+	warn := func(*Plan) []ImpactFinding {
+		return []ImpactFinding{{Message: "other.trm.x uses it", Kind: FindingDependent}}
+	}
+	p := solo(reg).PlanSet("Template", []string{"summary=One. Two. Three. Four."}, warn)
 	if len(p.Findings) != 2 {
 		t.Errorf("the summary warning and the dependent finding both stay: %+v", p.Findings)
 	}
@@ -208,14 +210,14 @@ func TestAddAndSetAcceptTheReferenceTypesOfTheExtension(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := reg.PlanSet("A", []string{"references=decision=/x/,code=go/x.go"}, nil)
+	p := solo(reg).PlanSet("A", []string{"references=decision=/x/,code=go/x.go"}, nil)
 	if p.Refused() || !slices.Equal(p.Changes[0].Entry.References, []Reference{{"decision", "/x/"}, {"code", "go/x.go"}}) {
 		t.Errorf("set takes core and extension types: %+v", p)
 	}
-	if p := reg.PlanAdd(NewTerm{Name: "B", Summary: "S.", References: []string{"decision=/y/"}}, nil); p.Refused() {
+	if p := solo(reg).PlanAdd(NewTerm{Name: "B", Summary: "S.", References: []string{"decision=/y/"}}, nil); p.Refused() {
 		t.Errorf("add takes extension types: %+v", p.Refusals)
 	}
-	if p := reg.PlanSet("A", []string{"references=ruling=/x/"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "documentation, architecture, code, decision") {
+	if p := solo(reg).PlanSet("A", []string{"references=ruling=/x/"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "documentation, architecture, code, decision") {
 		t.Errorf("an unknown type names all types: %+v", p.Refusals)
 	}
 }
@@ -248,13 +250,13 @@ func TestSetNamesExtensionFieldsAndTrimsKeywordValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := reg.PlanSet("Root", []string{"aos_part=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "does not change extension fields") {
+	if p := solo(reg).PlanSet("Root", []string{"aos_part=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "does not change extension fields") {
 		t.Errorf("a schema field is named as an extension field: %+v", p.Refusals)
 	}
-	if p := reg.PlanSet("Root", []string{"nope=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "unknown") {
+	if p := solo(reg).PlanSet("Root", []string{"nope=x"}, nil); !p.Refused() || !strings.Contains(p.Refusals[0].Message, "unknown") {
 		t.Errorf("an undeclared field stays unknown: %+v", p.Refusals)
 	}
-	p := reg.PlanSet("Pattern", []string{"status= approved ", "language_neutral= true "}, nil)
+	p := solo(reg).PlanSet("Pattern", []string{"status= approved ", "language_neutral= true "}, nil)
 	if p.Refused() || p.Changes[0].Entry.Status != StatusApproved || !p.Changes[0].Entry.LanguageNeutral {
 		t.Errorf("status and language_neutral values are trimmed: %+v", p)
 	}
@@ -263,11 +265,11 @@ func TestSetNamesExtensionFieldsAndTrimsKeywordValues(t *testing.T) {
 func TestAddCollectionNormalisesLikeAddTerm(t *testing.T) {
 	reg, _ := fixture(t)
 	reg.File = "b/register.jsonl"
-	p := reg.PlanAddCollection(NewCollection{Name: " Roots ", Summary: " S. ", Description: "  More.\n"}, nil)
+	p := solo(reg).PlanAddCollection(NewCollection{Name: " Roots ", Summary: " S. ", Description: "  More.\n"}, nil)
 	if p.Refused() || p.Changes[0].Entry.Name != "Roots" || p.Changes[0].Entry.Description != "More." {
 		t.Errorf("name, summary and description are trimmed: %+v", p)
 	}
-	p = reg.PlanAddCollection(NewCollection{Name: "—", Summary: " "}, nil)
+	p = solo(reg).PlanAddCollection(NewCollection{Name: "—", Summary: " "}, nil)
 	if len(p.Refusals) != 2 || !strings.Contains(p.Refusals[0].Message, "name: required") || !strings.Contains(p.Refusals[1].Message, "summary: required") {
 		t.Errorf("a name without letters and a blank summary are refused: %+v", p.Refusals)
 	}

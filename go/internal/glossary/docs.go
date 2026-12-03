@@ -60,9 +60,9 @@ func (e *DocEdit) Diff() string {
 	return out.String()
 }
 
-// ApplyDocs writes the changed documents through the write plan of the diffs package. It refuses
-// to write anything when one of them is no longer the text the edit was planned from.
-func ApplyDocs(root string, edits []*DocEdit) error {
+// docEntries is the write plan of the changed edits, each checked against the document as it lies
+// on disk: one that is no longer the text the edit was planned from is drift.
+func docEntries(root string, edits []*DocEdit) ([]diffs.PlanEntry, error) {
 	var plan []diffs.PlanEntry
 	for _, e := range edits {
 		if !e.Changed() {
@@ -70,12 +70,22 @@ func ApplyDocs(root string, edits []*DocEdit) error {
 		}
 		now, err := os.ReadFile(catalogue.Join(root, e.Path))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if string(now) != e.Old {
-			return okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", e.Path)
+			return nil, okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", e.Path)
 		}
 		plan = append(plan, e.Entry())
+	}
+	return plan, nil
+}
+
+// ApplyDocs writes the changed documents through the write plan of the diffs package. It refuses
+// to write anything when one of them is no longer the text the edit was planned from.
+func ApplyDocs(root string, edits []*DocEdit) error {
+	plan, err := docEntries(root, edits)
+	if err != nil {
+		return err
 	}
 	return diffs.WritePlan(root, plan)
 }
@@ -188,8 +198,8 @@ func (s *Set) evalBlock(text string, b Block) blockEval {
 	return ev
 }
 
-// markerCollection is the collection a marker handle stands for: a collection of this register
-// that the handle names. A problem text says why there is none.
+// markerCollection is the collection or collection reference a marker handle stands for: an entry
+// of this register that the handle names (D55, D61). A problem text says why there is none.
 func (r *Register) markerCollection(handle string) (*Record, string) {
 	var hits []Hit
 	for _, h := range r.Lookup(handle).Hits {
@@ -202,7 +212,7 @@ func (r *Register) markerCollection(handle string) (*Record, string) {
 		return nil, fmt.Sprintf("marker %q not resolvable to a collection", handle)
 	case len(hits) > 1:
 		return nil, fmt.Sprintf("marker %q is ambiguous", handle)
-	case hits[0].Record.Kind != KindCollection:
+	case hits[0].Record.Kind != KindCollection && hits[0].Record.Kind != KindColRef:
 		return nil, fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind}))
 	}
 	return hits[0].Record, ""

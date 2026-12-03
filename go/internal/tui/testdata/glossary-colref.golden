@@ -1,0 +1,30 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
+││/ name, alias, summary, id or handle                                                            ││
+│╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
+│╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
+││ All                                         ▾ │ │ own + referenced                           ▾ ││
+│╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+││  - demo  own project                ││Brought                                                  ││
+││    + Basics  collection · 4         ││origin      available · project ext                      ││
+││    + Outer  collection · 4          ││write lock  read-only: the term belongs to project ext,  ││
+││    - Extcol  reference · 2          ││            change it there                              ││
+││▸     + Brought  [ext] available ·…  ││stands under collection reference Extcol                 ││
+││    + Hierarchy (all terms)          ││handle      ext.trm.brought#e004                         ││
+││                                     ││status      approved                                     ││
+││                                     ││summary     Brought by a collection reference.           ││
+││                                     ││description -                                            ││
+││                                     ││aliases     -                                            ││
+││                                     ││avoid       -                                            ││
+││                                     ││children    -                                            ││
+││                                     ││collections Extcol                                       ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
+│a all registers · / query field · b/esc back to search                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

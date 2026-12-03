@@ -19,6 +19,31 @@ type Set struct {
 	Others    []*Register
 	Notes     []string
 	Published bool // a KC root: Others are the published copies, all of them in view
+
+	// skips is what Notes says about the registers that were not read in full, with the reason apart
+	// from the wording of the note (Impact names them as not checked).
+	skips []Skip
+
+	// The registers do not change while a Set lives (one command), so what is computed from them
+	// is kept: the parent index of each register and the subtree of each referenced term.
+	// Impact keeps the view of each register (viewOf) and the scopes the pointers name that the
+	// host lacks (pointerGaps) the same way.
+	indexes  map[*Register]*parentIndex
+	refs     map[*Register]*refIndex
+	origins  map[*Record]termOriginResult
+	subtrees map[*Record]*subtree
+	views    map[*Register]*Set
+	gaps     []string
+	gapsDone bool
+}
+
+// Skip is a register the set could not read in full: Reason says why, without the register's name.
+type Skip struct{ Scope, Reason string }
+
+// skip records a register that is not read at all; the note says so.
+func (s *Set) skip(scope, reason string) {
+	s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s", scope, reason))
+	s.skips = append(s.skips, Skip{scope, reason})
 }
 
 // OpenAll reads the own register and the other registers available to the root (R41).
@@ -37,6 +62,11 @@ func OpenAll(root string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
+	return openOthers(root, config, own)
+}
+
+// openOthers is OpenAll for an own register that is already read.
+func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
 	if published, ok := config["published"].(map[string]any); ok {
 		set.Published = true
@@ -86,7 +116,7 @@ func (s *Set) addIncluded(config map[string]any) error {
 		seen[scope] = true
 		path, mapped := mapping[scope]
 		if !mapped {
-			s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': no entry in okf.config.toml", scope))
+			s.skip(scope, "no entry in okf.config.toml")
 			continue
 		}
 		s.add(scope, path)
@@ -94,15 +124,17 @@ func (s *Set) addIncluded(config map[string]any) error {
 	return nil
 }
 
-// add reads the register of a scope; a file that is missing or unreadable skips it with a note.
-// The own scope is no other register.
+// add reads the register of a scope with the extension beside its file (fields of a foreign
+// extension are typed and found by impact, R6); a file that is missing or unreadable skips it with
+// a note. An extension the host cannot read does not skip the register: it stays with the core
+// schema and a note names the extension. The own scope is no other register.
 func (s *Set) add(scope, path string) {
 	if scope == s.Own.Scope {
 		return
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': file %s does not exist", scope, path))
+		s.skip(scope, fmt.Sprintf("file %s does not exist", path))
 		return
 	}
 	var reg *Register
@@ -110,8 +142,18 @@ func (s *Set) add(scope, path string) {
 		reg, err = Read(scope, data)
 	}
 	if err != nil {
-		s.Notes = append(s.Notes, fmt.Sprintf("skip register '%s': %s: %v", scope, path, err))
+		s.skip(scope, fmt.Sprintf("%s: %v", path, err))
 		return
+	}
+	if reg.Schema, err = LoadSchema(filepath.Dir(path), filepath.Base(path)); err != nil {
+		var cause *fs.PathError
+		if errors.As(err, &cause) {
+			err = cause.Err
+		}
+		reason := fmt.Sprintf("extension %s cannot be read (%v): its fields are not known", ExtensionFile(filepath.Base(path)), err)
+		s.Notes = append(s.Notes, fmt.Sprintf("register '%s': %s", scope, reason))
+		s.skips = append(s.skips, Skip{scope, reason})
+		reg.Schema = nil
 	}
 	s.Others = append(s.Others, reg)
 }
@@ -172,6 +214,9 @@ func (s *Set) Lookup(query string, available bool) Result {
 				continue
 			}
 			h.Origin = origin
+			if origin == OriginReferenced {
+				h.Via, h.Branch = s.referenceTo(h.Record)
+			}
 			res.Hits = append(res.Hits, h)
 			if h.Match == MatchAvoid {
 				res.Notes = append(res.Notes, discouragedNote(query, reg, h.Record))
@@ -182,26 +227,29 @@ func (s *Set) Lookup(query string, available bool) Result {
 	return res
 }
 
-// references reports whether the own register holds a term or collection reference to the record.
-func (s *Set) references(rec *Record) bool { return s.referenceTo(rec) != nil }
+// references reports whether the own register holds a term or collection reference to the record,
+// or reaches it through the subtree of a term reference.
+func (s *Set) references(rec *Record) bool {
+	ref, _ := s.referenceTo(rec)
+	return ref != nil
+}
 
-// referenceTo is the term or collection reference of the own register that points at the record,
-// nil when there is none.
-func (s *Set) referenceTo(rec *Record) *Record {
-	kind := KindTermRef
-	if rec.Kind == KindCollection {
-		kind = KindColRef
+// referenceTo is the term or collection reference of the own register that brings the record,
+// nil when there is none. A direct reference wins (D60: show names the direct reference); else a
+// term reference counts whose origin, through a chain of references, is the record; else the
+// reference whose reach `subtree` takes in a branch that holds the record, and branch is true.
+func (s *Set) referenceTo(rec *Record) (ref *Record, branch bool) {
+	if direct := s.directReference(rec); direct != nil || rec.Kind != KindTerm {
+		return direct, false
 	}
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if own.Kind != kind {
-			continue
-		}
-		if m := pointer.FindStringSubmatch(own.Target); m != nil && m[1] == rec.Scope && m[2] == rec.ID {
-			return own
-		}
+	idx := s.refIndexOf(s.Own)
+	if refs := idx.byOrigin[rec]; len(refs) > 0 {
+		return refs[0], false
 	}
-	return nil
+	if via := idx.viaSubtree(s)[rec]; via != nil {
+		return via, true
+	}
+	return nil, false
 }
 
 // foreignOrigin decides whether a term or collection of another register is in view, and with which

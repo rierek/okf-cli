@@ -72,7 +72,7 @@ func (r *Register) PlanImport(text string, check DependentCheck) *Import {
 		if e.link != "" {
 			in.References = []string{"documentation=" + e.link}
 		}
-		sub := view.PlanAdd(in, nil)
+		sub := (&Set{Own: &view}).PlanAdd(in, nil)
 		if len(sub.Refusals) > 0 {
 			s := Skipped{Line: e.line, Name: e.name}
 			var reasons []string

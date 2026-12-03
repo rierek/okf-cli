@@ -7,6 +7,8 @@
 - `--dry-run`: list the terms that come along and the diff of the register file; write nothing.
 - `--json`: print the plan in the envelope.
 
+`assign` and `unassign` take, besides the entries of the register, the handle of a foreign term that the register references directly, or of a foreign collection that it references directly (a collection reference), which stands for that reference. The plan lists the term, the descendants its reference reaches (reach `subtree`, or the referenced children of reach `term`) and the own children below it.
+
 ## Refusals
 
 `assign` exits non-zero and writes nothing when the collection or the term is none or several, when the term is already a member, and when the assignment would close a cycle of collections: `assign <outer> <inner>` where `<inner>` already holds `<outer>`.
@@ -32,3 +34,9 @@ dry run: the register file stays unchanged
 ## JSON output
 
 `--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `okf glossary add` does, and in addition `terms[]` with the pointers of the terms that come along (the handle, `handle#id` for a term reference); it is empty when nothing comes along. A term the collection held before is not listed. A refused plan has `ok: false` and exit code 2; `data` is the plan still.
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`assign` warns about the collection references and collections of other registers that now reach the term and its descendants (`b.col.oset#b003 now reaches o.trm.other#0005`).

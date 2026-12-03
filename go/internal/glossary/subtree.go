@@ -1,0 +1,126 @@
+package glossary
+
+import "slices"
+
+// ReachSubtree is the reach of a term reference that brings its term and every descendant in the
+// current state of the origin register (D56, R44).
+const ReachSubtree = "subtree"
+
+// parentIndex is a register read for its hierarchy: the terms below each ID, and the IDs under
+// which a term can be a parent (its own, and those of the term references that name it).
+type parentIndex struct {
+	children map[string][]*Record
+	named    map[*Record][]string
+}
+
+func (s *Set) parentIndexOf(reg *Register) *parentIndex {
+	if idx := s.indexes[reg]; idx != nil {
+		return idx
+	}
+	idx := &parentIndex{children: map[string][]*Record{}, named: map[*Record][]string{}}
+	for i := range reg.Records {
+		rec := &reg.Records[i]
+		switch rec.Kind {
+		case KindTerm:
+			idx.named[rec] = append(idx.named[rec], rec.ID)
+			for _, id := range rec.Parents {
+				idx.children[id] = append(idx.children[id], rec)
+			}
+		case KindTermRef:
+			if origin, _, _ := s.termOrigin(rec); origin != nil {
+				idx.named[origin] = append(idx.named[origin], rec.ID)
+			}
+		}
+	}
+	if s.indexes == nil {
+		s.indexes = map[*Register]*parentIndex{}
+	}
+	s.indexes[reg] = idx
+	return idx
+}
+
+// subtree is the branch below a term: its descendants in the origin as it stands, and the ones in
+// view (see visibleSubtree).
+type subtree struct {
+	all         []*Record
+	has         map[*Record]bool
+	visible     []*Record
+	visibleDone bool
+}
+
+// branchOf computes the subtree of a term of register reg once per Set: the descendants by the
+// parent links of that register, where a parent may be the term itself or a term reference of reg
+// that names it. It reads the origin as it stands and holds no visibility rule (visibleSubtree
+// adds it, so foreignOrigin may ask branchOf while the visible part is built). A cycle that was
+// written by hand ends the walk.
+func (s *Set) branchOf(term *Record, reg *Register) *subtree {
+	if b := s.subtrees[term]; b != nil {
+		return b
+	}
+	idx := s.parentIndexOf(reg)
+	b := &subtree{has: map[*Record]bool{}}
+	seen := map[*Record]bool{term: true}
+	for queue := []*Record{term}; len(queue) > 0; queue = queue[1:] {
+		for _, id := range idx.named[queue[0]] {
+			for _, child := range idx.children[id] {
+				if !seen[child] {
+					seen[child] = true
+					b.all = append(b.all, child)
+					b.has[child] = true
+					queue = append(queue, child)
+				}
+			}
+		}
+	}
+	if s.subtrees == nil {
+		s.subtrees = map[*Record]*subtree{}
+	}
+	s.subtrees[term] = b
+	return b
+}
+
+// inSubtree reports whether rec lies below term in the origin register reg.
+func (s *Set) inSubtree(term *Record, reg *Register, rec *Record) bool {
+	return s.branchOf(term, reg).has[rec]
+}
+
+// visibleSubtree lists the descendants of a term as the own register sees them: a foreign draft is
+// no part of it (R5, D62). The caller must not change the slice.
+func (s *Set) visibleSubtree(term *Record, reg *Register) []*Record {
+	b := s.branchOf(term, reg)
+	if !b.visibleDone {
+		b.visibleDone = true
+		for _, rec := range b.all {
+			if s.inView(rec) {
+				b.visible = append(b.visible, rec)
+			}
+		}
+	}
+	return b.visible
+}
+
+// refsTo lists the term references of register reg whose origin is the term, direct or through a
+// chain. The caller must not change the slice.
+func (s *Set) refsTo(reg *Register, term *Record) []*Record {
+	return s.refIndexOf(reg).byOrigin[term]
+}
+
+// Pointers shows the in-register pointers of reg as Register.Pointers does and leaves out a term of
+// another register that stays out of view: a foreign draft is no parent, member or neighbour
+// anyone else may see (R5, D62). A term reference counts as the term it names.
+func (s *Set) Pointers(reg *Register, ids []string) []string {
+	return reg.Pointers(slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+		for _, rec := range reg.ByID(id) {
+			term, termReg := rec, reg
+			if rec.Kind == KindTermRef {
+				term, termReg, _ = s.termOrigin(rec)
+			}
+			if term != nil && term.Kind == KindTerm && termReg != s.Own {
+				if _, ok := s.foreignOrigin(term, true); !ok {
+					return true
+				}
+			}
+		}
+		return false
+	}))
+}

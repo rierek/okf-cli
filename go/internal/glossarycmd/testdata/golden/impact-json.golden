@@ -1,0 +1,5 @@
+$ okf glossary impact c.trm.gamma --json
+exit: 0
+--- stdout
+{"command": "glossary impact", "ok": true, "data": {"target": {"handle": "c.trm.gamma", "id": "c001", "scope": "c", "kind": "term"}, "uses": [{"register": "a", "field": "target", "entry": "a#0002", "kind": "reference", "route": "", "via": ""}, {"register": "a", "field": "members", "entry": "a.col.mine#0003", "kind": "member", "route": "through term reference a#0002", "via": "a#0002"}, {"register": "b", "field": "target", "entry": "b#3333", "kind": "reference", "route": "", "via": ""}, {"register": "b", "field": "parents", "entry": "b.trm.bchild#b0c1", "kind": "parent", "route": "through term reference b#3333", "via": "b#3333"}, {"register": "a", "field": "block", "entry": "docs/x.md:1", "kind": "block", "route": "shown by collection a.col.mine#0003", "via": "a#0002"}], "not_checked": ["registers this host does not map in okf.config.toml: not known, not checked", "documents of other roots: only the documents of this root are scanned"]}, "warnings": [], "error": null}
+--- stderr

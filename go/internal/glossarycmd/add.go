@@ -1,6 +1,8 @@
 package glossarycmd
 
 import (
+	"slices"
+
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
@@ -26,7 +28,7 @@ func addVerb() cli.Verb {
 			{Flags: []string{"--description"}, Metavar: []string{"TEXT"}, Help: "longer explanation"},
 			list("--alias", "NAME[@LANG]", "another name, with its language after @ (repeatable)"),
 			list("--avoid", "WORD", "a discouraged name that finds this term (repeatable)"),
-			list("--parent", "TERM", "name, alias, handle or ID of the parent term (repeatable)"),
+			list("--parent", "TERM", "name, alias, handle or ID of the parent term, or the handle of a foreign term the register references directly (repeatable)"),
 			list("--ref", "TYPE=TARGET", "typed reference: documentation, architecture, code or a type of the register's schema extension (repeatable)"),
 			{Flags: []string{"--status"}, Metavar: []string{"STATUS"}, Help: "draft (default) or approved"},
 			{Flags: []string{"--language-neutral"}, Action: cli.StoreTrue, Help: "the name is valid in all languages"},
@@ -57,22 +59,22 @@ func runAdd(root string, a *cli.Args) (any, error) {
 			return nil, okferr.Newf(okferr.InvalidInput, "%s does not apply to %s", o.flag, what)
 		}
 	}
-	reg, err := glossary.Open(root)
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, note := range reg.Notes {
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
 	if collection {
-		return answer(root, reg.PlanAddCollection(glossary.NewCollection{
+		return answer(root, set.PlanAddCollection(glossary.NewCollection{
 			Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
 			Form: a.String("form"), NamesLang: a.String("names_lang"), Members: a.Strings("member"),
-		}, dependentCheck), a)
+		}, glossary.NewDependentCheck(root)), a)
 	}
-	return answer(root, reg.PlanAdd(glossary.NewTerm{
+	return answer(root, set.PlanAdd(glossary.NewTerm{
 		Name: a.String("name"), Summary: a.String("summary"), Description: a.String("description"),
 		Status: a.String("status"), Aliases: a.Strings("alias"), Avoid: a.Strings("avoid"),
 		Parents: a.Strings("parent"), References: a.Strings("ref"), LanguageNeutral: a.Bool("language_neutral"),
-	}, dependentCheck), a)
+	}, glossary.NewDependentCheck(root)), a)
 }

@@ -25,6 +25,7 @@ const (
 // blockRoot is a root with the register above and the documents given, paths relative to the root.
 func blockRoot(t *testing.T, docs map[string]string) string {
 	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // the dependent check reads the user config: never the real one
 	root := t.TempDir()
 	files := map[string]string{
 		".okf.toml":        "[register]\nscope = \"demo\"\nfile = \"b/register.jsonl\"\n",

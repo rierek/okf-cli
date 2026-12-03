@@ -1,6 +1,8 @@
 package glossarycmd
 
 import (
+	"slices"
+
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
@@ -36,21 +38,21 @@ func membershipVerb(name, help, description string) cli.Verb {
 
 // runAssign is `glossary assign`: the core plans, answer applies and prints.
 func runAssign(root string, a *cli.Args) (any, error) {
-	return runMembership(root, a, (*glossary.Register).PlanAssign)
+	return runMembership(root, a, (*glossary.Set).PlanAssign)
 }
 
 // runUnassign is `glossary unassign`.
 func runUnassign(root string, a *cli.Args) (any, error) {
-	return runMembership(root, a, (*glossary.Register).PlanUnassign)
+	return runMembership(root, a, (*glossary.Set).PlanUnassign)
 }
 
-func runMembership(root string, a *cli.Args, plan func(*glossary.Register, string, string, glossary.DependentCheck) *glossary.Plan) (any, error) {
-	reg, err := glossary.Open(root)
+func runMembership(root string, a *cli.Args, plan func(*glossary.Set, string, string, glossary.DependentCheck) *glossary.Plan) (any, error) {
+	set, err := glossary.OpenAll(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, note := range reg.Notes {
+	for _, note := range slices.Concat(set.Own.Notes, set.Notes) {
 		envelope.Note(note)
 	}
-	return answer(root, plan(reg, a.String("collection"), a.String("term"), dependentCheck), a)
+	return answer(root, plan(set, a.String("collection"), a.String("term"), glossary.NewDependentCheck(root)), a)
 }

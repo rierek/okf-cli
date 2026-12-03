@@ -39,7 +39,7 @@ A bad extension file never changes the field set that `validate data` reads: eve
 
 ## validate data
 
-`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file and does not look at other registers: pointers to other registers, stale handles and cycles across registers are no part of it.
+`validate data` checks the records of the register for the faults a hand edit can make. It reports one finding per fault, with the entry as handle (the ID when the entry has no name). It needs no extension file. It looks at other registers for enumeration fields (see `enumeration fields`) and for the hierarchy: cycles of parent links across the registers available on the host (the included ones, at a KC root the published ones) are reported. Pointers to other registers are checked for stale handles only (see Stale handles).
 
 | Fault | Severity |
 | --- | --- |
@@ -53,17 +53,51 @@ A bad extension file never changes the field set that `validate data` reads: eve
 | An ID is not four hex digits | error |
 | A pointer (`parents`, `members`, an extension pointer with `scope = "register"`) targets no entry of the register, or an entry of a kind its `target_kind` does not allow | error |
 | A pointer targets a tombstone (reported as pointing to a removed entry); a tombstone that no pointer reaches gives no finding | error |
+| An enumeration value breaks the rules of its field (see `enumeration fields`) | error |
 | A field is known to neither the core schema nor the extension, or belongs to another kind (a `status` on a collection) | error |
 | A choice field holds a value outside its `values`, or an extension field holds a value of the wrong type | error |
 | A word occurs twice over the names, aliases and `avoid` entries of the terms, compared case-blind and by slug, whatever the language, within one term too (names both places) | error |
 | The `parents` links hold a cycle (the message lists the terms of the cycle) | error |
+| The `parents` links hold a cycle that runs through more than one available register | error |
 | A reference has a type that is neither a core type (`documentation`, `architecture`, `code`) nor added by the extension | error |
 | A reference has no target | error |
 | A reference target is a path that does not exist, or one that leaves the root (`..`) | error |
 
 A reference target with a scheme (`https://…`, `mailto:…`, any case) is not a path: it is never checked and no request is made. Any other target is a path; a part after `#` is ignored. A path with a leading slash is a catalogue path: it counts from the root when the root is a catalogue (it declares `[published]`), else from the `root` of the user config; when neither exists the paths are not checked and a note says so. Any other path is a repository path and counts from the root.
 
-A cycle in the register does not block a write: the write verbs never run this check.
+A cycle across registers is one finding per group of terms that hold each other up, however entangled: the message gives one closed path and, when the group is larger, lists all its terms (`hierarchy cycle across registers: a.trm.x#0001 -> b.trm.y#0002 -> a.trm.x#0001`). A cycle in the register does not block a write: the write verbs never run this check. Registers the hierarchy check could not read or enter are named in the notes (`skip register '<scope>'`, `hierarchy: register '<scope>' not checked`). When the registers around the own one cannot be opened at all (a malformed `[register] include` or `[published]` entry, an unreadable user config), the checks across registers (hierarchy, enumeration values, stale handles) do not run. The findings of the own register stand and one more error finding names the reason, so the exit code is 4. A register that is only missing from the host mapping or has no file stays a note.
+
+## Stale handles
+
+`validate data` also checks the pointers of the own register to other registers: the `target` of term references and collection references and the extension fields with `scope = "foreign"` (`handle#id`). When the origin renamed an entry, the ID still finds it but the handle of the pointer is old. `validate data` prints one warning for each such pointer and names the current handle:
+
+```text
+warning: data: 3333: target: stale handle orig.trm.old-name#aa11, the entry is now orig.trm.new-name#aa11 (okf glossary update heals it)
+```
+
+- A stale handle is a warning, never an error. `okf glossary update` and `okf glossary rename` replace it with the current handle.
+- A register the host does not give is no finding. The pointers to it are not checked, and one note per register goes to stderr: `skip register 'orig': no entry in okf.config.toml`. A register that is mapped but missing or unreadable has its own `skip register` note.
+- A pointer to an ID that the other register does not hold is not reported here.
+- Two registers may hold the same name or the same ID: `validate data` reads the own register only and reports no duplicate across registers.
+
+## enumeration fields
+
+An `enum` field of the extension takes its values from the terms below an origin term, which may lie in another register. The field names the origin as `enum_from = "<handle>#<id>"`, the depth as `enum_depth` (`children`, the default, or `descendants`) and may filter by `enum_status` (`draft`, `approved`). A value is the `<handle>#<id>` of a term of the origin register.
+
+```toml
+[term.fields]
+aos_part = { type = "enum", enum_from = "softarch.trm.aos#6b1b", enum_depth = "descendants", enum_status = ["approved"] }
+```
+
+`validate data` reads the origin as it is now, so a change in the origin register needs no change in this one. It reports as an error a value that:
+
+- is no child of the origin (with `descendants`: no descendant). That covers a term that moved out of the subtree and a term that never was in it;
+- names a term that was removed in the origin (the tombstone is named);
+- is a draft of another register: a foreign draft is no allowed value, however it came into the register;
+- has a status that `enum_status` does not list;
+- names a term of another register that this register does not reference: add the reference with `okf glossary reference` and the value passes.
+
+A term that is approved later is no finding for a value on it. When the register of the origin is not on the host, `validate data` writes a `note:` line and leaves the values of the field unchecked. If the origin term itself is removed or a foreign draft, every value is an error.
 
 ## Obsolete `.okf.toml` keys
 

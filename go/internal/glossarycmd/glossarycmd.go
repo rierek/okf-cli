@@ -4,6 +4,7 @@
 package glossarycmd
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -18,7 +19,8 @@ import (
 )
 
 var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
-	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate}
+	"assign": runAssign, "unassign": runUnassign, "import": runImport, "render": runRender, "insert": runInsert, "update": runUpdate,
+	"rename": runRename, "reference": runReference, "impact": runImpact, "remove": runRemove}
 
 // Register attaches `glossary` with its verbs.
 func Register(app *cli.App) {
@@ -42,9 +44,12 @@ func verbs() []cli.Verb {
 		Args: []cli.Arg{
 			{Dest: "name", Metavar: []string{"NAME"}, Help: "name, alias, handle or ID of the entry"},
 			{Flags: []string{"--available"}, Action: cli.StoreTrue, Help: "also find terms of included registers the own register does not reference"},
+			{Flags: []string{"--origin"}, Choices: []string{"all", "own", "referenced"}, Default: "all", Metavar: []string{"ORIGIN"},
+				Help: "show all hits (default), only the own ones or only the referenced ones; the hits keep their origin"},
 			cli.JSON(),
 		},
-	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb()}
+	}, exportVerb(), listVerb(), validateVerb(), addVerb(), setVerb(), assignVerb(), unassignVerb(), importVerb(), renderVerb(), insertVerb(), updateVerb(),
+		renameVerb(), referenceVerb(), impactVerb(), removeVerb()}
 }
 
 // runShow is `glossary show`: the core finds, this prints. Notes of the core go out through the
@@ -55,6 +60,11 @@ func runShow(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	res := set.Lookup(a.String("name"), a.Bool("available"))
+	found := len(res.Hits) + len(res.Removed)
+	origin := a.String("origin")
+	if origin != "all" {
+		res = onlyOrigin(set, res, origin)
+	}
 	for _, note := range slices.Concat(set.Own.Notes, set.Notes, res.Notes) {
 		envelope.Note(note)
 	}
@@ -69,7 +79,11 @@ func runShow(root string, a *cli.Args) (any, error) {
 		case len(set.Others) > 0:
 			where = "the own and the referenced registers"
 		}
-		return nil, okferr.WithResult(okferr.NotFound, fmt.Sprintf("no hit for %q in %s", a.String("name"), where), data)
+		message := fmt.Sprintf("no hit for %q in %s", a.String("name"), where)
+		if found > 0 {
+			message = fmt.Sprintf("no hit for %q with --origin %s: %d hit(s) of other origins are filtered out (--origin all lists them)", a.String("name"), origin, found)
+		}
+		return nil, okferr.WithResult(okferr.NotFound, message, data)
 	}
 	if a.JSON {
 		return data, nil
@@ -78,14 +92,28 @@ func runShow(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
+// onlyOrigin narrows the view to the hits of one origin (R3): the filter changes what is listed,
+// never a hit. A tombstone has no origin of its own except in the own register, so only an own
+// one stays under --origin own; a tombstone of another register is in no filtered view.
+func onlyOrigin(set *glossary.Set, res glossary.Result, origin string) glossary.Result {
+	res.Hits = slices.DeleteFunc(slices.Clone(res.Hits), func(h glossary.Hit) bool { return h.Origin != origin })
+	res.Removed = slices.DeleteFunc(slices.Clone(res.Removed), func(rec *glossary.Record) bool {
+		return origin != glossary.OriginOwn || rec.Scope != set.Own.Scope
+	})
+	return res
+}
+
 func showData(set *glossary.Set, res glossary.Result) pyjson.Obj {
 	hits := make([]pyjson.Obj, 0, len(res.Hits))
 	for _, h := range res.Hits {
 		hit := pyjson.O("handle", h.Handle, "id", h.Record.ID, "kind", string(h.Record.Kind),
 			"scope", h.Scope, "origin", h.Origin, "match", string(h.Match), "entry", h.Record.Obj())
 		if h.Record.Kind == glossary.KindTerm {
-			hit.Set("parents", h.Register.Pointers(h.Record.Parents))
+			hit.Set("parents", set.Pointers(h.Register, h.Record.Parents))
 			hit.Set("collections", collectionHandles(set, h))
+		}
+		if h.Via != nil {
+			hit.Set("via", viaData(h))
 		}
 		hits = append(hits, hit)
 	}
@@ -114,7 +142,7 @@ func showText(set *glossary.Set, res glossary.Result) string {
 	}
 	blocks := make([]string, len(res.Hits))
 	for i, h := range res.Hits {
-		blocks[i] = hitText(h.Register, h, collectionHandles(set, h))
+		blocks[i] = hitText(set, h, collectionHandles(set, h))
 	}
 	if len(blocks) > 1 {
 		fmt.Fprintf(&sb, "%d hits:\n\n", len(blocks))
@@ -126,8 +154,17 @@ func showText(set *glossary.Set, res glossary.Result) string {
 	return sb.String()
 }
 
-func hitText(reg *glossary.Register, h glossary.Hit, collections []string) string {
-	rec := h.Record
+// originMark is the origin as the text answer marks it; a referenced entry names the register it
+// comes from (R3, D60).
+func originMark(h glossary.Hit) string {
+	if h.Origin == glossary.OriginReferenced {
+		return h.Origin + " from " + h.Scope
+	}
+	return h.Origin
+}
+
+func hitText(set *glossary.Set, h glossary.Hit, collections []string) string {
+	reg, rec := h.Register, h.Record
 	var lines []string
 	add := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
 	if rec.Kind == glossary.KindTermRef {
@@ -135,7 +172,10 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		add("  reference to %s (reach %s)", rec.Target, rec.Reach)
 		return strings.Join(lines, "\n")
 	}
-	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, h.Origin)
+	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))
+	if h.Via != nil { // the direct reference, else the branch that brings the entry (R44)
+		add("  %s", viaText(h))
+	}
 	if rec.Summary != "" {
 		add("  %s — %s", rec.Name, rec.Summary)
 	} else {
@@ -174,7 +214,7 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		for _, r := range rec.References {
 			add("  reference: %s %s", r.Type, r.Target)
 		}
-		for _, p := range reg.Pointers(rec.Parents) {
+		for _, p := range set.Pointers(reg, rec.Parents) {
 			add("  parent: %s", p)
 		}
 		for _, c := range collections {
@@ -185,6 +225,27 @@ func hitText(reg *glossary.Register, h glossary.Hit, collections []string) strin
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// viaText names the reference that brings a referenced entry. Only a term reference has a reach.
+func viaText(h glossary.Hit) string {
+	switch {
+	case h.Via.Kind != glossary.KindTermRef:
+		return fmt.Sprintf("via collection reference %s", h.Via.ID)
+	case h.Branch:
+		return fmt.Sprintf("via reference %s (reach %s, branch of %s)", h.Via.ID, h.Via.Reach, h.Via.Target)
+	}
+	return fmt.Sprintf("via reference %s (reach %s)", h.Via.ID, cmp.Or(h.Via.Reach, glossary.ReachTerm))
+}
+
+// viaData is the `via` object of a hit in --json: the reach is a term reference's alone.
+func viaData(h glossary.Hit) pyjson.Obj {
+	via := pyjson.O("reference", h.Via.ID)
+	if h.Via.Kind == glossary.KindTermRef {
+		via.Set("reach", cmp.Or(h.Via.Reach, glossary.ReachTerm))
+	}
+	via.Set("branch", h.Branch)
+	return via
 }
 
 // extraText is the value of an extension field: a string as it is, anything else as JSON.

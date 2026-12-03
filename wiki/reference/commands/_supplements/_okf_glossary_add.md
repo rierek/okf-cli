@@ -18,12 +18,18 @@ The slug turns `ä`, `ö`, `ü`, `ß` into `ae`, `oe`, `ue`, `ss` and reduces ev
 
 `okf glossary add --collection --name NAME --summary TEXT` adds a collection instead of a term. The collection gets its own ID and the handle `<scope>.col.<slug>`. It defines its members and how it is presented; a term shows its collections only as a computed view (`okf glossary show`), so the register line of a term never changes when a collection takes it in. A collection holds terms and other collections, a term may be in several collections, and membership never makes a term the parent of another.
 
-- `--member ENTRY`: a member, by name, alias, handle or ID of a term, term reference or collection of this register. Repeatable. A member term brings all its descendants. Later members enter with `okf glossary assign`.
+- `--member ENTRY`: a member, by name, alias, handle or ID of a term, term reference or collection of this register, or the handle of a foreign term the register references directly (as for `assign`). Repeatable. A member term brings all its descendants. Later members enter with `okf glossary assign`.
 - `--form list|table`: how a document presents the collection; `list` is the default.
 - `--names-lang LANG`: show the names in this language.
 - `--description TEXT`: a longer explanation.
 
 A collection name is unique among the collections of the register, compared by slug. `--alias`, `--avoid`, `--parent`, `--ref`, `--status` and `--language-neutral` belong to a term; `--member`, `--form` and `--names-lang` belong to a collection. `add` exits non-zero when a flag is used for the other kind.
+
+## Cross-register parents
+
+`--parent` also takes the handle (or `handle#id`) of a term of another register that the own register references directly with `okf glossary reference`. The new term stores the pointer to the term reference by ID, so it sits below the foreign term: a collection that holds the reference holds the new term too, and `okf glossary render` lists it. A foreign term that the register reaches only through the `subtree` of another reference, or does not reference at all, is refused with the way to go: reference it first. A parent never makes a cycle (R42); `add` writes a new term that has no children, so a cycle that exists already in other registers does not block it.
+
+The registers the host does not give (an included register without an entry in `okf.config.toml`) are named in the warnings.
 
 ## Refusals
 
@@ -52,3 +58,9 @@ dry run: the register file stays unchanged
 ```json
 {"command": "glossary add", "ok": true, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [{"op": "add", "id": "ae94", "entry": {"id": "ae94", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "summary": "A named function area.", "status": "draft"}}], "refusals": [], "findings": [], "applied": true}, "warnings": [], "error": null}
 ```
+
+## Dependent warnings
+
+Before the write, the verb looks at the other registers the host gives (the registers the user config maps, `okf.config.toml`; at a KC root the published ones) and prints what the write does there, as `note:` lines on stderr (`warnings` of the envelope with `--json`). The write happens anyway and the exit code stays 0: a foreign project never blocks the origin. The last note, `dependent registers not checked: ...`, names what was not looked at: registers the host could not read, registers it does not map, and the documents of other roots. `--dry-run` prints the same notes. A write that changes nothing another register can see prints nothing.
+
+`add` warns only for a term with `--status approved` and a `--parent`: an approved child changes what the collections, collection references and subtree term references of other registers reach (`b.col.mine#b002 now reaches o.trm.newkid#78cd`). A draft is invisible to other registers, so a draft term and a collection print nothing.

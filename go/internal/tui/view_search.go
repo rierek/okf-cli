@@ -26,6 +26,9 @@ func (m model) View() string {
 	if m.screen == screenTypes || m.screen == screenTags {
 		screen = m.viewCatalogue(w, h)
 	}
+	if m.screen == screenGlossary {
+		screen = m.viewGlossary(w, h)
+	}
 	return m.renderToast(m.composeOverlays(screen, w, h))
 }
 
@@ -48,12 +51,19 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.agentsBox(), w, h)
 	case overlayPalette:
 		out = placeOverlay(out, m.paletteBox(), w, h)
+	case overlayTermForm:
+		out = placeOverlay(out, m.termFormBox(), w, h)
+	case overlayGlossary:
+		out = placeOverlay(out, m.glossaryDialogBox(), w, h)
 	}
 	return out
 }
 
 // footerBindings are the key hints of the footer: the keys that act in the current state.
 func (m model) footerBindings() []keybind.Binding {
+	if m.screen == screenGlossary {
+		return m.glossaryFooter()
+	}
 	if m.screen == screenTypes || m.screen == screenTags {
 		return pick([]binding{
 			{toastDismissHint, m.escDismissesToast()},
@@ -120,7 +130,7 @@ func pick(cands []binding) []keybind.Binding {
 // the index dots and the global key hints at the right. A root too long for the line shows its
 // tail behind "…", so the header never wraps.
 func (m model) header(innerW int) string {
-	title := map[screenKind]string{screenSearch: "Search", screenBuffer: "Buffer", screenTypes: "Types", screenTags: "Tags"}[m.screen]
+	title := map[screenKind]string{screenSearch: "Search", screenBuffer: "Buffer", screenTypes: "Types", screenTags: "Tags", screenGlossary: "Glossary"}[m.screen]
 	right := m.dots() + "  " + m.bufferCount() + "  " + renderBindings(globalBindings(m.inInput()))
 	// The left side is "> root: title" and one gap cell.
 	room := innerW - lipgloss.Width(right) - lipgloss.Width("> : "+title) - 1
@@ -151,9 +161,12 @@ func (m model) chrome(w, h int) (head, foot string, avail int) {
 // focus. While a search runs the indicator stands at the right end of the text row.
 func (m model) queryBox(outerW int) string {
 	inner := outerW - 2
+	if m.screen == screenGlossary {
+		m.query = m.gloss.input
+	}
 	m.query.Width = max(inner-lipgloss.Width(m.query.Prompt)-1, 1)
 	row := m.query.View()
-	if m.search.running {
+	if m.search.running && m.screen != screenGlossary {
 		indicator := m.search.spinner.View() + " searching"
 		m.query.Width = max(m.query.Width-lipgloss.Width(indicator)-1, 1)
 		row = m.query.View() + " " + indicator

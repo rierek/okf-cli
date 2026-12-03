@@ -35,11 +35,25 @@ type Refusal struct {
 	Term    string
 }
 
-// ImpactFinding is what the dependent check reports about a plan: a warning, or with Blocks a refusal.
+// FindingKind says what a finding is about, so that an adapter can treat the kinds apart: a TUI
+// holds a write for FindingDependent and for FindingUnknown. The zero value is FindingUnknown, so a
+// finding built without a Kind holds the write instead of slipping through as a notice.
+type FindingKind int
+
+const (
+	FindingUnknown    FindingKind = iota // no Kind set: treated like FindingDependent
+	FindingOwn                           // a warning about the own register
+	FindingDependent                     // something the plan breaks or changes in another register
+	FindingNotChecked                    // something the check could not look at
+)
+
+// ImpactFinding is what the dependent check reports about a plan: a warning, or with Blocks a
+// refusal. Kind is for adapters; it is not part of the JSON form of the plan.
 type ImpactFinding struct {
 	Message string
 	Handle  string
 	Blocks  bool
+	Kind    FindingKind
 }
 
 // DependentCheck looks at a plan that would change the register and reports what it does to the
@@ -58,11 +72,12 @@ type Plan struct {
 	Refusals []Refusal
 	Findings []ImpactFinding
 	Applied  bool
-	// Terms are the terms an assign brings into a collection or an unassign takes out, as pointers:
-	// the handle, or `handle#id` for a term reference. Nil for every other verb.
+	// Terms are the terms an assign brings into a collection, an unassign takes out, or a reference
+	// brings, as pointers: the handle, or `handle#id` for a term reference. Nil for every other verb.
 	Terms []string
 
 	reg *Register
+	set *Set // the registers a plan of the own register reads: hierarchy and enumeration checks, parents
 }
 
 func (r *Register) newPlan(verb string) *Plan {
@@ -86,6 +101,17 @@ func (p *Plan) check(c DependentCheck) {
 // Refused reports whether the plan cannot be applied: a refusal, or a blocking finding.
 func (p *Plan) Refused() bool {
 	return len(p.Refusals) > 0 || slices.ContainsFunc(p.Findings, func(f ImpactFinding) bool { return f.Blocks })
+}
+
+// Warnings are the messages of the findings that do not block.
+func (p *Plan) Warnings() []string {
+	var out []string
+	for _, f := range p.Findings {
+		if !f.Blocks {
+			out = append(out, f.Message)
+		}
+	}
+	return out
 }
 
 // RefusalText is every reason of a refused plan, one per line.
@@ -172,6 +198,39 @@ func (p *Plan) Apply(root string) error {
 	if len(p.Changes) == 0 {
 		return nil
 	}
+	if err := p.drift(root); err != nil {
+		return err
+	}
+	if err := diffs.WritePlan(root, []diffs.PlanEntry{p.Entry()}); err != nil {
+		return err
+	}
+	p.Applied = true
+	return nil
+}
+
+// applyWith writes the register of a plan that is not refused together with changed documents of the
+// root in one write plan: the register file and each document are checked against the text the
+// plan was made from first, and nothing is written when one has changed (drift).
+func (p *Plan) applyWith(root string, edits []*DocEdit) error {
+	if p.Refused() {
+		return okferr.New(okferr.InvalidInput, p.RefusalText())
+	}
+	if err := p.drift(root); err != nil {
+		return err
+	}
+	files, err := docEntries(root, edits)
+	if err != nil {
+		return err
+	}
+	if err := diffs.WritePlan(root, append([]diffs.PlanEntry{p.Entry()}, files...)); err != nil {
+		return err
+	}
+	p.Applied = true
+	return nil
+}
+
+// drift refuses when the register file is no longer the one the plan was made from.
+func (p *Plan) drift(root string) error {
 	now, err := os.ReadFile(filepath.Join(root, p.File))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -179,10 +238,6 @@ func (p *Plan) Apply(root string) error {
 	if !bytes.Equal(now, p.reg.Data) {
 		return okferr.Newf(okferr.Drift, "%s changed since the plan was made; nothing written", p.File)
 	}
-	if err := diffs.WritePlan(root, []diffs.PlanEntry{p.Entry()}); err != nil {
-		return err
-	}
-	p.Applied = true
 	return nil
 }
 
