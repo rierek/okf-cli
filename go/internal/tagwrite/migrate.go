@@ -260,7 +260,7 @@ func (m *migrateRun) file(ap string) error {
 	switch {
 	case !f.strip:
 	case len(edits) > 0: // an edit of another step would be lost with the block
-		m.finding(f.path, "reserved", "reserved-frontmatter", "frontmatter is empty or holds only okf_version, but another step edits the file: run --step reserved alone")
+		m.finding(f.path, "reserved", "reserved-conflict", "frontmatter is empty or holds only okf_version, but another step edits the file: run --step reserved alone")
 	default:
 		migrated = dropFrontmatter(text)
 		m.changed["reserved"]++

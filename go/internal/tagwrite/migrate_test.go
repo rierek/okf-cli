@@ -362,7 +362,7 @@ func TestMigrateReservedKeepsFilesOtherStepsEdit(t *testing.T) {
 	if got := read(t, root, "b/s/index.md"); !strings.HasPrefix(got, "---\n") {
 		t.Errorf("frontmatter was dropped from a file another step edits: %q", got)
 	}
-	if len(r.Findings) == 0 || r.Findings[0].Kind != "reserved-frontmatter" {
+	if len(r.Findings) == 0 || r.Findings[0].Kind != "reserved-conflict" {
 		t.Errorf("findings %+v", r.Findings)
 	}
 }
