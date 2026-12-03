@@ -105,7 +105,7 @@ The result of the run at the source equals the result of the catalogue run: the 
 
 ## What migrate refuses
 
-- **Published copy or external bundle as target.** Exit 2 `refusing to write into recipes: published copy of /tmp/src; make the change at the source, /tmp/src`. A run without a target skips such a bundle and reports `read-only recipes (published copy of /tmp/src — 3 file(s) skipped)`.
+- **Published copy or external bundle as target.** Exit 2 `refusing to write into recipes: published copy of /tmp/src; make the change at the source, /tmp/src`. A run without a target skips such a bundle and reports `read-only      recipes  (published copy of /tmp/src — 3 file(s) skipped)`.
 - **Files that git cannot restore.** `--apply` refuses when a file of the plan has uncommitted changes, is untracked, or lies outside a git work tree. Exit 2, nothing is written:
 
   ```text
@@ -175,7 +175,7 @@ Files that carry `generated` (`by`, `at`) in place of `timestamp`, `status` valu
 
 - `migrate` exits 0 on success, 2 for a refusal listed above and 3 for a target that is not a directory.
 - `okf check` can report findings unrelated to the migration. Read the rule names.
-- A file that keeps `timestamp` after the run has a finding: no rule named it, or it has no `type`.
+- A file that keeps `timestamp` after the run has a finding of step `timestamp` (`no-actor-rule`, `tier-drop`, `timestamp-in-future`, `not-mechanical`).
 
 ## Reference
 
