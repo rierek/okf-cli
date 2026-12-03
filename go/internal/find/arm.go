@@ -3,6 +3,7 @@ package find
 import (
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -32,26 +33,38 @@ func rankLexically(root, query string, terms []string, limit int, filters *where
 	}
 	normalised := rank.NormaliseBM25(scores)
 	hits := []*rank.Hit{}
+	var missing []string
 	for i, r := range rows {
-		hit, err := hydrate(root, r.Path, terms, normalised[i], "lexical", note)
+		hit, err := hydrate(root, r.Path, terms, normalised[i], "lexical")
 		if err != nil {
 			return nil, 0, err
 		}
-		if hit != nil {
-			hits = append(hits, hit)
+		if hit == nil {
+			missing = append(missing, r.Path)
+			continue
 		}
+		hits = append(hits, hit)
 	}
+	noteMissing(note, missing, "okf build-index")
 	return hits, 100, nil
+}
+
+// noteMissing reports the ranked paths that name no file, once per arm and run: how many and one
+// example. A hit that vanished without a word would hide a stale index or one built under another
+// path contract.
+func noteMissing(note func(string), missing []string, rebuild string) {
+	if len(missing) > 0 {
+		note("index lists " + strconv.Itoa(len(missing)) + " path(s) that name no file (e.g. " + missing[0] + "); run " + rebuild)
+	}
 }
 
 // hydrate is Python _hydrate_hit: the hit a ranked path stands for, read from the concept file
 // itself. Only the paths that rank are read, which is what makes the FTS arm cheaper than the full
-// scan. It is nil when the path names no file: an index or embedding newer than the tree, or one
-// built under another path contract. note reports it, so the hit does not vanish silently.
-func hydrate(root, path string, terms []string, score int, provenance string, note func(string)) (*rank.Hit, error) {
+// scan. It is nil when the path names no file (an index or embedding newer than the tree, or built
+// under another path contract); the caller reports those with noteMissing.
+func hydrate(root, path string, terms []string, score int, provenance string) (*rank.Hit, error) {
 	ap := catalogue.Join(root, path+".md")
 	if !catalogue.RealFS.IsFile(ap) {
-		note("index lists " + path + ", which names no file; run okf build-index (and build-semantic-index) to refresh it")
 		return nil, nil
 	}
 	text, err := catalogue.ReadFile(ap)
@@ -78,16 +91,20 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 		return nil, err
 	}
 	hits := []*rank.Hit{}
+	var missing []string
 	for _, s := range ranked {
-		hit, err := hydrate(root, s.Path, terms, int(math.RoundToEven(100*s.Cosine)), "semantic", note)
+		hit, err := hydrate(root, s.Path, terms, int(math.RoundToEven(100*s.Cosine)), "semantic")
 		if err != nil {
 			return nil, err
 		}
-		if hit != nil {
-			hit.Cosine = s.Cosine
-			hits = append(hits, hit)
+		if hit == nil {
+			missing = append(missing, s.Path)
+			continue
 		}
+		hit.Cosine = s.Cosine
+		hits = append(hits, hit)
 	}
+	noteMissing(note, missing, "okf build-semantic-index")
 	return hits, nil
 }
 

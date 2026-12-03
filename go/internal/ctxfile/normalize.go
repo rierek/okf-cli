@@ -103,7 +103,7 @@ func (n *normalizer) filesystem(p string) string {
 			continue
 		}
 		if target := pyRealpath(bp); pyUnder(real, target) {
-			return b.Name + "/" + pyRelpath(real, target)
+			return catalogue.IDPrefix(n.root, b) + pyRelpath(real, target)
 		}
 	}
 	home := pyAbspath(catalogue.ExpandUser("~"))

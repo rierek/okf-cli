@@ -165,7 +165,7 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 // file says them now, and the trust fields. query is the query h answers (for the snippet); the
 // provenance of h stays. It fails when the file is gone or unreadable.
 func Reload(root string, h Hit, query string) (Hit, error) {
-	r, err := hydrate(root, h.Path, rank.Tokenize(query), 0, h.Provenance, func(string) {}) // the error below reports it
+	r, err := hydrate(root, h.Path, rank.Tokenize(query), 0, h.Provenance)
 	if err != nil {
 		return h, err
 	}

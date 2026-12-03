@@ -59,8 +59,9 @@ func TestSingleBundleHitsAgreeWithAndWithoutIndex(t *testing.T) {
 	}
 }
 
-// An index path that names no file is reported, not dropped without a word.
-func TestIndexPathWithoutFileIsReported(t *testing.T) {
+// Index paths that name no file are reported once per run, with their number and one example, not
+// dropped without a word and not once per hit.
+func TestIndexPathsWithoutFileAreReportedOnce(t *testing.T) {
 	t.Setenv("VOYAGE_API_KEY", "")
 	root := singleBundle(t)
 	if _, _, err := fts.Build(root, false); err != nil {
@@ -70,7 +71,7 @@ func TestIndexPathWithoutFileIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec("UPDATE docs SET path = 'ghost/gross-margin' WHERE path = 'metrics/gross-margin'")
+	_, err = db.Exec("UPDATE docs SET path = 'ghost/' || path WHERE path IN ('metrics/gross-margin', 'policies/margin-standard')")
 	db.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +80,13 @@ func TestIndexPathWithoutFileIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(r.Warnings, func(w string) bool { return strings.Contains(w, "ghost/gross-margin") }) {
-		t.Errorf("warnings = %v; want one naming ghost/gross-margin", r.Warnings)
+	var notes []string
+	for _, w := range r.Warnings {
+		if strings.Contains(w, "name no file") {
+			notes = append(notes, w)
+		}
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "2 path(s)") || !strings.Contains(notes[0], "ghost/") {
+		t.Errorf("notes = %q; want one naming 2 paths and an example", notes)
 	}
 }
