@@ -42,7 +42,7 @@ okf --root bundles/acme_retail prime            # onboarding text for an agent s
 okf mcp                                         # MCP server on stdio
 ```
 
-Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
+Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
 
 Link and path forms follow the 0.3 rules: a `/x` path is relative to the bundle root, and `okf migrate` upgrades a 0.2 bundle.
 
@@ -108,6 +108,8 @@ Each rule names its spec section; `okf rule <rule-id>` prints it with the `valid
 - **Not a memory layer, no cloud sources.** okf-cli stores curated context in files. It has no connector for BigQuery or Knowledge Catalog.
 - **Rules without a `validate.py` code.** The `kc/*` rules (ctx, sync, canon blocks) extend the spec and have no reference result to compare with.
 - **Platforms.** macOS and Linux.
+
+Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 
 ## Learn more
 
