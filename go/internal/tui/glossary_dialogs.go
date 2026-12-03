@@ -275,9 +275,6 @@ func (m model) addMarker() (tea.Model, tea.Cmd) {
 	return m.showToast(toastInfo, "Marker in the buffer", handle+": open the buffer (b) to place it", false)
 }
 
-// dialogWidth is the outer width of the dialog box.
-func (m model) dialogWidth() int { return clampModalWidth(76, m.width) }
-
 // dialogLines are the rows of the dialog wrapped to the box.
 func (m model) dialogLines() []string {
 	var lines []string
@@ -286,7 +283,7 @@ func (m model) dialogLines() []string {
 		if strings.HasPrefix(r, "- ") { // a wrapped place hangs under its text
 			indent = "  "
 		}
-		for i, l := range strings.Split(wrapText(r, m.dialogWidth()-4-len(indent)), "\n") {
+		for i, l := range strings.Split(wrapText(r, m.stableWidth()-4-len(indent)), "\n") {
 			if i > 0 {
 				l = indent + l
 			}
@@ -296,13 +293,13 @@ func (m model) dialogLines() []string {
 	return lines
 }
 
-// dialogRows is the number of rows the box shows at once: what the terminal leaves after the
-// frame of the box, the title, the hint and the scroll line.
+// dialogRows is the number of rows of text the box shows at once: the body of the stable box, less
+// the scroll line when the text is longer than the body.
 func (m model) dialogRows() int {
-	if m.height <= 0 {
-		return 12
+	if len(m.dialogLines()) > m.stableRows() {
+		return m.stableRows() - 1
 	}
-	return min(14, max(m.height-10, 3))
+	return m.stableRows()
 }
 
 // glossaryDialogBox is the glossary dialog.
@@ -310,39 +307,38 @@ func (m model) glossaryDialogBox() string {
 	d := m.gdlg
 	hint := func(key, what string) string { return theme.Accent.Render(key) + theme.Dim.Render(": "+what+"   ") }
 	if d.stage == stageName {
-		body := "\n" + theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render("New name: ") + d.input.View() + "\n\n" +
-			hint("enter", "show the plan") + hint("esc", "cancel")
-		return modalBox(theme.Header.Render(d.title)+body, m.dialogWidth(), theme.Mauve)
+		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render("New name: ") + d.input.View()
+		return m.stableBox(d.title, body, hint("enter", "show the plan")+hint("esc", "cancel"), theme.Mauve)
 	}
 	lines := m.dialogLines()
 	rows := m.dialogRows()
 	start := min(d.scroll, max(len(lines)-rows, 0))
 	shown := lines[start:min(start+rows, len(lines))]
-	body := "\n" + strings.Join(shown, "\n") + "\n"
-	if len(lines) > rows {
-		body += theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines))) + "\n"
+	body := strings.Join(shown, "\n")
+	if len(lines) > m.stableRows() {
+		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
 	}
-	body += "\n"
 	border := theme.Mauve
 	if d.remove {
 		border = theme.Red
 	}
+	var footer string
 	switch {
 	case d.stage == stageRefused && d.remove:
-		body += hint("esc", "close")
+		footer = hint("esc", "close")
 	case d.stage == stageRefused:
-		body += hint("esc", "change the name")
+		footer = hint("esc", "change the name")
 	case d.remove:
-		body += hint("enter/y", "remove") + hint("esc/n", "cancel")
+		footer = hint("enter/y", "remove") + hint("esc/n", "cancel")
 	default:
-		body += hint("enter/y", "rename") + hint("esc/n", "change the name")
+		footer = hint("enter/y", "rename") + hint("esc/n", "change the name")
 	}
 	title := d.title
 	if d.stage == stageRefused {
 		title += ": refused"
 		border = theme.Red
 	}
-	return modalBox(theme.Header.Render(title)+body, m.dialogWidth(), border)
+	return m.stableBox(title, body, footer, border)
 }
 
 // pressInGlossary presses b in the glossary view, the only place where the key acts; the field of

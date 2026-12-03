@@ -45,16 +45,12 @@ func (m model) openText(caller, title, initial string, save func(model, string) 
 	return m, cmd
 }
 
-// textWidth is the width of the text box content; the box is two cells wider for its padding.
-func (m model) textWidth() int { return clampModalWidth(72, m.width) - 2 }
+// textWidth is the width of the text box content; the box (stableWidth) is two cells wider for its
+// padding.
+func (m model) textWidth() int { return m.stableWidth() - 2 }
 
-// textHeight is the number of text rows: 8, fewer on a short terminal.
-func (m model) textHeight() int {
-	if m.height <= 0 {
-		return 8
-	}
-	return min(8, max(m.height-8, 2))
-}
+// textHeight is the number of text rows of the box.
+func (m model) textHeight() int { return m.stableRows() }
 
 // keyText handles input while the text box is open (full capture).
 func (m model) keyText(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -97,5 +93,5 @@ func (m model) textBox() string {
 	footer := theme.Accent.Render("ctrl+s") + theme.Dim.Render(": save   ") +
 		theme.Accent.Render("ctrl+e") + theme.Dim.Render(": editor   ") +
 		theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
-	return modalBox(theme.Header.Render(m.text.title)+"\n"+m.text.area.View()+"\n"+footer, m.textWidth()+2, theme.Mauve)
+	return m.stableBox(m.text.title, m.text.area.View(), footer, theme.Mauve)
 }

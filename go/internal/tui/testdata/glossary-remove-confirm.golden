@@ -6,20 +6,20 @@
 │╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
-│╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossar[0m[;m╭────────────────────────────────────────────────────────────────────────────╮[0m[0m─────────╮│
-││  - demo [0m[;m│[0m Remove term Gamma                                                          [;m│[0m[0m         ││
-││    + Bas[0m[;m│[0m demo.trm.gamma#a003 is used nowhere.                                       [;m│[0m[0m         ││
-││    + Out[0m[;m│[0m The register keeps the tombstone {"id": "a003", "kind": "removed"}; the    [;m│[0m[0m         ││
-││    + Ext[0m[;m│[0m ID is never given out again.                                               [;m│[0m[0m         ││
-││    - Hie[0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not      [;m│[0m[0m         ││
-││      + A[0m[;m│[0m known, not checked; documents of other roots: only the documents of this   [;m│[0m[0m         ││
-││▸       G[0m[;m│[0m root are scanned                                                           [;m│[0m[0m         ││
-││      + S[0m[;m│[0m                                                                            [;m│[0m[0m         ││
-││         [0m[;m│[0m enter/y: remove   esc/n: cancel                                            [;m│[0m[0m         ││
-││         [0m[;m╰────────────────────────────────────────────────────────────────────────────╯[0m[0m         ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
+│╰───[0m[;m╭────────────────────────────────────────────────────────────────────────────────────────╮[0m[0m───╯│
+│╭─ G[0m[;m│[0m Remove term Gamma                                                                      [;m│[0m[0m  ─╮│
+││  -[0m[;m│[0m demo.trm.gamma#a003 is used nowhere.                                                   [;m│[0m[0m   ││
+││   [0m[;m│[0m The register keeps the tombstone {"id": "a003", "kind": "removed"}; the ID is never    [;m│[0m[0m   ││
+││   [0m[;m│[0m given out again.                                                                       [;m│[0m[0m   ││
+││   [0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not known, not       [;m│[0m[0m   ││
+││   [0m[;m│[0m checked; documents of other roots: only the documents of this root are scanned         [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││▸  [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││   [0m[;m│[0m enter/y: remove   esc/n: cancel                                                        [;m│[0m[0m   ││
+││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m   ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
