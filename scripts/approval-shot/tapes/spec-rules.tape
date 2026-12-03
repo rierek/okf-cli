@@ -8,7 +8,4 @@ Sleep 2s
 Type "okft rule | cut -d/ -f1 | sort | uniq -c"
 Enter
 Sleep 3s
-Type "okft --version"
-Enter
-Sleep 2s
 Screenshot rules
