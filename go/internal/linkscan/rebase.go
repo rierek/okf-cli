@@ -25,7 +25,7 @@ func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw stri
 	var edits []edit
 	for _, m := range MdLinks(text) {
 		t := l.Resolve(fileAbs, m.Target, okflink.BodyLink)
-		if !t.Exists && legacyRooted(l, fileAbs, m.Target) {
+		if !t.Exists && strings.HasPrefix(m.Target, "/") && isLegacy(l, fileAbs) {
 			t = l.Resolve(filepath.Join(l.Root(), "_.md"), m.Target, okflink.BodyLink) // a root file reads `/` catalogue-absolute
 		}
 		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
@@ -40,22 +40,23 @@ func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw stri
 	return text
 }
 
-// legacyRooted is whether raw is a `/` value written in a file of a legacy bundle.
-func legacyRooted(l *okflink.Layout, fileAbs, raw string) bool {
+// isLegacy is whether fileAbs lies in a legacy bundle (0.2 or earlier, or undeclared).
+func isLegacy(l *okflink.Layout, fileAbs string) bool {
 	b, ok := l.BundleOf(fileAbs)
-	return ok && b.Legacy && strings.HasPrefix(raw, "/")
+	return ok && b.Legacy
 }
 
 // Rebase is a Markdown text written in the file fromAbs, written again for the file toAbs: each link
 // that resolves from fromAbs is rewritten so that it resolves to the same file from toAbs. A link
 // that was rooted (`/…`) stays rooted when the target lies in the bundle of toAbs, else it becomes
-// relative (also a rooted miss written for a legacy file); a relative link stays relative (Link, D80 encoding), also one whose target leaves the
-// bundle or the catalogue. The `?query#fragment`, URLs and everything else stay as written.
+// relative; so does a rooted miss written for a legacy file. A relative link stays relative (Link,
+// D80 encoding), also one whose target leaves the bundle or the catalogue. The `?query#fragment`,
+// URLs and everything else stay as written.
 func Rebase(l *okflink.Layout, text, fromAbs, toAbs string) string {
 	return rewriteLinks(l, text, fromAbs, func(raw string, t okflink.Target) string {
 		// a rooted miss written for a legacy file is relative: a legacy reader would take `/x` as
 		// catalogue-absolute, relative reads the same everywhere
-		rooted := strings.HasPrefix(raw, "/") && t.Kind != okflink.External && (t.Exists || !legacyRooted(l, toAbs, "/"))
+		rooted := strings.HasPrefix(raw, "/") && t.Kind != okflink.External && (t.Exists || !isLegacy(l, toAbs))
 		return l.Link(toAbs, t.Abs, rooted) + t.Suffix
 	})
 }
