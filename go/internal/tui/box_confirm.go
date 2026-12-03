@@ -11,7 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // confirmKind names the action a confirm dialog guards; keyConfirm runs it on confirm. A later

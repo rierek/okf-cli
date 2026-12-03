@@ -8,8 +8,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 func TestIsReserved(t *testing.T) {

@@ -14,8 +14,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // rootMenu is the state of overlayRoot: the roots on offer, the cursor over them and the path

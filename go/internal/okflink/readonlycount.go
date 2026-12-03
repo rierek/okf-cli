@@ -3,7 +3,7 @@ package okflink
 import (
 	"fmt"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // ReadOnlyCount is the number of files a writer left out of its run because their bundle is read-only.

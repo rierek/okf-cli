@@ -13,12 +13,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
-	"nas/volume1/data/git/okf-tools/go/internal/glossarycmd"
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/glossarycmd"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // extPointing is the register of project ext with a term reference into the own register: Gamma

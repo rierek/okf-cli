@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // This file ports CPython 3.14's tomllib (Lib/tomllib/_parser.py and _re.py). okf_install.py

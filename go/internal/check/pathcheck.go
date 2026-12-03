@@ -3,9 +3,9 @@ package check
 import (
 	"fmt"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // The path-field rules (§6.2, §8.1): the paths a concept names in its frontmatter resolve to a file in

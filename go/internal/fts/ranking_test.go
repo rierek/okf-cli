@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // indexed writes the given concepts (path -> file text) under a temp root and builds its index.

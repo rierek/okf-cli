@@ -10,7 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/glossary"
 )
 
 // guideDoc holds the marker of the collection Basics, which a rename of Basics rewrites.

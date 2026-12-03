@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // renameOver is the rename that puts the synced temp file in place; a variable so tests can fail

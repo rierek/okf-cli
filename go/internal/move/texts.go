@@ -5,16 +5,16 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
-	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/indexwrite"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/wikisync"
+	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // syncSourceText is text with every `source=oldSource` sync marker repointed at newSource, and the

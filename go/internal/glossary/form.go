@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // fieldOrder is the one order of the core fields in a record: the field lists of the core schema

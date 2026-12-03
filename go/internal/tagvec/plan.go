@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
 )
 
 // storedKeys is Python existing_keys and existing_concept_keys, the delta-reuse gate: the cache

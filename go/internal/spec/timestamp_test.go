@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 func TestParseTimestampText(t *testing.T) {

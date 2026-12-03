@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
 )
 
 // valueOptions are the global options that take the next word as their value.

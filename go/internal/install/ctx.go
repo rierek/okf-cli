@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 const (

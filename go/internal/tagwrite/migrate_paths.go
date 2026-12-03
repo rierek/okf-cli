@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
-	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // pathsStep brings the path fields of a file (§6.2: `resource`, `superseded_by`, `sources[].resource`,

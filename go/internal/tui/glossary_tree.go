@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/glossary"
 )
 
 // nodeKind is what a tree node stands for.

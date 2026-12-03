@@ -1,6 +1,6 @@
 package cli
 
-import "nas/volume1/data/git/okf-tools/go/internal/spec"
+import "github.com/rierek/okf-cli/go/internal/spec"
 
 // directory is the command directory: every command of the okf binary with its group, its
 // one-line summary and its flags, one entry per line. Group and summary of the 33 Python commands

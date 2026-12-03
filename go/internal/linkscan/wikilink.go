@@ -1,6 +1,6 @@
 package linkscan
 
-import "nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+import "github.com/rierek/okf-cli/go/internal/frontmatter"
 
 // Region is a labelled span of a file text: the byte offsets [Start, End).
 type Region struct {

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // The marker pair of a glossary block (D55): the opening marker holds the collection handle and

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 // graph is the edges "source>target" of bundle name of the catalogue the files make.

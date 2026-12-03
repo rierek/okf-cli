@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // printFixReport is Python _print_fix_report followed by the closing line: every diff text as it

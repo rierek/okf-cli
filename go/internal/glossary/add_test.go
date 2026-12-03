@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // planned is the fixture register planned with one new term, the ID search starting at start.

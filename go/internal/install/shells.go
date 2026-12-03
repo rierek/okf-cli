@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // shellPaths are the files the shells read and the completion files okf places.

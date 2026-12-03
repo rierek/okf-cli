@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
 )
 
 func embeddingServer(t *testing.T, calls *int, header *string) tagvec.Endpoint {

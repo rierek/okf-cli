@@ -14,8 +14,8 @@ import (
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/clip"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/clip"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // The hand-off (SPEC D13, D14, US 6): ctrl+s sends the export of the buffer to an agent pane, y

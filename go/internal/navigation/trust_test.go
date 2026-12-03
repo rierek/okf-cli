@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // §5.3: an event before generated.at is not current, so the concept stays unverified.

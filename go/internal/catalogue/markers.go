@@ -3,7 +3,7 @@ package catalogue
 import (
 	"regexp"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The marker literals and patterns of the catalogue layer. B owns them; every consumer imports

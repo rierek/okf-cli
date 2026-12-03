@@ -12,7 +12,7 @@ package spec
 import (
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 // isStr reports whether Python loads the value n as a str: a scalar the YAML package tags !!str,

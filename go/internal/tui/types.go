@@ -3,8 +3,8 @@ package tui
 import (
 	"github.com/charmbracelet/bubbles/textinput"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // focusTarget is one stop of the focus ring of the search screen.

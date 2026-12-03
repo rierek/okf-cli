@@ -6,8 +6,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	. "github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // The quoting rule for a new string scalar: plain when the plain form reads back as the same string,

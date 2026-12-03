@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The three shapes of a Markdown glossary that `import` reads, ported from the parsers of the

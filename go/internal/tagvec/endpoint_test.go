@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 func userConfig(t *testing.T, content string) {

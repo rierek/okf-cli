@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
 )
 
 // singleBundle copies the acme_retail example, a directory without catalogue marker: D80 reads it

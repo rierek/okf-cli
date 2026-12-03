@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // groupOrder is Python's _GROUP_ORDER: the order of the purposes in the overview.

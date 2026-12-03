@@ -8,7 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 // PathField is one value of the frontmatter that is a path (§6.2). Label names it in a message

@@ -11,7 +11,7 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // Schema creates the tag table `emb` (Python SCHEMA).

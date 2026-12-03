@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // Commit is the committer instant (with the offset git recorded) and the author email of a commit,

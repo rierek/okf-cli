@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // okf runs the binary's run() against a root and returns its exit code and stdout.

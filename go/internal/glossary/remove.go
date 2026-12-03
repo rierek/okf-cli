@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // RemovePlan is the plan of `remove` (R47, D80): the tombstone that replaces the entry, or the

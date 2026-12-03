@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // maxRememberedRoots caps the list of roots used before, most recent first.

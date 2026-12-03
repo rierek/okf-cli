@@ -19,7 +19,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 // The test binary doubles as the okf executable of the envelope tests: with FAKE_OKF_STDOUT set it

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 // mkTree writes files (path relative to the returned root, text) into a fresh temporary

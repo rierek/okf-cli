@@ -1,4 +1,4 @@
-module nas/volume1/data/git/okf-tools/go
+module github.com/rierek/okf-cli/go
 
 go 1.26.0
 

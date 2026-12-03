@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // Rendered is the content of one glossary block (R19, R31): one line per term, each ending in

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/glossary"
 )
 
 // Registers for the chain: the own colref Chain points at the colref Relay of ext, which points at

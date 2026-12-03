@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	. "github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // Exact-output tests: every edit of the edit set on block-style input, and on flow-style input for the

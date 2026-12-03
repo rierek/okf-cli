@@ -4,9 +4,9 @@ import (
 	"errors"
 	"io"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
 )
 
 // Facade of the semantic index for the TUI: the same coverage check and build as `prime

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
 )
 
 // A root that is one bundle counts its concepts by the ids the store plans them under: with a
