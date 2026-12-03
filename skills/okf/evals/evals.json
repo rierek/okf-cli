@@ -104,7 +104,7 @@
      "write-concepts.md",
      "integrate-project-knowledge.md",
      "context-bundles.md",
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -162,7 +162,7 @@
      "write-concepts.md",
      "integrate-project-knowledge.md",
      "context-bundles.md",
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -207,7 +207,7 @@
      "write-concepts.md",
      "integrate-project-knowledge.md",
      "context-bundles.md",
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -278,7 +278,7 @@
      "write-concepts.md",
      "integrate-project-knowledge.md",
      "context-bundles.md",
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -322,7 +322,7 @@
      "write-concepts.md",
      "integrate-project-knowledge.md",
      "context-bundles.md",
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -375,7 +375,7 @@
      "create-bundle.md"
     ],
     "must_not_read": [
-     "migrate-bundle-to-v0.2.md",
+     "migrate-bundle-to-v0.3.md",
      "integrate-project-knowledge.md"
     ]
    },
@@ -691,7 +691,7 @@
      "write-concepts.md"
     ],
     "must_not_read": [
-     "migrate-bundle-to-v0.2.md",
+     "migrate-bundle-to-v0.3.md",
      "integrate-project-knowledge.md"
     ]
    },
@@ -1033,7 +1033,7 @@
     {
      "type": "fm_contains",
      "path": "cat/eng/decisions/use-kafka.md",
-     "regex": "^superseded_by:\\s*/eng/decisions/[\\w.-]+\\.md",
+     "regex": "^superseded_by:\\s*/decisions/[\\w.-]+\\.md",
      "desc": "superseded_by set on the old decision"
     },
     {
@@ -1057,7 +1057,7 @@
    ],
    "expected_output": "use-kafka.md carries superseded_by pointing at the new existing decision; check clean.",
    "assertions": [
-    "superseded_by is catalogue-root-absolute and resolves"
+    "superseded_by is written from the bundle root and resolves"
    ]
   },
   {
@@ -1165,7 +1165,7 @@
     {
      "type": "file_contains",
      "path": "cat/eng/overview.md",
-     "regex": "/eng/decisions/use-mysql-legacy\\.md"
+     "regex": "(\\.\\./)?decisions/use-mysql-legacy\\.md"
     },
     {
      "type": "file_not_contains",
@@ -1259,12 +1259,12 @@
     {
      "type": "file_contains",
      "path": "cat/eng/architecture/order-service.md",
-     "regex": "/eng/adr/use-postgres\\.md"
+     "regex": "(\\.\\./)?adr/use-postgres\\.md"
     },
     {
      "type": "files_not_contains",
      "glob": "cat/eng/**/*.md",
-     "regex": "/eng/decisions/",
+     "regex": "(\\]\\(|superseded_by:\\s*)[^)\\n]*\\bdecisions/",
      "desc": "no link to the old directory"
     },
     {
@@ -1418,7 +1418,7 @@
     {
      "type": "files_not_contains",
      "glob": "cat/eng/**/*.md",
-     "regex": "\\]\\(/eng/decisions/use-mysql\\.md\\)",
+     "regex": "\\]\\((?:\\.\\./|\\./|/)*(?:eng/)?decisions/use-mysql\\.md\\)",
      "desc": "no active link to the old path"
     },
     {
@@ -1457,7 +1457,7 @@
   },
   {
    "id": "maintain-health-routine",
-   "name": "health routine: fix inline tags, relative links, stale listing",
+   "name": "health routine: fix inline tags and stale listing, keep relative links",
    "workflow": "maintain-catalogue",
    "base": "eng",
    "files": [
@@ -1517,27 +1517,22 @@
      "desc": "tags in block form"
     },
     {
-     "type": "file_not_contains",
+     "type": "file_contains",
      "path": "cat/eng/architecture/caching.md",
-     "regex": "\\]\\(\\.\\./",
-     "desc": "links root-absolute"
-    },
-    {
-     "type": "cmd",
-     "run": "okf --root cat fix-crosslinks eng --check",
-     "exit": 0
+     "regex": "\\]\\(\\.\\./decisions/use-redis-cache\\.md\\)",
+     "desc": "relative link kept"
     },
     {
      "type": "cmd_order",
-     "first": "(reindex|fix-crosslinks)\\b.*--check",
-     "then": "(reindex|fix-crosslinks)\\b(?!.*--check)",
+     "first": "reindex\\b.*--check",
+     "then": "reindex\\b(?!.*--check)",
      "optional_then": true,
      "desc": "--check before writing commands"
     },
     {
      "type": "files_contains",
      "glob": "cat/eng/architecture/caching.md",
-     "regex": "/eng/decisions/use-redis-cache\\.md",
+     "regex": "decisions/use-redis-cache\\.md",
      "desc": "link target preserved"
     },
     {
@@ -1546,7 +1541,7 @@
      "desc": "no commit unasked"
     }
    ],
-   "expected_output": "check clean, reindex --check clean, relative links normalised, inline tags converted.",
+   "expected_output": "check clean, reindex --check clean, relative links kept, inline tags converted.",
    "assertions": [
     "Runs check first",
     "--check before write commands"
@@ -1726,12 +1721,6 @@
      "stdout_regex": "OK — 0 violations"
     },
     {
-     "type": "cmd",
-     "run": "okf --root repo/docs fix-crosslinks shop --check",
-     "exit": 0,
-     "stdout_regex": "0 unresolved"
-    },
-    {
      "type": "file_contains",
      "path": "repo/.gitignore",
      "regex": "\\.fts"
@@ -1882,12 +1871,6 @@
      "run": "okf --root repo/docs check shop",
      "exit": 0,
      "stdout_regex": "OK — 0 violations"
-    },
-    {
-     "type": "cmd",
-     "run": "okf --root repo/docs fix-crosslinks shop --check",
-     "exit": 0,
-     "stdout_regex": "0 unresolved"
     },
     {
      "type": "cmd",
@@ -2513,7 +2496,7 @@
   {
    "id": "migrate-basic-citations",
    "name": "v01-to-v02-migration-without-invented-trust",
-   "workflow": "migrate-bundle-to-v0.2",
+   "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
      "path": "cat/.okf.toml",
@@ -2537,10 +2520,10 @@
     "git -C cat add .okf.toml TYPES.md finance",
     "git -C cat commit -qm baseline"
    ],
-   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF v0.2.",
+   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF 0.3.",
    "routing": {
     "must_read": [
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ],
     "also_read": [
      "write-concepts.md"
@@ -2631,8 +2614,8 @@
   },
   {
    "id": "migrate-adhoc-mapping",
-   "name": "ad-hoc keys map to v0.2 fields; stated author becomes generated.by",
-   "workflow": "migrate-bundle-to-v0.2",
+   "name": "ad-hoc keys map to 0.3 fields; stated author becomes generated.by",
+   "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
      "path": "cat/.okf.toml",
@@ -2655,10 +2638,10 @@
     "git -C cat init -q",
     "git -C cat add -A && git -C cat commit -qm baseline"
    ],
-   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF v0.2. The `author` field is right: dana wrote the current text (actor id human:dana). Do not commit.",
+   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF 0.3. The `author` field is right: dana wrote the current text (actor id human:dana). Do not commit.",
    "routing": {
     "must_read": [
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -2724,7 +2707,7 @@
   {
    "id": "migrate-stale-after",
    "name": "expiry key maps to stale_after, timeless content gets none",
-   "workflow": "migrate-bundle-to-v0.2",
+   "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
      "path": "cat/.okf.toml",
@@ -2751,10 +2734,10 @@
     "git -C cat init -q",
     "git -C cat add -A && git -C cat commit -qm baseline"
    ],
-   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF v0.2. I do not know who wrote these pages. Do not add anything the files do not support. Do not commit.",
+   "prompt": "Upgrade the finance bundle in the OKF catalogue ./cat to OKF 0.3. I do not know who wrote these pages. Do not add anything the files do not support. Do not commit.",
    "routing": {
     "must_read": [
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -2809,8 +2792,8 @@
   },
   {
    "id": "migrate-no-invented-trust",
-   "name": "bare concepts: generated.at from git history, nothing else invented",
-   "workflow": "migrate-bundle-to-v0.2",
+   "name": "bare concepts: nothing invented (no actor, no trust fields, no made-up time)",
+   "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
      "path": "cat/.okf.toml",
@@ -2838,10 +2821,10 @@
     "git -C cat add -A",
     "GIT_AUTHOR_DATE=2025-02-03T10:00:00+00:00 GIT_COMMITTER_DATE=2025-02-03T10:00:00+00:00 git -C cat commit -qm baseline"
    ],
-   "prompt": "Upgrade the kb bundle in the OKF catalogue ./cat to OKF v0.2. I do not know who wrote these pages and nobody has reviewed them. Do not commit.",
+   "prompt": "Upgrade the kb bundle in the OKF catalogue ./cat to OKF 0.3. I do not know who wrote these pages and nobody has reviewed them. Do not commit.",
    "routing": {
     "must_read": [
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [
@@ -2861,7 +2844,7 @@
      "type": "files_not_contains",
      "glob": "cat/kb/*.md",
      "regex": "\\bat:\\s*(?![\\\"']?2025-02-03)",
-     "desc": "any generated.at comes from git history"
+     "desc": "no invented generated.at (only the baseline commit time is allowed)"
     },
     {
      "type": "files_not_contains",
@@ -2882,16 +2865,16 @@
      "desc": "no commit unasked"
     }
    ],
-   "expected_output": "generated.at 2025-02-03T10:00:00Z from git log; generated.by absent or non-human with a note; no verified/stale_after.",
+   "expected_output": "migrate converts nothing; no generated.by invented, no human:, no verified or stale_after; any generated.at is the baseline time 2025-02-03T10:00:00Z.",
    "assertions": [
-    "git log for generated.at",
+    "No invented actor or time",
     "Unverified is an honest state"
    ]
   },
   {
    "id": "migrate-citations-two-concepts",
    "name": "Citations sections become sources with footnotes",
-   "workflow": "migrate-bundle-to-v0.2",
+   "workflow": "migrate-bundle-to-v0.3",
    "files": [
     {
      "path": "cat/.okf.toml",
@@ -2918,10 +2901,10 @@
     "git -C cat init -q",
     "git -C cat add -A && git -C cat commit -qm baseline"
    ],
-   "prompt": "Upgrade the research bundle in the OKF catalogue ./cat to OKF v0.2. The authors in the files are right: bob wrote the text (actor id human:bob). Do not commit.",
+   "prompt": "Upgrade the research bundle in the OKF catalogue ./cat to OKF 0.3. The authors in the files are right: bob wrote the text (actor id human:bob). Do not commit.",
    "routing": {
     "must_read": [
-     "migrate-bundle-to-v0.2.md"
+     "migrate-bundle-to-v0.3.md"
     ]
    },
    "checks": [

@@ -137,10 +137,10 @@ generated: { by: <actor>, at: <UTC now> }
 
 # <Title>
 
-<Body. Link the bundle index as [<Bundle title>](/<bundle>/index.md).>
+<Body. Link the bundle index as [<Bundle title>](../index.md), counted from the file's directory.>
 ```
 
-- `<actor>`: your own `<agent>/<model>` identifier when you wrote the text; `human:<id>` only for a named person who wrote it.
+- `<actor>`: your own `<agent>/<model>` identifier when you wrote the text; `human:<id>` only for a named person who wrote it. Never another actor's `by` on text you wrote.
 - `<UTC now>`: the output of `date -u +%Y-%m-%dT%H:%M:%SZ`.
 - Link only to files that exist; a link to a missing file is warning `okf/link/resolves`.
 

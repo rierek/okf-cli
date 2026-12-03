@@ -64,7 +64,7 @@ The `okf_version` key in the `index.md` at the root of a bundle names the versio
 - `/<bundle>/<concept>.md` links, the form that older okf versions wrote, are still read (this is an addition of okf, §12.1 does not list it);
 - the older field `timestamp` and a `# Citations` section are still understood (Appendix B of the specification).
 
-`okf check` prints `okf/bundle/version` for such a bundle. `okf migrate` converts the fields and files it can; its last step, `version`, sets `okf_version: "0.3"` in the root `index.md` when the bundle then needs no v0.2 fallback and holds no ambiguous link, and otherwise reports `version-blocked` with the blocking findings. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/). [okf.md](https://okf.md/) is a community guide.
+`okf check` prints `okf/bundle/version` for such a bundle. `okf migrate` converts the fields and files it can; its last step, `version`, sets `okf_version: "0.3"` in the root `index.md` when the bundle then needs no v0.2 fallback and holds no ambiguous link, and otherwise reports `version-blocked` with the blocking findings. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-3/). [okf.md](https://okf.md/) is a community guide.
 
 ## Links
 
@@ -115,7 +115,7 @@ The full field list with the check rule of each field is in [Frontmatter and typ
 
 OKF 0.3 (§5) defines these families of frontmatter. All are optional, and okf never rejects a concept that lacks them.
 
-- `generated` records who made the content and when: `generated: {by, at}`. It replaces the field `timestamp` of older bundles. `okf migrate --step timestamp` makes that change from the git history; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/).
+- `generated` records who made the content and when: `generated: {by, at}`. It replaces the field `timestamp` of older bundles. `okf migrate --step timestamp` makes that change under the actor you name with `--actor`; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-3/).
 - `sources` lists the materials a concept comes from, each with a `resource`.
 - `verified` lists reviews. `okf verify` records one. The reviewer is `<producer>/<version>` or `<scheme>:<id>`, for example `human:<id>`, `process:<id>` or `team:<id>`.
 - `stale_after` is the instant after which the concept counts as stale.

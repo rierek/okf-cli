@@ -44,26 +44,43 @@ ERROR: no catalogue found in cwd or its ancestors and no root in /tmp/okf-facts/
 
 ## Config files
 
-| File | Scope | Keys |
-|---|---|---|
-| `<root>/.okf.toml` | one catalogue | `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles` |
-| `~/.config/okf/config.toml` | the user | `root`, `[tui]` |
+**`<root>/.okf.toml`**
+- Scope: one catalogue
+- Keys: `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `external`, `[published]`
+
+**`~/.config/okf/config.toml`**
+- Scope: the user
+- Keys: `root`, `[tui]`
 
 ### `.okf.toml`
 
-| Key | Type | Effect |
-|---|---|---|
-| `bundle` | string | Names the one real bundle among scaffolding directories. Narrows index and search to it. |
-| `types_source` | path | Location of `TYPES.md`. `okf check --types` overrides it. |
-| `ignore_rules` | list | Rule ids that `check` skips. An entry ending in `*` is a prefix. |
-| `registry_format` | `"table"` or `"block"` | Form that `okf tags --register` writes. Any other value is exit 2: `registry_format must be "table" or "block"`. |
-| `wikilink_checked_bundles` | list | Bundles in which wikilinks are checked. |
+**`bundle`** (string)
+- Effect: names the one real bundle among scaffolding directories. Narrows index and search to it.
+
+**`types_source`** (path)
+- Effect: location of `TYPES.md`. `okf check --types` overrides it.
+
+**`ignore_rules`** (list)
+- Effect: rule ids that `check` skips. An entry ending in `*` is a prefix.
+
+**`registry_format`** (`"table"` or `"block"`)
+- Effect: form that `okf tags --register` writes. Any other value is exit 2: `registry_format must be "table" or "block"`.
+
+**`wikilink_checked_bundles`** (list)
+- Effect: bundles in which wikilinks are checked.
+
+**`external`** (list)
+- Effect: bundles of the catalogue that belong to another repository. A name is the directory name, or `_archive/<name>` for an archived bundle. `okf` reads these bundles and never writes into them.
+
+**`[published]`** (table)
+- Effect: bundle name to the source path it is copied from. Such a copy is read-only like an external bundle.
 
 Example:
 
 ```toml title=".okf.toml"
 registry_format = "table"
 wikilink_checked_bundles = ["handbook"]
+external = ["vendor-docs"]
 ignore_rules = ["kc/asset/entry-file-description"]
 ```
 

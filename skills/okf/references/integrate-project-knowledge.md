@@ -95,7 +95,7 @@ Show the user one table with every file and the proposed verdict. Move nothing b
 
 `rename` moves only `.md` files that already sit in a directory under the catalogue root, and rewrites links only inside that root. Files elsewhere in the repository therefore move with `git mv` (the one exception to hard rule 4), and references from outside `docs/` are fixed with `rewrite-path`. One procedure covers both cases, so use it for every adopted file.
 
-**Scripted run (preferred).** `okf adopt` performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then the checks of `okf check <bundle>`. It writes every link relative to the file that holds it, inside the bundle and across bundles; no link gets the catalogue-absolute `/<bundle>/...` form. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
+**Scripted run (preferred).** `okf adopt` performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then the checks of `okf check <bundle>`. It writes every link relative to the file that holds it, inside the bundle and across bundles; no link gets the `/<bundle>/...` form. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
 
 ```bash
 okf --root <repo>/docs adopt --bundle <bundle> --by <your agent/model id> \
@@ -122,7 +122,7 @@ For every `bundle` file: `<old>` = its path relative to `<repo>`, `<old-from-doc
    git -C <repo> mv <old> <new>
    ```
 
-   Prepend frontmatter per write-concepts.md, section 4 (`type`, `title`, `description`, `tags`, `generated`). Keep the body. `generated.by` names the original author only when known; otherwise ask the user.
+   Prepend frontmatter per write-concepts.md, section 4 (`type`, `title`, `description`, `tags`, `generated`). Keep the body. `generated.by` names the original author only when the user confirms the person; otherwise ask. If you also rewrite the content, `generated` carries your own actor and the current UTC time (honesty rule, write-concepts.md, section 4).
 
 Move all adopted files first, then fix references in this order:
 
@@ -183,7 +183,7 @@ okf --root <catalogue> check <bundle>
 okf --root <catalogue> build-index
 ```
 
-- Use an absolute link target. The link name must equal `<bundle>`, so `/<bundle>/...` links resolve from both roots.
+- Use an absolute link target. The link name must equal `<bundle>`, so that `../<bundle>/...` links from the concepts of other bundles resolve in the catalogue.
 - To aggregate several projects, mount each project bundle the same way. Bundle names must be unique in the catalogue.
 - The catalogue repository stores only the symlink. Commit concept changes in the project repository. On another machine the link dangles until the project is checked out at the same path.
 - Unmount: confirm with `test -L <catalogue>/<bundle>`, then `rm <catalogue>/<bundle>`, without a trailing slash and without `-r`.
