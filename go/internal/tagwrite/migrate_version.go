@@ -1,6 +1,7 @@
 package tagwrite
 
 import (
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +17,9 @@ import (
 // versionStep is the registration of the step `version`. The decision needs every file of a bundle,
 // so it runs once after the file loop (planVersions), not per file.
 func (m *migrateRun) versionStep(*migrateFile) ([]yamlpatch.Edit, error) { return nil, nil }
+
+// rewrites is whether this run rewrites the fallbacks of the step away.
+func (m *migrateRun) rewrites(name string) bool { return m.versionOnly || m.stepSelected(name) }
 
 func (m *migrateRun) stepSelected(name string) bool {
 	return slices.ContainsFunc(m.steps, func(s migrateStep) bool { return s.name == name })
@@ -113,6 +117,7 @@ func (m *migrateRun) planVersion(b okflink.Bundle, files []string) error {
 		m.plan = append(m.plan, planEntry(indexPath, text, bumped))
 	}
 	m.changed["version"]++
+	m.bumped[indexPath] = true
 	return nil
 }
 
@@ -139,11 +144,11 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 			out = append(out, path+": ambiguous link "+l.Target)
 		case l.Kind == "unresolvable" && m.layout.Kind() != okflink.Catalogue:
 			out = append(out, path+": link "+l.Target+" cannot be read without the catalogue (--mount)")
-		case l.Fallback && !m.stepSelected("links"):
+		case l.Fallback && !m.rewrites("links"):
 			out = append(out, path+": link "+l.Target+" resolves only through the legacy catalogue reading")
 		}
 	}
-	if doc.Err != "" || doc.Head == "" || m.stepSelected("paths") {
+	if doc.Err != "" || doc.Head == "" || m.rewrites("paths") {
 		return out
 	}
 	bundle, _ := m.layout.BundleOf(ap)
@@ -154,4 +159,33 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 		}
 	}
 	return out
+}
+
+// AnyVersionBump is whether a plain `okf migrate` of root moves the bundle of one of indexes (root
+// index.md paths relative to root) to 0.3. A legacy bundle it does not move stays: a blocker holds
+// it, or nothing of it is in the run. Each bundle is planned alone as versionOnly, until one bumps,
+// so the cost follows the bundles asked about. It writes nothing.
+func AnyVersionBump(root, mount string, indexes []string) (bool, error) {
+	root, err := filepath.Abs(root) // the walk yields absolute paths: a relative root would misplace every relative path
+	if err != nil {
+		return false, err
+	}
+	steps, err := selectSteps([]string{"version"})
+	if err != nil {
+		return false, err
+	}
+	for _, index := range indexes {
+		target := path.Dir(index) // the bundle; a mounted source or a bundle root is planned whole
+		if mount != "" || target == "." {
+			target = ""
+		}
+		m, err := planMigrate(root, target, mount, steps, migrateRules{}, true)
+		if err != nil || len(m.bumped) > 0 {
+			return err == nil, err
+		}
+		if target == "" {
+			break
+		}
+	}
+	return false, nil
 }

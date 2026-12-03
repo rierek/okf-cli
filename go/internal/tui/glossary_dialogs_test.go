@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 )
@@ -402,5 +403,21 @@ func TestMarkerPairIsFilledByUpdate(t *testing.T) {
 	want := "# Placed\n\n<!-- okf:glossary demo.col.basics -->\n" + set.Render(col).Text + "<!-- /okf:glossary -->\n\nafter\n"
 	if got := readText(t, root, "docs/placed.md"); got != want || set.Render(col).Text == "" {
 		t.Errorf("document after update:\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A name longer than the box scrolls inside the name field of the rename dialog: its end and the
+// cursor stay visible.
+func TestRenameDialogShowsTheEndOfALongName(t *testing.T) {
+	m := walkTo(t, dialogOn(t, dialogRoot(t)), "Basics")
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m, _ = press(next.(model), "R")
+	m = typeName(m, strings.Repeat("a", 160)+"END")
+	box := m.glossaryDialogBox()
+	if !strings.Contains(box, "END") {
+		t.Errorf("the end of the name is not visible:\n%s", box)
+	}
+	if lipgloss.Width(box) != m.stableWidth()+2 {
+		t.Errorf("box is %d wide, want %d", lipgloss.Width(box), m.stableWidth()+2)
 	}
 }

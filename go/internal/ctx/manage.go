@@ -33,7 +33,7 @@ func report(root string, slugs []string, stale, asJSON bool) (any, error) {
 			findings = append(findings, check.FindingOf(f.Rule, ctxRel(s), f.Message))
 		}
 	}
-	return check.ReportFindings(findings, false, asJSON)
+	return check.ReportFindings(findings, false, asJSON, false)
 }
 
 // runCheck is Python cmd_ctx_check: the findings of one bundle, or of all.

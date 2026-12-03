@@ -76,13 +76,21 @@ func (m model) stableRows() int {
 	return min(10, max(m.height-8, 3))
 }
 
-// stableBox frames body in the box of stableWidth and stableRows: a shorter body is padded with
-// blank rows, so the box keeps its height.
+// stableBox frames body in the box of stableWidth and stableRows: a body of fewer lines is padded
+// to stableRows (callers keep it to at most that many), and the title, the body lines and the
+// footer are cut to the width of the box, so that nothing wraps and the box keeps its size.
 func (m model) stableBox(title, body, footer string, border lipgloss.Color) string {
-	if n := lipgloss.Height(body); n < m.stableRows() {
-		body += strings.Repeat("\n", m.stableRows()-n)
+	w := m.stableWidth() - 2 // the padding of modalBox
+	lines := strings.Split(body, "\n")
+	for len(lines) < m.stableRows() {
+		lines = append(lines, "")
 	}
-	return modalBox(theme.Header.Render(title)+"\n"+body+"\n"+footer, m.stableWidth(), border)
+	lines = append([]string{theme.Header.Render(truncate(title, w))}, lines...)
+	for i, l := range lines {
+		lines[i] = truncate(l, w)
+	}
+	lines = append(lines, truncate(footer, w))
+	return modalBox(strings.Join(lines, "\n"), m.stableWidth(), border)
 }
 
 // menuList renders a selection list with a ▸ cursor (Accent) before the active entry. render(i,

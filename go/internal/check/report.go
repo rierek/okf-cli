@@ -11,6 +11,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"nas/volume1/data/git/okf-tools/go/internal/tagwrite"
 )
 
 // Finding is one violation of one rule: the rule ID, the severity the registry gives that rule, the
@@ -66,6 +67,24 @@ func fixOf(ruleID string) string {
 	return ""
 }
 
+// MigrateAdvised is whether the Next line may advise `okf migrate`: a bundle with an okf/bundle/version
+// finding is one that `okf migrate` moves to 0.3. A bundle that a blocker holds at its version (an
+// ambiguous link, a link only the legacy reading resolves) is not, and advising the command for it
+// misleads: a second run plans nothing. When migrate cannot plan, it reports why itself: advise.
+func MigrateAdvised(root, mount string, findings []Finding) bool {
+	var paths []string
+	for _, f := range findings {
+		if f.Rule == "okf/bundle/version" {
+			paths = append(paths, f.Path)
+		}
+	}
+	if len(paths) == 0 {
+		return false
+	}
+	bumps, err := tagwrite.AnyVersionBump(root, mount, paths)
+	return bumps || err != nil
+}
+
 // ReportFindings is Python report_findings, the one place that decides what counts: a finding
 // counts when its severity is error, or a warning under strict; an info finding never counts and
 // strict never changes a severity. Errors come before warnings and warnings before info, each group by path, ties in input order, so
@@ -78,10 +97,12 @@ func fixOf(ruleID string) string {
 // the data is {"findings": [...], "summary": [...]}: one row per finding with the `spec` and `fix` of
 // its rule, and one row per rule with its severity, count and fix; nothing is written.
 //
+// advise is whether the next step is printed: see MigrateAdvised.
+//
 // In text mode the report is written to stdout and the data is nil. When any finding counts the
 // error is the non_conformant class, carrying the data in JSON mode: the report is out before the
 // error, so it is never lost to the exit.
-func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
+func ReportFindings(findings []Finding, strict, asJSON, advise bool) (any, error) {
 	counting := 0
 	for _, f := range findings {
 		if f.Severity == SeverityError || (strict && f.Severity == SeverityWarning) {
@@ -125,7 +146,7 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		}
 		sb.WriteByte('\n')
 		for _, s := range summary {
-			if next, ok := nextSteps[s.rule]; ok {
+			if next, ok := nextSteps[s.rule]; ok && advise {
 				fmt.Fprintf(&sb, "Next: %s\n", next)
 				break
 			}

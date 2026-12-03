@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	pathpkg "path"
 	"path/filepath"
@@ -31,22 +32,33 @@ const (
 type repoFile struct{ rel, path string }
 
 // gitGroups sorts the absolute files into the repositories they lie in, by toplevel. Files that lie
-// in no work tree (or when git cannot answer) come back as outside. The repository of a directory is
-// asked once.
+// in no work tree (or when git cannot answer) come back as outside. git is asked once per repository
+// root, not once per directory: a directory without a `.git` of its own lies where its parent lies.
 func gitGroups(root string, aps []string) (repos map[string][]repoFile, outside []string) {
 	type where struct {
 		top, prefix string
 		ok          bool
 	}
 	dirs := map[string]where{}
+	var locate func(dir string) where
+	locate = func(dir string) where {
+		if w, seen := dirs[dir]; seen {
+			return w
+		}
+		var w where
+		parent := filepath.Dir(dir)
+		// a nested repository (.git) or a symlink starts a new lookup: git does not follow the link to the parent's repository
+		if info, err := os.Lstat(dir); err != nil || info.Mode()&os.ModeSymlink != 0 || dir == root || !strings.HasPrefix(dir, root+string(filepath.Separator)) || hasGit(dir) {
+			w.top, w.prefix, w.ok = gitLocate(dir)
+		} else if pw := locate(parent); pw.ok {
+			w = where{pw.top, pw.prefix + filepath.Base(dir) + "/", true}
+		}
+		dirs[dir] = w
+		return w
+	}
 	repos = map[string][]repoFile{}
 	for _, ap := range aps {
-		dir := filepath.Dir(ap)
-		w, seen := dirs[dir]
-		if !seen {
-			w.top, w.prefix, w.ok = gitLocate(dir)
-			dirs[dir] = w
-		}
+		w := locate(filepath.Dir(ap))
 		if !w.ok {
 			outside = append(outside, relPath(root, ap))
 			continue
@@ -54,6 +66,11 @@ func gitGroups(root string, aps []string) (repos map[string][]repoFile, outside 
 		repos[w.top] = append(repos[w.top], repoFile{w.prefix + filepath.Base(ap), relPath(root, ap)})
 	}
 	return repos, outside
+}
+
+func hasGit(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil
 }
 
 // gitLocate is the toplevel of the work tree that holds dir and the path of dir below it (with a

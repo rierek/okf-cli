@@ -118,40 +118,43 @@ type migrateFile struct {
 // migrateRun is the plan of one `migrate` run (Python _plan): the new texts, the findings, how many
 // files each step changes and how many concepts hold each old status value.
 type migrateRun struct {
-	root       string
-	rules      migrateRules
-	verified   []migrateVerified // the `verified` events the run appends, one per file
-	topicRoots map[string]bool   // bundle root to: topics/ is a topic root
-	layout     *okflink.Layout
-	steps      []migrateStep
-	mounted    bool // the root is a hull source read as a bundle of a catalogue (--mount)
-	plan       []diffs.PlanEntry
-	findings   []migrateFinding
-	changed    map[string]int
-	counts     map[string]int
-	readOnly   []okflink.ReadOnlyCount
-	blocking   []migrateFinding // planned files git could not restore: they refuse --apply
+	root        string
+	rules       migrateRules
+	verified    []migrateVerified // the `verified` events the run appends, one per file
+	topicRoots  map[string]bool   // bundle root to: topics/ is a topic root
+	layout      *okflink.Layout
+	steps       []migrateStep
+	mounted     bool // the root is a hull source read as a bundle of a catalogue (--mount)
+	plan        []diffs.PlanEntry
+	findings    []migrateFinding
+	changed     map[string]int
+	counts      map[string]int
+	readOnly    []okflink.ReadOnlyCount
+	blocking    []migrateFinding // planned files git could not restore: they refuse --apply
+	versionOnly bool             // see planMigrate
+	bumped      map[string]bool  // root index.md paths whose bundle the step version moves to 0.3
 }
 
 // planMigrate is Python _plan over the §3.2 file set: every .md file of every own bundle under the
 // target (reserved files and non-concepts included), the edits of the selected steps applied to the
 // stored text in memory, one change per file. A file in a read-only bundle (external or a published
 // copy) is left out and counted. A file whose edits the writer refuses ends the run before
-// anything is written.
-func planMigrate(root, target, mount string, steps []migrateStep, rules migrateRules) (*migrateRun, error) {
+// anything is written. versionOnly plans the step version alone as a full run would leave it: the
+// steps links and paths count as selected (they rewrite every fallback away), but no file is planned.
+func planMigrate(root, target, mount string, steps []migrateStep, rules migrateRules, versionOnly bool) (*migrateRun, error) {
 	layout, err := openMigrateLayout(root, mount)
 	if err != nil {
 		return nil, err
 	}
 	// A mounted source is written under its own root only: the mount target is where its copy lies,
 	// and that copy being published or external is no reason to refuse the source.
-	if target != "" && mount == "" {
+	if target != "" && mount == "" && !versionOnly { // a read-only bundle plans nothing: its files are left out below
 		if err := layout.RefuseWrite(catalogue.Join(root, target)); err != nil {
 			return nil, err
 		}
 	}
 	m := &migrateRun{root: root, rules: rules, topicRoots: map[string]bool{}, layout: layout, steps: steps,
-		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}}
+		mounted: mount != "", versionOnly: versionOnly, changed: map[string]int{}, counts: map[string]int{}, bumped: map[string]bool{}}
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
 		return nil, err
@@ -173,6 +176,9 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 	for _, ap := range candidates {
 		if p := relPath(root, ap); ignored[p] {
 			m.finding(p, "git", gitIgnored, "ignored by git: left out of the plan")
+			continue
+		}
+		if versionOnly {
 			continue
 		}
 		if err := m.file(ap); err != nil {
@@ -341,7 +347,7 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, err := planMigrate(root, target, a.String("mount"), steps, rules)
+	m, err := planMigrate(root, target, a.String("mount"), steps, rules, false)
 	if err != nil {
 		return nil, err
 	}

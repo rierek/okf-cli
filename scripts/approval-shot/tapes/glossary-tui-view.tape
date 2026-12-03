@@ -32,6 +32,7 @@ Down
 Sleep 1500ms
 Down
 Sleep 2s
+Screenshot reference
 Right
 Sleep 2s
 Down
