@@ -569,3 +569,37 @@ func TestFormEditorsAndDialogsShareOneBoxSize(t *testing.T) {
 		t.Errorf("remove dialog %v, form %v", got, want)
 	}
 }
+
+// Whatever the terminal and whatever the term, moving between the form, both editors and the
+// dialogs keeps both the width and the height of the box: a long name or summary does not wrap the
+// title or a row, a short form is padded, and the box stays inside the terminal.
+func TestFormEditorsAndDialogsKeepOneBoxSizeAtEverySize(t *testing.T) {
+	long := strings.Repeat("longname", 20)
+	own := ownRegister + `{"id":"b001","kind":"term","name":"` + long + `","summary":"` + strings.Repeat("A very long summary. ", 12) + `","status":"approved"}` + "\n"
+	root := glossaryFixture(t, own)
+	for _, sz := range [][2]int{{130, 38}, {100, 30}, {80, 24}, {60, 20}} {
+		for _, name := range []string{"Alpha", long} {
+			next, _ := dialogOn(t, root).Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+			base := walkTo(t, next.(model), "Hierarchy (all terms)", name)
+			form, _ := press(base, "e")
+			sum, _ := press(form, "enter")
+			desc, _ := press(form, "tab", "enter")
+			ren, _ := press(base, "R")
+			review, _ := press(typeName(ren, "Zed"), "enter")
+			rm, _ := press(base, "D")
+			boxes := map[string]string{
+				"form": form.termFormBox(), "summary editor": sum.textBox(), "description editor": desc.textBox(),
+				"rename name": ren.glossaryDialogBox(), "rename review": review.glossaryDialogBox(), "remove": rm.glossaryDialogBox(),
+			}
+			want := [2]int{lipgloss.Width(boxes["form"]), lipgloss.Height(boxes["form"])}
+			for what, box := range boxes {
+				if got := [2]int{lipgloss.Width(box), lipgloss.Height(box)}; got != want {
+					t.Errorf("%dx%d %.12s…: %s is %v (width, height), the form %v", sz[0], sz[1], name, what, got, want)
+				}
+			}
+			if want[0] > sz[0] || want[1] > sz[1]-4 {
+				t.Errorf("%dx%d: the box %v does not fit the terminal", sz[0], sz[1], want)
+			}
+		}
+	}
+}
