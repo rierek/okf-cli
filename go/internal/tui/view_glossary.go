@@ -284,8 +284,8 @@ func (m model) glossaryTree(outerW, innerH int) string {
 	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, "Glossary", outerW-2, innerH, m.focus == focusList)
 }
 
-// treeRow is one row: the indent, "+" or "-" for a node with children, the label and the tags that
-// tell what the node is.
+// treeRow is one row: the indent, "+" or "-" for a node with children, and the label. The kind of
+// the node is the badge of the detail pane, not text in the row.
 func (m model) treeRow(r grow, w int) string {
 	n := r.n
 	mark := "  "
@@ -295,47 +295,13 @@ func (m model) treeRow(r grow, w int) string {
 			mark = "- "
 		}
 	}
-	label, tags := n.label, n.tags()
+	label := n.label
 	if n.kind == nodeRoot || n.kind == nodeHierarchy {
 		label = theme.Header.Render(label)
 	} else if n.kind == nodeNote || n.inherited {
 		label = theme.Muted.Render(label)
 	}
-	return truncate(strings.Repeat("  ", r.depth)+mark+label+theme.Muted.Render(tags), w)
-}
-
-// tags are the dimmed words behind a label.
-func (n *gnode) tags() string {
-	var tags []string
-	switch n.kind {
-	case nodeRoot:
-		tags = append(tags, "own project")
-	case nodeCollection:
-		tags = append(tags, fmt.Sprintf("collection · %d", n.count))
-	case nodeColRef:
-		tags = append(tags, fmt.Sprintf("reference · %d", n.count))
-	case nodeTerm:
-		switch {
-		case n.reg != nil && n.origin != "":
-			foreign := "[" + n.reg.Scope + "] " + n.origin
-			switch {
-			case n.ref != nil:
-				foreign += " · term ref"
-			case n.via != "":
-				foreign += " · col ref"
-			}
-			tags = append(tags, foreign)
-		case n.rec != nil && n.rec.Status == glossary.StatusDraft:
-			tags = append(tags, "draft")
-		}
-		if n.inherited {
-			tags = append(tags, "inherited")
-		}
-	}
-	if len(tags) == 0 {
-		return ""
-	}
-	return "  " + strings.Join(tags, " · ")
+	return truncate(strings.Repeat("  ", r.depth)+mark+label, w)
 }
 
 // glossaryDetail is the detail pane of the node under the cursor, scrolled by the user. The kind

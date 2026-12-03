@@ -8,10 +8,10 @@
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────  project  ─╮│
-││▸ - demo  own project                ││demo                                                     ││
-││    + Basics  collection · 4         ││project     demo                                         ││
-││    + Outer  collection · 4          ││register    register.jsonl                               ││
-││    + Extcol  reference · 2          ││terms       4                                            ││
+││▸ - demo                             ││demo                                                     ││
+││    + Basics                         ││project     demo                                         ││
+││    + Outer                          ││register    register.jsonl                               ││
+││    + Extcol                         ││terms       4                                            ││
 ││    + Hierarchy (all terms)          ││collections 2                                            ││
 ││                                     ││references  1 term, 1 collection                         ││
 ││                                     ││registers   ext                                          ││

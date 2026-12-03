@@ -8,19 +8,19 @@
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ─────────────────────────────────  reference  ─╮│
-││  - demo  own project                ││Shared                                                   ││
-││    - Basics  collection · 4         ││Used by two projects.                                    ││
+││  - demo                             ││Shared                                                   ││
+││    - Basics                         ││Used by two projects.                                    ││
 ││      - Alpha                        ││                                                         ││
-││          Beta  inherited            ││reference to ext.trm.shared#e001                         ││
-││▸     - Shared  [ext] referenced ·…  ││                                                         ││
-││          Delta  inherited           ││status      ● approved                                   ││
-││    - Outer  collection · 4          ││kind        ● term reference                             ││
-││      - Basics  collection · 4       ││aliases     -                                            ││
+││          Beta                       ││reference to ext.trm.shared#e001                         ││
+││▸     - Shared                       ││                                                         ││
+││          Delta                      ││status      ● approved                                   ││
+││    - Outer                          ││kind        ● term reference                             ││
+││      - Basics                       ││aliases     -                                            ││
 ││        - Alpha                      ││collections ● Basics  ● Outer                            ││
-││            Beta  inherited          ││origin      referenced · project ext                     ││
-││        + Shared  [ext] referenced…  ││write lock  read-only: the term belongs to project ext,  ││
-││    - Extcol  reference · 2          ││            change it there                              ││
-││      + Brought  [ext] available ·…  ││via         term reference a005, reach term              ││
+││            Beta                     ││origin      referenced · project ext                     ││
+││        + Shared                     ││write lock  read-only: the term belongs to project ext,  ││
+││    - Extcol                         ││            change it there                              ││
+││      + Brought                      ││via         term reference a005, reach term              ││
 ││    + Hierarchy (all terms)          ││avoid       -                                            ││
 ││                                     ││children    Delta                                        ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│

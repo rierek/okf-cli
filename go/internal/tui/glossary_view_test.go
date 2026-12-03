@@ -184,9 +184,6 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 	if alpha := m.gloss.rows[2].n; alpha.inherited {
 		t.Error("Alpha is a member, not inherited")
 	}
-	if !strings.Contains(m.View(), "inherited") {
-		t.Error("the tree row of Beta does not say inherited")
-	}
 	d := detailText(m)
 	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer"} {
 		if !strings.Contains(d, want) {
@@ -252,8 +249,27 @@ func TestGlossaryCollectionReference(t *testing.T) {
 	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 2") {
 		t.Errorf("detail of Extcol:\n%s", d)
 	}
-	if !strings.Contains(m.View(), "Extcol  reference · 2") {
-		t.Error("the row of Extcol does not say reference with its count")
+}
+
+// R6: a tree row holds the open marker and the name and nothing after it: no kind and no count
+// (`own project`, `collection · 5`, `reference · 3`), no origin, no `draft` or `inherited`; the
+// kind is the badge of the detail pane.
+func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
+	m := glossaryModel(t)
+	var open func(n *gnode)
+	open = func(n *gnode) {
+		m.gloss.open[n.key] = true
+		for _, c := range n.children {
+			open(c)
+		}
+	}
+	open(m.gloss.root)
+	m = m.reflowGlossary()
+	for _, r := range m.gloss.rows {
+		row := m.treeRow(r, 200)
+		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-") != "" {
+			t.Errorf("row %q: want only indent, marker and the name %q", row, r.n.label)
+		}
 	}
 }
 

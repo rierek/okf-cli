@@ -8,21 +8,21 @@
 ││ All                                         ▾ │ │ all registers                              ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ──────────────────────────────────────  term  ─╮│
-││      - Shared  [ext] referenced ·…  ││Unref                                                    ││
-││          Delta  inherited           ││Nobody references it.                                    ││
-││    - Outer  collection · 4          ││                                                         ││
-││      - Basics  collection · 4       ││status      ● approved                                   ││
+││      - Shared                       ││Unref                                                    ││
+││          Delta                      ││Nobody references it.                                    ││
+││    - Outer                          ││                                                         ││
+││      - Basics                       ││status      ● approved                                   ││
 ││        - Alpha                      ││kind        ● term                                       ││
-││            Beta  inherited          ││aliases     -                                            ││
-││        + Shared  [ext] referenced…  ││collections -                                            ││
-││    - Extcol  reference · 2          ││origin      available · project ext                      ││
-││      + Brought  [ext] available ·…  ││write lock  read-only: the term belongs to project ext,  ││
+││            Beta                     ││aliases     -                                            ││
+││        + Shared                     ││collections -                                            ││
+││    - Extcol                         ││origin      available · project ext                      ││
+││      + Brought                      ││write lock  read-only: the term belongs to project ext,  ││
 ││    - Hierarchy (all terms)          ││            change it there                              ││
 ││      + Alpha                        ││handle      ext.trm.unref#e002                           ││
-││        Gamma  draft                 ││avoid       -                                            ││
-││      + Shared  [ext] referenced ·…  ││children    -                                            ││
-││      + Brought  [ext] available     ││description -                                            ││
-││▸       Unref  [ext] available       ││                                                         ││
+││        Gamma                        ││avoid       -                                            ││
+││      + Shared                       ││children    -                                            ││
+││      + Brought                      ││description -                                            ││
+││▸       Unref                        ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · ←/h close node · f show: all, own, referenced · a all registers · / query field ·      │

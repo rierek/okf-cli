@@ -8,11 +8,11 @@
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ──────────────────────────────────────  term  ─╮│
-││  - demo  own project                ││Brought                                                  ││
-││    + Basics  collection · 4         ││Brought by a collection reference.                       ││
-││    + Outer  collection · 4          ││                                                         ││
-││    - Extcol  reference · 2          ││status      ● approved                                   ││
-││▸     + Brought  [ext] available ·…  ││kind        ● term                                       ││
+││  - demo                             ││Brought                                                  ││
+││    + Basics                         ││Brought by a collection reference.                       ││
+││    + Outer                          ││                                                         ││
+││    - Extcol                         ││status      ● approved                                   ││
+││▸     + Brought                      ││kind        ● term                                       ││
 ││    + Hierarchy (all terms)          ││aliases     -                                            ││
 ││                                     ││collections ● Extcol                                     ││
 ││                                     ││origin      available · project ext                      ││

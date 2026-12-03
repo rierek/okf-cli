@@ -8,19 +8,19 @@
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ────────────────────────────────  collection  ─╮│
-││  - demo  own project                ││Basics                                                   ││
-││▸   - Basics  collection · 4         ││The basics.                                              ││
+││  - demo                             ││Basics                                                   ││
+││▸   - Basics                         ││The basics.                                              ││
 ││      - Alpha                        ││                                                         ││
-││          Beta  inherited            ││kind        ● collection                                 ││
-││      - Shared  [ext] referenced ·…  ││handle      demo.col.basics#a006                         ││
-││          Delta  inherited           ││form        list                                         ││
-││    - Outer  collection · 4          ││terms       4                                            ││
-││      - Basics  collection · 4       ││members     demo.trm.alpha, ext.trm.shared#e001          ││
+││          Beta                       ││kind        ● collection                                 ││
+││      - Shared                       ││handle      demo.col.basics#a006                         ││
+││          Delta                      ││form        list                                         ││
+││    - Outer                          ││terms       4                                            ││
+││      - Basics                       ││members     demo.trm.alpha, ext.trm.shared#e001          ││
 ││        - Alpha                      ││description -                                            ││
-││            Beta  inherited          ││                                                         ││
-││        + Shared  [ext] referenced…  ││                                                         ││
-││    - Extcol  reference · 2          ││                                                         ││
-││      + Brought  [ext] available ·…  ││                                                         ││
+││            Beta                     ││                                                         ││
+││        + Shared                     ││                                                         ││
+││    - Extcol                         ││                                                         ││
+││      + Brought                      ││                                                         ││
 ││    + Hierarchy (all terms)          ││                                                         ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
