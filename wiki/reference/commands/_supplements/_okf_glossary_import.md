@@ -22,7 +22,7 @@ A term cell or bold text is the whole name. A parenthesis stays part of it (`Wid
   | Heron | A tall wading bird. It fishes at dawn. |
   ```
 
-- `linked`: every `- ` line after the frontmatter, in one of two forms. The term is the bold text or the link label, then the separator (`—` after bold text; `—`, `-` or `:` after a link), then the definition. A link at the end of the line (`→ [text](target)`) or the target of the label link becomes a `documentation` reference; the end link wins when both are there. The bullets sections (`Begriffe`, `Abgrenzungen`) are not needed.
+- `linked`: every `- ` line after the frontmatter, in one of two forms. The term is the bold text or the link label, then the separator (`—` after bold text; `—`, `-` or `:` after a link), then the definition. A link at the end of the line (`→ [text](target)`) or the target of the label link becomes a `documentation` reference; the end link wins when both are there. The bullets sections (`Begriffe`, `Abgrenzungen`) are not needed. A line is skipped as `unreadable line` when the label holds a `]`, the target holds parentheses or a space (a link title), or the separator is `--`, an en dash (`–`) or lacks a space on one side.
 
   ```text
   - **Gizmo** — A small device that does things. → [Gizmo page](/pages/gizmo.md)
