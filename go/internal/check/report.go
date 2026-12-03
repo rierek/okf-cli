@@ -81,8 +81,8 @@ func MigrateAdvised(root, mount string, findings []Finding) bool {
 	if len(paths) == 0 {
 		return false
 	}
-	bumps, err := tagwrite.VersionBumps(root, mount)
-	return err != nil || slices.ContainsFunc(paths, func(p string) bool { return bumps[p] })
+	bumps, err := tagwrite.AnyVersionBump(root, mount, paths)
+	return bumps || err != nil
 }
 
 // ReportFindings is Python report_findings, the one place that decides what counts: a finding

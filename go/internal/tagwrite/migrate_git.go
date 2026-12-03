@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	pathpkg "path"
 	"path/filepath"
@@ -31,22 +32,32 @@ const (
 type repoFile struct{ rel, path string }
 
 // gitGroups sorts the absolute files into the repositories they lie in, by toplevel. Files that lie
-// in no work tree (or when git cannot answer) come back as outside. The repository of a directory is
-// asked once.
+// in no work tree (or when git cannot answer) come back as outside. git is asked once per repository
+// root, not once per directory: a directory without a `.git` of its own lies where its parent lies.
 func gitGroups(root string, aps []string) (repos map[string][]repoFile, outside []string) {
 	type where struct {
 		top, prefix string
 		ok          bool
 	}
 	dirs := map[string]where{}
+	var locate func(dir string) where
+	locate = func(dir string) where {
+		if w, seen := dirs[dir]; seen {
+			return w
+		}
+		var w where
+		parent := filepath.Dir(dir)
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil || dir == root || !strings.HasPrefix(dir, root+string(filepath.Separator)) {
+			w.top, w.prefix, w.ok = gitLocate(dir)
+		} else if pw := locate(parent); pw.ok {
+			w = where{pw.top, pw.prefix + filepath.Base(dir) + "/", true}
+		}
+		dirs[dir] = w
+		return w
+	}
 	repos = map[string][]repoFile{}
 	for _, ap := range aps {
-		dir := filepath.Dir(ap)
-		w, seen := dirs[dir]
-		if !seen {
-			w.top, w.prefix, w.ok = gitLocate(dir)
-			dirs[dir] = w
-		}
+		w := locate(filepath.Dir(ap))
 		if !w.ok {
 			outside = append(outside, relPath(root, ap))
 			continue
