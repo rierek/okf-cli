@@ -58,13 +58,27 @@ flowchart LR
 ## Details
 
 - The write verbs `create`, `add`, `drop`, `move`, `rename` and `remove` write at once. They have no preview. Use git to review or undo a change.
-- `okf ctx check` validates all bundles. Findings use the same format as `okf check`:
+- `okf ctx check` validates all bundles. Findings use the same report as `okf check`:
 
-```text title="okf --root <catalogue> ctx check"
-ERROR    kc/ctx/dead-entry    _ctx/legacy.md  (dead entry: handbook/ops/gone.md)
-WARNING  kc/ctx/empty-description _ctx/legacy.md  (empty description)
-WARNING  kc/ctx/archived-entry _ctx/legacy.md  (entry under _archive/: _archive/handbook/old-process.md)
-1 VIOLATIONS
+```text title="```text title="okf --root <catalogue> ctx check"
+RULE                      SEVERITY  COUNT  WHAT TO DO
+kc/ctx/dead-entry         error         1  Remove the row or restore the file.
+kc/ctx/archived-entry     warning       1  Point the row at the live concept or drop it.
+kc/ctx/empty-description  warning       1  Add `description` to the ctx frontmatter.
+
+kc/ctx/dead-entry (error, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  dead entry: handbook/ops/gone.md
+
+kc/ctx/archived-entry (warning, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  entry under _archive/: _archive/handbook/old-process.md
+
+kc/ctx/empty-description (warning, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  empty description
+
+1 VIOLATIONS (1 error) · also listed: 2 warnings
 [exit 4]
 ```
 

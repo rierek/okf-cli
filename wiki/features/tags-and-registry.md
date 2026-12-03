@@ -55,9 +55,10 @@ UNKNOWN  nonsense
 
 The registry is `TAGS.md` in the catalogue root: a table `| Tag | Description |`, or block form. The `check` rule `kc/tag/registered` warns for a tag that is not in it:
 
-```text title="okf check (tag lines)"
-WARNING  kc/tag/registered    handbook/security.md  (tag `x-experimental` not registered in TAGS.md)
-WARNING  kc/tag/registered    recipes/stew.md  (tag `misc` not registered in TAGS.md)
+```text title="okf check recipes (rule kc/tag/registered)"
+kc/tag/registered (warning, 1)
+  PATH             MESSAGE
+  recipes/stew.md  tag `misc` not registered in TAGS.md
 ```
 
 ### Merge preview

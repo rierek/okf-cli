@@ -34,8 +34,8 @@ type ruleCount struct {
 	count          int
 }
 
-// summarize counts the findings per rule, most findings first; equal counts go errors before
-// warnings before info, then by rule ID.
+// summarize counts the findings per rule: errors before warnings before info, within a severity
+// the most findings first, then by rule ID.
 func summarize(findings []Finding) []ruleCount {
 	var rows []ruleCount
 	for _, f := range findings {
@@ -47,11 +47,11 @@ func summarize(findings []Finding) []ruleCount {
 		rows[i].count++
 	}
 	slices.SortFunc(rows, func(a, b ruleCount) int {
-		if a.count != b.count {
-			return b.count - a.count
-		}
 		if ra, rb := severityRank(a.severity), severityRank(b.severity); ra != rb {
 			return ra - rb
+		}
+		if a.count != b.count {
+			return b.count - a.count
 		}
 		return strings.Compare(a.rule, b.rule)
 	})
@@ -71,9 +71,9 @@ func fixOf(ruleID string) string {
 // strict never changes a severity. Within a rule the findings run by path, ties in input order, so
 // the order does not depend on the walk of the file system.
 //
-// The text report has a summary table (rule, severity, count, what to do; most findings first), the
+// The text report has a summary table (rule, severity, count, what to do; errors first, then the most findings), the
 // findings grouped by rule in the same order as a table of path and message, the next step where a
-// rule names one, and the totals per severity as the last line: `<n> VIOLATIONS (...)`, or
+// rule names one, and the totals as the last line: `<n> VIOLATIONS (<counted severities>) · also listed: <the others>`, or
 // `OK — 0 violations` when nothing counts. It has no escape sequences, terminal or not. In JSON mode
 // the data is {"findings": [...], "summary": [...]}: one row per finding with the `spec` and `fix` of
 // its rule, and one row per rule with its severity, count and fix; nothing is written.
@@ -127,7 +127,7 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		}
 	}
 	if counting > 0 {
-		fmt.Fprintf(&sb, "%d VIOLATIONS (%s)\n", counting, totals(summary))
+		fmt.Fprintf(&sb, "%d VIOLATIONS %s\n", counting, totals(summary, strict))
 	} else {
 		sb.WriteString("OK — 0 violations\n")
 	}
@@ -179,9 +179,10 @@ func writeGroup(sb *strings.Builder, s ruleCount, ordered []Finding) {
 	}
 }
 
-// totals is the count per severity over all findings, errors first: "3 errors, 1 warning, 2 info".
-func totals(summary []ruleCount) string {
-	var parts []string
+// totals names the severities that count (errors, plus warnings under strict) in parentheses and the
+// others after "also listed": "(175 errors) · also listed: 1316 warnings, 704 info".
+func totals(summary []ruleCount, strict bool) string {
+	var counted, listed []string
 	for _, sev := range []string{SeverityError, SeverityWarning, SeverityInfo} {
 		n := 0
 		for _, s := range summary {
@@ -189,15 +190,23 @@ func totals(summary []ruleCount) string {
 				n += s.count
 			}
 		}
+		text := fmt.Sprintf("%d %s", n, sev)
+		if n != 1 && sev != SeverityInfo {
+			text += "s"
+		}
 		switch {
 		case n == 0:
-		case n == 1 || sev == SeverityInfo:
-			parts = append(parts, fmt.Sprintf("%d %s", n, sev))
+		case sev == SeverityError || strict && sev == SeverityWarning:
+			counted = append(counted, text)
 		default:
-			parts = append(parts, fmt.Sprintf("%d %ss", n, sev))
+			listed = append(listed, text)
 		}
 	}
-	return strings.Join(parts, ", ")
+	out := "(" + strings.Join(counted, ", ") + ")"
+	if len(listed) > 0 {
+		out += " · also listed: " + strings.Join(listed, ", ")
+	}
+	return out
 }
 
 // severityRank orders the severities in a report: error, warning, info.

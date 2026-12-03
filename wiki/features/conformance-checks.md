@@ -13,33 +13,31 @@ All outputs on this page come from okf 0.3. They were run with the `okft` test b
 
 ```text title="okf --root <catalogue> check recipes (summary, first group, last lines)"
 RULE                              SEVERITY  COUNT  WHAT TO DO
+kc/asset/placement                error         1  Move the asset into `assets/`.
 okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
 kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
 okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
 okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root.
-kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
-kc/asset/placement                error         1  Move the asset into `assets/`.
 kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
 kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
 kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
 okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
 okf/link/resolves                 warning       1  Fix the link target or create the file.
+kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
 okf/bundle/version                info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
 okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
 
-okf/lifecycle/status (warning, 3)
-  PATH              MESSAGE
-  recipes/bread.md  `status` is 'todo', not draft, stable or deprecated; consumers treat it as not current
-  recipes/pasta.md  `status` is 'active', not draft, stable or deprecated; consumers treat it as not current
-  recipes/soup.md   `status` is 'obsolete', not draft, stable or deprecated; consumers treat it as not current
+kc/asset/placement (error, 1)
+  PATH                  MESSAGE
+  recipes/shopping.txt  non-md file outside assets/
 …
 
 Next: okf migrate
-1 VIOLATIONS (1 error, 14 warnings, 4 info)
+1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
 [exit 4]
 ```
 
-The report has four parts. A **summary table** lists each failing rule with its severity, its count and what to do, most findings first. Below it, the findings sit **grouped by rule** as a table of path and message, in the order of the summary. A **next step** follows where one command clears a rule, such as `okf migrate` for a bundle that declares an older `okf_version`. The last line gives the totals per severity. Here the count is 1: only the `error` finding counts. A run without a counting finding ends with `OK — 0 violations`. The layout has no colour and no escape sequence, so a pipe and a terminal show the same text. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
+The report has four parts. A **summary table** lists each failing rule with its severity, its count and what to do. Errors come first, then warnings, then info; within a severity the rule with the most findings comes first. Below it, the findings sit **grouped by rule** as a table of path and message, in the order of the summary. A **next step** follows where one command clears a rule, such as `okf migrate` for a bundle that declares an older `okf_version`. The last line gives the count and the severities behind it: in parentheses what counts, then `also listed` what only prints. Here the count is 1: only the `error` finding counts, and the 14 warnings and 4 info findings are listed. A run without a counting finding ends with `OK — 0 violations`. The layout has no colour and no escape sequence, so a pipe and a terminal show the same text. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
 
 ## Why it matters
 
@@ -49,7 +47,7 @@ The report has four parts. A **summary table** lists each failing rule with its 
 
 - **A finding per rule and file.** Pass `<bundle>` or `<bundle>/<subdir>` to limit the scan. Without a target, `okf check` scans the whole catalogue.
 - **Tuning.** `--ignore PATTERN` suppresses a rule: an exact rule ID or a prefix ending in `*` (`kc/*`, `okf/link/*`). The option is repeatable. Suppressed findings neither print nor count. `--strict` counts warnings toward the exit code.
-- **A JSON envelope for CI.** `--json` prints one envelope. The findings are in `data.findings`, each with `rule`, `severity`, `path` and `message`. `data.summary` has one row per rule with `rule`, `severity`, `count` and `fix`, most findings first. When findings exist, the envelope has `ok: false` and the same data rides in the error (`error.kind` is `non_conformant`).
+- **A JSON envelope for CI.** `--json` prints one envelope. The findings are in `data.findings`, each with `rule`, `severity`, `path` and `message`. `data.summary` has one row per rule with `rule`, `severity`, `count` and `fix`, in the order of the text summary. When findings exist, the envelope has `ok: false` and the same data rides in the error (`error.kind` is `non_conformant`).
 - **Verification dates.** `okf verify --by ACTOR <bundle>/<concept-id>` records that a person or process checked a concept against its sources. It appends `{by, at}` to the `verified` list in the frontmatter. It writes at once, without a preview.
 - **A wikilink report.** `okf wikilinks` lists every Obsidian `[[…]]` link with its status: `resolved`, `ambiguous` or `unresolved`.
 

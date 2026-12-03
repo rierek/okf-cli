@@ -50,7 +50,7 @@ func TestReportLayoutGolden(t *testing.T) {
 	}
 }
 
-// --json adds one row per rule (rule, severity, count, fix) to data, most findings first, and keeps
+// --json adds one row per rule (rule, severity, count, fix) to data, errors first and then the most findings, and keeps
 // the list of findings.
 func TestReportJSONSummary(t *testing.T) {
 	out, code := run(t, severalRules(t), "--json")
@@ -69,11 +69,12 @@ func TestReportJSONSummary(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &env); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
+	sevRank := map[string]int{"error": 0, "warning": 1, "info": 2}
 	want := map[string]int{"okf/frontmatter/duplicate-key": 2, "okf/lifecycle/status": 1, "okf/bundle/version": 1}
 	got := map[string]int{}
 	for i, s := range env.Data.Summary {
 		got[s.Rule] = s.Count
-		if s.Fix == "" || s.Severity == "" || (i > 0 && s.Count > env.Data.Summary[i-1].Count) {
+		if s.Fix == "" || s.Severity == "" || (i > 0 && sevRank[s.Severity] < sevRank[env.Data.Summary[i-1].Severity]) {
 			t.Errorf("row %d: %+v", i, s)
 		}
 	}
@@ -99,5 +100,23 @@ func TestReportOKLine(t *testing.T) {
 	out, code := run(t, tree(t, map[string]string{"index.md": index3, "a.md": concept("")}))
 	if code != 0 || out != "OK — 0 violations\n" {
 		t.Errorf("exit %d\n%q", code, out)
+	}
+}
+
+// The totals line names the severities that count in parentheses; --strict counts the warnings too.
+func TestReportTotalsLine(t *testing.T) {
+	root := severalRules(t)
+	for args, want := range map[string]string{
+		"":         "2 VIOLATIONS (2 errors) · also listed: 5 warnings, 1 info\n",
+		"--strict": "7 VIOLATIONS (2 errors, 5 warnings) · also listed: 1 info\n",
+	} {
+		var a []string
+		if args != "" {
+			a = []string{args}
+		}
+		out, _ := run(t, root, a...)
+		if !strings.HasSuffix(out, want) {
+			t.Errorf("%q: last line\n%s", args, out)
+		}
 	}
 }

@@ -110,9 +110,24 @@ A link whose target does not exist is not a rename job. `okf check` reports it a
 
 ```text title="okf check recipes/drafts"
 $ okf check recipes/drafts
-WARNING  okf/link/resolves    recipes/drafts/ideas.md  (link target 'pie.md' is not in the bundle)
-WARNING  okf/bundle/root-index recipes/index.md  (add okf_version: "0.3" to the root index.md)
-INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate`; its step version sets okf_version to 0.3)
+RULE                   SEVERITY  COUNT  WHAT TO DO
+okf/bundle/root-index  warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
+okf/link/resolves      warning       1  Fix the link target or create the file.
+okf/bundle/version     info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
+
+okf/bundle/root-index (warning, 1)
+  PATH              MESSAGE
+  recipes/index.md  add okf_version: "0.3" to the root index.md
+
+okf/link/resolves (warning, 1)
+  PATH                     MESSAGE
+  recipes/drafts/ideas.md  link target 'pie.md' is not in the bundle
+
+okf/bundle/version (info, 1)
+  PATH              MESSAGE
+  recipes/index.md  bundle declares no okf_version; run `okf migrate`; its step version sets okf_version to 0.3
+
+Next: okf migrate
 OK — 0 violations
 [exit 0]
 ```
@@ -122,30 +137,27 @@ Fix the link by hand or create the file. Warnings change the exit code only with
 </TabItem>
 <TabItem label="Check and drift">
 
-`okf check` reports conformance findings as `ERROR` or `WARNING` lines and a `N VIOLATIONS` total. Run it on the whole catalogue or on one bundle:
+`okf check` reports conformance findings as a summary table per rule, the findings grouped by rule and a `N VIOLATIONS` total. Run it on the whole catalogue or on one bundle:
 
-```text title="okf check recipes (listing only)"
+```text title="okf check recipes (summary and last lines, listing only)"
 $ okf check recipes
-ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
-WARNING  okf/lifecycle/status recipes/bread.md  (`status` is 'todo', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  okf/link/resolves    recipes/drafts/ideas.md  (link target 'pie.md' is not in the bundle)
-WARNING  okf/bundle/root-index recipes/index.md  (add okf_version: "0.3" to the root index.md)
-WARNING  kc/frontmatter/tags-block-form recipes/overview.md  (tags field uses inline form — local convention requires YAML block-list)
-WARNING  okf/lifecycle/status recipes/pasta.md  (`status` is 'active', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  okf/link/path-field  recipes/salad.md  (`superseded_by` 'recipes/soup' does not resolve to a file in the bundle)
-WARNING  okf/lifecycle/superseded-by recipes/salad.md  (`superseded_by` has a meaning only with `status: deprecated`)
-WARNING  kc/frontmatter/tags-block-form recipes/soups.md  (tags field uses inline form — local convention requires YAML block-list)
-WARNING  kc/markup/xml-like-tags recipes/soups.md  (angle-bracket placeholder(s) not in code-fence: <size>)
-WARNING  okf/lifecycle/status recipes/soups.md  (`status` is 'obsolete', not draft, stable or deprecated; consumers treat it as not current)
-WARNING  kc/tag/registered    recipes/stew.md  (tag `misc` not registered in TAGS.md)
-WARNING  kc/frontmatter/english-keys recipes/stew.md  (German frontmatter key(s): beschreibung, titel)
-WARNING  okf/link/path-field  recipes/stew.md  (`superseded_by` 'handbook/ops/deploy' does not resolve to a file in the bundle)
-WARNING  okf/lifecycle/superseded-by recipes/stew.md  (`superseded_by` has a meaning only with `status: deprecated`)
-INFO     okf/bundle/version   recipes/index.md  (bundle declares no okf_version; run `okf migrate`; its step version sets okf_version to 0.3)
-INFO     kc/link/legacy-link  recipes/overview.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
-INFO     kc/link/legacy-link  recipes/soups.md  (link '/recipes/bread.md' holds only from the catalogue root; `okf migrate` rewrites it for 0.3)
-INFO     okf/frontmatter/extension-prefix recipes/stew.md  (extension keys without the `x-` prefix: beschreibung, titel)
-1 VIOLATIONS
+RULE                              SEVERITY  COUNT  WHAT TO DO
+kc/asset/placement                error         1  Move the asset into `assets/`.
+okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
+kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
+okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
+okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root.
+kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
+kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
+kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
+okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
+okf/link/resolves                 warning       1  Fix the link target or create the file.
+kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
+okf/bundle/version                info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
+okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
+…
+Next: okf migrate
+1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
 [exit 4]
 ```
 
