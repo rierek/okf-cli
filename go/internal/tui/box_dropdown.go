@@ -41,8 +41,15 @@ func boxTopBorder(label string, width int, frame lipgloss.Style) string {
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(topFill)) + frame.Render("╮")
 }
 
-// hotkeyBadge is the " (x) " segment of a hotkey in a border.
-func hotkeyBadge(hotkey string) string { return " " + theme.BindingKey.Render("("+hotkey+")") + " " }
+// hotkeyBadge is the " (x) " segment of a hotkey in a border; space-separated keys of one box give
+// " (p) (o) ".
+func hotkeyBadge(hotkey string) string {
+	parts := strings.Fields(hotkey)
+	for i, k := range parts {
+		parts[i] = theme.BindingKey.Render("(" + k + ")")
+	}
+	return " " + strings.Join(parts, " ") + " "
+}
 
 // boxBottomBorder builds the ╰─…─ (x) ───╯ row at exactly width cells; an empty hotkey, or one the
 // width cannot hold with its minimum dashes, gives the plain dash line.

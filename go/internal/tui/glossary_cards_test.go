@@ -92,7 +92,7 @@ func TestGlossaryRowAndTextCardValues(t *testing.T) {
 	m := glossaryOn(t, glossaryFixture(t, cardsRegister))
 	d := detailText(walkTo(t, m, "Basics", "Alpha"))
 	for _, want := range []string{"Part of\n2 · Basics", "Aliases\nAlef (he) · A", "Avoid\nAlfa · first", "Language-neutral\nyes",
-		"Collections Basics\nOuter", "References · 2\ngreek.alphabet source\nlatin.a see"} {
+		"Collections Basics\nOuter", "References · 2 (u)\ngreek.alphabet source\nlatin.a see", "Relations (p) (o)\n"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Alpha lacks %q:\n%s", want, d)
 		}

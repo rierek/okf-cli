@@ -103,26 +103,27 @@ func (m model) glossaryCards(w, h int) []string {
 		out = append(out, rowCards(r, hot, w)...)
 	}
 	for _, c := range before {
-		out = append(out, c.box(hot[c.label], w)...)
+		out = append(out, c.box(hot, w)...)
 	}
 	var tail []string
 	for _, c := range after {
-		tail = append(tail, c.box(hot[c.label], w)...)
+		tail = append(tail, c.box(hot, w)...)
 	}
 	if desc != nil {
 		// cut only when the other cards fit: else the pane scrolls anyway and the text stays whole
 		if rest := h - len(out) - len(tail) - 2; rest >= 1 {
 			desc.lines = cutLines(desc.lines, rest, inner)
 		}
-		out = append(out, desc.box(hot[desc.label], w)...)
+		out = append(out, desc.box(hot, w)...)
 	}
 	return append(out, tail...)
 }
 
-// box is the card in w cells as lines; its height follows its content, so a key goes into the top
-// border (R5).
-func (c card) box(key string, w int) []string {
-	return strings.Split(panelBoxWith(boxTopBorderHotkey(c.label, key, max(w, 8), cardFrame()), "", strings.Join(c.lines, "\n"), w), "\n")
+// box is the card in w cells as lines, its keys from hot by the label before a count (`References
+// · 2`); its height follows its content, so the keys go into the top border (R5).
+func (c card) box(hot map[string]string, w int) []string {
+	name, _, _ := strings.Cut(c.label, valueSep)
+	return strings.Split(panelBoxWith(boxTopBorderHotkey(c.label, hot[name], max(w, 8), cardFrame()), "", strings.Join(c.lines, "\n"), w), "\n")
 }
 
 // cutLines keeps at most n lines (n ≥ 1); a cut text ends in "…" within w cells.

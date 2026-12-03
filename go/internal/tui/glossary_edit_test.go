@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -132,7 +133,7 @@ func TestValueMenuWritesNothingWithoutAChange(t *testing.T) {
 func TestCardSaveAfterADriftReadsTheRegisterAgain(t *testing.T) {
 	root := editRoot(t)
 	m := termOn(t, root, "Alpha")
-	if code, _ := cliSet(t, root, "demo.trm.alpha#a001", "description=Changed elsewhere."); code != 0 {
+	if code, _ := cliGlossary(t, root, "set", "demo.trm.alpha#a001", "description=Changed elsewhere."); code != 0 {
 		t.Fatal("the outside change failed")
 	}
 	m = editText(t, m, "c", "Planned on the old register.")
@@ -415,11 +416,11 @@ var cliApp = sync.OnceValue(func() *cli.App {
 	return app
 })
 
-// cliSet runs `okf glossary set <args> --json` against the root, as cmd/okf does, and returns the
-// exit code and the bytes of the data field of the envelope.
-func cliSet(t *testing.T, root string, args ...string) (int, string) {
+// cliGlossary runs `okf glossary <verb> <args> --json` against the root, as cmd/okf does, and
+// returns the exit code and the bytes of the data field of the envelope.
+func cliGlossary(t *testing.T, root, verb string, args ...string) (int, string) {
 	t.Helper()
-	parsed, err := cliApp().Parse(append([]string{"glossary", "set"}, append(args, "--json")...))
+	parsed, err := cliApp().Parse(append([]string{"glossary", verb}, append(args, "--json")...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +428,7 @@ func cliSet(t *testing.T, root string, args ...string) (int, string) {
 	saved := stdio.Writer
 	stdio.Writer = &out
 	defer func() { stdio.Writer = saved }()
-	code := envelope.Run("glossary set", func() (any, error) { return parsed.Handler(root, parsed.Args) })
+	code := envelope.Run("glossary "+verb, func() (any, error) { return parsed.Handler(root, parsed.Args) })
 	var doc struct {
 		Data json.RawMessage `json:"data"`
 	}
@@ -446,15 +447,21 @@ func planBytes(t *testing.T, p *glossary.Plan) string {
 	return string(b)
 }
 
-// cardEdits are the four card fields with one edit each, as the card makes it and as `set` takes it.
+// cardEdits are the card fields with one edit each, as the card makes it and as `set` takes it; a
+// multi-value field takes several values, one per line of its line editor.
 var cardEdits = []struct {
 	field, value string
-	keys         []string // the keys of the edit in the card; a text field types value in the box
+	keys         []string // the keys of the edit in the card; a text field types text (or value) in the box
+	text         string
 }{
-	{"status", "approved", []string{"s", "down", "enter"}},
-	{"language_neutral", "true", []string{"n", "up", "enter"}},
-	{"summary", "Third letter, changed.", []string{"c"}},
-	{"description", "Some words.", []string{"d"}},
+	{"status", "approved", []string{"s", "down", "enter"}, ""},
+	{"language_neutral", "true", []string{"n", "up", "enter"}, ""},
+	{"summary", "Third letter, changed.", []string{"c"}, ""},
+	{"description", "Some words.", []string{"d"}, ""},
+	{"aliases", "Gimel@he, G", []string{"i"}, "Gimel@he\n\n  G  "},
+	{"avoid", "Gama, third", []string{"x"}, "Gama\nthird"},
+	{"parents", "demo.trm.alpha#a001, Beta", []string{"p"}, "demo.trm.alpha#a001\nBeta"},
+	{"references", "code=go/gamma.go, documentation=wiki/gamma.md", []string{"u"}, "code=go/gamma.go\ndocumentation=wiki/gamma.md"},
 }
 
 // Criteria 6 and 7: for each card field, the plan the card saves is the plan of `okf glossary set
@@ -468,10 +475,10 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 		r := m.planField(fieldEdit{term, "Gamma", c.field}, c.value)
 		m, _ = press(m, c.keys...)
 		if m.overlay == overlayText {
-			m.text.area.SetValue(c.value)
+			m.text.area.SetValue(cmp.Or(c.text, c.value))
 			m, _ = press(m, "ctrl+s")
 		}
-		_, data := cliSet(t, viaCLI, term, c.field+"="+c.value, "--dry-run")
+		_, data := cliGlossary(t, viaCLI, "set", term, c.field+"="+c.value, "--dry-run")
 		if got := planBytes(t, r.plan); got != data {
 			t.Errorf("%s: TUI plan\n%s\nCLI plan\n%s", c.field, got, data)
 		}
@@ -484,7 +491,7 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 		if m.overlay != overlayNone {
 			t.Fatalf("%s: overlay %v, the card did not write", c.field, m.overlay)
 		}
-		if code, out := cliSet(t, viaCLI, term, c.field+"="+c.value); code != 0 || !strings.Contains(out, `"applied": true`) {
+		if code, out := cliGlossary(t, viaCLI, "set", term, c.field+"="+c.value); code != 0 || !strings.Contains(out, `"applied": true`) {
 			t.Fatalf("%s: CLI exit %d, data %s", c.field, code, out)
 		}
 		if a, b := register(t, viaCard), register(t, viaCLI); a != b {
@@ -497,8 +504,100 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := set.PlanSet(term, []string{"summary="}, glossary.NewDependentCheck(root))
-	if code, data := cliSet(t, root, term, "summary=", "--dry-run"); planBytes(t, refused) != data || code == 0 || !refused.Refused() {
+	if code, data := cliGlossary(t, root, "set", term, "summary=", "--dry-run"); planBytes(t, refused) != data || code == 0 || !refused.Refused() {
 		t.Errorf("refusal: TUI plan\n%s\nCLI plan (exit %d)\n%s", planBytes(t, refused), code, data)
+	}
+}
+
+// Criterion 5 for Collections, which `set` does not change: the line editor unassigns the dropped
+// collection and assigns the added one with the plans of `okf glossary unassign|assign --json`,
+// and leaves the register the two CLI calls leave.
+func TestCollectionsLineEditorEqualsUnassignAndAssign(t *testing.T) {
+	const term, basics, outer = "demo.trm.alpha#a001", "demo.col.basics#a006", "demo.col.outer#a007"
+	viaCard, viaCLI := editRoot(t), editRoot(t)
+	m, _ := press(termOn(t, viaCard, "Alpha"), "o")
+	if m.overlay != overlayText || m.text.area.Value() != basics {
+		t.Fatalf("o: overlay %v, lines %q, want the line editor with %s", m.overlay, m.text.area.Value(), basics)
+	}
+	first := m.planMembership(fieldEdit{term, "Alpha", "collections"}, membershipChanges([]string{basics}, []string{outer}))
+	if _, data := cliGlossary(t, viaCLI, "unassign", basics, term, "--dry-run"); planBytes(t, first.plan) != data {
+		t.Errorf("TUI plan\n%s\nCLI plan\n%s", planBytes(t, first.plan), data)
+	}
+	m.text.area.SetValue(outer)
+	if m, _ = press(m, "ctrl+s"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
+		t.Fatalf("overlay %v, toast %+v: want written", m.overlay, m.toast)
+	}
+	for _, verb := range [][]string{{"unassign", basics}, {"assign", outer}} {
+		if code, out := cliGlossary(t, viaCLI, verb[0], verb[1], term); code != 0 {
+			t.Fatalf("%s: CLI exit %d, data %s", verb[0], code, out)
+		}
+	}
+	if a, b := register(t, viaCard), register(t, viaCLI); a != b {
+		t.Errorf("register files differ:\n%s\n--- CLI\n%s", a, b)
+	}
+}
+
+// Criteria 1 and 4: each key opens the line editor of its field with one value per line in the
+// syntax of `set`; esc, or saving the values unchanged (blank lines and spaces aside), writes
+// nothing and shows no toast; a refused value is an error toast and writes nothing.
+func TestLineEditorOpensOneValuePerLine(t *testing.T) {
+	root := fixture(t, cardsRegister, map[string]string{"ext": extPointing})
+	before := register(t, root)
+	alpha := termOn(t, root, "Alpha")
+	for key, want := range map[string]string{
+		"i": "Alef@he\nA", "x": "Alfa\nfirst", "u": "source=greek.alphabet\nsee=latin.a", "o": "demo.col.basics#a006",
+	} {
+		m, _ := press(alpha, key)
+		if m.overlay != overlayText || m.text.area.Value() != want {
+			t.Fatalf("%s: overlay %v, lines %q, want %q", key, m.overlay, m.text.area.Value(), want)
+		}
+		m.text.area.SetValue("\n" + strings.ReplaceAll(want, "\n", "  \n\n ") + "\n")
+		for _, keys := range [][]string{{"esc"}, {"ctrl+s"}} {
+			if next, _ := press(m, keys...); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+				t.Errorf("%s %v: overlay %v, toast %+v, register changed %v", key, keys, next.overlay, next.toast, register(t, root) != before)
+			}
+		}
+	}
+	beta, _ := press(walkTo(t, alpha, "Hierarchy (all terms)", "Alpha", "Beta"), "p")
+	if got := beta.text.area.Value(); got != "demo.trm.alpha#a001" {
+		t.Errorf("parents of Beta: lines %q", got)
+	}
+	assertGolden(t, "glossary-lines-parents", withTestRoot(beta))
+	aliases, _ := press(alpha, "i")
+	assertGolden(t, "glossary-lines-aliases", withTestRoot(aliases))
+
+	refs, _ := press(alpha, "u")
+	refs.text.area.SetValue("nonsense=x")
+	if m, _ := press(refs, "ctrl+s"); m.toast == nil || m.toast.kind != toastError || register(t, root) != before {
+		t.Errorf("refused reference: toast %+v, register changed %v", m.toast, register(t, root) != before)
+	}
+	for _, node := range []model{termOn(t, root, "Shared"), walkTo(t, glossaryOn(t, root), "Basics")} {
+		for _, k := range []string{"i", "x", "p", "o", "u"} {
+			if m, _ := press(node, k); m.overlay == overlayText {
+				t.Errorf("%s opens the line editor on %q: want own terms only", k, node.gloss.focused().label)
+			}
+		}
+	}
+}
+
+// Criteria 2 and 3: dropping a parent that another register relies on waits in the confirmation
+// box; esc discards, enter writes the one `set` with parents.
+func TestDroppingAParentUsedElsewhereAsksFirst(t *testing.T) {
+	ext := extRegister + `{"id":"e0f2","kind":"termref","target":"demo.trm.alpha#a001","reach":"subtree"}
+`
+	root := fixture(t, ownRegister, map[string]string{"ext": ext})
+	before := register(t, root)
+	m, _ := press(walkTo(t, termOn(t, root, "Alpha"), "Hierarchy (all terms)", "Alpha", "Beta"), "p")
+	m.text.area.SetValue("")
+	if m, _ = press(m, "ctrl+s"); m.overlay != overlayFieldConfirm || register(t, root) != before {
+		t.Fatalf("overlay %v, register changed %v: want the confirmation box", m.overlay, register(t, root) != before)
+	}
+	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+		t.Errorf("esc: overlay %v, register changed %v", esc.overlay, register(t, root) != before)
+	}
+	m, _ = press(m, "enter")
+	if got := changedLines(t, before, register(t, root)); len(got) != 1 || strings.Contains(got[0], `"parents"`) {
+		t.Fatalf("enter: changed %q, want Beta without parents", got)
 	}
 }
 

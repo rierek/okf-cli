@@ -1,14 +1,19 @@
 // Card editing of the glossary view: each editable card of an own term carries a key in its frame
-// (s Status, n Language-neutral, c Summary, d Description). Status and Language-neutral open a value
-// menu, Summary and Description the text box (overlayText). Every choice saves at once as one `set`
-// with that one field, through Set.PlanSet and Plan.Apply, the two calls `okf glossary set` makes.
-// A plan that breaks something in another register waits in a confirmation box (enter writes
-// anyway, esc discards); warnings of the own register become the notice of the write.
+// (s Status, n Language-neutral, c Summary, d Description, i Aliases, x Avoid, p Parents and
+// o Collections in Relations, u References). Status and Language-neutral open a value menu, Summary
+// and Description the text box (overlayText), the multi-value fields the text box as a line editor
+// with one value per line, in the syntax of the CLI. Every choice saves at once as one `set` with
+// that one field, through Set.PlanSet and Plan.Apply, the two calls `okf glossary set` makes;
+// Collections, which `set` does not change, saves as the `unassign` and `assign` plans of the CLI,
+// one after the other. A plan that breaks something in another register waits in a confirmation
+// box (enter writes anyway, esc discards); warnings of the own register become the notice of the
+// write.
 
 package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -19,19 +24,25 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// cardField is one editable card: its label, its key and the field of `set` it changes.
+// cardField is one editable field: the label of its card, its key and the field of `set` it changes.
+// The Relations card holds two fields, each with its own key.
 type cardField struct {
 	label, key, field string
 	binding           keybind.Binding
 }
 
-// cardFields are the editable cards of an own term.
+// cardFields are the editable fields of an own term.
 func cardFields() []cardField {
 	return []cardField{
 		{"Status", "s", "status", keys.GlossaryStatus},
 		{"Language-neutral", "n", "language_neutral", keys.GlossaryNeutral},
 		{"Summary", "c", "summary", keys.GlossarySummary},
 		{"Description", "d", "description", keys.GlossaryDescription},
+		{"Aliases", "i", "aliases", keys.GlossaryAliases},
+		{"Avoid", "x", "avoid", keys.GlossaryAvoid},
+		{"Relations", "p", "parents", keys.GlossaryParents},
+		{"Relations", "o", "collections", keys.GlossaryCollections},
+		{"References", "u", "references", keys.GlossaryReferences},
 	}
 }
 
@@ -40,19 +51,20 @@ func (m model) editable(n *gnode) bool {
 	return n != nil && n.kind == nodeTerm && n.ref == nil && n.rec != nil && n.rec.Kind == glossary.KindTerm && n.reg == m.gloss.set.Own
 }
 
-// cardKeys maps the label of each editable card of node n to its key; nil for a node without keys.
+// cardKeys maps the label of each editable card of node n to its keys, space-separated in the order
+// of the fields of the card; nil for a node without keys.
 func (m model) cardKeys(n *gnode) map[string]string {
 	if !m.editable(n) {
 		return nil
 	}
 	out := map[string]string{}
 	for _, f := range cardFields() {
-		out[f.label] = f.key
+		out[f.label] = strings.TrimSpace(out[f.label] + " " + f.key)
 	}
 	return out
 }
 
-// keyCard opens the editor of the card whose key msg is, on the node under the cursor; ok is false
+// keyCard opens the editor of the field whose key msg is, on the node under the cursor; ok is false
 // for any other key or a node without keys.
 func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	n := m.gloss.focused()
@@ -76,22 +88,122 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		case "language_neutral":
 			next := m.openValueMenu(edit, "Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral))
 			return next, nil, true
+		case "summary", "description":
+			was := n.rec.Summary
+			if f.field == "description" {
+				was = n.rec.Description
+			}
+			next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
+				// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
+				if text == strings.ReplaceAll(was, "\t", "    ") {
+					return m, nil
+				}
+				next, cmd := m.saveField(edit, text)
+				return next.(model), cmd
+			})
+			return next, cmd, true
 		}
-		was := n.rec.Summary
-		if f.field == "description" {
-			was = n.rec.Description
-		}
-		next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
-			// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
-			if text == strings.ReplaceAll(was, "\t", "    ") {
+		was := m.listValues(n.rec, f.field)
+		title := strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + n.rec.Name + " · one per line"
+		next, cmd := m.openText("card", title, strings.Join(was, "\n"), func(m model, text string) (model, tea.Cmd) {
+			now := lineValues(text)
+			if slices.Equal(now, was) {
 				return m, nil
 			}
-			next, cmd := m.saveField(edit, text)
+			if f.field == "collections" {
+				changes := membershipChanges(was, now)
+				if len(changes) == 0 { // only the order changed: a membership has none
+					return m, nil
+				}
+				next, cmd := m.savePlan(m.planMembership(edit, changes))
+				return next.(model), cmd
+			}
+			next, cmd := m.saveField(edit, strings.Join(now, ", "))
 			return next.(model), cmd
 		})
 		return next, cmd, true
 	}
 	return m, nil, false
+}
+
+// listValues are the values of the multi-value field of rec, one per line, each as `set` (or
+// `assign`) takes it: aliases as name@lang, references as type=target, parents and collections as
+// handle#id of the own register.
+func (m model) listValues(rec *glossary.Record, field string) []string {
+	own := m.gloss.set.Own
+	var out []string
+	switch field {
+	case "aliases":
+		for _, a := range rec.Aliases {
+			if a.Lang != "" {
+				a.Name += "@" + a.Lang
+			}
+			out = append(out, a.Name)
+		}
+	case "avoid":
+		out = slices.Clone(rec.Avoid)
+	case "references":
+		for _, r := range rec.References {
+			out = append(out, r.Type+"="+r.Target)
+		}
+	case "parents":
+		for _, id := range rec.Parents {
+			for _, p := range own.ByID(id) {
+				out = append(out, own.HandleOf(p)+"#"+id)
+			}
+		}
+	case "collections":
+		for i := range own.Records {
+			if c := &own.Records[i]; c.Kind == glossary.KindCollection && slices.Contains(c.Members, rec.ID) {
+				out = append(out, own.HandleOf(c)+"#"+c.ID)
+			}
+		}
+	}
+	return out
+}
+
+// lineValues are the values of the line editor: one per line, trimmed, empty lines dropped.
+func lineValues(text string) []string {
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// memberChange is one `assign` (or `unassign`) of the term to a collection.
+type memberChange struct {
+	collection string
+	assign     bool
+}
+
+// membershipChanges are the unassigns of the collections was holds and now does not, then the
+// assigns of the collections now adds.
+func membershipChanges(was, now []string) []memberChange {
+	var out []memberChange
+	for _, c := range was {
+		if !slices.Contains(now, c) {
+			out = append(out, memberChange{c, false})
+		}
+	}
+	for _, c := range now {
+		if !slices.Contains(was, c) {
+			out = append(out, memberChange{c, true})
+		}
+	}
+	return out
+}
+
+// planMembership plans the first of changes as the CLI does (`okf glossary assign|unassign
+// <collection> <term>`); the others wait in rest, each planned on the register its predecessor wrote.
+func (m model) planMembership(edit fieldEdit, changes []memberChange) *fieldPlan {
+	c, plan := changes[0], (*glossary.Set).PlanUnassign
+	if c.assign {
+		plan = (*glossary.Set).PlanAssign
+	}
+	return &fieldPlan{edit: edit, plan: plan(m.gloss.set, c.collection, edit.term, glossary.NewDependentCheck(m.root)), rest: changes[1:]}
 }
 
 // fieldEdit names one field of one own term: the query of the plan, the name of the notice.
@@ -154,10 +266,11 @@ func (m model) valueMenuBox() string {
 	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), "enter: save   esc: cancel", clampModalWidth(32, m.width), theme.Mauve)
 }
 
-// fieldPlan is the plan of one field save.
+// fieldPlan is the plan of one field save; rest are the membership changes still to plan after it.
 type fieldPlan struct {
 	edit fieldEdit
 	plan *glossary.Plan
+	rest []memberChange
 }
 
 // findings are the non-blocking findings of the plan that hold the write (dependent, or of no kind:
@@ -178,13 +291,17 @@ func (r *fieldPlan) held() bool { return !r.plan.Refused() && len(r.findings(tru
 
 // planField plans `set <term> <field>=<value>`, the plan the CLI makes.
 func (m model) planField(edit fieldEdit, value string) *fieldPlan {
-	return &fieldPlan{edit, m.gloss.set.PlanSet(edit.term, []string{edit.field + "=" + value}, glossary.NewDependentCheck(m.root))}
+	return &fieldPlan{edit: edit, plan: m.gloss.set.PlanSet(edit.term, []string{edit.field + "=" + value}, glossary.NewDependentCheck(m.root))}
 }
 
-// saveField saves one field: a refusal is an error notice; a plan that breaks something in another
-// register waits in the confirmation box; any other plan is written at once.
+// saveField saves one field through its `set` plan.
 func (m model) saveField(edit fieldEdit, value string) (tea.Model, tea.Cmd) {
-	r := m.planField(edit, value)
+	return m.savePlan(m.planField(edit, value))
+}
+
+// savePlan saves a planned field: a refusal is an error notice; a plan that breaks something in
+// another register waits in the confirmation box; any other plan is written at once.
+func (m model) savePlan(r *fieldPlan) (tea.Model, tea.Cmd) {
 	switch {
 	case r.plan.Refused():
 		return m.showToast(toastError, "Refused, nothing written", r.plan.RefusalText(), true)
@@ -248,6 +365,9 @@ func (m model) writeField(r *fieldPlan) (tea.Model, tea.Cmd) {
 		return m.showToast(toastError, "Not written", err.Error(), true)
 	case readErr != nil:
 		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
+	}
+	if len(r.rest) > 0 {
+		return m.savePlan(m.planMembership(r.edit, r.rest))
 	}
 	if notices := r.findings(false); len(notices) > 0 {
 		return m.showToast(toastWarn, "Written with a warning", strings.Join(notices, "\n"), true)
