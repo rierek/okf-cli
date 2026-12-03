@@ -8,16 +8,16 @@
 ││ Referenced only                             ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
-││  - demo  own project                ││Hierarchy (all terms)                                    ││
-││    - Basics  collection · 4         ││terms       every term of the register by its parents,   ││
-││        Shared  [ext] referenced ·…  ││            term references included                     ││
-││    - Outer  collection · 4          ││                                                         ││
-││      - Basics  collection · 4       ││                                                         ││
-││          Shared  [ext] referenced…  ││                                                         ││
-││    - Extcol  reference · 2          ││                                                         ││
-││      + Brought  [ext] available ·…  ││                                                         ││
+││  - demo                             ││Hierarchy (all terms)                                    ││
+││    - Basics                         ││terms       every term of the register by its parents,   ││
+││        Shared                       ││            term references included                     ││
+││    - Outer                          ││                                                         ││
+││      - Basics                       ││                                                         ││
+││          Shared                     ││                                                         ││
+││    - Extcol                         ││                                                         ││
+││      + Brought                      ││                                                         ││
 ││▸   - Hierarchy (all terms)          ││                                                         ││
-││        Shared  [ext] referenced ·…  ││                                                         ││
+││        Shared                       ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
