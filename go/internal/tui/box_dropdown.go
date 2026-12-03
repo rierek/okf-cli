@@ -1,6 +1,7 @@
 // Copied from lif internal/tui/box_dropdown.go (clampVisible, borderDashes, boxTopBorder,
-// dropdownBox) and internal/tui/box_detail_form.go (gridColWidths, gridRow) at commit 2056715,
-// adapted: no hotkey badge, a cell is a label and a value.
+// boxBottomBorder, boxTopBorderHotkey, dropdownBox) and internal/tui/box_detail_form.go
+// (gridColWidths, gridRow) at commit 2056715, adapted: the dropdown box has no hotkey badge, a cell
+// is a label and a value.
 
 package tui
 
@@ -38,6 +39,44 @@ func boxTopBorder(label string, width int, frame lipgloss.Style) string {
 	labelSeg := frame.Render("─ ") + labelStyle.Render(labelText) + frame.Render(" ")
 	topFill := width - 2 - (2 + lipgloss.Width(labelText) + 1)
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(topFill)) + frame.Render("╮")
+}
+
+// hotkeyBadge is the " (x) " segment of a hotkey in a border.
+func hotkeyBadge(hotkey string) string { return " " + theme.BindingKey.Render("("+hotkey+")") + " " }
+
+// boxBottomBorder builds the ╰─…─ (x) ───╯ row at exactly width cells; an empty hotkey, or one the
+// width cannot hold with its minimum dashes, gives the plain dash line.
+func boxBottomBorder(hotkey string, width int, frame lipgloss.Style) string {
+	plain := frame.Render("╰" + borderDashes(width-2) + "╯")
+	if hotkey == "" {
+		return plain
+	}
+	const minRightDashes, minLeftDashes = 3, 1
+	badge := hotkeyBadge(hotkey)
+	fill := width - 2 - lipgloss.Width(badge) - minRightDashes
+	if fill < minLeftDashes {
+		return plain
+	}
+	return frame.Render("╰"+borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╯")
+}
+
+// boxTopBorderHotkey builds the ╭─ label ─…─ (x) ───╮ row at exactly width cells: boxTopBorder with
+// the hotkey on the right, where boxBottomBorder puts it. A box whose height follows its content
+// carries its key here, because its top border stays in view when the pane scrolls (lif bt-oox1).
+// A width that cannot hold label, badge and the minimum dashes gives the plain boxTopBorder.
+func boxTopBorderHotkey(label, hotkey string, width int, frame lipgloss.Style) string {
+	if hotkey == "" {
+		return boxTopBorder(label, width, frame)
+	}
+	const minRightDashes, minLeftDashes = 3, 1
+	labelText := clampVisible(label, width-6)
+	badge := hotkeyBadge(hotkey)
+	fill := width - 2 - (2 + lipgloss.Width(labelText) + 1) - lipgloss.Width(badge) - minRightDashes
+	if fill < minLeftDashes {
+		return boxTopBorder(label, width, frame)
+	}
+	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
+	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╮")
 }
 
 // dropdownBox renders the three-line widget in exactly width cells: the label in the top border,

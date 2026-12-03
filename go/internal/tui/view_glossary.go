@@ -171,8 +171,6 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		g.f.allRegisters = !g.f.allRegisters
 		m.gloss = g
 		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.GlossaryEdit):
-		return m.openTermForm()
 	case keybind.Matches(msg, keys.GlossaryRename):
 		return m.openRenameDialog()
 	case keybind.Matches(msg, keys.GlossaryRemove):
@@ -182,6 +180,9 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Layout):
 		return m.stepLayout(msg.String() == "V"), nil
 	default:
+		if next, cmd, ok := m.keyCard(msg); ok {
+			return next, cmd
+		}
 		dw, innerH := m.glossaryDetailSize()
 		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
 			g.scroll = next
@@ -240,7 +241,10 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
 		{keys.GlossaryShow, !m.inInput()},
 		{keys.GlossaryAll, !m.inInput()},
-		{keys.GlossaryEdit, !m.inInput() && n != nil && n.kind == nodeTerm && n.reg == m.gloss.set.Own},
+		{keys.GlossaryStatus, !m.inInput() && m.editable(n)},
+		{keys.GlossaryNeutral, !m.inInput() && m.editable(n)},
+		{keys.GlossarySummary, !m.inInput() && m.editable(n)},
+		{keys.GlossaryDescription, !m.inInput() && m.editable(n)},
 		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
 		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
 		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},

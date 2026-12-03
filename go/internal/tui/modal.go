@@ -63,7 +63,7 @@ func clampModalWidth(pref, termW int) int {
 	return w
 }
 
-// stableWidth is the width of the glossary form, the text box and the glossary dialogs: one box
+// stableWidth is the width of the text box, the card confirmation box and the glossary dialogs: one box
 // size, so that moving between them does not make the box jump.
 func (m model) stableWidth() int { return clampModalWidth(88, m.width) }
 

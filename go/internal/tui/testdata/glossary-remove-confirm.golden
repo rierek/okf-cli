@@ -11,10 +11,10 @@
 ││  -[0m[;m│[0m demo.trm.gamma#a003 is used nowhere.                                                   [;m│[0m[0m   ││
 ││   [0m[;m│[0m The register keeps the tombstone {"id": "a003", "kind": "removed"}; the ID is never    [;m│[0m[0m───╯│
 ││   [0m[;m│[0m given out again.                                                                       [;m│[0m[0m───╮│
-││   [0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not known, not       [;m│[0m[0m   ││
+││   [0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not known, not       [;m│[0m[0m ▾ ││
 ││   [0m[;m│[0m checked; documents of other roots: only the documents of this root are scanned         [;m│[0m[0m───╯│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╮│
-││▸  [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
+││▸  [0m[;m│[0m                                                                                        [;m│[0m[0m ▾ ││
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╯│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╮│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
@@ -22,9 +22,9 @@
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m───╮│
 ││                           ││ -                                                                 ││
 ││                           │╰───────────────────────────────────────────────────────────────────╯│
-││                           │╭─ Avoid ───────────────────────────────────────────────────────────╮│
-│╰───────────────────────────╯│ -                                                                 ││
+│╰───────────────────────────╯╭─ Avoid ───────────────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · e edit term ·        │
-│R rename entry · D remove register entry · v/V layout · / query field · b/esc back to search      │
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · s status ·           │
+│n language neutral · c summary · d description · R rename entry · D remove register entry ·       │
+│v/V layout · / query field · b/esc back to search                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

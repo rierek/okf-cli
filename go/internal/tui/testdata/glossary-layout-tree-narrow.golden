@@ -11,15 +11,15 @@
 ││  - demo                         ││ Alpha with a rather long name · demo.trm.alpha-with-a-rather-long-name#a001     ││
 ││    - Basics                     │╰─────────────────────────────────────────────────────────────────────────────────╯│
 ││▸     + Alpha with a rather lo…  │╭─ Status ────────────────╮ ╭─ Language-neutral ──────╮ ╭─ Part of ───────────────╮│
-││      + Shared                   ││ approved                │ │ yes                     │ │ 2 · Basics              ││
-││    + Outer                      │╰─────────────────────────╯ ╰─────────────────────────╯ ╰─────────────────────────╯│
+││      + Shared                   ││ approved              ▾ │ │ yes                   ▾ │ │ 2 · Basics              ││
+││    + Outer                      │╰───────────────── (s) ───╯ ╰───────────────── (n) ───╯ ╰─────────────────────────╯│
 ││    + Extcol                     │╭─ Aliases ─────────────────────────────╮ ╭─ Avoid ───────────────────────────────╮│
 ││    + Hierarchy (all terms)      ││ Alef (he) · A                         │ │ Alfa · first                          ││
 ││                                 │╰───────────────────────────────────────╯ ╰───────────────────────────────────────╯│
-││                                 │╭─ Summary ───────────────────────────────────────────────────────────────────────╮│
+││                                 │╭─ Summary ─────────────────────────────────────────────────────────────── (c) ───╮│
 ││                                 ││ First letter of the Greek alphabet, the start of every list.                    ││
 ││                                 │╰─────────────────────────────────────────────────────────────────────────────────╯│
-││                                 │╭─ Description ───────────────────────────────────────────────────────────────────╮│
+││                                 │╭─ Description ─────────────────────────────────────────────────────────── (d) ───╮│
 ││                                 ││ Alpha opens the alphabet. It stands for the beginning in many phrases, and it   ││
 ││                                 ││ names the first version of a program before beta. The letter came from the      ││
 ││                                 ││ Phoenician aleph.                                                               ││
@@ -32,9 +32,9 @@
 ││                                 │╭─ References · 2 ────────────────────────────────────────────────────────────────╮│
 ││                                 ││ greek.alphabet  source                                                          ││
 ││                                 ││ latin.a  see                                                                    ││
-││                                 │╰─────────────────────────────────────────────────────────────────────────────────╯│
-│╰─────────────────────────────────╯                                                                                   │
+│╰─────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced · a all registers ·         │
-│e edit term · R rename entry · D remove register entry · v/V layout · / query field · b/esc back to search            │
+│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced · a all registers · s status│
+│· n language neutral · c summary · d description · R rename entry · D remove register entry · v/V layout ·            │
+│/ query field · b/esc back to search                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

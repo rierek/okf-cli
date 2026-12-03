@@ -7,24 +7,24 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───[0m[;m╭────────────────────────────────────────────────────────────────────────────────────────╮[0m[0m───╯│
-│╭─ G[0m[;m│[0m Edit term: Alpha                                                                       [;m│[0m[0m  ─╮│
-││  -[0m[;m│[0m   summary          and on and on, and on, and on, then ends with a unique tail: ZEBRA. [;m│[0m[0m   ││
-││   [0m[;m│[0m ▸ description      -                                                                   [;m│[0m[0m───╯│
-││   [0m[;m│[0m   status           approved                                                            [;m│[0m[0m───╮│
-││   [0m[;m│[0m   aliases          -                                                                   [;m│[0m[0m   ││
-││   [0m[;m│[0m   language_neutral false                                                               [;m│[0m[0m───╯│
-││▸  [0m[;m│[0m   parents          -                                                                   [;m│[0m[0m───╮│
-││   [0m[;m│[0m   avoid            -                                                                   [;m│[0m[0m   ││
-││   [0m[;m│[0m   references       -                                                                   [;m│[0m[0m───╯│
+│╭─ G[0m[;m│[0m Changes in other registers: status of Gamma                                            [;m│[0m[0m  ─╮│
+││  -[0m[;m│[0m • dependent register ext: ext#e0f1 (reference, field target) reaches                   [;m│[0m[0m   ││
+││   [0m[;m│[0m   demo.trm.gamma#a003 once it is approved                                              [;m│[0m[0m───╯│
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╮│
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m ▾ ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╯│
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╮│
+││▸  [0m[;m│[0m                                                                                        [;m│[0m[0m ▾ ││
+││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╯│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m───╮│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
-││   [0m[;m│[0m ctrl+s: save   enter: edit text   tab: next field   esc: cancel                        [;m│[0m[0m───╯│
+││   [0m[;m│[0m enter: write anyway   esc: discard                                                     [;m│[0m[0m───╯│
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m───╮│
 ││                           ││ -                                                                 ││
 ││                           │╰───────────────────────────────────────────────────────────────────╯│
 │╰───────────────────────────╯╭─ Avoid ───────────────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · e edit term · R rename entry · D remove register entry · v/V layout ·           │
-│/ query field · b/esc back to search                                                              │
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · s status ·           │
+│n language neutral · c summary · d description · R rename entry · D remove register entry ·       │
+│v/V layout · / query field · b/esc back to search                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

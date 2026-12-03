@@ -55,15 +55,18 @@ type keyMap struct {
 	Toggle      keybind.Binding // space, x: flip a menu value
 	FilterClear keybind.Binding // X: clear every filter but the root
 
-	NodeToggle     keybind.Binding // enter, space: open or close the glossary node under the cursor
-	NodeOpen       keybind.Binding // right, l: open the glossary node
-	NodeClose      keybind.Binding // left, h: close the glossary node, or go to its parent
-	GlossaryShow   keybind.Binding // f: step the glossary filter All, Own only, Referenced only
-	GlossaryAll    keybind.Binding // a: set or unset the search filter "all registers"
-	GlossaryEdit   keybind.Binding // e: edit the own term under the cursor in the form
-	GlossaryRename keybind.Binding // R: rename the term or collection under the cursor
-	GlossaryRemove keybind.Binding // D: remove the entry under the cursor
-	GlossaryMarker keybind.Binding // m: put the marker pair of the collection under the cursor into the buffer
+	NodeToggle          keybind.Binding // enter, space: open or close the glossary node under the cursor
+	NodeOpen            keybind.Binding // right, l: open the glossary node
+	NodeClose           keybind.Binding // left, h: close the glossary node, or go to its parent
+	GlossaryShow        keybind.Binding // f: step the glossary filter All, Own only, Referenced only
+	GlossaryAll         keybind.Binding // a: set or unset the search filter "all registers"
+	GlossaryStatus      keybind.Binding // s: set the status of the own term under the cursor
+	GlossaryNeutral     keybind.Binding // n: set language-neutral of the own term under the cursor
+	GlossarySummary     keybind.Binding // c: edit the summary of the own term under the cursor
+	GlossaryDescription keybind.Binding // d: edit the description of the own term under the cursor
+	GlossaryRename      keybind.Binding // R: rename the term or collection under the cursor
+	GlossaryRemove      keybind.Binding // D: remove the entry under the cursor
+	GlossaryMarker      keybind.Binding // m: put the marker pair of the collection under the cursor into the buffer
 }
 
 func newKeyMap() keyMap {
@@ -111,15 +114,18 @@ func newKeyMap() keyMap {
 		Toggle:      keybind.NewBinding(keybind.WithKeys(" ", "x"), keybind.WithHelp("space/x", "toggle value")),
 		FilterClear: keybind.NewBinding(keybind.WithKeys("X"), keybind.WithHelp("X", "clear filters")),
 
-		NodeToggle:     keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "open or close node")),
-		NodeOpen:       keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "open node")),
-		NodeClose:      keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
-		GlossaryShow:   keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
-		GlossaryAll:    keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
-		GlossaryEdit:   keybind.NewBinding(keybind.WithKeys("e"), keybind.WithHelp("e", "edit term")),
-		GlossaryRename: keybind.NewBinding(keybind.WithKeys("R"), keybind.WithHelp("R", "rename entry")),
-		GlossaryRemove: keybind.NewBinding(keybind.WithKeys("D"), keybind.WithHelp("D", "remove register entry")),
-		GlossaryMarker: keybind.NewBinding(keybind.WithKeys("m"), keybind.WithHelp("m", "marker to buffer")),
+		NodeToggle:          keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "open or close node")),
+		NodeOpen:            keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "open node")),
+		NodeClose:           keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
+		GlossaryShow:        keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
+		GlossaryAll:         keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
+		GlossaryStatus:      keybind.NewBinding(keybind.WithKeys("s"), keybind.WithHelp("s", "status")),
+		GlossaryNeutral:     keybind.NewBinding(keybind.WithKeys("n"), keybind.WithHelp("n", "language neutral")),
+		GlossarySummary:     keybind.NewBinding(keybind.WithKeys("c"), keybind.WithHelp("c", "summary")),
+		GlossaryDescription: keybind.NewBinding(keybind.WithKeys("d"), keybind.WithHelp("d", "description")),
+		GlossaryRename:      keybind.NewBinding(keybind.WithKeys("R"), keybind.WithHelp("R", "rename entry")),
+		GlossaryRemove:      keybind.NewBinding(keybind.WithKeys("D"), keybind.WithHelp("D", "remove register entry")),
+		GlossaryMarker:      keybind.NewBinding(keybind.WithKeys("m"), keybind.WithHelp("m", "marker to buffer")),
 	}
 }
 
@@ -143,7 +149,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Global", []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Index", []keybind.Binding{k.Refresh}},
 		{"Filters", []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
-		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll, k.GlossaryEdit, k.GlossaryRename, k.GlossaryRemove, k.GlossaryMarker}},
+		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription, k.GlossaryRename, k.GlossaryRemove, k.GlossaryMarker}},
 	}
 }
 
