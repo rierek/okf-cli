@@ -166,7 +166,7 @@ Every write verb takes `--dry-run` and `--json`. The plan lists changes, refusal
 
 - Only Markdown documents (`.md`) hold glossary blocks.
 - `impact` and `remove` look at this root and at the registers the host maps. Other roots and unmapped registers are named as not checked.
-- The check `validate docs` reads the documents of the own root only.
+- The check `validate docs` reads the documents of the own root only; a subdirectory with its own `.okf.toml` is another catalogue and is not checked.
 
 ## Reference
 
