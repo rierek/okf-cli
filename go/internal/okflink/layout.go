@@ -68,7 +68,7 @@ func Open(root string) (*Layout, error) {
 	}
 	if !catalogue.HasMarker(root) {
 		kind := AssumedBundle
-		if hasRootFrontmatter(root) {
+		if HasRootFrontmatter(root) {
 			kind = SingleBundle
 		}
 		return newLayout(root, kind, []Bundle{newBundle(filepath.Base(root), root, false)}), nil
@@ -338,8 +338,8 @@ func isLegacy(version string) bool {
 	return !ok || major == 0 && minor <= 2
 }
 
-// hasRootFrontmatter reports a root index.md that opens a frontmatter block.
-func hasRootFrontmatter(root string) bool {
+// HasRootFrontmatter reports a root index.md that opens a frontmatter block.
+func HasRootFrontmatter(root string) bool {
 	names, err := catalogue.RealFS.ListDir(root)
 	if err != nil {
 		return false

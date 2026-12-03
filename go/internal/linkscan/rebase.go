@@ -11,7 +11,7 @@ import (
 // rewriteLinks is text with the destination of every link that resolves from fileAbs replaced by
 // what rewrite returns for it. A link with a URI scheme or without a path is left as written, and so
 // is everything around a destination (text, brackets, title). A link that misses is rewritten like
-// one that hits, by its lexical target. A rooted miss in a legacy bundle is read catalogue-absolute
+// one that hits, by its lexical target. A rooted miss in a legacy bundle is read from the catalogue root
 // (the 0.2 convention), in both readings (rebase and hash). A target outside the bundle and the
 // catalogue is rewritten by path arithmetic.
 func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw string, t okflink.Target) string) string {
@@ -26,7 +26,7 @@ func rewriteLinks(l *okflink.Layout, text, fileAbs string, rewrite func(raw stri
 	for _, m := range MdLinks(text) {
 		t := l.Resolve(fileAbs, m.Target, okflink.BodyLink)
 		if !t.Exists && strings.HasPrefix(m.Target, "/") && isLegacy(l, fileAbs) {
-			t = l.Resolve(filepath.Join(l.Root(), "_.md"), m.Target, okflink.BodyLink) // a root file reads `/` catalogue-absolute
+			t = l.Resolve(filepath.Join(l.Root(), "_.md"), m.Target, okflink.BodyLink) // a root file reads `/` from the catalogue root
 		}
 		if t.Kind == okflink.URL || t.Kind == okflink.Empty {
 			continue
@@ -55,7 +55,7 @@ func isLegacy(l *okflink.Layout, fileAbs string) bool {
 func Rebase(l *okflink.Layout, text, fromAbs, toAbs string) string {
 	return rewriteLinks(l, text, fromAbs, func(raw string, t okflink.Target) string {
 		// a rooted miss written for a legacy file is relative: a legacy reader would take `/x` as
-		// catalogue-absolute, relative reads the same everywhere
+		// a path from the catalogue root, relative reads the same everywhere
 		rooted := strings.HasPrefix(raw, "/") && t.Kind != okflink.External && (t.Exists || !isLegacy(l, toAbs))
 		return l.Link(toAbs, t.Abs, rooted) + t.Suffix
 	})
@@ -65,7 +65,7 @@ func Rebase(l *okflink.Layout, text, fromAbs, toAbs string) string {
 // catalogue-relative target (`/<bundle>/x.md`, D80 encoding, suffix kept; a target outside the
 // catalogue as `/../x.md`, so no machine path enters a hash): the form that reads the same from
 // every file, so two copies that differ only in link form normalize to one text. The reading is
-// Resolve's, nothing more: a legacy `/<bundle>/x.md` is read as catalogue-absolute only where Resolve falls back to it.
+// Resolve's, nothing more: a legacy `/<bundle>/x.md` is read from the catalogue root only where Resolve falls back to it.
 func Normalize(l *okflink.Layout, text, fileAbs string) string {
 	return rewriteLinks(l, text, fileAbs, func(raw string, t okflink.Target) string {
 		return "/" + okflink.EncodePath(l.CataloguePath(t.Abs)) + t.Suffix

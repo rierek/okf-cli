@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -57,5 +58,53 @@ func TestAsOfPinsTheClock(t *testing.T) {
 	written, _ := os.ReadFile(filepath.Join(root, "b", "a.md"))
 	if !strings.Contains(string(written), "at: 2026-12-01T00:00:00Z") {
 		t.Errorf("verify did not write the pinned instant:\n%s", written)
+	}
+}
+
+// versionLine is the one line `okf --version` prints; the build version in it changes with a release.
+var versionLine = regexp.MustCompile(`^okf-cli \S+ \(OKF spec 0\.3\)\n$`)
+
+func TestVersionFlag(t *testing.T) {
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	if code := run([]string{"--version"}); code != 0 {
+		t.Fatalf("--version exit %d, want 0", code)
+	}
+	if !versionLine.MatchString(out.String()) {
+		t.Errorf("--version printed %q", out.String())
+	}
+}
+
+// D80: the no-marker note names only the third reading of a root, a bundle without root
+// frontmatter. A catalogue and a root whose index.md has frontmatter get none.
+func TestNoMarkerNoteOnlyForAssumedBundle(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		note  bool
+	}{
+		{"catalogue", map[string]string{".okf.toml": "", "b/index.md": "---\ndescription: d\n---\n"}, false},
+		{"bundle with frontmatter", map[string]string{"index.md": "---\ndescription: d\n---\n", "a.md": "---\ntype: Note\n---\nx\n"}, false},
+		{"no frontmatter", map[string]string{"index.md": "# B\n", "a.md": "---\ntype: Note\n---\nx\n"}, true},
+	} {
+		root := t.TempDir()
+		for rel, text := range tc.files {
+			p := filepath.Join(root, rel)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		code, out := okf(t, root, "list", "--where", "type = Note", "--json")
+		if code != 0 {
+			t.Fatalf("%s: exit %d\n%s", tc.name, code, out)
+		}
+		if got := strings.Contains(out, "carries no catalogue marker"); got != tc.note {
+			t.Errorf("%s: note = %v, want %v\n%s", tc.name, got, tc.note, out)
+		}
 	}
 }

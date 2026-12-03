@@ -44,7 +44,7 @@ type run struct {
 }
 
 // parseKnown is parse_known_args: the values of the parser's arguments and the arguments left
-// over, or a *UsageError, or a *HelpOutput when -h ended the parse.
+// over, or a *UsageError, or a *HelpOutput when -h or --version ended the parse.
 func (p *parser) parseKnown(args []string) (map[string]any, []string, error) {
 	return p.parseKnownProbe(args, nil)
 }
@@ -54,7 +54,7 @@ func (p *parser) parseKnown(args []string) (map[string]any, []string, error) {
 func (p *parser) parseKnownProbe(args []string, pr *probeState) (map[string]any, []string, error) {
 	ns := map[string]any{}
 	for _, a := range p.actions {
-		if a.kind != kindHelp {
+		if a.kind != kindHelp && a.kind != kindVersion {
 			ns[a.dest] = a.def
 		}
 	}
@@ -347,7 +347,7 @@ func (r *run) takeAction(a *action, args []string) error {
 	}
 	if r.pr != nil { // argcomplete's IntrospectAction: help does nothing, a positional is "visited"
 		switch {
-		case a.kind == kindHelp:
+		case a.kind == kindHelp, a.kind == kindVersion:
 			return nil
 		case a.kind != kindParsers && !a.isOption():
 			r.pr.visited = append(r.pr.visited, visit{act: a})
@@ -362,6 +362,8 @@ func (r *run) takeAction(a *action, args []string) error {
 		r.ns[a.dest] = append(anyList(r.ns[a.dest]), value)
 	case kindHelp:
 		return &HelpOutput{Text: r.p.formatHelp()}
+	case kindVersion:
+		return &HelpOutput{Text: VersionLine + "\n"}
 	case kindParsers:
 		return r.callParser(a, value.([]string))
 	}

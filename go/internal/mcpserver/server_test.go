@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
 )
 
 // The test binary doubles as the okf executable of the envelope tests: with FAKE_OKF_STDOUT set it
@@ -387,8 +389,8 @@ func TestStdioHandshakeAndBoundaryCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cs.Close()
-	if info := cs.InitializeResult().ServerInfo; info.Name != "okf" {
-		t.Errorf("server name %q", info.Name)
+	if info := cs.InitializeResult().ServerInfo; info.Name != "okf" || info.Version != cli.Version {
+		t.Errorf("serverInfo = %q %q, want okf %q", info.Name, info.Version, cli.Version)
 	}
 	if tl, err := cs.ListTools(context.Background(), nil); err != nil || len(tl.Tools) != 21 {
 		t.Fatalf("tools/list: %v %v", tl, err)

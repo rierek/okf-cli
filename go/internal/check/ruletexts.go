@@ -77,7 +77,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/trust/drift": {"", "", "The body changed only together with a new `generated.at`.",
 		"Update `generated.at`, or restore the body."},
 	"okf/bundle/version": {"§12.1", "", "The bundle declares okf_version 0.3.",
-		"Run `okf migrate` for a 0.2 or undeclared bundle: its step `version` sets `okf_version: \"0.3\"` in the root index.md once the bundle needs no v0.2 fallback and holds no ambiguous link. A newer version is checked best effort."},
+		"Run `okf migrate` for a 0.2 or undeclared bundle: its step `version` sets `okf_version: \"0.3\"` in the root index.md once the bundle needs no legacy fallback and holds no ambiguous link. A newer version is checked best effort."},
 
 	"kc/name/filename-chars": {"", "", "A file name has no character that breaks links or tools.",
 		"Rename the file with `okf rename`."},

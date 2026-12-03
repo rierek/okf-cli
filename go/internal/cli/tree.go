@@ -44,7 +44,7 @@ type ArgInfo struct {
 	Nargs string
 	// Choices are the allowed values, nil when any value is.
 	Choices []string
-	// Kind is the action: "store", "store_true", "append" or "help".
+	// Kind is the action: "store", "store_true", "append", "help" or "version".
 	Kind string
 	// Metavar is the name or names shown for the values; nil when the argument shows its dest
 	// or its choices.
@@ -110,6 +110,8 @@ func argInfo(a *action) ArgInfo {
 		info.Kind = "append"
 	case kindHelp:
 		info.Kind = "help"
+	case kindVersion:
+		info.Kind = "version"
 	}
 	return info
 }

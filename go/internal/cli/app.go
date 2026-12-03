@@ -86,8 +86,8 @@ func (a *App) entry(name string) (Entry, bool) {
 }
 
 // Parse parses the command line (os.Args[1:]) as the Python argparse parser of okf does. On
-// success it names the command with its arguments and handler. A -h/--help request returns a
-// *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
+// success it names the command with its arguments and handler. A -h/--help or --version request
+// returns a *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
 func (a *App) Parse(argv []string) (*Parsed, error) {
 	top := a.topParser()
 	ns, extras, err := top.parseKnown(argv)
@@ -149,6 +149,7 @@ func (a *App) topParser() *parser {
 		{Flags: []string{"--global"}, Dest: "use_global", Action: StoreTrue, Help: globalHelp},
 		{Flags: []string{"--as-of"}, Dest: "as_of", Type: Instant, Metavar: []string{"INSTANT"}, Help: asOfHelp},
 	}, nil)
+	p.add(&action{kind: kindVersion, dest: "version", flags: []string{"--version"}, help: "show the okf-cli version and exit"})
 	p.raw = true
 	p.epilog = func() string { return RenderOverview(a.entries, overviewWidth, true) }
 	sub := &subparsers{build: a.commandParser}

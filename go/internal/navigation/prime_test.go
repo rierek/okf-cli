@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -174,5 +175,23 @@ func TestPrimeWarnsOnMalformedRegister(t *testing.T) {
 		if !strings.Contains(warned, "no part Project language") || !strings.Contains(warned, "[register] scope") {
 			t.Errorf("json=%v: no warning about the register; got %q", jsonMode, warned)
 		}
+	}
+}
+
+func TestPrimeVersionLine(t *testing.T) {
+	root := primeRoot(t, "")
+	want := regexp.MustCompile(`^okf-cli \S+ \(OKF spec 0\.3\)$`)
+	for _, args := range [][]string{nil, {"--compact"}} {
+		first, _, _ := strings.Cut(prime(t, root, args...), "\n")
+		if !want.MatchString(first) {
+			t.Errorf("prime %v: first line %q, want the version line", args, first)
+		}
+	}
+	var data struct{ Version string }
+	if err := json.Unmarshal([]byte(prime(t, root, "--compact", "--json")), &data); err != nil {
+		t.Fatal(err)
+	}
+	if !want.MatchString(data.Version) {
+		t.Errorf("data.version = %q, want the version line", data.Version)
 	}
 }

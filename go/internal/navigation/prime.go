@@ -107,8 +107,8 @@ func renderCatalogueState(root string, bundles []okflink.Bundle, thorough bool) 
 	return strings.Join(lines, "\n"), nil
 }
 
-// runPrime is Python cmd_prime: guide, command directory, find reference, catalogue state and
-// bundle TOC in one call. --compact is the session-start rendering.
+// runPrime is Python cmd_prime: version line, guide, command directory, find reference, catalogue
+// state and bundle TOC in one call. --compact is the session-start rendering.
 func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 	compact, full := a.Bool("compact"), a.Bool("full")
 	var guide, commands, find string
@@ -144,7 +144,7 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		data := pyjson.O("guide", guide, "commands", commands, "find", find, "state", state)
+		data := pyjson.O("version", cli.VersionLine, "guide", guide, "commands", commands, "find", find, "state", state)
 		if language != "" {
 			data.Set("language", strings.TrimSuffix(language, "\n\n"))
 		}
@@ -153,7 +153,7 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 	}
 	w := newOut()
 	defer w.Flush()
-	printf(w, "%s\n%s\n\n%s\n\n%s\n\n%s", guide, commands, find, state, language)
+	printf(w, "%s\n\n%s\n%s\n\n%s\n\n%s\n\n%s", cli.VersionLine, guide, commands, find, state, language)
 	printf(w, "## Bundles\n\n")
 	printf(w, "The catalogue TOC, as `index` renders it. Each name is a path: `toc <bundle>`,\n"+
 		"`index <bundle>`, `--where \"path ~ <bundle>/\"` on find and list.\n\n")

@@ -17,7 +17,7 @@ import (
 // and its basic keys read as the spec says.
 
 // specKeys are the keys of the spec key set (§4, §5, §10); any other key of a concept needs the `x-`
-// prefix (§4.1). `timestamp` is the key v0.2 bundles used for the update time.
+// prefix (§4.1). `timestamp` is the key that bundles of spec 0.2 used for the update time.
 var specKeys = map[string]bool{
 	"type": true, "title": true, "description": true, "resource": true, "tags": true, "sources": true,
 	"usage_window": true, "generated": true, "verified": true, "status": true, "superseded_by": true,

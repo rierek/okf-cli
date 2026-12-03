@@ -21,7 +21,7 @@ func (m *migrateRun) stepSelected(name string) bool {
 	return slices.ContainsFunc(m.steps, func(s migrateStep) bool { return s.name == name })
 }
 
-// planVersions is the step `version` (D78): a bundle whose files need no v0.2 fallback and hold no
+// planVersions is the step `version` (D78): a bundle whose files need no legacy fallback and hold no
 // `ambiguous` link declares `okf_version: "0.3"` in its root index.md; otherwise the declared version
 // stays and a finding `version-blocked` names each blocker. A fallback counts as used when a step of
 // this run does not rewrite it away: the steps `links` and `paths` rewrite theirs, so `--step version`
@@ -125,7 +125,7 @@ func keepsVersion(b okflink.Bundle) string {
 }
 
 // versionBlockers are the reasons file ap keeps its bundle at its declared version: an `ambiguous`
-// body link, and a v0.2 fallback (a body link or path field that only the legacy reading resolves) that
+// body link, and a legacy fallback (a body link or path field that only the legacy reading resolves) that
 // no selected step rewrites.
 func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 	var out []string
@@ -140,7 +140,7 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 		case l.Kind == "unresolvable" && m.layout.Kind() != okflink.Catalogue:
 			out = append(out, path+": link "+l.Target+" cannot be read without the catalogue (--mount)")
 		case l.Fallback && !m.stepSelected("links"):
-			out = append(out, path+": link "+l.Target+" resolves only through the v0.2 catalogue reading")
+			out = append(out, path+": link "+l.Target+" resolves only through the legacy catalogue reading")
 		}
 	}
 	if doc.Err != "" || doc.Head == "" || m.stepSelected("paths") {
@@ -150,7 +150,7 @@ func (m *migrateRun) versionBlockers(ap, path, text string) []string {
 	rootIndex := filepath.Base(ap) == "index.md" && filepath.Dir(ap) == bundle.Root
 	for _, pf := range spec.PathFields(doc.Root, rootIndex) {
 		if m.layout.Resolve(ap, pf.Value.Value, okflink.PathField).Fallback != okflink.NoFallback {
-			out = append(out, path+": "+pf.Label+" "+quoteValue(pf.Value.Value)+" resolves only through the v0.2 reading")
+			out = append(out, path+": "+pf.Label+" "+quoteValue(pf.Value.Value)+" resolves only through the legacy reading")
 		}
 	}
 	return out

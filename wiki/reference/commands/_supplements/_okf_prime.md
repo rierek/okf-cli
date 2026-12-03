@@ -1,4 +1,4 @@
-`okf prime` onboards an agent in one call: usage guide, command directory, the `find` reference, the state of the catalogue and the bundle TOC. It takes no topic: `okf prime <topic>` is an unknown argument and exits non-zero.
+`okf prime` onboards an agent in one call. Its first line names the build and the spec version, the same line as `okf --version` (for example `okf-cli 0.3.0-dev (OKF spec 0.3)`). Then follow the usage guide, command directory, the `find` reference, the state of the catalogue and the bundle TOC. It takes no topic: `okf prime <topic>` is an unknown argument and exits non-zero.
 
 ## Project language
 
@@ -12,6 +12,6 @@ Look a term up before you use or coin one: `okf glossary show <name>`
 (name, alias, handle or ID).
 ```
 
-With `--json` the part is the string `data.language`, next to `data.guide`, `data.commands`, `data.find`, `data.state` and `data.bundles`. A root without a register has no `language` key. The part appears with `--compact` and `--full` too.
+With `--json` the version line is the string `data.version`, and the part is the string `data.language`, next to `data.guide`, `data.commands`, `data.find`, `data.state` and `data.bundles`. A root without a register has no `language` key. The part appears with `--compact` and `--full` too.
 
 A malformed `[register]` table does not stop `prime`: it prints no part, reports the problem as a note on stderr (a `warnings` entry with `--json`) and exits 0.

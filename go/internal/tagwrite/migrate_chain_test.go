@@ -8,7 +8,7 @@ import (
 )
 
 // The paths step checks the resources the sources step writes in the same run: the findings of the
-// dry-run are those of a fresh dry-run after the apply, and a resource only the v0.2 reading resolves is
+// dry-run are those of a fresh dry-run after the apply, and a resource only the legacy reading resolves is
 // written in the 0.3 form at once.
 func TestMigrateChainsPathChecksOverSources(t *testing.T) {
 	cited := "---\ntype: Note\n---\nBody.\n\n## Sources\n\n- [Policy](/c/policy.md) and `nowhere/data.csv`\n- [Note](dir/other.md)\n- https://example.org/a\n"

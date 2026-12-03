@@ -60,23 +60,30 @@ Some older files in the repository still name the owner `xRiErOS` in clone and r
 
 ## Verify the install
 
-There is no `okf --version` [i2ws]. Check the path, the file type and `--help`:
+Check the path, the file type and the version:
 
 ```bash title="Terminal"
 command -v okf
 file "$(command -v okf)"
-okf --help
+okf --version
 ```
 
 `file` must report a compiled executable (Mach-O on macOS, ELF on Linux), not a script. A script means the old Python CLI is first on your `PATH`: see [Troubleshooting](/okf-cli/overview/troubleshooting/).
 
-`okf --help` starts like this (okf 0.2.5, macOS arm64):
+`okf --version` prints one line: the okf-cli build and the OKF spec version it implements.
+
+```text title="okf --version"
+okf-cli 0.3.0-dev (OKF spec 0.3)
+```
+
+`okf --help` starts like this (macOS arm64):
 
 ```text title="okf --help"
-usage: okf [-h] [--root ROOT] [--global]
-           {archive,build-index,build-semantic-index,check,ctx,find,...} ...
+usage: okf [-h] [--root ROOT] [--global] [--as-of INSTANT] [--version]
+           {adopt,archive,build-index,build-semantic-index,check,ctx,find,...} ...
 
 okf — navigation, search and maintenance for an OKF Knowledge Catalogue.
+This is okf-cli 0.3.0-dev (OKF spec 0.3).
 ```
 
 ## Register okf with agents and shells (optional)

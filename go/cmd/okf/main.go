@@ -21,6 +21,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/ctx"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
@@ -94,10 +95,12 @@ func dispatch(p *cli.Parsed) (any, error) {
 	if !catalogue.RealFS.IsDir(root) {
 		return nil, okferr.Newf(okferr.NotFound, "ERROR: root not found: %s (pass --root <path>)", root)
 	}
-	if p.Args.Root != "" && !catalogue.HasMarker(root) {
-		// An explicit --root keeps working with no marker, so this never blocks. But every write
-		// command emits paths as "/" + relpath(dest, root): a --root one level above the real
-		// catalogue silently prefixes every emitted link with the extra segment.
+	if p.Args.Root != "" && !catalogue.HasMarker(root) && !okflink.HasRootFrontmatter(root) {
+		// An explicit --root keeps working with no marker, so this never blocks. D80 notes only
+		// the third reading, a root taken as one bundle without marker and without root
+		// frontmatter. Every write command emits paths as "/" + relpath(dest, root): a --root
+		// one level above the real catalogue silently prefixes every emitted link with the extra
+		// segment.
 		envelope.Note(fmt.Sprintf("--root %s carries no catalogue marker (.okf.toml or SPEC.md+TYPES.md) "+
 			"— if this is not the real catalogue root, write commands will silently emit wrong paths", root))
 	}

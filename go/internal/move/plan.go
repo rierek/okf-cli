@@ -171,7 +171,7 @@ func dropMd(name string) string {
 func lastSegment(page string) string { return page[strings.LastIndex(page, "/")+1:] }
 
 // rewriteWikilinkRaw is `[[old|Label]]` -> `[[new|Label]]`, given the target's new
-// catalogue-root-absolute path. Alias, heading/block suffix and an explicit `.md` carry over
+// catalogue-rooted path. Alias, heading/block suffix and an explicit `.md` carry over
 // verbatim, so a deep link survives the rename.
 //
 // A path-qualified link keeps a path of the same depth, re-derived from the NEW location: carrying

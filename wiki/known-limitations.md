@@ -15,7 +15,6 @@ Measured on okf 0.2.5, 2026-10-18.
 
 - [irxe] `okf tags --validate` exits 4, help says 1. Workaround: test for non-zero.
 - [71rn] Homebrew formula is head-only and builds from source. Workaround: `brew install --HEAD okf-cli`, or the release binary.
-- [i2ws] No `--version` flag. Workaround: file hash or `brew info`.
 - [dqq5] Release binaries are not run before upload. Workaround: run the downloaded asset.
 - [c0mc] No statement whether macOS binaries are signed or notarised.
 - [vf2r] `ctx show`, `read`, `check`, `edit` exit 4 for a dead entry, help says 1. Workaround: test for non-zero.

@@ -118,7 +118,7 @@ func ApplyArchivePrecedence(cands []string) []string {
 // resolve to `Straße.md`. NFC makes a key from an NFD file name (APFS) equal one typed in NFC.
 func NormalizeKey(s string) string { return pytext.Lower(norm.NFC.String(s)) }
 
-// BasenameIndex maps a normalised basename (no `.md`) to the sorted catalogue-root-absolute
+// BasenameIndex maps a normalised basename (no `.md`) to the sorted catalogue-rooted
 // paths (`/bundle/…/x.md`) of every non-reserved concept of that name. A wikilink carries no path,
 // so the basename is its address.
 type BasenameIndex map[string][]string
