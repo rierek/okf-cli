@@ -10,3 +10,4 @@ description: A Markdown glossary from before the register, to import once
 - **Handle** — The readable name of an entry, built from scope and name.
 - **Bundle** — Clashes with the register term of the same name.
 - this line has no definition
+- [Facet](https://example.org/facet) — One side of a topic.
