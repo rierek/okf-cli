@@ -1,0 +1,28 @@
+RULE                             SEVERITY  COUNT  WHAT TO DO
+kc/asset/entry-file-description  warning       4  Add an H1 and a `description` to the entry file, or create index.md.
+okf/frontmatter/duplicate-key    error         2  Delete or rename the repeated key.
+okf/lifecycle/status             warning       1  Set `status` to draft, stable or deprecated.
+okf/bundle/version               info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
+
+kc/asset/entry-file-description (warning, 4)
+  PATH  MESSAGE
+  a     index.md missing H1
+  a     index.md missing intro paragraph (used as bundle description)
+  old   index.md missing H1
+  old   index.md missing intro paragraph (used as bundle description)
+
+okf/frontmatter/duplicate-key (error, 2)
+  PATH       MESSAGE
+  a/dup1.md  frontmatter repeats the key 'type'; keys must be unique
+  a/dup2.md  frontmatter repeats the key 'title'; keys must be unique
+
+okf/lifecycle/status (warning, 1)
+  PATH         MESSAGE
+  a/status.md  `status` is 'bogus', not draft, stable or deprecated; consumers treat it as not current
+
+okf/bundle/version (info, 1)
+  PATH          MESSAGE
+  old/index.md  bundle declares okf_version "0.2" (0.2 or older, or not a version); run `okf migrate`; its step version sets okf_version to 0.3
+
+Next: okf migrate
+2 VIOLATIONS (2 errors, 5 warnings, 1 info)

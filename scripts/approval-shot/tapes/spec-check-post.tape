@@ -2,7 +2,7 @@
 # catalogue: ~/.cache/okft-spec03-post
 # env: HOME=~/
 Sleep 1s
-Type "okft check | awk '/^ERROR/{print $2}' | sort | uniq -c"
+Type "okft check | awk '$2==\"error\"&&$3~/^[0-9]+$/{print $3, $1}'"
 Enter
 Sleep 10s
 Type "okft check | tail -1"
