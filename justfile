@@ -27,6 +27,20 @@ go-test:
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf
 
+# Release artefacts in dist/: okf-<os>-<arch> for the four platforms, okf-skill.tar.gz (skills/okf of HEAD, uncommitted skill changes do not ship), SHA256SUMS; go/bin/okf is the host build afterwards
+dist:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf dist && mkdir dist
+    for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+      GOOS="${target%/*}" GOARCH="${target#*/}" just go-build
+      cp {{go_dir}}/{{go_out}} "dist/okf-${target%/*}-${target#*/}"
+    done
+    git archive --format=tar.gz --prefix=okf/ -o dist/okf-skill.tar.gz HEAD:skills/okf
+    if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
+    (cd dist && $sum okf-* > SHA256SUMS)
+    just go-build
+
 # `okf find` mit einem PATH ohne python3 und uv: das Binary braucht keine Laufzeitumgebung (R-01); verlangt Treffer
 go-find-smoke: go-build
     #!/usr/bin/env bash
