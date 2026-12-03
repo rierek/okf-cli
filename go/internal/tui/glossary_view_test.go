@@ -185,10 +185,13 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("Alpha is a member, not inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer"} {
+	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer", "membership inherited via Alpha"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
+	}
+	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(detailText(own), "membership") {
+		t.Error("a member of the collection shows a membership line")
 	}
 	m = walkTo(t, m, "Basics", "Shared", "Delta")
 	shared := m.gloss.rows[slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n.label == "Shared" })].n

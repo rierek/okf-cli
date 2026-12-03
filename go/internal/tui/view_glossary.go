@@ -419,6 +419,21 @@ func (m model) collectionRows(n *gnode, w int) []string {
 	return rows
 }
 
+// inheritedText says that the term under the cursor is a member of its collection through a
+// parent, and names the member it stands under: the nearest ancestor row that is no inherited term.
+func (g glossaryView) inheritedText() string {
+	want := g.rows[g.cursor].depth - 1
+	for i := g.cursor - 1; i >= 0 && want >= 0; i-- {
+		if r := g.rows[i]; r.depth == want {
+			if r.n.kind == nodeTerm && !r.n.inherited {
+				return "inherited via " + r.n.label
+			}
+			want--
+		}
+	}
+	return "inherited (descendant of a member)"
+}
+
 func orDash(s string) string {
 	if s == "" {
 		return "-"
@@ -456,6 +471,9 @@ func (m model) termRows(n *gnode, w int) []string {
 	rows = append(rows, pillField("kind", []string{kind}, w)...)
 	rows = append(rows, pillField("aliases", pillsOf(tagSwatch, aliases...), w)...)
 	rows = append(rows, pillField("collections", pillsOf(tagSwatch, cols...), w)...)
+	if n.inherited {
+		field("membership", m.gloss.inheritedText())
+	}
 	if reg != set.Own {
 		field("origin", n.origin+" · project "+reg.Scope)
 		field("write lock", "read-only: the term belongs to project "+reg.Scope+", change it there")

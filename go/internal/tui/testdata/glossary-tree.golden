@@ -15,11 +15,11 @@
 ││          Delta                      ││kind        ● term                                       ││
 ││    - Outer                          ││aliases     -                                            ││
 ││      - Basics                       ││collections ● Basics  ● Outer                            ││
-││        - Alpha                      ││handle      demo.trm.beta#a002                           ││
-││▸           Beta                     ││avoid       -                                            ││
-││        + Shared                     ││own parents Alpha                                        ││
-││    - Extcol                         ││description -                                            ││
-││      + Brought                      ││                                                         ││
+││        - Alpha                      ││membership  inherited via Alpha                          ││
+││▸           Beta                     ││handle      demo.trm.beta#a002                           ││
+││        + Shared                     ││avoid       -                                            ││
+││    - Extcol                         ││own parents Alpha                                        ││
+││      + Brought                      ││description -                                            ││
 ││    + Hierarchy (all terms)          ││                                                         ││
 ││                                     ││                                                         ││
 ││                                     ││                                                         ││
