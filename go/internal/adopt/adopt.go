@@ -120,7 +120,7 @@ func run(root string, a *cli.Args) (any, error) {
 		}
 		log.line("rewrite-path %s %s: %d file(s) written", m.old, m.new, touched)
 		for _, c := range skipped {
-			log.line("%s", c.Text())
+			log.line("mentions: %s", c.Text())
 		}
 	}
 	findings, err := check.Scan(root, bundle, nil, nil)
@@ -131,7 +131,7 @@ func run(root string, a *cli.Args) (any, error) {
 		stdio.Printf("$ okf --root %s check %s\n", root, bundle)
 		_, _ = check.ReportFindings(findings, false, false) // the findings are the report, not a failure of adopt
 	}
-	left, err := leftover(repo, moves)
+	left, err := leftover(layout, repo, moves)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func run(root string, a *cli.Args) (any, error) {
 		if len(left) == 0 {
 			stdio.Print("no leftover mentions of old paths\n")
 		} else {
-			stdio.Print("leftover mentions of old paths (fix by hand, e.g. a ../ form adopt could not resolve):\n")
+			stdio.Print("leftover mentions of old paths (fix by hand, e.g. a ../ form adopt could not resolve; in a read-only bundle at its source):\n")
 			for _, l := range left {
 				stdio.Printf("  %s\n", l)
 			}
@@ -363,8 +363,9 @@ func writeFile(repo, path, text string, typeOf map[string]string, by, at string,
 	return diffs.WriteFileVerbatim(path, text)
 }
 
-// leftover lists the files that still mention an old path.
-func leftover(repo string, moves []move) ([]string, error) {
+// leftover lists the files that still mention an old path. A file in a read-only bundle is not
+// fixed there: the line names the source to change instead.
+func leftover(layout *okflink.Layout, repo string, moves []move) ([]string, error) {
 	var left []string
 	err := walkFiles(repo, func(path string) error {
 		data, err := os.ReadFile(path)
@@ -374,7 +375,11 @@ func leftover(repo string, moves []move) ([]string, error) {
 		text := string(data)
 		for _, m := range moves {
 			if strings.Contains(text, m.old) {
-				left = append(left, fmt.Sprintf("%s still mentions %s", rel(repo, path), m.old))
+				line := fmt.Sprintf("%s still mentions %s", rel(repo, path), m.old)
+				if r, ro := layout.ReadOnly(path); ro {
+					line += ": " + r.Hint()
+				}
+				left = append(left, line)
 			}
 		}
 		return nil
@@ -397,7 +402,7 @@ func printPlan(moves []move, edits []linkEdit, readOnly []okflink.ReadOnlyCount)
 		}
 	}
 	for _, c := range readOnly {
-		sb.WriteString(c.Text() + "\n")
+		sb.WriteString("links: " + c.Text() + "\n")
 	}
 	stdio.Print(sb.String())
 }

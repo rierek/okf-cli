@@ -239,6 +239,14 @@ func (r ReadOnlyReason) String() string {
 	return "published copy of " + r.Source
 }
 
+// Hint says where a change to a file of this bundle belongs.
+func (r ReadOnlyReason) Hint() string {
+	if r.Source == "" {
+		return "external bundle, not changed here"
+	}
+	return "published copy, change it at the source " + r.Source
+}
+
 // publishedOf is the `[published]` table of a config: bundle name to source path. Entries whose
 // value is no string are ignored.
 func publishedOf(config map[string]any) map[string]string {

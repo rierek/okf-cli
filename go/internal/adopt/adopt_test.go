@@ -313,7 +313,13 @@ func TestLinksInReadOnlyBundlesAreLeftAloneAndCounted(t *testing.T) {
 	if got := read(t, dir, "docs/other/plain.md"); got != "plain docs/runbook.md\n" {
 		t.Errorf("a plain mention in a published bundle was rewritten: %q", got)
 	}
-	if !strings.Contains(out, "read-only      other  (published copy of /src/other") || !strings.Contains(out, "file(s) skipped") {
-		t.Errorf("the skipped bundle is not reported:\n%s", out)
+	for _, want := range []string{
+		"links: read-only      other  (published copy of /src/other",
+		"mentions: read-only      other  (published copy of /src/other",
+		"other/plain.md still mentions docs/runbook.md: published copy, change it at the source /src/other",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
 	}
 }
