@@ -138,3 +138,31 @@ func TestSyncInsertRebasesRelativeMiss(t *testing.T) {
 		t.Errorf("sync-status: %v\n%s", err, out)
 	}
 }
+
+// Owner and consumer in one legacy bundle: a rooted miss is rebased relative, so both read it alike
+// and the block is synced after sync-update.
+func TestSyncUpdateRootedMissInSharedLegacyBundle(t *testing.T) {
+	root := syncCatalogue(t, "x")
+	writeAll(t, root, map[string]string{
+		"lg/index.md": "---\nokf_version: \"0.2\"\n---\n",
+		"lg/a.md":     fm + "\n<!-- okf:canon id=blk -->\nSee [m](/lg/gone.md).\n<!-- /okf:canon -->\n",
+		"lg/sub/b.md": fm + "\nBody.\n",
+	})
+	if out, err := runErr(t, root, "sync-insert", "lg/sub/b", "lg/a", "blk", "--apply"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := read1(t, root, "lg/sub/b.md"); !strings.Contains(got, "See [m](../gone.md).") {
+		t.Errorf("consumer:\n%s", got)
+	}
+	writeAll(t, root, map[string]string{"lg/a.md": fm + "\n<!-- okf:canon id=blk -->\nSee [m](/lg/gone.md) again.\n<!-- /okf:canon -->\n"})
+	if out, err := runErr(t, root, "sync-update", "--apply"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err := runErr(t, root, "sync-status")
+	if err != nil || !strings.Contains(out, "lg/sub/b.md") || strings.Contains(out, "consumer-modified  lg") {
+		t.Errorf("sync-status: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "synced             lg/sub/b.md") {
+		t.Errorf("lg/sub/b.md not synced:\n%s", out)
+	}
+}

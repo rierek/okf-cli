@@ -49,11 +49,14 @@ func legacyRooted(l *okflink.Layout, fileAbs, raw string) bool {
 // Rebase is a Markdown text written in the file fromAbs, written again for the file toAbs: each link
 // that resolves from fromAbs is rewritten so that it resolves to the same file from toAbs. A link
 // that was rooted (`/…`) stays rooted when the target lies in the bundle of toAbs, else it becomes
-// relative; a relative link stays relative (Link, D80 encoding), also one whose target leaves the
+// relative (also a rooted miss written for a legacy file); a relative link stays relative (Link, D80 encoding), also one whose target leaves the
 // bundle or the catalogue. The `?query#fragment`, URLs and everything else stay as written.
 func Rebase(l *okflink.Layout, text, fromAbs, toAbs string) string {
 	return rewriteLinks(l, text, fromAbs, func(raw string, t okflink.Target) string {
-		return l.Link(toAbs, t.Abs, strings.HasPrefix(raw, "/") && t.Kind != okflink.External) + t.Suffix
+		// a rooted miss written for a legacy file is relative: a legacy reader would take `/x` as
+		// catalogue-absolute, relative reads the same everywhere
+		rooted := strings.HasPrefix(raw, "/") && t.Kind != okflink.External && (t.Exists || !legacyRooted(l, toAbs, "/"))
+		return l.Link(toAbs, t.Abs, rooted) + t.Suffix
 	})
 }
 
