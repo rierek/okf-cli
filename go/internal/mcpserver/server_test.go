@@ -1,9 +1,11 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -435,5 +437,43 @@ func TestStdioHandshakeAndBoundaryCalls(t *testing.T) {
 	res = call(t, cs, "okf_sync_update", map[string]any{"target": "--apply"})
 	if strings.Contains(textOf(res), `"applied":true`) {
 		t.Fatalf("okf_sync_update target=--apply wrote: %v", textOf(res))
+	}
+}
+
+type nopWriteCloser struct{ io.Writer }
+
+func (nopWriteCloser) Close() error { return nil }
+
+// A client may pipe its requests and close stdin at once: every request read before the end of the
+// input still gets its reply.
+func TestRepliesSurviveEndOfInput(t *testing.T) {
+	input := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"po","version":"0"}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	transport := replyFirst{&mcp.IOTransport{Reader: io.NopCloser(strings.NewReader(input)), Writer: nopWriteCloser{&out}}}
+	if err := New("okf", defaultMaxChars).Run(context.Background(), transport); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	tools := 0
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var m struct {
+			ID     json.RawMessage `json:"id"`
+			Result struct {
+				Tools []json.RawMessage `json:"tools"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("reply %q: %v", line, err)
+		}
+		ids = append(ids, string(m.ID))
+		tools += len(m.Result.Tools)
+	}
+	slices.Sort(ids)
+	if !slices.Equal(ids, []string{"1", "2"}) || tools != 21 {
+		t.Fatalf("reply ids %v with %d tools, want [1 2] with 21 (stdout %q)", ids, tools, out.String())
 	}
 }
