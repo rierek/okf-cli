@@ -70,3 +70,15 @@ func TestImpactAmbiguityJSONListsTheHits(t *testing.T) {
 		}
 	}
 }
+
+func TestImpactIgnoresDocumentsOfANestedCatalogue(t *testing.T) {
+	block := openEntrances + "- old\n" + closeBlock
+	root := blockRoot(t, map[string]string{"docs/a.md": block, "nested/.okf.toml": "", "nested/b.md": block})
+	out := run(t, root, "impact", "demo.col.entrances")
+	if !strings.Contains(out, "docs/a.md") {
+		t.Errorf("the own document is counted: %s", out)
+	}
+	if strings.Contains(out, "nested/b.md") {
+		t.Errorf("the nested catalogue's document is not listed: %s", out)
+	}
+}
