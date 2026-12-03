@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -181,7 +180,7 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.addMarker()
 	default:
 		_, dw, innerH := m.geometry()
-		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryDetailRows(max(dw-4, 1))), innerH); ok {
+		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
 			g.scroll = next
 			m.gloss = g
 		}
@@ -304,87 +303,18 @@ func (m model) treeRow(r grow, w int) string {
 	return truncate(strings.Repeat("  ", r.depth)+mark+label, w)
 }
 
-// glossaryDetail is the detail pane of the node under the cursor, scrolled by the user. The kind
-// badge of the node sits in the top border, where the scroll does not take it away.
+// glossaryDetail is the detail pane of the node under the cursor: its cards, outerW cells wide and
+// innerH+2 lines high (the height of the tree pane with its border), scrolled by the user.
 func (m model) glossaryDetail(outerW, innerH int) string {
-	pane := previewPane(m.glossaryDetailRows(max(outerW-4, 1)), m.gloss.scroll, outerW, innerH)
-	n := m.gloss.focused()
-	if n == nil || badgeKind(n) == "" {
-		return pane
+	h := innerH + 2
+	lines := m.glossaryCards(outerW, h)
+	lines = lines[min(m.gloss.scroll, max(len(lines)-h, 0)):]
+	lines = lines[:min(len(lines), h)]
+	blank := strings.Repeat(" ", outerW)
+	for len(lines) < h {
+		lines = append(lines, blank)
 	}
-	_, rest, _ := strings.Cut(pane, "\n")
-	return boxTopBorderBadge("Preview", kindBadge(badgeKind(n)), outerW, lipgloss.NewStyle().Foreground(theme.Overlay)) + "\n" + rest
-}
-
-// glossaryDetailRows are the rows of the detail pane at text width w: the head, the summary right
-// below it, then the fields of the node.
-func (m model) glossaryDetailRows(w int) []string {
-	g := m.gloss
-	n := g.focused()
-	if n == nil {
-		return []string{theme.Muted.Render("(nothing selected)")}
-	}
-	var rows []string
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	rows = append(rows, theme.Header.Render(truncate(n.label, w)))
-	switch n.kind {
-	case nodeRoot:
-		own := g.set.Own
-		field("project", own.Scope)
-		field("register", orDash(own.File))
-		field("terms", fmt.Sprint(own.Count(glossary.KindTerm)))
-		field("collections", fmt.Sprint(own.Count(glossary.KindCollection)))
-		field("references", fmt.Sprintf("%d term, %d collection", own.Count(glossary.KindTermRef), own.Count(glossary.KindColRef)))
-		field("registers", orDash(strings.Join(scopesOf(g.set.Others), ", ")))
-		for _, note := range append(slices.Clone(own.Notes), g.set.Notes...) {
-			field("note", note)
-		}
-	case nodeHierarchy:
-		field("terms", "every term of the register by its parents, term references included")
-	case nodeCollection:
-		rows = append(rows, m.collectionRows(n, w)...)
-	case nodeColRef:
-		rows = append(rows, pillField("kind", []string{pill(kindTone("reference"), "collection reference")}, w)...)
-		rows = append(rows, m.colRefOriginRows(n, w)...)
-		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
-		field("target", orDash(n.rec.Target))
-		field("terms", fmt.Sprint(n.count))
-	case nodeTerm:
-		rows = append(rows, m.termRows(n, w)...)
-	case nodeNote:
-		field("note", n.label)
-	}
-	return rows
-}
-
-// summaryRows are the rows of the summary, a paragraph of its own, and a blank row after it.
-func summaryRows(summary string, w int) []string {
-	if summary == "" {
-		return []string{theme.Muted.Render("(no summary)"), ""}
-	}
-	return append(strings.Split(wrapText(summary, w), "\n"), "")
-}
-
-// colRefOriginRows are the origin and write lock of a collection reference, from the register the
-// reference finally ends in (Set.CollectionOrigin), not from the text of its target.
-func (m model) colRefOriginRows(n *gnode, w int) []string {
-	set := m.gloss.set
-	var rows []string
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	target, reg, missing := set.CollectionOrigin(n.rec)
-	switch {
-	case missing != "":
-		field("origin", "register "+missing+" is not available")
-	case target == nil:
-		field("origin", "no such collection, or the chain loops")
-	case reg == set.Own:
-		field("origin", "this project")
-	default:
-		word, _ := set.Origin(target, true)
-		field("origin", word+" · project "+reg.Scope)
-		field("write lock", "read-only: the collection belongs to project "+reg.Scope+", change it there")
-	}
-	return rows
+	return strings.Join(lines, "\n")
 }
 
 // scopesOf are the scopes of registers.
@@ -394,29 +324,6 @@ func scopesOf(regs []*glossary.Register) []string {
 		out[i] = r.Scope
 	}
 	return out
-}
-
-// collectionRows are the detail rows of an own collection: the summary, the kind pill, the fields.
-func (m model) collectionRows(n *gnode, w int) []string {
-	own := m.gloss.set.Own
-	var members []string
-	for _, id := range n.rec.Members {
-		if shown, ok := own.Pointer(id); ok {
-			members = append(members, shown)
-		}
-	}
-	rows := summaryRows(n.rec.Summary, w)
-	rows = append(rows, pillField("kind", []string{pill(kindTone("collection"), "collection")}, w)...)
-	for _, f := range [][2]string{
-		{"handle", own.HandleOf(n.rec) + "#" + n.rec.ID},
-		{"form", orDash(n.rec.Form)},
-		{"terms", fmt.Sprint(n.count)},
-		{"members", orDash(strings.Join(members, ", "))},
-		{"description", orDash(n.rec.Description)},
-	} {
-		rows = append(rows, detailField(f[0], f[1], w)...)
-	}
-	return rows
 }
 
 // inheritedText says that the term under the cursor is a member of its collection through a
@@ -439,62 +346,6 @@ func orDash(s string) string {
 		return "-"
 	}
 	return s
-}
-
-// termRows are the detail rows of a term: the summary under the head, for a term that shows
-// through a reference `reference to <handle>`, the pills of status, kind, aliases and collections,
-// then for a term of another register its origin and the write lock, the entry, the own parents
-// and the description.
-func (m model) termRows(n *gnode, w int) []string {
-	set := m.gloss.set
-	rec, reg := n.rec, n.reg
-	handle := reg.HandleOf(rec) + "#" + rec.ID
-	rows := summaryRows(rec.Summary, w)
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	kind := pill(kindTone("term"), "term")
-	if n.ref != nil {
-		kind = pill(kindTone("reference"), "term reference")
-		rows = append(rows, theme.Header.Render(truncate("reference to "+handle, w)), "")
-	}
-	aliases := make([]string, len(rec.Aliases))
-	for i, a := range rec.Aliases {
-		aliases[i] = a.Name
-		if a.Lang != "" {
-			aliases[i] += " (" + a.Lang + ")"
-		}
-	}
-	var cols []string
-	for _, c := range m.gloss.holds[tkey(reg, rec)] {
-		cols = append(cols, c.Name)
-	}
-	rows = append(rows, pillField("status", pillsOf(statusPill, rec.Status), w)...)
-	rows = append(rows, pillField("kind", []string{kind}, w)...)
-	rows = append(rows, pillField("aliases", pillsOf(tagSwatch, aliases...), w)...)
-	rows = append(rows, pillField("collections", pillsOf(tagSwatch, cols...), w)...)
-	if n.inherited {
-		field("membership", m.gloss.inheritedText())
-	}
-	if reg != set.Own {
-		field("origin", n.origin+" · project "+reg.Scope)
-		field("write lock", "read-only: the term belongs to project "+reg.Scope+", change it there")
-		if n.ref != nil {
-			field("via", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
-		}
-		if n.via != "" {
-			rows = append(rows, detailField("stands under", " collection reference "+n.via, w)...)
-		}
-	}
-	if n.ref == nil { // the head `reference to <handle>` names it already
-		field("handle", handle)
-	}
-	field("avoid", orDash(strings.Join(rec.Avoid, ", ")))
-	if reg == set.Own {
-		field("own parents", orDash(strings.Join(m.parentNames(rec), ", ")))
-	} else {
-		field("children", orDash(strings.Join(m.ownChildren(n.refs), ", ")))
-	}
-	field("description", orDash(rec.Description))
-	return rows
 }
 
 // parentNames are the names of the own parents of an own term; a parent that is a term reference

@@ -7,23 +7,23 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossary ──────────────────────────╮╭─ Preview ─────────────────────────────────  reference  ─╮│
-││  - demo                             ││Shared                                                   ││
-││    - Basics                         ││Used by two projects.                                    ││
-││      - Alpha                        ││                                                         ││
-││          Beta                       ││reference to ext.trm.shared#e001                         ││
-││▸     - Shared                       ││                                                         ││
-││          Delta                      ││status      ● approved                                   ││
-││    - Outer                          ││kind        ● term reference                             ││
-││      - Basics                       ││aliases     -                                            ││
-││        - Alpha                      ││collections ● Basics  ● Outer                            ││
-││            Beta                     ││origin      referenced · project ext                     ││
-││        + Shared                     ││write lock  read-only: the term belongs to project ext,  ││
-││    - Extcol                         ││            change it there                              ││
-││      + Brought                      ││via         term reference a005, reach term              ││
-││    + Hierarchy (all terms)          ││avoid       -                                            ││
-││                                     ││children    Delta                                        ││
-│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+│╭─ Glossary ──────────────────────────╮╭─ Name · Handle ───────────────────────────  reference  ─╮│
+││  - demo                             ││ Shared · reference to ext.trm.shared#e001               ││
+││    - Basics                         │╰─────────────────────────────────────────────────────────╯│
+││      - Alpha                        │╭─ Status ────────────────────────────────────────────────╮│
+││          Beta                       ││ approved                                                ││
+││▸     - Shared                       │╰─────────────────────────────────────────────────────────╯│
+││          Delta                      │╭─ Language-neutral ──────────────────────────────────────╮│
+││    - Outer                          ││ no                                                      ││
+││      - Basics                       │╰─────────────────────────────────────────────────────────╯│
+││        - Alpha                      │╭─ Part of ───────────────────────────────────────────────╮│
+││            Beta                     ││ 2 · Basics                                              ││
+││        + Shared                     │╰─────────────────────────────────────────────────────────╯│
+││    - Extcol                         │╭─ Aliases ───────────────────────────────────────────────╮│
+││      + Brought                      ││ -                                                       ││
+││    + Hierarchy (all terms)          │╰─────────────────────────────────────────────────────────╯│
+││                                     │╭─ Avoid ─────────────────────────────────────────────────╮│
+│╰─────────────────────────────────────╯│ -                                                       ││
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
 │a all registers · / query field · b/esc back to search                                            │

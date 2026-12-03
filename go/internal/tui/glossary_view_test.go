@@ -139,9 +139,18 @@ func childLabels(n *gnode) []string {
 	return out
 }
 
-// detailText is the detail pane as text, runs of blanks (the label column) collapsed to one.
+// detailText is the cards of the detail pane as text at width 79 (the cards of a row stacked): the
+// frames gone, each line trimmed, runs of blanks (the label column) collapsed to one, empty lines
+// dropped. A card reads as its label line, then its content lines.
 func detailText(m model) string {
-	return regexp.MustCompile(` +`).ReplaceAllString(strings.Join(m.glossaryDetailRows(80), "\n"), " ")
+	var out []string
+	for _, l := range m.glossaryCards(79, 1000) {
+		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(l, " "))
+		if l != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n") + "\n"
 }
 
 // Criteria 1, 2, 5, 8: the own project is the first and only root; its children are the own
@@ -185,7 +194,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("Alpha is a member, not inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer", "membership inherited via Alpha"} {
+	for _, want := range []string{"Parents Alpha", "Collections Basics\nOuter", "membership inherited via Alpha"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
@@ -249,7 +258,7 @@ func TestGlossaryCollectionReference(t *testing.T) {
 		t.Errorf("detail of Brought:\n%s", d)
 	}
 	m = walkTo(t, m, "Extcol")
-	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 2") {
+	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "Terms\n2") {
 		t.Errorf("detail of Extcol:\n%s", d)
 	}
 }
@@ -282,7 +291,7 @@ func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Basics", "Shared")
 	d := detailText(m)
-	for _, want := range []string{"origin", "referenced · project ext", "write lock", "read-only", "change it there", "children Delta"} {
+	for _, want := range []string{"origin", "referenced · project ext", "write lock", "read-only", "change it there", "Children Delta"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
 		}
@@ -488,54 +497,6 @@ func TestGlossaryGoldens(t *testing.T) {
 	assertGolden(t, "glossary-all-registers", walkTo(t, all, "Hierarchy (all terms)", "Unref"))
 }
 
-// detailHead is the lines of the detail pane before its first blank row, and its top border.
-func detailHead(m model) (top string, rows []string) {
-	pane := strings.Split(m.glossaryDetail(60, 20), "\n")
-	return pane[0], pane[1:]
-}
-
-// The detail pane shows the kind badge in its top border, the summary right below the head, and
-// status, kind, aliases and collections as pills; a term reference reads `reference to <handle>`
-// with its origin project and write lock, and never `owned`.
-func TestGlossaryDetailShowsBadgeSummaryAndPills(t *testing.T) {
-	m := glossaryModel(t)
-	for _, c := range []struct {
-		path  []string
-		badge string
-	}{
-		{nil, " project "},
-		{[]string{"Basics"}, " collection "},
-		{[]string{"Basics", "Alpha"}, " term "},
-		{[]string{"Basics", "Shared"}, " reference "},
-		{[]string{"Extcol"}, " reference "},
-	} {
-		if top, _ := detailHead(walkTo(t, m, c.path...)); !strings.HasSuffix(top, c.badge+" ─╮") || lipgloss.Width(top) != 60 {
-			t.Errorf("top border of %v = %q, want the badge %q before the corner at width 60", c.path, top, c.badge)
-		}
-	}
-
-	term := walkTo(t, m, "Basics", "Alpha")
-	_, rows := detailHead(term)
-	if !strings.Contains(rows[0], "Alpha") || !strings.Contains(rows[1], "First letter.") {
-		t.Errorf("the summary is not right below the head: %q", rows[:2])
-	}
-	for _, want := range []string{"status ● approved", "kind ● term", "collections ● Basics ● Outer"} {
-		if d := detailText(term); !strings.Contains(d, want) {
-			t.Errorf("detail of Alpha lacks the pill %q:\n%s", want, d)
-		}
-	}
-
-	ref := detailText(walkTo(t, m, "Basics", "Shared"))
-	for _, want := range []string{"reference to ext.trm.shared#e001", "project ext", "write lock"} {
-		if !strings.Contains(ref, want) {
-			t.Errorf("detail of the term reference lacks %q:\n%s", want, ref)
-		}
-	}
-	if strings.Contains(ref, "owned") || strings.Contains(ref, "origin own") {
-		t.Errorf("the term reference reads as owned:\n%s", ref)
-	}
-}
-
 // hasColour reports whether s sets the foreground (ground 38) or background (48) to hex in true
 // colour; lipgloss rounds a channel by one at times, so a channel may differ by 1.
 func hasColour(s, ground, hex string) bool {
@@ -554,8 +515,8 @@ func hasColour(s, ground, hex string) bool {
 	return false
 }
 
-// The badge of each kind has a colour of its own, and a status pill the colour of its status, from
-// the active flavour: on latte too, where the status tones differ from mocha.
+// The badge of each kind has a colour of its own, and a status the colour of its status, from the
+// active flavour: on latte too, where the status tones differ from mocha.
 func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
@@ -574,9 +535,9 @@ func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
 			}
 			seen[tone] = kind
 		}
-		for status, tone := range map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"} {
-			if pill := statusPill(status); !hasColour(pill, "38", p.Hex(tone)) {
-				t.Errorf("%s pill of %q = %q, want the colour of %s %s", flavour, status, pill, tone, p.Hex(tone))
+		for status, tone := range map[string]string{"approved": "green", "draft": "yellow", "removed": "overlay0"} {
+			if text := statusText(status); !hasColour(text, "38", p.Hex(tone)) {
+				t.Errorf("%s status %q = %q, want the colour of %s %s", flavour, status, text, tone, p.Hex(tone))
 			}
 		}
 	}

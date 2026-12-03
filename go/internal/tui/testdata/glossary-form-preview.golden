@@ -9,21 +9,21 @@
 │╰───[0m[;m╭────────────────────────────────────────────────────────────────────────────────────────╮[0m[0m───╯│
 │╭─ G[0m[;m│[0m Edit term: Gamma                                                                       [;m│[0m[0m  ─╮│
 ││  -[0m[;m│[0m   summary          Third letter.                                                       [;m│[0m[0m   ││
-││   [0m[;m│[0m   description      -                                                                   [;m│[0m[0m   ││
-││   [0m[;m│[0m ▸ status           approved                                                            [;m│[0m[0m   ││
+││   [0m[;m│[0m   description      -                                                                   [;m│[0m[0m───╯│
+││   [0m[;m│[0m ▸ status           approved                                                            [;m│[0m[0m───╮│
 ││   [0m[;m│[0m   aliases          -                                                                   [;m│[0m[0m   ││
-││   [0m[;m│[0m   language_neutral false                                                               [;m│[0m[0m   ││
-││   [0m[;m│[0m   parents          -                                                                   [;m│[0m[0m   ││
+││   [0m[;m│[0m   language_neutral false                                                               [;m│[0m[0m───╯│
+││   [0m[;m│[0m   parents          -                                                                   [;m│[0m[0m───╮│
 ││▸  [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
-││   [0m[;m│[0m Changes in other registers; ctrl+s again writes anyway:                                [;m│[0m[0m   ││
-││   [0m[;m│[0m   dependent register ext: ext#e0f1 (reference, field target) reaches                   [;m│[0m[0m   ││
+││   [0m[;m│[0m Changes in other registers; ctrl+s again writes anyway:                                [;m│[0m[0m───╯│
+││   [0m[;m│[0m   dependent register ext: ext#e0f1 (reference, field target) reaches                   [;m│[0m[0m───╮│
 ││   [0m[;m│[0m   demo.trm.gamma#a003 once it is approved                                              [;m│[0m[0m   ││
-││   [0m[;m│[0m ctrl+s: save   tab: next field   esc: cancel                                           [;m│[0m[0m   ││
-││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m   ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
-││                                     ││                                                         ││
-│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+││   [0m[;m│[0m ctrl+s: save   tab: next field   esc: cancel                                           [;m│[0m[0m───╯│
+││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m───╮│
+││                                     ││ -                                                       ││
+││                                     │╰─────────────────────────────────────────────────────────╯│
+││                                     │╭─ Avoid ─────────────────────────────────────────────────╮│
+│╰─────────────────────────────────────╯│ -                                                       ││
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · ←/h close node · f show: all, own, referenced · a all registers · e edit term ·        │
 │R rename entry · D remove register entry · / query field · b/esc back to search                   │

@@ -158,7 +158,7 @@ func TestGlossaryTwoReferencesToOneTerm(t *testing.T) {
 	if n.ref == nil || n.ref.ID != "a005" || len(n.refs) != 2 {
 		t.Errorf("ref %+v of %d refs, want a005 first of 2", n.ref, len(n.refs))
 	}
-	if d := detailText(m); !strings.Contains(d, "children Delta, Eta") {
+	if d := detailText(m); !strings.Contains(d, "Children Delta\nEta") {
 		t.Errorf("children below the second reference are missed:\n%s", d)
 	}
 }

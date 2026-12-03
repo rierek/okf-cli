@@ -350,9 +350,9 @@ func TestTermFormAndCLILeaveEqualRegisterFiles(t *testing.T) {
 	}
 }
 
-// The detail pane of a term that stands under a collection reference wraps like every other field:
-// no row holds a newline, at any width.
-func TestGlossaryDetailRowsHoldNoNewline(t *testing.T) {
+// The cards of every node, a term that stands under a collection reference among them, wrap and
+// cut to their width: each line is exactly as wide as the pane and holds no newline, at any width.
+func TestGlossaryCardLinesKeepThePaneWidth(t *testing.T) {
 	m := glossaryOn(t, glossaryFixture(t, ownRegister))
 	var open func(n *gnode)
 	open = func(n *gnode) {
@@ -365,10 +365,10 @@ func TestGlossaryDetailRowsHoldNoNewline(t *testing.T) {
 	m = m.reflowGlossary()
 	for i := range m.gloss.rows {
 		m.gloss.cursor = i
-		for w := 10; w <= 100; w++ {
-			for _, row := range m.glossaryDetailRows(w) {
-				if strings.Contains(row, "\n") {
-					t.Fatalf("node %q at width %d: row %q holds a newline", m.gloss.focused().label, w, row)
+		for w := 10; w <= 120; w++ {
+			for _, line := range m.glossaryCards(w, 30) {
+				if strings.Contains(line, "\n") || lipgloss.Width(line) != w {
+					t.Fatalf("node %q at width %d: line %q is %d cells wide", m.gloss.focused().label, w, line, lipgloss.Width(line))
 				}
 			}
 		}

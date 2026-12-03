@@ -1,0 +1,357 @@
+// The detail pane of the glossary view as cards, after the lif detail view: a head card `Name ·
+// Handle` with the kind badge in its top border, rows of short fields, then text cards. Every node
+// kind shows only its own fields. Values are coloured text, several values in a row card join with
+// " · ", a text card holds one value per line.
+
+package tui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+)
+
+// cardStackW is the card width below which the cards of a row stack one per line.
+const cardStackW = 80
+
+// valueSep joins several values in a row card.
+const valueSep = " · "
+
+// kindTone is the tone of a kind: project, collection, term and reference.
+func kindTone(kind string) string {
+	switch kind {
+	case "project":
+		return "mauve"
+	case "collection":
+		return "blue"
+	case "reference":
+		return "pink"
+	}
+	return "teal" // term
+}
+
+// badgeKind is the kind a node shows as its badge, "" for a node that is no project, collection,
+// term or reference.
+func badgeKind(n *gnode) string {
+	switch n.kind {
+	case nodeRoot:
+		return "project"
+	case nodeCollection:
+		return "collection"
+	case nodeColRef:
+		return "reference"
+	case nodeTerm:
+		if n.ref != nil {
+			return "reference"
+		}
+		return "term"
+	}
+	return ""
+}
+
+// kindBadge is the label of a kind on its tone, for the top right of the head card.
+func kindBadge(kind string) string {
+	return theme.ToneBadge(kindTone(kind)).Render(" " + kind + " ")
+}
+
+// boxTopBorderBadge is boxTopBorder with the styled, non-empty badge right before the corner; a
+// border too narrow for the badge is plain boxTopBorder.
+func boxTopBorderBadge(label, badge string, width int, frame lipgloss.Style) string {
+	badgeW := ansi.StringWidth(badge)
+	if width < badgeW+9 {
+		return boxTopBorder(label, width, frame)
+	}
+	labelText := clampVisible(label, max(width-badgeW-9, 0))
+	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
+	fill := width - 2 - (2 + ansi.StringWidth(labelText) + 1) - (1 + badgeW + 2)
+	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(fill)+" ") + badge + frame.Render(" ─╮")
+}
+
+// statusText is a status in the colour of its tone; an unknown status stays plain.
+func statusText(status string) string {
+	tone, ok := theme.StatusTones[status]
+	if !ok {
+		return orDash(status)
+	}
+	return lipgloss.NewStyle().Foreground(theme.ToneColor(tone)).Render(status)
+}
+
+// card is one card of the pane: its label in the top border and its content lines.
+type card struct {
+	label string
+	lines []string
+}
+
+// glossaryCards are the lines of the cards of the node under the cursor, each exactly w cells wide,
+// for a pane h lines high: the description is cut to the lines the other cards leave.
+func (m model) glossaryCards(w, h int) []string {
+	n := m.gloss.focused()
+	if n == nil {
+		return strings.Split(panelBox("Glossary", theme.Muted.Render("(nothing selected)"), w), "\n")
+	}
+	inner := max(w, 8) - 4
+	head, rows, before, desc, after := m.nodeCards(n, inner)
+	out := strings.Split(m.headCard(n, head, w), "\n")
+	for _, r := range rows {
+		out = append(out, rowCards(r, w)...)
+	}
+	for _, c := range before {
+		out = append(out, strings.Split(panelBox(c.label, strings.Join(c.lines, "\n"), w), "\n")...)
+	}
+	var tail []string
+	for _, c := range after {
+		tail = append(tail, strings.Split(panelBox(c.label, strings.Join(c.lines, "\n"), w), "\n")...)
+	}
+	if desc != nil {
+		out = append(out, strings.Split(panelBox(desc.label, strings.Join(cutLines(desc.lines, h-len(out)-len(tail)-2, inner), "\n"), w), "\n")...)
+	}
+	return append(out, tail...)
+}
+
+// cutLines keeps at most n lines (at least one); a cut text ends in "…" within w cells.
+func cutLines(lines []string, n, w int) []string {
+	n = max(n, 1)
+	if len(lines) <= n {
+		return lines
+	}
+	lines = slices.Clone(lines[:n])
+	lines[n-1] = ansi.Truncate(lines[n-1], w-1, "") + "…"
+	return lines
+}
+
+// headCard is `Name · Handle` with the kind badge; the handle goes to a line of its own when both do
+// not fit on one.
+func (m model) headCard(n *gnode, handle string, w int) string {
+	w = max(w, 8)
+	content := theme.Header.Render(n.label)
+	if handle != "" {
+		if ansi.StringWidth(n.label+valueSep+handle) <= w-4 {
+			content += valueSep + handle
+		} else {
+			content += "\n" + handle
+		}
+	}
+	const label = "Name · Handle"
+	if kind := badgeKind(n); kind != "" {
+		return panelBoxWith(boxTopBorderBadge(label, kindBadge(kind), w, cardFrame()), content, w)
+	}
+	return panelBox(label, content, w)
+}
+
+// rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
+// one per line.
+func rowCards(cells []gridCell, w int) []string {
+	if w < cardStackW {
+		var out []string
+		for _, c := range cells {
+			out = append(out, strings.Split(panelBox(c.label, truncate(c.value, max(w, 8)-4), w), "\n")...)
+		}
+		return out
+	}
+	widths := gridColWidths(len(cells), w)
+	boxes := make([]string, 0, 2*len(cells))
+	for i, c := range cells {
+		if i > 0 {
+			boxes = append(boxes, " \n \n ")
+		}
+		boxes = append(boxes, panelBox(c.label, truncate(c.value, widths[i]-4), widths[i]))
+	}
+	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
+}
+
+// textCard is a card of wrapped text; no text shows as a dash.
+func textCard(label, text string, w int) card {
+	if text == "" {
+		return card{label, []string{"-"}}
+	}
+	return card{label, strings.Split(wrapText(text, w), "\n")}
+}
+
+// listCard is a card of one value per line; no value shows as a dash.
+func listCard(label string, values []string) card {
+	if len(values) == 0 {
+		return card{label, []string{"-"}}
+	}
+	return card{label, values}
+}
+
+// fieldsCard is a card of labelled fields at text width w, one value per line under a label column
+// as wide as the longest label; a field without values shows a dash.
+func fieldsCard(label string, w int, fields ...field) card {
+	labelW := 0
+	for _, f := range fields {
+		labelW = max(labelW, len(f.label)+2)
+	}
+	var lines []string
+	for _, f := range fields {
+		if len(f.values) == 0 {
+			f.values = []string{"-"}
+		}
+		head := theme.Muted.Render(f.label + strings.Repeat(" ", labelW-len(f.label)))
+		for _, v := range f.values {
+			for _, l := range strings.Split(wrapText(v, max(w-labelW, 1)), "\n") {
+				lines = append(lines, head+l)
+				head = strings.Repeat(" ", labelW)
+			}
+		}
+	}
+	return card{label, lines}
+}
+
+// field is one labelled field of fieldsCard.
+type field struct {
+	label  string
+	values []string
+}
+
+// nodeCards are the cards of node n at text width w: the handle of the head card, the row cards, the
+// cards before the description, the description, the cards after it.
+func (m model) nodeCards(n *gnode, w int) (handle string, rows [][]gridCell, before []card, desc *card, after []card) {
+	set := m.gloss.set
+	switch n.kind {
+	case nodeRoot:
+		own := set.Own
+		rows = [][]gridCell{{
+			{"Terms", fmt.Sprint(own.Count(glossary.KindTerm))},
+			{"Collections", fmt.Sprint(own.Count(glossary.KindCollection))},
+			{"References", fmt.Sprintf("%d term%s%d collection", own.Count(glossary.KindTermRef), valueSep, own.Count(glossary.KindColRef))},
+		}}
+		before = []card{fieldsCard("Register", w,
+			field{"file", nonEmpty(own.File)},
+			field{"registers", scopesOf(set.Others)},
+			field{"notes", append(slices.Clone(own.Notes), set.Notes...)},
+		)}
+		return "", rows, before, nil, nil // the name of the project is its scope, its handle
+	case nodeHierarchy:
+		return "", nil, []card{textCard("Terms", "every term of the register by its parents, term references included", w)}, nil, nil
+	case nodeNote:
+		return "", nil, []card{textCard("Note", n.label, w)}, nil, nil
+	case nodeCollection:
+		return m.collectionCards(n, w)
+	case nodeColRef:
+		return m.colRefCards(n, w)
+	}
+	return m.termCards(n, w)
+}
+
+// nonEmpty is the one value s, none for an empty s.
+func nonEmpty(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return []string{s}
+}
+
+// collectionCards are the cards of an own collection: form and terms, summary, description, members.
+func (m model) collectionCards(n *gnode, w int) (string, [][]gridCell, []card, *card, []card) {
+	own := m.gloss.set.Own
+	var members []string
+	for _, id := range n.rec.Members {
+		if shown, ok := own.Pointer(id); ok {
+			members = append(members, shown)
+		}
+	}
+	rows := [][]gridCell{{{"Form", orDash(n.rec.Form)}, {"Terms", fmt.Sprint(n.count)}}}
+	desc := textCard("Description", n.rec.Description, w)
+	return own.HandleOf(n.rec) + "#" + n.rec.ID, rows, []card{textCard("Summary", n.rec.Summary, w)}, &desc,
+		[]card{listCard("Members", members)}
+}
+
+// colRefCards are the cards of a collection reference: the terms it brings, and its origin and write
+// lock from the register the reference finally ends in (Set.CollectionOrigin), not from the text of
+// its target.
+func (m model) colRefCards(n *gnode, w int) (string, [][]gridCell, []card, *card, []card) {
+	set := m.gloss.set
+	origin := []field{{"target", nonEmpty(n.rec.Target)}}
+	target, reg, missing := set.CollectionOrigin(n.rec)
+	switch {
+	case missing != "":
+		origin = append(origin, field{"origin", []string{"register " + missing + " is not available"}})
+	case target == nil:
+		origin = append(origin, field{"origin", []string{"no such collection, or the chain loops"}})
+	case reg == set.Own:
+		origin = append(origin, field{"origin", []string{"this project"}})
+	default:
+		word, _ := set.Origin(target, true)
+		origin = append(origin,
+			field{"origin", []string{word + valueSep + "project " + reg.Scope}},
+			field{"write lock", []string{"read-only: the collection belongs to project " + reg.Scope + ", change it there"}})
+	}
+	rows := [][]gridCell{{{"Terms", fmt.Sprint(n.count)}}}
+	return set.Own.HandleOf(n.rec) + "#" + n.rec.ID, rows, nil, nil, []card{fieldsCard("Origin", w, origin...)}
+}
+
+// termCards are the cards of a term: status, language-neutral and part of; aliases and avoid; the
+// summary and the description; the relations; the references; for a term of another register its
+// origin and write lock. A term that shows through a term reference heads with `reference to
+// <handle>`.
+func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, []card) {
+	set := m.gloss.set
+	rec, reg := n.rec, n.reg
+	handle := reg.HandleOf(rec) + "#" + rec.ID
+	if n.ref != nil {
+		handle = "reference to " + handle
+	}
+	aliases := make([]string, len(rec.Aliases))
+	for i, a := range rec.Aliases {
+		aliases[i] = a.Name
+		if a.Lang != "" {
+			aliases[i] += " (" + a.Lang + ")"
+		}
+	}
+	var cols []string
+	for _, c := range m.gloss.holds[tkey(reg, rec)] {
+		cols = append(cols, c.Name)
+	}
+	partOf := "-"
+	if len(cols) > 0 {
+		partOf = fmt.Sprint(len(cols)) + valueSep + cols[0]
+	}
+	neutral := "no"
+	if rec.LanguageNeutral {
+		neutral = "yes"
+	}
+	rows := [][]gridCell{
+		{{"Status", statusText(rec.Status)}, {"Language-neutral", neutral}, {"Part of", partOf}},
+		{{"Aliases", orDash(strings.Join(aliases, valueSep))}, {"Avoid", orDash(strings.Join(rec.Avoid, valueSep))}},
+	}
+
+	relations := []field{{"Parents", m.parentNames(rec)}}
+	if reg != set.Own {
+		relations = []field{{"Children", m.ownChildren(n.refs)}}
+	}
+	relations = append(relations, field{"Collections", cols})
+	if n.inherited {
+		relations = append(relations, field{"membership", []string{m.gloss.inheritedText()}})
+	}
+	refs := make([]string, len(rec.References))
+	for i, r := range rec.References {
+		refs[i] = r.Target + "  " + theme.Muted.Render(r.Type)
+	}
+	refLabel := "References"
+	if len(refs) > 0 {
+		refLabel += valueSep + fmt.Sprint(len(refs))
+	}
+	after := []card{fieldsCard("Relations", w, relations...), listCard(refLabel, refs)}
+	if reg != set.Own {
+		origin := []field{
+			{"origin", []string{n.origin + valueSep + "project " + reg.Scope}},
+			{"write lock", []string{"read-only: the term belongs to project " + reg.Scope + ", change it there"}},
+		}
+		if n.ref != nil {
+			origin = append(origin, field{"via", []string{"term reference " + n.ref.ID + ", reach " + orDash(n.ref.Reach)}})
+		}
+		if n.via != "" {
+			origin = append(origin, field{"stands under", []string{"collection reference " + n.via}})
+		}
+		after = append(after, fieldsCard("Origin", w, origin...))
+	}
+	desc := textCard("Description", rec.Description, w)
+	return handle, rows, []card{textCard("Summary", rec.Summary, w)}, &desc, after
+}
