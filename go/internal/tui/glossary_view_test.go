@@ -47,12 +47,17 @@ func glossaryFixture(t *testing.T, own string) string {
 	return fixture(t, own, map[string]string{"ext": extRegister})
 }
 
-// fixture writes the own project, which includes every scope of registers and of unmapped, and the
-// registers (each mapped in the user config); the scopes of unmapped have no entry in the config.
-// It returns the root of the own project.
+// fixture is fixtureIn a temporary directory.
 func fixture(t *testing.T, own string, registers map[string]string, unmapped ...string) string {
 	t.Helper()
-	dir := t.TempDir()
+	return fixtureIn(t, t.TempDir(), own, registers, unmapped...)
+}
+
+// fixtureIn writes the own project, which includes every scope of registers and of unmapped, and the
+// registers (each mapped in the user config) under dir; the scopes of unmapped have no entry in the
+// config. It returns the root of the own project, dir/own; the user config is dir/config.
+func fixtureIn(t *testing.T, dir, own string, registers map[string]string, unmapped ...string) string {
+	t.Helper()
 	root := filepath.Join(dir, "own")
 	include, mapping := []string{}, ""
 	for scope, content := range registers {
@@ -194,7 +199,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("Alpha is a member, not inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"Parents Alpha", "Collections Basics\nOuter", "membership inherited via Alpha"} {
+	for _, want := range []string{"Parents Alpha", "Collections Basics (indirect)\nOuter (indirect)", "membership inherited via Alpha"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
@@ -209,6 +214,27 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 	}
 	if got := childLabels(shared); !slices.Equal(got, []string{"Delta"}) {
 		t.Errorf("own children below Shared = %q, want Delta", got)
+	}
+}
+
+// The Collections line of the Relations card marks a membership that is not direct with the plain
+// suffix " (indirect)": the nested collection Outer, the collection a parent stands in, the
+// collection reference that brings a foreign term. A collection that lists the term (or an own
+// reference to it) shows bare. The suffix is text, so it reads with no colour.
+func TestGlossaryCollectionsMarkIndirectMemberships(t *testing.T) {
+	m := glossaryModel(t)
+	for _, c := range []struct {
+		path []string
+		want string
+	}{
+		{[]string{"Basics", "Alpha"}, "Collections Basics\nOuter (indirect)"},
+		{[]string{"Basics", "Alpha", "Beta"}, "Collections Basics (indirect)\nOuter (indirect)"},
+		{[]string{"Basics", "Shared"}, "Collections Basics\nOuter (indirect)"},
+		{[]string{"Extcol", "Brought"}, "Collections Extcol (indirect)"},
+	} {
+		if d := detailText(walkTo(t, m, c.path...)); !strings.Contains(d, c.want+"\n") {
+			t.Errorf("detail of %v lacks %q:\n%s", c.path, c.want, d)
+		}
 	}
 }
 
@@ -536,8 +562,15 @@ func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
 			seen[tone] = kind
 		}
 		for status, tone := range map[string]string{"approved": "green", "draft": "yellow", "removed": "overlay0"} {
-			if text := statusText(status); !hasColour(text, "38", p.Hex(tone)) {
-				t.Errorf("%s status %q = %q, want the colour of %s %s", flavour, status, text, tone, p.Hex(tone))
+			want := p.Hex(tone)
+			if darker := string(theme.ToneText(tone)); flavour == "latte" && tone != "overlay0" {
+				if darker == want {
+					t.Errorf("latte status %q keeps the tone %s: it does not read on the latte base", status, want)
+				}
+				want = darker // the contrast of the shade is guarded in the theme package
+			}
+			if text := statusText(status); !hasColour(text, "38", want) {
+				t.Errorf("%s status %q = %q, want the colour %s", flavour, status, text, want)
 			}
 		}
 	}

@@ -79,7 +79,29 @@ func statusText(status string) string {
 	if !ok {
 		return orDash(status)
 	}
-	return lipgloss.NewStyle().Foreground(theme.ToneColor(tone)).Render(status)
+	return lipgloss.NewStyle().Foreground(theme.ToneText(tone)).Render(status)
+}
+
+// indirectSuffix marks a membership that is no direct one in the Collections line, in plain text so
+// that it reads without colour.
+const indirectSuffix = " (indirect)"
+
+// indirectMark is indirectSuffix, muted, for a collection (or collection reference) c that holds the
+// term of n only through a nested collection, a parent or a collection reference, "" for a collection
+// that lists the term, or an own term reference to it, as a member: the memberships the `o` editor
+// of the Collections line changes.
+func (m model) indirectMark(c *glossary.Record, n *gnode) string {
+	ids := make([]string, 0, len(n.refs)+1)
+	for _, r := range n.refs {
+		ids = append(ids, r.ID)
+	}
+	if n.reg == m.gloss.set.Own {
+		ids = append(ids, n.rec.ID)
+	}
+	if c.Kind == glossary.KindCollection && slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(c.Members, id) }) {
+		return ""
+	}
+	return theme.Muted.Render(indirectSuffix)
 }
 
 // card is one card of the pane: its label in the top border and its content lines.
@@ -340,9 +362,10 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 			aliases[i] += " (" + a.Lang + ")"
 		}
 	}
-	var cols []string
+	var cols, colLines []string
 	for _, c := range m.gloss.holds[tkey(reg, rec)] {
 		cols = append(cols, c.Name)
+		colLines = append(colLines, c.Name+m.indirectMark(c, n))
 	}
 	partOf := "-"
 	if len(cols) > 0 {
@@ -361,7 +384,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	if reg != set.Own {
 		relations = []field{{"Children", m.ownChildren(n.refs)}}
 	}
-	relations = append(relations, field{"Collections", cols})
+	relations = append(relations, field{"Collections", colLines})
 	if n.inherited {
 		relations = append(relations, field{"membership", []string{m.gloss.inheritedText()}})
 	}

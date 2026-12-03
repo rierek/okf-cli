@@ -229,7 +229,8 @@ func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// glossaryFooter are the key hints of the glossary view.
+// glossaryFooter are the key hints of the glossary view. The card keys (s n c d i x p o u) stay out
+// of it: they stand in the card frames, and the help overlay lists them.
 func (m model) glossaryFooter() []keybind.Binding {
 	n := m.gloss.focused()
 	return pick([]binding{
@@ -241,10 +242,6 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
 		{keys.GlossaryShow, !m.inInput()},
 		{keys.GlossaryAll, !m.inInput()},
-		{keys.GlossaryStatus, !m.inInput() && m.editable(n)},
-		{keys.GlossaryNeutral, !m.inInput() && m.editable(n)},
-		{keys.GlossarySummary, !m.inInput() && m.editable(n)},
-		{keys.GlossaryDescription, !m.inInput() && m.editable(n)},
 		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
 		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
 		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},

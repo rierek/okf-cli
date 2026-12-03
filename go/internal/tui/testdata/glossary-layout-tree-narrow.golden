@@ -11,8 +11,8 @@
 ││  - demo                         ││ Alpha with a rather long name · demo.trm.alpha-with-a-rather-long-name#a001     ││
 ││    - Basics                     │╰─────────────────────────────────────────────────────────────────────────────────╯│
 ││▸     + Alpha with a rather lo…  │╭─ Status ────────────────╮ ╭─ Language-neutral ──────╮ ╭─ Part of ───────────────╮│
-││      + Shared                   ││ approved              ▾ │ │ yes                   ▾ │ │ 2 · Basics              ││
-││    + Outer                      │╰───────────────── (s) ───╯ ╰───────────────── (n) ───╯ ╰─────────────────────────╯│
+││      + Shared                   ││ approved                │ │ yes                   ▾ │ │ 2 · Basics              ││
+││    + Outer                      │╰─────────────────────────╯ ╰───────────────── (n) ───╯ ╰─────────────────────────╯│
 ││    + Extcol                     │╭─ Aliases ─────────────────────────────╮ ╭─ Avoid ───────────────────────────────╮│
 ││    + Hierarchy (all terms)      ││ Alef (he) · A                         │ │ Alfa · first                          ││
 ││                                 │╰─────────────────────────────── (i) ───╯ ╰─────────────────────────────── (x) ───╯│
@@ -27,14 +27,14 @@
 ││                                 │╭─ Relations ───────────────────────────────────────────────────────── (p) (o) ───╮│
 ││                                 ││ Parents      -                                                                  ││
 ││                                 ││ Collections  Basics                                                             ││
-││                                 ││              Outer                                                              ││
+││                                 ││              Outer (indirect)                                                   ││
 ││                                 │╰─────────────────────────────────────────────────────────────────────────────────╯│
 ││                                 │╭─ References · 2 ──────────────────────────────────────────────────────── (u) ───╮│
 ││                                 ││ greek.alphabet  source                                                          ││
 ││                                 ││ latin.a  see                                                                    ││
-│╰─────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────╯│
+││                                 │╰─────────────────────────────────────────────────────────────────────────────────╯│
+│╰─────────────────────────────────╯                                                                                   │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced · a all registers · s status│
-│· n language neutral · c summary · d description · R rename entry · D remove register entry · v/V layout ·            │
-│/ query field · b/esc back to search                                                                                  │
+│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced · a all registers ·         │
+│R rename entry · D remove register entry · v/V layout · / query field · b/esc back to search                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

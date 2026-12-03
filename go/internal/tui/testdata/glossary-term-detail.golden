@@ -11,8 +11,8 @@
 ││  - demo                   ││ Alpha · demo.trm.alpha#a001                                       ││
 ││    - Basics               │╰───────────────────────────────────────────────────────────────────╯│
 ││▸     - Alpha              │╭─ Status ──────────────────────────────────────────────────────────╮│
-││          Beta             ││ approved                                                        ▾ ││
-││      - Shared             │╰─────────────────────────────────────────────────────────── (s) ───╯│
+││          Beta             ││ approved                                                          ││
+││      - Shared             │╰───────────────────────────────────────────────────────────────────╯│
 ││          Delta            │╭─ Language-neutral ────────────────────────────────────────────────╮│
 ││    - Outer                ││ no                                                              ▾ ││
 ││      - Basics             │╰─────────────────────────────────────────────────────────── (n) ───╯│
@@ -25,6 +25,6 @@
 │╰───────────────────────────╯╭─ Avoid ───────────────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · s status · n language neutral · c summary · d description · R rename entry ·    │
-│D remove register entry · v/V layout · / query field · b/esc back to search                       │
+│a all registers · R rename entry · D remove register entry · v/V layout · / query field ·         │
+│b/esc back to search                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

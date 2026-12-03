@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -105,25 +106,60 @@ func TestCardKeysSaveEachFieldAtOnce(t *testing.T) {
 	}
 }
 
-// The status menu offers the current value and the values `set` takes: a draft can become approved,
-// an approved term has nothing else. The menu opens on the current value; esc, or enter on the
-// current value, closes it with no plan, no toast and no write.
+// The status menu of a draft term offers the current value and the one `set` takes: draft or
+// approved. It opens on the current value; esc, or enter on the current value, closes it with no
+// plan, no toast and no write.
 func TestValueMenuWritesNothingWithoutAChange(t *testing.T) {
 	root := editRoot(t)
 	before := register(t, root)
-	for term, want := range map[string][]string{"Alpha": {"approved"}, "Gamma": {"draft", "approved"}} {
-		m, _ := press(termOn(t, root, term), "s")
-		if m.overlay != overlayValueMenu || strings.Join(m.vmenu.options, ",") != strings.Join(want, ",") || m.vmenu.options[m.vmenu.cursor] != want[0] {
-			t.Fatalf("%s: overlay %v, options %q, cursor %d: want %q on the current value", term, m.overlay, m.vmenu.options, m.vmenu.cursor, want)
+	want := []string{"draft", "approved"}
+	m, _ := press(termOn(t, root, "Gamma"), "s")
+	if m.overlay != overlayValueMenu || strings.Join(m.vmenu.options, ",") != strings.Join(want, ",") || m.vmenu.options[m.vmenu.cursor] != want[0] {
+		t.Fatalf("overlay %v, options %q, cursor %d: want %q on the current value", m.overlay, m.vmenu.options, m.vmenu.cursor, want)
+	}
+	assertGolden(t, "glossary-card-status-menu", withTestRoot(m))
+	for _, keys := range [][]string{{"esc"}, {"enter"}} {
+		next, _ := press(m, keys...)
+		if next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+			t.Errorf("%v: overlay %v, toast %+v, register changed %v", keys, next.overlay, next.toast, register(t, root) != before)
 		}
-		if term == "Gamma" {
-			assertGolden(t, "glossary-card-status-menu", withTestRoot(m))
+	}
+}
+
+// An approved term has no status to move to: s is unbound, and its Status card shows neither the
+// key nor the dropdown arrow. A draft term keeps both. The help overlay still lists the key.
+func TestApprovedTermHasNoStatusKey(t *testing.T) {
+	root := editRoot(t)
+	for _, c := range []struct {
+		term  string
+		bound bool
+	}{{"Alpha", false}, {"Gamma", true}} {
+		m := termOn(t, root, c.term)
+		if next, _ := press(m, "s"); (next.overlay == overlayValueMenu) != c.bound {
+			t.Errorf("%s: s opens overlay %v, bound %v", c.term, next.overlay, c.bound)
 		}
-		for _, keys := range [][]string{{"esc"}, {"enter"}} {
-			next, _ := press(m, keys...)
-			if next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
-				t.Errorf("%s %v: overlay %v, toast %+v, register changed %v", term, keys, next.overlay, next.toast, register(t, root) != before)
-			}
+		lines := m.glossaryCards(100, 40)
+		top := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(ansi.Strip(l), "─ Status ") })
+		if top < 0 {
+			t.Fatalf("%s: no Status card", c.term)
+		}
+		var card string
+		for _, l := range lines[top : top+3] {
+			card += cellOf(l, lines[top], "Status")
+		}
+		if shown := strings.Contains(card, "(s)") && strings.Contains(card, "▾"); shown != c.bound || strings.Contains(card, "(s)") != strings.Contains(card, "▾") {
+			t.Errorf("%s: Status card shows key and arrow %v, want %v:\n%s", c.term, shown, c.bound, card)
+		}
+	}
+	var listed []string
+	for _, e := range helpEntries() {
+		if e.group == "Glossary" {
+			listed = append(listed, e.key)
+		}
+	}
+	for _, k := range []string{"s", "n", "c", "d", "i", "x", "p", "o", "u"} {
+		if !slices.Contains(listed, k) {
+			t.Errorf("the help overlay does not list %s: %q", k, listed)
 		}
 	}
 }
@@ -239,7 +275,7 @@ func TestCardSaveHoldsAFindingWithoutAKind(t *testing.T) {
 // key renames. (The text cards with c and d sit below the pane at this size: TestCardKeysSitInTheirFrame.)
 func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
 	root := editRoot(t)
-	own := termOn(t, root, "Alpha")
+	own := termOn(t, root, "Gamma")
 	foreign := walkTo(t, glossaryOn(t, root), "Extcol", "Brought")
 	collection := walkTo(t, glossaryOn(t, root), "Basics")
 	for name, m := range map[string]model{"foreign term": foreign, "collection": collection, "root": glossaryOn(t, root)} {
@@ -252,14 +288,22 @@ func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
 			t.Errorf("%s shows a card key or arrow:\n%s", name, v)
 		}
 	}
-	v := strings.ReplaceAll(ansi.Strip(own.View()), "\u00a0", " ") // the footer joins key and help with a no-break space
-	for _, want := range []string{"(s)", "(n)", "s status", "c summary"} {
+	v := ansi.Strip(own.View())
+	for _, want := range []string{"(s)", "(n)"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("own term lacks %q:\n%s", want, v)
 		}
 	}
-	if strings.Contains(v, "(e)") || strings.Contains(v, "e edit") {
-		t.Errorf("the own term still offers e:\n%s", v)
+	// the card keys stand in the frames only, so the footer keeps its two lines
+	_, foot, _ := own.chrome(goldenWidth, goldenHeight)
+	if h := lipgloss.Height(foot); h != 2 {
+		t.Errorf("the footer of an own term is %d lines, want 2:\n%s", h, foot)
+	}
+	hints := strings.ReplaceAll(ansi.Strip(foot), "\u00a0", " ") // the footer joins key and help with a no-break space
+	for _, k := range []string{"s status", "n language", "c summary", "d description", "i aliases", "x avoid", "p parents", "o collections", "u references", "e edit"} {
+		if strings.Contains(hints, k) {
+			t.Errorf("the footer offers the card key %q:\n%s", k, foot)
+		}
 	}
 	if next, _ := press(own, "e"); next.overlay != overlayNone {
 		t.Errorf("e opens overlay %v", next.overlay)
@@ -269,8 +313,8 @@ func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
 // R5: a card of fixed height (Status, Language-neutral) has its key in the bottom border, a card
 // whose height follows its content (Summary, Description) in the top border; Part of has none.
 func TestCardKeysSitInTheirFrame(t *testing.T) {
-	m := termOn(t, editRoot(t), "Alpha")
-	for _, w := range []int{100, 60} { // side by side, and stacked below cardStackW
+	m := termOn(t, editRoot(t), "Gamma") // a draft: its Status card has a key
+	for _, w := range []int{100, 60} {   // side by side, and stacked below cardStackW
 		lines := m.glossaryCards(w, 40)
 		for _, c := range []struct{ label, key string }{{"Status", "(s)"}, {"Language-neutral", "(n)"}, {"Summary", "(c)"}, {"Description", "(d)"}} {
 			top := -1
@@ -646,6 +690,11 @@ func TestLineEditorOpensOneValuePerLine(t *testing.T) {
 	assertGolden(t, "glossary-lines-parents", withTestRoot(beta))
 	aliases, _ := press(alpha, "i")
 	assertGolden(t, "glossary-lines-aliases", withTestRoot(aliases))
+	collections, _ := press(alpha, "o")
+	if v := ansi.Strip(collections.View()); !strings.Contains(v, "direct memberships, one per line") {
+		t.Errorf("the Collections line editor does not say it edits direct memberships:\n%s", v)
+	}
+	assertGolden(t, "glossary-lines-collections", withTestRoot(collections))
 
 	refs, _ := press(alpha, "u")
 	refs.text.area.SetValue("nonsense=x")

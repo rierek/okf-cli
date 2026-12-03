@@ -46,6 +46,12 @@ func cardFields() []cardField {
 	}
 }
 
+// opens reports whether the key of the field works on the own term n. `set` takes only approved for
+// a status, so an approved term has no value to move to: its Status card shows no key and no arrow.
+func (f cardField) opens(n *gnode) bool {
+	return f.field != "status" || n.rec.Status != glossary.StatusApproved
+}
+
 // editable reports whether node n is a term of the own register, the only node with card keys.
 func (m model) editable(n *gnode) bool {
 	return n != nil && n.kind == nodeTerm && n.ref == nil && n.rec != nil && n.rec.Kind == glossary.KindTerm && n.reg == m.gloss.set.Own
@@ -59,7 +65,9 @@ func (m model) cardKeys(n *gnode) map[string]string {
 	}
 	out := map[string]string{}
 	for _, f := range cardFields() {
-		out[f.label] = strings.TrimSpace(out[f.label] + " " + f.key)
+		if f.opens(n) {
+			out[f.label] = strings.TrimSpace(out[f.label] + " " + f.key)
+		}
 	}
 	return out
 }
@@ -72,18 +80,13 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	for _, f := range cardFields() {
-		if !keybind.Matches(msg, f.binding) {
+		if !keybind.Matches(msg, f.binding) || !f.opens(n) {
 			continue
 		}
 		edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
 		switch f.field {
 		case "status":
-			// set takes only approved; draft is a start value, so an approved term has no other choice
-			options := []string{glossary.StatusApproved}
-			if n.rec.Status != glossary.StatusApproved {
-				options = []string{n.rec.Status, glossary.StatusApproved}
-			}
-			next := m.openValueMenu(edit, "Status", options, n.rec.Status)
+			next := m.openValueMenu(edit, "Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status)
 			return next, nil, true
 		case "language_neutral":
 			next := m.openValueMenu(edit, "Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral))
@@ -105,6 +108,9 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		}
 		was := m.listValues(n.rec, f.field)
 		title := strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + n.rec.Name + " · one per line"
+		if f.field == "collections" {
+			title = "Collections: " + n.rec.Name + " · direct memberships, one per line"
+		}
 		next, cmd := m.openText("card", title, strings.Join(was, "\n"), func(m model, text string) (model, tea.Cmd) {
 			now := lineValues(text)
 			if slices.Equal(now, was) {
