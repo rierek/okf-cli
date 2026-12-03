@@ -1,6 +1,7 @@
 package tagwrite_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
@@ -130,11 +133,25 @@ func bareLF(text string) int {
 // assertConfined fails when now differs from old outside what a step may change.
 func assertConfined(t *testing.T, name, old, now string, keys []string, reserved bool) {
 	t.Helper()
+	for _, problem := range confinement(name, old, now, keys, reserved) {
+		t.Error(problem)
+	}
+}
+
+// pureComment is a blank line or a line of nothing but a comment: no step edits one.
+func pureComment(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	return trimmed == "" || strings.HasPrefix(trimmed, "#")
+}
+
+// confinement is what differs between old and now beyond what a step may change.
+func confinement(name, old, now string, keys []string, reserved bool) (problems []string) {
+	errorf := func(format string, args ...any) { problems = append(problems, name+": "+fmt.Sprintf(format, args...)) }
 	if old == now {
-		return
+		return nil
 	}
 	if strings.HasPrefix(old, bomText) != strings.HasPrefix(now, bomText) {
-		t.Errorf("%s: the BOM changed", name)
+		errorf("the BOM changed")
 	}
 	if reserved {
 		// the block and the line break behind its closing delimiter go; the rest differs in link destinations only
@@ -142,39 +159,40 @@ func assertConfined(t *testing.T, name, old, now string, keys []string, reserved
 		rest, ok := strings.CutPrefix(old, head)
 		old = strings.TrimPrefix(strings.TrimPrefix(rest, "\r"), "\n")
 		if !ok || head == "" || maskTargets(old) != maskTargets(now) {
-			t.Errorf("%s: more than the frontmatter block was removed:\n%q\n%q", name, old, now)
+			errorf("more than the frontmatter block was removed:\n%q\n%q", old, now)
 		}
-		return
+		return problems
 	}
 	if (bareLF(old) == 0) != (bareLF(now) == 0) && strings.Contains(old, "\r\n") {
-		t.Errorf("%s: line endings changed: %q -> %q", name, old, now)
+		errorf("line endings changed: %q -> %q", old, now)
 	}
 	if !strings.Contains(old, "\r") && strings.Contains(now, "\r") {
-		t.Errorf("%s: a CR appeared", name)
+		errorf("a CR appeared")
 	}
 	if strings.HasSuffix(old, "\n") != strings.HasSuffix(now, "\n") {
-		t.Errorf("%s: the final newline changed", name)
+		errorf("the final newline changed")
 	}
 	oldDoc, newDoc := frontmatter.Read(old), frontmatter.Read(now)
 	if (oldDoc.Head == "") != (newDoc.Head == "") {
-		t.Errorf("%s: the frontmatter appeared or disappeared", name)
-		return
+		errorf("the frontmatter appeared or disappeared")
+		return problems
 	}
 	if maskTargets(oldDoc.Body) != maskTargets(newDoc.Body) {
-		t.Errorf("%s: the body changed outside link destinations:\n%q\n%q", name, oldDoc.Body, newDoc.Body)
+		errorf("the body changed outside link destinations:\n%q\n%q", oldDoc.Body, newDoc.Body)
 	}
 	ol, nl := strings.SplitAfter(oldDoc.Head, "\n"), strings.SplitAfter(newDoc.Head, "\n")
 	removed, added := lineDiff(ol, nl)
 	for _, i := range removed {
-		if k := owner(ol, i); !slices.Contains(keys, k) {
-			t.Errorf("%s: frontmatter line %q (key %q) was removed or changed", name, ol[i], k)
+		if k := owner(ol, i); pureComment(ol[i]) || !slices.Contains(keys, k) {
+			errorf("frontmatter line %q (key %q) was removed or changed", ol[i], k)
 		}
 	}
 	for _, j := range added {
-		if k := owner(nl, j); !slices.Contains(keys, k) {
-			t.Errorf("%s: frontmatter line %q (key %q) was added", name, nl[j], k)
+		if k := owner(nl, j); pureComment(nl[j]) || !slices.Contains(keys, k) {
+			errorf("frontmatter line %q (key %q) was added", nl[j], k)
 		}
 	}
+	return problems
 }
 
 func writeFiles(t *testing.T, root string, files map[string]string) {
@@ -229,8 +247,10 @@ func TestMigrateBytePreservation(t *testing.T) {
 	if got := read1(t, root, "b/nofinal.md"); got != "---\ntype: Note\nstatus: stable\n---\n[x](target.md)" {
 		t.Errorf("b/nofinal.md: %q", got)
 	}
-	if got := read1(t, root, "b/links.md"); !strings.Contains(got, "[u](%C3%BCmlaut.md)") && !strings.Contains(got, "[u](ümlaut.md)") {
-		t.Errorf("b/links.md:\n%s", got)
+	wantLinks := "---\ntype: Note\n---\n[u](ümlaut.md) [s](<my%20note.md>) [e](my%20note.md \"T\") [t](../sib/s.md 'single') [a](target.md#h)\n" +
+		"`[c](/b/target.md)` <!-- [d](/b/target.md) -->\n```\n[f](/b/target.md)\n```\n[rel](target.md) [web](https://x.org/b/a.md) [[wiki]]\n\n[ref]: target.md \"Def\"\n"
+	if got := read1(t, root, "b/links.md"); got != wantLinks {
+		t.Errorf("b/links.md:\n%s\nwant\n%s", got, wantLinks)
 	}
 	again := migrate(t, root, "--actor", "*=human:a")
 	if len(again.Files) != 0 {
@@ -238,8 +258,36 @@ func TestMigrateBytePreservation(t *testing.T) {
 	}
 }
 
-// stressKeys are the keys a migrate step may patch in a stress file.
-var stressKeys = []string{"status", "tags", "sources", "timestamp", "generated", "okf_version", "superseded_by", "resource"}
+// statusDecided are the status values D37 maps to another value.
+var statusDecided = []string{"obsolete", "deleted", "archived", "accepted", "active", "passive", "todo", "planned", "in-bearbeitung", "experimental"}
+
+// stepKeys are the keys a full run really patches in the file with this text: `status` when its value
+// has another decision, `tags` when it is a scalar with a comma, `timestamp` when present (and
+// `generated` when it is then written), `okf_version` in a root index. Nothing else may change.
+func stepKeys(name, text string) []string {
+	doc := frontmatter.Read(text)
+	if doc.Err != "" || doc.Head == "" {
+		return nil
+	}
+	var keys []string
+	if n := frontmatter.Deref(frontmatter.Lookup(doc.Root, "status")); n != nil && n.Kind == yaml.ScalarNode && slices.Contains(statusDecided, n.Value) {
+		keys = append(keys, "status")
+	}
+	if n := frontmatter.Deref(frontmatter.Lookup(doc.Root, "tags")); n != nil && n.Kind == yaml.ScalarNode && frontmatter.IsString(n) &&
+		strings.Contains(n.Value, ",") && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) == 0 {
+		keys = append(keys, "tags")
+	}
+	if frontmatter.Has(doc.Root, "timestamp") {
+		keys = append(keys, "timestamp")
+		if !frontmatter.Has(doc.Root, "generated") {
+			keys = append(keys, "generated")
+		}
+	}
+	if filepath.Base(name) == "index.md" {
+		keys = append(keys, "okf_version")
+	}
+	return keys
+}
 
 // stressBundle is the yamlpatch stress files as a bundle `st`: each parseable one gets a `timestamp`
 // (unless it holds one), a scalar `tags` (unless it holds tags) and a link line behind its body.
@@ -338,7 +386,7 @@ func TestMigrateBytePreservationStressFiles(t *testing.T) {
 		if frontmatter.Read(originals[p]).Err != "" && got != originals[p] && !strings.Contains(got, "[l](target.md)") {
 			t.Errorf("%s: an unparseable file changed", p)
 		}
-		assertConfined(t, p, originals[p], got, stressKeys, false)
+		assertConfined(t, p, originals[p], got, stepKeys(p, originals[p]), false)
 		if frontmatter.Read(originals[p]).Err != "" && !blocked[p] {
 			t.Errorf("%s: unparseable, but no finding names it", p)
 		}
@@ -348,5 +396,31 @@ func TestMigrateBytePreservationStressFiles(t *testing.T) {
 	}
 	if len(again.Files) != 0 {
 		t.Errorf("a second run plans %d file(s): %+v", len(again.Files), again.Files[0])
+	}
+}
+
+// The confinement check is not vacuous: a deleted comment inside the tags block, an edited key that no
+// step touches and a changed line ending are each reported.
+func TestConfinementCatchesMutations(t *testing.T) {
+	raw, err := os.ReadFile("../yamlpatch/testdata/stress/06-tags-comments.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := string(raw)
+	if keys := stepKeys("st/06-tags-comments.md", old); len(keys) != 0 {
+		t.Fatalf("06-tags-comments.md needs no step, keys %v", keys)
+	}
+	comment := regexp.MustCompile(`(?m)^[ \t]+#[^\n]*\n`).FindString(old)
+	if comment == "" {
+		t.Fatal("no in-between comment in 06-tags-comments.md")
+	}
+	if len(confinement("06", old, strings.Replace(old, comment, "", 1), []string{"tags"}, false)) == 0 {
+		t.Error("a deleted comment line inside the tags block went unnoticed")
+	}
+	if len(confinement("06", old, strings.Replace(old, "type:", "kind:", 1), stepKeys("st/06.md", old), false)) == 0 {
+		t.Error("an edited key no step touches went unnoticed")
+	}
+	if len(confinement("crlf", "---\r\ntype: A\r\n---\r\nx\r\n", "---\r\ntype: A\r\n---\nx\r\n[l](a.md)", nil, false)) == 0 {
+		t.Error("a changed line ending went unnoticed")
 	}
 }
