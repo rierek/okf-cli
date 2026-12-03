@@ -294,9 +294,22 @@ func (m *migrateRun) sourcesStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 	case migrateTruthy(frontmatter.Lookup(f.data, "sources")):
 		m.finding(f.path, "sources", "has-sources", "concept already carries sources; rework the citation section by hand")
 	default:
-		put := yamlpatch.NewKey("sources", yamlpatch.List(entries...))
+		// The paths step runs over what this step writes: each resource is checked as the run after
+		// the apply would check it (findings), and one only the v0.2 reading resolves is written in
+		// the 0.3 form at once.
+		items := make([]yamlpatch.Value, len(entries))
+		for i, e := range entries {
+			resource := e.resource
+			if m.stepSelected("paths") && pathFieldText(resource) {
+				if newRaw, ok := m.checkPathValue(f, fmt.Sprintf("sources[%d].resource", i), resource); ok {
+					resource = newRaw
+				}
+			}
+			items[i] = e.value(resource)
+		}
+		put := yamlpatch.NewKey("sources", yamlpatch.List(items...))
 		if frontmatter.Has(f.data, "sources") {
-			put = yamlpatch.ReplaceKey("sources", "sources", yamlpatch.List(entries...))
+			put = yamlpatch.ReplaceKey("sources", "sources", yamlpatch.List(items...))
 		}
 		return []yamlpatch.Edit{put, yamlpatch.SetBody(newBody)}, nil
 	}
