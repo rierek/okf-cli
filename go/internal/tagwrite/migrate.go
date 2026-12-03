@@ -89,6 +89,9 @@ func registerMigrate(app *cli.App) {
 				Help: "<selector>[,<selector>…]=<actor>: the actor of `generated.by` for the files the selectors name; " +
 					"repeatable. A selector is * or a type, each optionally with @topics or @archive. Most specific wins: " +
 					"<Type>@archive, *@archive, <Type>@topics, <Type>, *@topics, *. Without a rule a file with `timestamp` stays"},
+			{Flags: []string{"--verified"}, Dest: "verified", Action: cli.Append, Metavar: []string{"RULE"},
+				Help: "<selector>[,<selector>…]=<actor>: also append {by: <actor>, at: <timestamp>} to `verified` for the files " +
+					"whose most specific selector (of --actor and --verified) is named here; no other file gets a `verified` event"},
 			{Flags: []string{"--apply"}, Action: cli.StoreTrue,
 				Help: "write the previewed changes (default: dry-run preview only)"},
 			cli.JSON(),
@@ -107,14 +110,15 @@ type migrateFile struct {
 	ap, path string
 	data     *yaml.Node
 	body     string
-	strip    bool // the step reserved removes the frontmatter block
+	text     string // the stored text of the file
+	strip    bool   // the step reserved removes the frontmatter block
 }
 
 // migrateRun is the plan of one `migrate` run (Python _plan): the new texts, the findings, how many
 // files each step changes and how many concepts hold each old status value.
 type migrateRun struct {
 	root       string
-	actors     actorRules
+	rules      migrateRules
 	topicRoots map[string]bool // bundle root to: topics/ is a topic root
 	layout     *okflink.Layout
 	steps      []migrateStep
@@ -132,7 +136,7 @@ type migrateRun struct {
 // stored text in memory, one change per file. A file in a read-only bundle (external or a published
 // copy) is left out and counted. A file whose edits the writer refuses ends the run before
 // anything is written.
-func planMigrate(root, target, mount string, steps []migrateStep, actors actorRules) (*migrateRun, error) {
+func planMigrate(root, target, mount string, steps []migrateStep, rules migrateRules) (*migrateRun, error) {
 	layout, err := openMigrateLayout(root, mount)
 	if err != nil {
 		return nil, err
@@ -144,7 +148,7 @@ func planMigrate(root, target, mount string, steps []migrateStep, actors actorRu
 			return nil, err
 		}
 	}
-	m := &migrateRun{root: root, actors: actors, topicRoots: map[string]bool{}, layout: layout, steps: steps,
+	m := &migrateRun{root: root, rules: rules, topicRoots: map[string]bool{}, layout: layout, steps: steps,
 		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}}
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
@@ -209,7 +213,7 @@ func (m *migrateRun) file(ap string) error {
 		}
 		return nil
 	}
-	f := &migrateFile{ap: ap, path: relPath(m.root, ap), data: doc.Root, body: doc.Body}
+	f := &migrateFile{ap: ap, path: relPath(m.root, ap), data: doc.Root, body: doc.Body, text: text}
 	var edits []yamlpatch.Edit
 	for _, s := range m.steps {
 		stepEdits, err := s.plan(m, f)
@@ -308,11 +312,11 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	actors, err := parseActorRules("--actor", a.Strings("actors"))
+	rules, err := parseMigrateRules(a)
 	if err != nil {
 		return nil, err
 	}
-	m, err := planMigrate(root, target, a.String("mount"), steps, actors)
+	m, err := planMigrate(root, target, a.String("mount"), steps, rules)
 	if err != nil {
 		return nil, err
 	}

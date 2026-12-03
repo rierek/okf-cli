@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
@@ -59,6 +60,16 @@ func parseSelector(s string) (selector, bool) {
 	return selector{typ, place}, true
 }
 
+// parseMigrateRules reads --actor and --verified.
+func parseMigrateRules(a *cli.Args) (migrateRules, error) {
+	actors, err := parseActorRules("--actor", a.Strings("actors"))
+	if err != nil {
+		return migrateRules{}, err
+	}
+	verified, err := parseActorRules("--verified", a.Strings("verified"))
+	return migrateRules{actors, verified}, err
+}
+
 // actorRules is the selectors of one flag with their actors.
 type actorRules map[selector]string
 
@@ -91,14 +102,22 @@ func parseActorRules(flag string, values []string) (actorRules, error) {
 	return rules, nil
 }
 
-// match is the actor of the most specific selector that names a file of type typ at place.
-func (r actorRules) match(typ, place string) (string, bool) {
+// migrateRules are the rules of one run: the `--actor` rules, which decide `generated.by`, and the
+// `--verified` rules, which decide the actor of an appended `verified` event.
+type migrateRules struct{ actors, verified actorRules }
+
+// pick is the winning selector for a file of type typ at place, the most specific one among those of
+// both flags (no fallback to a less specific selector), with its actor and its verified actor ("" for
+// a selector the flag does not name). found is false when no selector matches.
+func (r migrateRules) pick(typ, place string) (actor, verified string, found bool) {
 	for _, sel := range precedence(typ, place) {
-		if actor, ok := r[sel]; ok {
-			return actor, true
+		a, inActors := r.actors[sel]
+		v, inVerified := r.verified[sel]
+		if inActors || inVerified {
+			return a, v, true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
 // filePlace is where a file lies in its bundle: "topics" under a topic root (`topics/` directly under
@@ -150,25 +169,94 @@ func timestampAt(text string) string {
 
 var dateOnlyRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
-// timestampStep (D74, D79) replaces `timestamp` by `generated: {by, at}`. `by` comes from the --actor
-// rules, never from git or a guess: a file no rule names stays and is a finding `no-actor-rule`. A
-// file that has `generated` keeps it, and only `timestamp` goes.
+// trustRank orders the tiers of §5.3, lowest first.
+var trustRank = map[string]int{"unverified": 0, "machine-confirmed": 1, "human-reviewed": 2}
+
+// timestampStep (D74, D79, D88) replaces `timestamp` by `generated: {by, at}` and, for a file whose
+// winning selector has a `--verified` actor, appends `verified: {by, at}`. `by` comes from the rules,
+// never from git or a guess: a file no rule names stays and is a finding `no-actor-rule`. A file that
+// has `generated` keeps it, and only `timestamp` goes. A file whose trust tier the edits would lower
+// stays as it is (`tier-drop`).
 func (m *migrateRun) timestampStep(f *migrateFile) ([]yamlpatch.Edit, error) {
-	ts := frontmatter.Deref(frontmatter.Lookup(f.data, "timestamp"))
-	switch {
-	case !frontmatter.Has(f.data, "timestamp"):
+	if !frontmatter.Has(f.data, "timestamp") {
 		return nil, nil
-	case frontmatter.Has(f.data, "generated"):
-		return []yamlpatch.Edit{yamlpatch.DeleteKey("timestamp")}, nil
-	case ts == nil || ts.Kind != yaml.ScalarNode || strings.TrimSpace(ts.Value) == "":
+	}
+	ts := frontmatter.Deref(frontmatter.Lookup(f.data, "timestamp"))
+	hasGenerated := frontmatter.Has(f.data, "generated")
+	usable := ts != nil && ts.Kind == yaml.ScalarNode && strings.TrimSpace(ts.Value) != ""
+	actor, verifiedBy, found := m.rules.pick(frontmatter.Text(f.data, "type", ""), m.filePlace(f.ap))
+	var edits []yamlpatch.Edit
+	switch {
+	case hasGenerated:
+		edits = []yamlpatch.Edit{yamlpatch.DeleteKey("timestamp")}
+	case !usable:
 		m.finding(f.path, "timestamp", "not-mechanical", "timestamp is empty or no scalar")
 		return nil, nil
+	case actor == "":
+		detail := "no --actor rule names this file"
+		if found {
+			detail = "the most specific selector of this file has no --actor"
+		}
+		m.finding(f.path, "timestamp", "no-actor-rule", detail)
+		return nil, nil
+	default:
+		edits = []yamlpatch.Edit{yamlpatch.ReplaceKey("timestamp", "generated",
+			yamlpatch.Map("by", yamlpatch.Str(actor), "at", yamlpatch.Str(timestampAt(ts.Value))))}
 	}
-	actor, ok := m.actors.match(frontmatter.Text(f.data, "type", ""), m.filePlace(f.ap))
-	if !ok {
-		m.finding(f.path, "timestamp", "no-actor-rule", "no --actor rule names this file")
+	if verifiedBy != "" {
+		more, ok := m.verifiedEdits(f, ts, usable, hasGenerated, verifiedBy)
+		if ok {
+			edits = append(edits, more...)
+		}
+	}
+	if m.tierDrops(f, edits) {
+		m.finding(f.path, "timestamp", "tier-drop", "the trust tier would fall from "+spec.TrustTier(f.data)+
+			" because generated.at would be newer than the verified events; the timestamp edits are dropped")
 		return nil, nil
 	}
-	return []yamlpatch.Edit{yamlpatch.ReplaceKey("timestamp", "generated",
-		yamlpatch.Map("by", yamlpatch.Str(actor), "at", yamlpatch.Str(timestampAt(ts.Value))))}, nil
+	return edits, nil
+}
+
+// verifiedEdits appends `{by, at}` to `verified`, `at` being the converted timestamp. It reports a
+// finding and appends nothing when the timestamp is older than the `generated.at` the file already
+// has (`timestamp-older-than-generated`), when it is no instant, or when `verified` is no list or
+// mapping. An existing `verified` keeps all its entries; a single mapping becomes a list.
+func (m *migrateRun) verifiedEdits(f *migrateFile, ts *yaml.Node, usable, hasGenerated bool, by string) ([]yamlpatch.Edit, bool) {
+	if !usable {
+		m.finding(f.path, "timestamp", "not-mechanical", "timestamp is empty or no scalar: no verified event is written")
+		return nil, false
+	}
+	at := timestampAt(ts.Value)
+	instant, ok := spec.ParseTimestampText(at)
+	if !ok {
+		m.finding(f.path, "timestamp", "timestamp-unparseable", "timestamp "+quoteValue(ts.Value)+" is no instant: no verified event is written")
+		return nil, false
+	}
+	if generatedAt, has := spec.ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(f.data, "generated"), "at")); hasGenerated && has && instant.Before(generatedAt) {
+		m.finding(f.path, "timestamp", "timestamp-older-than-generated", "timestamp "+quoteValue(ts.Value)+" is older than generated.at: no verified event is written")
+		return nil, false
+	}
+	event := yamlpatch.Map("by", yamlpatch.Str(by), "at", yamlpatch.Str(at))
+	current := frontmatter.Lookup(f.data, "verified")
+	var edits []yamlpatch.Edit
+	switch {
+	case current == nil:
+	case frontmatter.IsSeq(current) || frontmatter.IsMap(current):
+	case frontmatter.IsNull(current):
+		edits = append(edits, yamlpatch.DeleteKey("verified"))
+	default:
+		m.finding(f.path, "timestamp", "not-mechanical", "verified is neither a list nor a mapping: no verified event is written")
+		return nil, false
+	}
+	return append(edits, yamlpatch.AppendItem("verified", event)), true
+}
+
+// tierDrops reports that the file's trust tier after the edits is lower than before.
+func (m *migrateRun) tierDrops(f *migrateFile, edits []yamlpatch.Edit) bool {
+	patched, err := yamlpatch.Apply(f.text, edits...)
+	if err != nil {
+		return false // file() reports the writer's refusal
+	}
+	after := frontmatter.Read(patched).Root
+	return trustRank[spec.TrustTier(after)] < trustRank[spec.TrustTier(f.data)]
 }

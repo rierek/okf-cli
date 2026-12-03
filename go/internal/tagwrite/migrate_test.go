@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 )
 
 // old carries all three things migrate settles: a legacy status, a timestamp and a citation section.
@@ -552,4 +554,165 @@ func TestMigrateTimestampSameInCatalogueAndSingleBundle(t *testing.T) {
 			t.Errorf("%s differs:\n%s\nvs\n%s", f.Path, f.Diff, want)
 		}
 	}
+}
+
+// tierOf is the trust tier of a stored concept text.
+func tierOf(text string) string { return spec.TrustTier(frontmatter.Read(text).Root) }
+
+// The D88 call: only a file whose most specific selector carries a --verified actor gets an event.
+func TestMigrateVerifiedFollowsTheWinningSelector(t *testing.T) {
+	note := "---\ntype: Note\ntimestamp: 2026-03-04\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{
+		"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/topics/topics.md": "---\ntype: TopicAnchor\n---\n",
+		"b/topics/t/n.md": note, "b/topics/_archive/x/n.md": note, "b/_archive/old/n.md": note, "b/outside.md": note,
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "timestamp", "--apply",
+		"--actor", "*@topics=process:working-topics", "--actor", "*@archive=human:erik", "--actor", "*=human:erik", "--verified", "*=human:erik")
+	if len(r.Files) != 4 {
+		t.Fatalf("files %+v", r.Files)
+	}
+	for _, p := range []string{"b/topics/t/n.md", "b/topics/_archive/x/n.md", "b/_archive/old/n.md"} {
+		if got := read(t, root, p); strings.Contains(got, "verified") || !strings.Contains(got, "generated:") {
+			t.Errorf("%s:\n%s", p, got)
+		}
+	}
+	want := "---\ntype: Note\ngenerated:\n  by: human:erik\n  at: '2026-03-04T00:00:00Z'\nverified:\n  - by: human:erik\n    at: '2026-03-04T00:00:00Z'\n---\nB\n"
+	if got := read(t, root, "b/outside.md"); got != want {
+		t.Errorf("outside.md:\n%s\nwant:\n%s", got, want)
+	}
+	// Without --verified no file gets an event.
+	root = migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": note}, "a@b.c")
+	migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:erik")
+	if got := read(t, root, "b/a.md"); strings.Contains(got, "verified") {
+		t.Errorf("verified written without a rule:\n%s", got)
+	}
+}
+
+// A winner that only --verified names has no generated.by to write: the file stays.
+func TestMigrateVerifiedWinnerWithoutActorRule(t *testing.T) {
+	note := "---\ntype: Note\ntimestamp: 2026-03-04\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": note}, "a@b.c")
+	r := migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:x", "--verified", "Note=human:y")
+	if got := read(t, root, "b/a.md"); got != note || len(r.Findings) != 1 || r.Findings[0].Kind != "no-actor-rule" {
+		t.Errorf("file %q findings %+v", got, r.Findings)
+	}
+}
+
+// Existing entries stay, a single mapping becomes a list, an absent or null verified is created.
+func TestMigrateVerifiedKeepsExistingEntries(t *testing.T) {
+	at := "2026-03-04T00:00:00Z"
+	head := "---\ntype: Note\ngenerated: {by: human:z, at: '2026-01-01T00:00:00Z'}\ntimestamp: " + at + "\n"
+	event := "  - by: human:erik\n    at: '" + at + "'\n"
+	for name, c := range map[string]struct{ verified, want string }{
+		"absent":  {"", "verified:\n" + event},
+		"mapping": {"verified: {by: team:a, at: 2026-02-01T00:00:00Z}\n", "verified:\n  - {by: team:a, at: 2026-02-01T00:00:00Z}\n" + event},
+		"list":    {"verified:\n  - {by: team:a, at: 2026-02-01T00:00:00Z}\n", "verified:\n  - {by: team:a, at: 2026-02-01T00:00:00Z}\n  - {by: human:erik, at: '" + at + "'}\n"}, // the new item takes the style of the others
+		"flow":    {"verified: [{by: team:a, at: 2026-02-01T00:00:00Z}]\n", "verified: [{by: team:a, at: 2026-02-01T00:00:00Z}, {by: human:erik, at: '" + at + "'}]\n"},
+		"null":    {"verified:\n", "verified:\n" + event},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": head + c.verified + "---\nB\n"}, "a@b.c")
+			migrate(t, root, "--step", "timestamp", "--apply", "--verified", "*=human:erik")
+			want := "---\ntype: Note\ngenerated: {by: human:z, at: '2026-01-01T00:00:00Z'}\n" + c.want + "---\nB\n"
+			if got := read(t, root, "b/a.md"); got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// With generated and timestamp the event needs a timestamp that is not older than generated.at.
+func TestMigrateVerifiedComparesInstants(t *testing.T) {
+	for name, c := range map[string]struct {
+		timestamp string
+		verified  bool
+	}{
+		"older":           {"2026-01-01T00:00:00Z", false},
+		"older by offset": {"2026-02-01T00:30:00+01:00", false}, // 2026-01-31T23:30Z
+		"equal":           {"2026-02-01T00:00:00Z", true},
+		"equal by offset": {"2026-02-01T01:00:00+01:00", true},
+		"newer":           {"2026-03-01T00:00:00Z", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := "---\ntype: Note\ngenerated: {by: human:z, at: '2026-02-01T00:00:00Z'}\ntimestamp: " + c.timestamp + "\n---\nB\n"
+			root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": file}, "a@b.c")
+			r := migrate(t, root, "--step", "timestamp", "--apply", "--verified", "*=human:erik")
+			got := read(t, root, "b/a.md")
+			if strings.Contains(got, "timestamp") || !strings.Contains(got, "generated: {by: human:z, at: '2026-02-01T00:00:00Z'}") {
+				t.Errorf("timestamp not removed or generated changed:\n%s", got)
+			}
+			if has := strings.Contains(got, "verified"); has != c.verified {
+				t.Errorf("verified written = %v, want %v:\n%s", has, c.verified, got)
+			}
+			kind := ""
+			if len(r.Findings) == 1 {
+				kind = r.Findings[0].Kind
+			}
+			if (kind == "timestamp-older-than-generated") == c.verified {
+				t.Errorf("findings %+v", r.Findings)
+			}
+		})
+	}
+}
+
+// A migration never lowers a tier: the file stays and is a finding; a human rule raises it.
+func TestMigrateGuardsTheTrustTier(t *testing.T) {
+	humanOld := "---\ntype: Note\nverified: {by: human:a, at: 2026-01-01T00:00:00Z}\ntimestamp: 2026-03-04T00:00:00Z\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": humanOld}, "a@b.c")
+	if tierOf(humanOld) != "human-reviewed" {
+		t.Fatalf("fixture tier %s", tierOf(humanOld))
+	}
+	r := migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:erik")
+	if got := read(t, root, "b/a.md"); got != humanOld || len(r.Findings) != 1 || r.Findings[0].Kind != "tier-drop" {
+		t.Errorf("file %q findings %+v", got, r.Findings)
+	}
+	// A machine event would still lower human-reviewed ...
+	r = migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:erik", "--verified", "*=team:fpa")
+	if got := read(t, root, "b/a.md"); got != humanOld || len(r.Findings) != 1 || r.Findings[0].Kind != "tier-drop" {
+		t.Errorf("machine verified: file %q findings %+v", got, r.Findings)
+	}
+	// ... a human one keeps it.
+	r = migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:erik", "--verified", "*=human:erik")
+	got := read(t, root, "b/a.md")
+	if len(r.Findings) != 0 || tierOf(got) != "human-reviewed" || !strings.Contains(got, "generated:") {
+		t.Errorf("human verified: %q findings %+v", got, r.Findings)
+	}
+}
+
+// Over a mixed set and several rule sets no file's tier falls, and nothing reaches human-reviewed
+// without a --verified rule with a human actor.
+func TestMigrateTiersNeverFall(t *testing.T) {
+	ts := "timestamp: 2026-03-04T00:00:00Z\n"
+	files := map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n"}
+	for i, v := range []string{
+		"", "verified: {by: human:a, at: 2026-01-01T00:00:00Z}\n", "verified: {by: human:a, at: 2026-05-01T00:00:00Z}\n",
+		"verified: {by: team:t, at: 2026-01-01T00:00:00Z}\n", "verified: {by: team:t, at: 2026-05-01T00:00:00Z}\n",
+		"verified:\n  - {by: human:a, at: 2026-01-01T00:00:00Z}\n  - {by: team:t, at: 2026-05-01T00:00:00Z}\n",
+		"verified: {by: nobody, at: 2026-05-01T00:00:00Z}\n",
+		"generated: {by: human:z, at: '2026-04-01T00:00:00Z'}\nverified: {by: human:a, at: 2026-01-01T00:00:00Z}\n",
+		"generated: {by: human:z, at: '2026-01-01T00:00:00Z'}\nverified: {by: human:a, at: 2026-02-01T00:00:00Z}\n",
+	} {
+		files["b/f"+string(rune('a'+i))+".md"] = "---\ntype: Note\n" + v + ts + "---\nB\n"
+	}
+	for name, verified := range map[string][]string{
+		"none": nil, "human": {"--verified", "*=human:erik"}, "machine": {"--verified", "*=team:fpa"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := migrateCatalogue(t, "", files, "a@b.c")
+			migrate(t, root, append([]string{"--step", "timestamp", "--apply", "--actor", "*=human:erik"}, verified...)...)
+			for p, before := range files {
+				after := read(t, root, p)
+				if trustRank(tierOf(after)) < trustRank(tierOf(before)) {
+					t.Errorf("%s: tier fell from %s to %s", p, tierOf(before), tierOf(after))
+				}
+				if tierOf(after) == "human-reviewed" && tierOf(before) != "human-reviewed" && name != "human" {
+					t.Errorf("%s: raised to human-reviewed by rule set %s", p, name)
+				}
+			}
+		})
+	}
+}
+
+func trustRank(tier string) int {
+	return map[string]int{"unverified": 0, "machine-confirmed": 1, "human-reviewed": 2}[tier]
 }
