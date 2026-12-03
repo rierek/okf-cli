@@ -19,7 +19,7 @@ import (
 // the text to the editor (m.editText(caller, ...)) and puts the edited text back into the area.
 // caller names the asker in the editor's textEditedMsg; one open box has one caller. The save
 // function runs on the model of the moment, so capture only values (ids, snapshots), not model
-// state. // A task prompt (first line title, rest body) splits the text in its save function.
+// state. A task prompt (first line title, rest body) splits the text in its save function.
 type textOverlay struct {
 	caller string
 	title  string

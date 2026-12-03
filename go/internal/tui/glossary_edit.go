@@ -66,7 +66,12 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
 		switch f.field {
 		case "status":
-			next := m.openValueMenu(edit, "Status", []string{glossary.StatusDraft, glossary.StatusApproved}, n.rec.Status)
+			// set takes only approved; draft is a start value, so an approved term has no other choice
+			options := []string{glossary.StatusApproved}
+			if n.rec.Status != glossary.StatusApproved {
+				options = []string{n.rec.Status, glossary.StatusApproved}
+			}
+			next := m.openValueMenu(edit, "Status", options, n.rec.Status)
 			return next, nil, true
 		case "language_neutral":
 			next := m.openValueMenu(edit, "Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral))
@@ -113,7 +118,7 @@ func (m model) openValueMenu(edit fieldEdit, title string, options []string, cur
 }
 
 // keyValueMenu handles a key while the value menu is open (full capture): up and down move, enter
-// saves the choice at once, esc closes without a change.
+// saves a new choice at once (enter on the current value only closes), esc closes without a change.
 func (m model) keyValueMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	vm := m.vmenu
 	switch {
@@ -123,7 +128,9 @@ func (m model) keyValueMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.vmenu.cursor = min(vm.cursor+1, len(vm.options)-1)
 	case keybind.Matches(msg, keys.Open):
 		m.overlay, m.vmenu = overlayNone, valueMenu{}
-		return m.saveField(vm.edit, vm.options[vm.cursor]) // the current value plans no change
+		if choice := vm.options[vm.cursor]; choice != vm.current {
+			return m.saveField(vm.edit, choice)
+		}
 	case keybind.Matches(msg, keys.Back):
 		m.overlay, m.vmenu = overlayNone, valueMenu{}
 	}
@@ -147,30 +154,31 @@ func (m model) valueMenuBox() string {
 	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), "enter: save   esc: cancel", clampModalWidth(32, m.width), theme.Mauve)
 }
 
-// formResult is the plan of one field save.
-type formResult struct {
+// fieldPlan is the plan of one field save.
+type fieldPlan struct {
 	edit fieldEdit
 	plan *glossary.Plan
 }
 
 // findings are the non-blocking findings of the plan that hold the write (dependent, or of no kind:
-// the check fails closed), or with hold false the others: the notice of a write.
-func (r *formResult) findings(hold bool) []string {
+// the check fails closed), or with hold false the warnings of the own register: the notice of a
+// write. What the check could not look at (FindingNotChecked) is neither.
+func (r *fieldPlan) findings(hold bool) []string {
 	var out []string
 	for _, f := range r.plan.Findings {
 		holds := f.Kind == glossary.FindingDependent || f.Kind == glossary.FindingUnknown
-		if !f.Blocks && holds == hold {
+		if !f.Blocks && holds == hold && f.Kind != glossary.FindingNotChecked {
 			out = append(out, f.Message)
 		}
 	}
 	return out
 }
 
-func (r *formResult) held() bool { return !r.plan.Refused() && len(r.findings(true)) > 0 }
+func (r *fieldPlan) held() bool { return !r.plan.Refused() && len(r.findings(true)) > 0 }
 
 // planField plans `set <term> <field>=<value>`, the plan the CLI makes.
-func (m model) planField(edit fieldEdit, value string) *formResult {
-	return &formResult{edit, m.gloss.set.PlanSet(edit.term, []string{edit.field + "=" + value}, glossary.NewDependentCheck(m.root))}
+func (m model) planField(edit fieldEdit, value string) *fieldPlan {
+	return &fieldPlan{edit, m.gloss.set.PlanSet(edit.term, []string{edit.field + "=" + value}, glossary.NewDependentCheck(m.root))}
 }
 
 // saveField saves one field: a refusal is an error notice; a plan that breaks something in another
@@ -226,17 +234,21 @@ func (m model) fieldConfirmBox() string {
 	return m.stableBox(title, strings.Join(lines, "\n"), footer, theme.Yellow)
 }
 
-// writeField applies the plan and shows the register again. The findings that hold no write, those
-// of the own register and what the check could not look at, become the notice of the write.
-func (m model) writeField(r *formResult) (tea.Model, tea.Cmd) {
-	if err := r.plan.Apply(m.root); err != nil {
+// writeField applies the plan and reads the register again, after a write and after a drift alike
+// (the core then writes nothing), so the next save plans on the disk; the cursor keeps its row. The
+// warnings of the own register become the notice of the write.
+func (m model) writeField(r *fieldPlan) (tea.Model, tea.Cmd) {
+	err := r.plan.Apply(m.root)
+	set, readErr := glossary.OpenAll(m.root)
+	if readErr == nil {
+		m = m.reloadGlossary(set)
+	}
+	switch {
+	case err != nil:
 		return m.showToast(toastError, "Not written", err.Error(), true)
+	case readErr != nil:
+		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
 	}
-	set, err := glossary.OpenAll(m.root)
-	if err != nil {
-		return m.showToast(toastError, "Glossary not read", err.Error(), true)
-	}
-	m = m.showGlossary(set)
 	if notices := r.findings(false); len(notices) > 0 {
 		return m.showToast(toastWarn, "Written with a warning", strings.Join(notices, "\n"), true)
 	}

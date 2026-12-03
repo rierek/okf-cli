@@ -95,7 +95,7 @@ func TestCardKeysSaveEachFieldAtOnce(t *testing.T) {
 		}
 		before := register(t, root)
 		m := c.edit(termOn(t, root, term))
-		if m.overlay != overlayNone || m.toast == nil || !strings.HasPrefix(m.toast.title, "Written") {
+		if m.overlay != overlayNone || m.toast == nil || m.toast.title != "Written" { // what was not checked is no warning
 			t.Fatalf("%s: overlay %v, toast %+v, want written at once", c.name, m.overlay, m.toast)
 		}
 		if got := changedLines(t, before, register(t, root)); len(got) != 1 || !strings.Contains(got[0], c.want) {
@@ -104,19 +104,64 @@ func TestCardKeysSaveEachFieldAtOnce(t *testing.T) {
 	}
 }
 
-// The value menu opens on the current value; esc, or enter on the current value, writes nothing.
+// The status menu offers the current value and the values `set` takes: a draft can become approved,
+// an approved term has nothing else. The menu opens on the current value; esc, or enter on the
+// current value, closes it with no plan, no toast and no write.
 func TestValueMenuWritesNothingWithoutAChange(t *testing.T) {
 	root := editRoot(t)
 	before := register(t, root)
-	m, _ := press(termOn(t, root, "Alpha"), "s")
-	if m.overlay != overlayValueMenu || m.vmenu.options[m.vmenu.cursor] != "approved" {
-		t.Fatalf("overlay %v, cursor on %q: want the menu on approved", m.overlay, m.vmenu.options[m.vmenu.cursor])
+	for term, want := range map[string][]string{"Alpha": {"approved"}, "Gamma": {"draft", "approved"}} {
+		m, _ := press(termOn(t, root, term), "s")
+		if m.overlay != overlayValueMenu || strings.Join(m.vmenu.options, ",") != strings.Join(want, ",") || m.vmenu.options[m.vmenu.cursor] != want[0] {
+			t.Fatalf("%s: overlay %v, options %q, cursor %d: want %q on the current value", term, m.overlay, m.vmenu.options, m.vmenu.cursor, want)
+		}
+		if term == "Gamma" {
+			assertGolden(t, "glossary-card-status-menu", withTestRoot(m))
+		}
+		for _, keys := range [][]string{{"esc"}, {"enter"}} {
+			next, _ := press(m, keys...)
+			if next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+				t.Errorf("%s %v: overlay %v, toast %+v, register changed %v", term, keys, next.overlay, next.toast, register(t, root) != before)
+			}
+		}
 	}
-	assertGolden(t, "glossary-card-status-menu", withTestRoot(m))
-	for _, keys := range [][]string{{"esc"}, {"enter"}} {
-		next, _ := press(m, keys...)
-		if next.overlay != overlayNone || register(t, root) != before {
-			t.Errorf("%v: overlay %v, register changed %v", keys, next.overlay, register(t, root) != before)
+}
+
+// A save after the register changed on disk writes nothing and reads the register again, so the
+// next save plans on the disk and writes.
+func TestCardSaveAfterADriftReadsTheRegisterAgain(t *testing.T) {
+	root := editRoot(t)
+	m := termOn(t, root, "Alpha")
+	if code, _ := cliSet(t, root, "demo.trm.alpha#a001", "description=Changed elsewhere."); code != 0 {
+		t.Fatal("the outside change failed")
+	}
+	m = editText(t, m, "c", "Planned on the old register.")
+	if m.toast == nil || m.toast.title != "Not written" || strings.Contains(register(t, root), "Planned on the old") {
+		t.Fatalf("toast %+v: a drift writes nothing", m.toast)
+	}
+	m = editText(t, m, "c", "Planned on the disk.")
+	if reg := register(t, root); m.toast == nil || m.toast.title != "Written" || !strings.Contains(reg, "Planned on the disk.") || !strings.Contains(reg, "Changed elsewhere.") {
+		t.Errorf("toast %+v, register:\n%s", m.toast, reg)
+	}
+}
+
+// A save that takes the term out of the query keeps the cursor on its row.
+func TestCardSaveKeepsTheCursorRow(t *testing.T) {
+	root := editRoot(t)
+	m := termOn(t, root, "Alpha")
+	m.gloss.f.query = "letter" // Alpha, Beta, Gamma: "First letter." and so on
+	m = m.rebuildGlossary()
+	was := m.gloss.cursor
+	if m.gloss.focused() == nil || m.gloss.focused().label != "Alpha" {
+		t.Fatalf("cursor on %v, want Alpha", m.gloss.focused())
+	}
+	m = editText(t, m, "c", "No match any more.")
+	if m.toast == nil || m.toast.title != "Written" || m.gloss.cursor != min(was, len(m.gloss.rows)-1) {
+		t.Errorf("toast %+v, cursor %d of %d rows, want row %d", m.toast, m.gloss.cursor, len(m.gloss.rows), was)
+	}
+	for _, r := range m.gloss.rows {
+		if r.n.label == "Alpha" {
+			t.Error("Alpha still matches the query")
 		}
 	}
 }
@@ -182,7 +227,7 @@ func TestCardSaveShowsARefusal(t *testing.T) {
 
 // A finding without a kind holds the write: the hold fails closed.
 func TestCardSaveHoldsAFindingWithoutAKind(t *testing.T) {
-	r := &formResult{plan: &glossary.Plan{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}}
+	r := &fieldPlan{plan: &glossary.Plan{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}}
 	if !r.held() || len(r.findings(false)) != 0 {
 		t.Errorf("held %v, notices %q: a finding of no kind must hold", r.held(), r.findings(false))
 	}

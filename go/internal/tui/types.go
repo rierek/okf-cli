@@ -84,8 +84,8 @@ type model struct {
 	gloss   glossaryView   // data and cursor of screenGlossary
 	gdlg    glossaryDialog // state of overlayGlossary
 
-	vmenu   valueMenu   // state of overlayValueMenu
-	pending *formResult // held plan of overlayFieldConfirm
+	vmenu   valueMenu  // state of overlayValueMenu
+	pending *fieldPlan // held plan of overlayFieldConfirm
 
 	lexical, semantic indexDot // the two index dots of the header
 

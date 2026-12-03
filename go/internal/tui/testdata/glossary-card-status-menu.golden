@@ -8,23 +8,23 @@
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
 │╭─ Glossary ──────────────────────────╮╭─ Name · Handle ────────────────────────────────  term  ─╮│
-││  - demo                             ││ Alpha · demo.trm.alpha#a001                             ││
+││  - demo                             ││ Gamma · demo.trm.gamma#a003                             ││
 ││    + Basics                         │╰─────────────────────────────────────────────────────────╯│
 ││    + Outer                    [0m[;m╭────────────────────────────────╮[0m[0m───────────────────────────────╮│
 ││    + Extcol                   [0m[;m│[0m Set status                     [;m│[0m[0m                             ▾ ││
-││    - Hierarchy (all terms)    [0m[;m│[0m   draft                        [;m│[0m[0m─────────────────────── (s) ───╯│
-││▸     + Alpha                  [0m[;m│[0m ▸ approved (current)           [;m│[0m[0m───────────────────────────────╮│
-││        Gamma                  [0m[;m│[0m enter: save   esc: cancel      [;m│[0m[0m                             ▾ ││
+││    - Hierarchy (all terms)    [0m[;m│[0m ▸ draft (current)              [;m│[0m[0m─────────────────────── (s) ───╯│
+││      + Alpha                  [0m[;m│[0m   approved                     [;m│[0m[0m───────────────────────────────╮│
+││▸       Gamma                  [0m[;m│[0m enter: save   esc: cancel      [;m│[0m[0m                             ▾ ││
 ││      + Shared                 [0m[;m╰────────────────────────────────╯[0m[0m─────────────────────── (n) ───╯│
 ││                                     │╭─ Part of ───────────────────────────────────────────────╮│
-││                                     ││ 2 · Basics                                              ││
+││                                     ││ -                                                       ││
 ││                                     │╰─────────────────────────────────────────────────────────╯│
 ││                                     │╭─ Aliases ───────────────────────────────────────────────╮│
 ││                                     ││ -                                                       ││
 ││                                     │╰─────────────────────────────────────────────────────────╯│
 │╰─────────────────────────────────────╯╭─ Avoid ─────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · s status · n language neutral · c summary · d description · R rename entry ·    │
-│D remove register entry · / query field · b/esc back to search                                    │
+│↓/j down · ←/h close node · f show: all, own, referenced · a all registers · s status ·           │
+│n language neutral · c summary · d description · R rename entry · D remove register entry ·       │
+│/ query field · b/esc back to search                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
