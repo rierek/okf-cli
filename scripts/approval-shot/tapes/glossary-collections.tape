@@ -5,11 +5,11 @@ Type@40ms "okft glossary add --collection --name Facets --summary 'Facet words' 
 Sleep 600ms
 Enter
 Sleep 2s
-Type "okft glossary assign Facets demo.trm.bundle --dry-run"
+Type "okft glossary assign Facets demo.trm.catalogue --dry-run"
 Sleep 600ms
 Enter
 Sleep 2s
-Type "okft glossary assign Facets demo.trm.bundle"
+Type "okft glossary assign Facets demo.trm.catalogue"
 Sleep 600ms
 Enter
 Sleep 2s

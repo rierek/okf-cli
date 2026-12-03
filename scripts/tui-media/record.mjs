@@ -3,7 +3,7 @@
 // The overlay is ffmpeg `overlay` fed by box images from ImageMagick: this ffmpeg has no drawtext, and vhs has no key overlay.
 // Needs: vhs, ffmpeg, ffprobe, magick (all Homebrew).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { intervals, parseTape, stillLabels } from './timeline.mjs';
 
@@ -91,6 +91,7 @@ export function recordTape({ work, name, theme, tape, prepare = () => {}, gifOut
 		// One overlay image per video frame (symlinks to the box image of the interval): the concat demuxer of ffmpeg drops
 		// short images, a numbered sequence at the frame rate of the recording does not.
 		const seq = join(work, 'seq', `${name}.${theme}`);
+		rmSync(seq, { recursive: true, force: true });
 		mkdirSync(seq, { recursive: true });
 		const ivs = intervals(parsed, scale).map((iv, i) => {
 			const png = join(work, 'boxes', `${name}.${theme}.${i}.png`);

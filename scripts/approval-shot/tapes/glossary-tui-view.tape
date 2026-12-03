@@ -29,6 +29,8 @@ Screenshot term
 Down
 Sleep 1500ms
 Down
+Sleep 1500ms
+Down
 Sleep 2s
 Right
 Sleep 2s
