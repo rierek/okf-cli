@@ -3,7 +3,7 @@ title: "JSON output and exit codes (machine-readable okf)"
 description: "Reference for okf JSON output: the --json envelope, exit-code classes 0 to 5 and failure shapes for scripts, CI and agents that need a machine-readable CLI."
 ---
 
-Scripts, CI jobs and agents consume okf through the `--json` envelope and the exit code. Both are the same on every command. Runs on this page were measured with okf 0.2.5 on the golden test catalogue.
+Scripts, CI jobs and agents consume okf through the `--json` envelope and the exit code. Both are the same on every command. Runs on this page were measured on the golden test catalogue.
 
 ## Envelope
 
@@ -34,6 +34,7 @@ What `data` holds:
 | `tags` | `{"tags": [{"tag", "count"}]}` |
 | `check` | `{"findings": [{"rule", "severity", "path", "message"}]}` |
 | `sync-status` | `{"blocks": [...], "totals": {...}}` |
+| `migrate` | `{"applied", "steps", "files", "verified", "findings", "status_mapping", "read_only"}` |
 
 Other commands use their own shape; see the page of each command. Usage errors from the argument parser are not wrapped: they print usage on stderr and exit 2 without an envelope.
 
@@ -41,17 +42,30 @@ Other commands use their own shape; see the page of each command. Usage errors f
 
 Every command ends with exactly one class. An error without a class exits 1.
 
-| Code | `error.kind` | Meaning | Returned by |
-|---|---|---|---|
-| 0 | none | success | every command; also `find` with a degraded arm and `wikilinks` with unresolved links |
-| 1 | `internal` | unexpected error, command not ported, blocked install step | `install` (blocked step); panics |
-| 2 | `invalid_input` | usage error, malformed `--where`, refused frontmatter write, `rename` without `.md` paths, `recent` outside a git repository, `--global` together with `--root` | all commands |
-| 3 | `not_found` | catalogue root, bundle, concept, file, ctx slug or block not found | navigation, search, ctx, tags, sync-*, move, check target |
-| 4 | `non_conformant` | data does not conform | `check` (errors; with `--strict` also warnings); `tags --validate` with an unregistered tag; `ctx show`, `ctx read`, `ctx check`, `ctx edit` with a dead entry; `sync-insert` consumer not valid UTF-8 |
-| 5 | `drift` | something is out of date | `sync-status` (any block not `synced`); `sync-update` (refused or unresolvable blocks); `reindex --check` (stale or uncovered index) |
-| 120 | none | stdout could not be written (a broken pipe is no failure) | any command |
+**Class 0, no `error.kind`: success**
+- Returned by: every command; also `find` with a degraded arm, `wikilinks` with unresolved links, and `migrate` with findings.
 
-Observed runs of the error classes on commands that mutate or check a catalogue (run without `--apply`):
+**Class 1, `internal`: unexpected error, command not ported, blocked install step**
+- Returned by: `install` (blocked step); panics.
+
+**Class 2, `invalid_input`: the input is refused**
+- Meaning: usage error, malformed `--where`, refused frontmatter write, `rename` without `.md` paths, `recent` outside a git repository, `--global` together with `--root`.
+- `migrate` refusals: a published copy or an external bundle as target, `--apply` with a planned file that git cannot restore (uncommitted, untracked, outside a git work tree), a file the patcher refuses, an unknown `--step` name, a malformed `--actor` or `--verified` rule, a `--mount` that names no bundle directory of a catalogue, a `--mount` with a root that is a catalogue or lies inside it.
+- Returned by: all commands.
+
+**Class 3, `not_found`: catalogue root, bundle, concept, file, ctx slug or block not found**
+- Returned by: navigation, search, ctx, tags, `migrate` and `sync-*` (target), move, `check` target.
+
+**Class 4, `non_conformant`: data does not conform**
+- Returned by: `check` (errors; with `--strict` also warnings); `tags --validate` with an unregistered tag; `ctx show`, `ctx read`, `ctx check`, `ctx edit` with a dead entry; `sync-insert` consumer not valid UTF-8.
+
+**Class 5, `drift`: something is out of date**
+- Returned by: `sync-status` (any block not `synced`); `sync-update` (refused or unresolvable blocks); `reindex --check` (stale or uncovered index).
+
+**Class 120, no `error.kind`: stdout could not be written**
+- Meaning: a broken pipe is no failure. Returned by any command.
+
+Observed runs of the error classes on commands that mutate or check a catalogue (run without `--apply`, unless the row names it):
 
 | Command | Input | Exit |
 |---|---|---|
@@ -59,6 +73,9 @@ Observed runs of the error classes on commands that mutate or check a catalogue 
 | `ctx add`, `ctx drop`, `ctx move`, `ctx remove`, `ctx rename` | unknown slug | 3 |
 | `ctx create` | slug already exists | 2 |
 | `migrate`, `sync-update` | target is not a directory | 3 |
+| `migrate` | target is a published copy | 2 |
+| `migrate --apply` | planned file has uncommitted changes | 2, nothing written |
+| `migrate --mount` | root is a catalogue | 2 |
 | `merge-tags`, `normalize-tags`, `remove-tags` | malformed `--where` | 2 |
 | `registry convert` | file other than `TAGS.md` or `TYPES.md` | 2 (usage error) |
 | `rename` | paths without `.md` | 2 |
