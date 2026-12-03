@@ -1,0 +1,12 @@
+okf-tools
+Third-party material
+
+Open Knowledge Format spec examples
+  Source:  https://github.com/open-knowledge-format/open-knowledge-format
+  Commit:  527e81aff55992be21507e97004286789126f88c
+  Paths:   bundles/{acme_retail,crypto_bitcoin,ga4,stackoverflow},
+           skills/okf-generate/scripts/validate.py
+  License: Apache License 2.0 (LICENSE.md of that commit, copied to
+           go/internal/check/testdata/okf-examples/LICENSE.md)
+  Copied byte-identical to go/internal/check/testdata/okf-examples/ as test
+  input. validate.py is a pinned reference text; no test runs it.

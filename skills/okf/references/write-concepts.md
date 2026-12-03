@@ -74,7 +74,7 @@ sources:
 
 | Key | Rule |
 |---|---|
-| `type` | Required and non-empty (error `okf/frontmatter/type-nonempty`). A value from `TYPES.md`, else warning `kc/type/registered`. |
+| `type` | Required and non-empty; without it the file is no concept (warning `okf/concept/not-concept`). A value from `TYPES.md`, else warning `kc/type/registered`. |
 | `title` | Display name. Feeds listings and search. |
 | `description` | One sentence. Becomes the listing line and the search snippet. Never leave it empty. |
 | `tags` | YAML block list; inline `[a, b]` is warning `kc/frontmatter/tags-block-form`. When `TAGS.md` exists: `tags <candidate>` to find an existing tag, `tags --validate <tag>`, and `tags --register <tag> "<description>"` only for a new tag that will be reused. |
@@ -83,10 +83,10 @@ sources:
 | `status` | `draft`, `stable` (the default when absent) or `deprecated`. |
 | `verified` | Only for a real confirmation against the sources: `{ by: <actor>, at: <time> }`, or a list of such entries. Writing a concept is not verifying it. Record a confirmation with `okf --root <catalogue> verify <bundle>/<concept-id> --by <actor>`: it appends one entry with the current UTC time and changes nothing else. Trust tier: none = unverified, only non-human actors = machine-confirmed, any `human:` actor = human-reviewed. |
 | `stale_after` | Absolute time from which the content counts as stale, for example `2027-01-31T00:00:00Z`. Only for content that expires. |
-| `superseded_by` | Only on `type: Decision`: catalogue-root-absolute path of the replacing decision, for example `/<bundle>/decisions/<new>.md`. Must resolve (error `kc/supersede/resolves`); on another type it is warning `kc/supersede/scope`. |
+| `superseded_by` | Path of the concept that replaces this one, relative to the file or `/`-rooted from the bundle root, for example `/decisions/<new>.md`; valid on every type, meaningful with `status: deprecated` (warning `okf/lifecycle/superseded-by`). Must resolve (warning `okf/link/path-field`). |
 
 - Actors: your own `<agent>/<model>` identifier for text you wrote; `human:<id>` only for a named person who wrote or confirmed it; `process:<id>` for an automated job. Never fill in a person you have not been told about.
-- Times: ISO 8601 with an explicit offset, `Z` or `+02:00`.
+- Times: an RFC 3339 date-time with an offset (`Z` or `+02:00`), or a date (`2026-12-01`, 00:00 UTC).
 - Keys are English. Warning `kc/frontmatter/english-keys` flags a fixed list of non-English key names.
 - Extra keys are allowed and kept.
 - YAML: quote values that contain `: ` or ` #`, or that start with `[`, `{`, `*`, `&`, `!`, `|`, `>`, `'`, `"`, `%`, `@` or a backtick. `check` verifies only the `---` delimiters, not YAML syntax: a broken value passes `check` and breaks other OKF readers.
@@ -94,7 +94,7 @@ sources:
 ## 5. Body
 
 - Start with `# <Title>`. Prefer headings, lists, tables and code fences over long prose.
-- Link concepts as `[Text](/<bundle>/<subdir>/<concept>.md)`. The leading `/` is the catalogue root, so the same form works across bundles. Relative links are warning `kc/link/crosslink-format`; `okf --root <catalogue> fix-crosslinks <bundle>` converts every relative link whose target exists.
+- Link concepts as `[Text](other.md)` relative to the file, or as `[Text](/<subdir>/<concept>.md)` from the bundle root (`/` is the bundle root since 0.3). A link to a missing file in the bundle is warning `okf/link/resolves`.
 - External links stay full URLs.
 - Wrap placeholders such as `<name>` in backticks. Bare ones are warning `kc/markup/xml-like-tags`; `okf --root <catalogue> fix-xml-tags <bundle>` wraps them.
 - Non-markdown files go to `<bundle>/assets/`; anywhere else they are error `kc/asset/placement`.
@@ -174,11 +174,12 @@ Commit only when the user asked: the concept, the regenerated `index.md` files a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ERROR okf/frontmatter/type-nonempty` | `type` missing or empty | Set a registered type |
-| `ERROR okf/frontmatter/parseable` | File does not start with a `---` block closed by `---` | Add the frontmatter block |
+| `WARNING okf/concept/not-concept` | No frontmatter, or `type` missing or empty | Set a registered type |
+| `ERROR okf/frontmatter/parseable` | The `---` block does not parse as a YAML mapping or is not closed by a `---` line | Fix the block |
+| `ERROR okf/frontmatter/duplicate-key` | A key occurs twice in the block | Delete or rename it |
 | `ERROR kc/name/filename-chars` | Forbidden character in the file name | `rename` to a kebab-case slug |
-| `WARNING kc/link/crosslink-format ... non catalogue-absolute link(s)` | Relative link | `fix-crosslinks <bundle>` |
-| `WARNING kc/link/crosslink-format ... not resolving from root` | `/`-link to a missing file, or bundle-relative form without the bundle name | Correct the path to `/<bundle>/...` by hand |
+| `WARNING okf/link/resolves ... is not in the bundle` | Link to a missing file; a `/` link is rooted at the bundle since 0.3 | Correct the path by hand |
+| `INFO kc/link/legacy-link` | `/<bundle>/…` link that holds only from the catalogue root | `okf migrate` |
 | `WARNING kc/tag/registered` | Tag not in `TAGS.md` | Reuse an existing tag, or `tags --register` |
 | Listing shows the old title or description | `reindex` not run after the edit | `reindex <bundle>` |
 | Another OKF reader rejects the file while `check` passes | Invalid YAML, for example an unquoted `: ` inside a value | Quote the value |

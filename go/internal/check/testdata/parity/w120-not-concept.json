@@ -1,0 +1,31 @@
+{
+  "bundle": "w120-not-concept",
+  "okf_version": "0.3",
+  "files_checked": 5,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "number-type.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W120",
+      "message": "not a concept: the frontmatter has no non-empty type (section 3.2)"
+    },
+    {
+      "path": "plain.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W120",
+      "message": "not a concept: the file has no frontmatter (section 3.2)"
+    },
+    {
+      "path": "untyped.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W120",
+      "message": "not a concept: the frontmatter has no non-empty type (section 3.2)"
+    }
+  ]
+}

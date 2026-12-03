@@ -1,6 +1,0 @@
-$ okf sync-export kc-gov/ownership nope
-exit: 3
---- stdout
---- stderr
-no canon block `nope` in kc-gov/ownership.md
---- files

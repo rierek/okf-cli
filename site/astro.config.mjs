@@ -74,6 +74,7 @@ export default defineConfig({
 					items: [
 						'features',
 						'features/search',
+						'features/local-embeddings',
 						'features/context-bundles',
 						'features/conformance-checks',
 						'features/safe-edits',
@@ -103,13 +104,14 @@ export default defineConfig({
 						'reference/json-output-and-exit-codes',
 						'reference/configuration',
 						'reference/frontmatter-and-types',
+						'reference/conformance',
 						'reference/glossary',
 					],
 				},
 				{ label: 'Blog', items: [{ autogenerate: { directory: 'blog' } }] },
 				{
 					label: 'Resources',
-					items: [{ label: 'Releases', items: [{ autogenerate: { directory: 'releases' } }] }, 'known-limitations', 'contribute', 'about'],
+					items: [{ label: 'Releases', items: [{ autogenerate: { directory: 'releases' } }] }, 'known-limitations', 'contribute', 'about', 'about/context-layer'],
 				},
 			],
 		}),

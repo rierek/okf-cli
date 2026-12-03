@@ -11,20 +11,32 @@ import (
 // change and a later search that no longer finds the file. It does not depend on the search hit
 // type: an item without a file (Abs, Ref empty) fits as well.
 type bufferEntry struct {
-	id          string // identity: the symlink-free absolute path, see fileID; `glossary-marker:<handle>` for a marker
-	Abs         string // absolute path, in the spelling of the search that found it first
-	Ref         string // `<bundle>/<id>`, the concept reference
-	Title       string
-	Type        string
-	Bundle      string
-	Tags        []string
-	Description string
-	Snippet     string // the preview shows these four as the search that found the hit did
-	Provenance  string
-	Tier        string
-	Stale       bool
-	Export      string // text the hand-off exports as it stands, after the description: a glossary marker pair; empty for a concept
-	Note        string // free text, empty for none
+	id                   string // identity: the symlink-free absolute path, see fileID; `glossary-marker:<handle>` for a marker
+	Abs                  string // absolute path, in the spelling of the search that found it first
+	Ref                  string // `<bundle>/<id>`, the concept reference
+	Title                string
+	Type                 string
+	Bundle               string
+	Tags                 []string
+	Description          string
+	Snippet              string // the preview shows these four as the search that found the hit did
+	Provenance           string
+	Tier                 string
+	Staleness            string // spec.Fresh, spec.Stale or spec.Malformed
+	Status               string // the `status` and `superseded_by` values as written, "" for none
+	SupersededBy         string
+	VerifiedBeforeChange bool   // every verification is older than generated.at
+	Export               string // text the hand-off exports as it stands, after the description: a glossary marker pair; empty for a concept
+	Note                 string // free text, empty for none
+}
+
+// statusText is the `status` value, with `superseded by <target>` behind it for a deprecated concept
+// that names a successor; "" when the concept has no status.
+func (e bufferEntry) statusText() string {
+	if e.Status == statusDeprecated && e.SupersededBy != "" {
+		return e.Status + ", superseded by " + e.SupersededBy
+	}
+	return e.Status
 }
 
 // fileID is the identity of a concept file (SPEC D5): its absolute path with symlinks resolved and

@@ -132,9 +132,9 @@ type BasenameIndex map[string][]string
 // descend into symlinked directories and bundles may be symlinks.
 func BuildBasenameIndex(root string) (BasenameIndex, error) {
 	idx := BasenameIndex{}
-	add := func(dir string, names []string) {
-		for _, b := range names {
-			for ap := range catalogue.IterAllMd(catalogue.Join(dir, b), true) {
+	add := func(bundles []catalogue.BundleDir) {
+		for _, b := range bundles {
+			for ap := range catalogue.IterAllMd(b.Root, true) {
 				fn := filepath.Base(ap)
 				if catalogue.IsReserved(fn) {
 					continue
@@ -144,18 +144,18 @@ func BuildBasenameIndex(root string) (BasenameIndex, error) {
 			}
 		}
 	}
-	names, err := catalogue.ListBundles(root)
+	top, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
-	add(root, names)
+	add(top)
 	archiveRoot := catalogue.Join(root, "_archive")
 	if catalogue.RealFS.IsDir(archiveRoot) {
-		archived, err := catalogue.ListBundles(archiveRoot)
+		archived, err := catalogue.ChildBundles(archiveRoot)
 		if err != nil {
 			return nil, err
 		}
-		add(archiveRoot, archived)
+		add(archived)
 	}
 	for k, v := range idx {
 		idx[k] = ApplyArchivePrecedence(v)
@@ -274,13 +274,13 @@ func CheckedBundles(cfg map[string]any, root string) map[string]bool {
 	if root == "" {
 		return out
 	}
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return out
 	}
 	known := make(map[string]bool, len(bundles))
 	for _, b := range bundles {
-		known[pytext.Lower(b)] = true
+		known[pytext.Lower(b.Name)] = true
 	}
 	var unknown []string
 	for _, n := range names {

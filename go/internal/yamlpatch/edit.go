@@ -12,15 +12,18 @@ const (
 	kindReplaceKey
 	kindFlowToBlock
 	kindSetBody
+	kindSetPath
+	kindScalarToFlowList
 )
 
-// Edit is one change to a stored file text; Apply runs a list of them in order. All edits address
-// top-level keys of the frontmatter and the items of their list values.
+// Edit is one change to a stored file text; Apply runs a list of them in order. All edits but SetPath
+// address top-level keys of the frontmatter and the items of their list values.
 type Edit struct {
 	kind  editKind
 	key   string // the key; the old key of a ReplaceKey
 	key2  string // the new key of a ReplaceKey
 	index int
+	path  []any // the key path of a SetPath
 	val   Value
 	text  string // the new item of a RenameItem, the body of a SetBody
 }
@@ -63,5 +66,22 @@ func ReplaceKey(oldKey, key string, v Value) Edit {
 // trailing comment at the column it had.
 func FlowToBlock(key string) Edit { return Edit{kind: kindFlowToBlock, key: key} }
 
+// ScalarToFlowList replaces the plain or quoted scalar value of a key by a flow list of the strings
+// items (`tags: a, b` becomes `tags: [a, b]`); the trailing comment of the line stays. The key must
+// exist with a one-line scalar value, items must not be empty.
+func ScalarToFlowList(key string, items ...string) Edit {
+	vals := make([]Value, len(items))
+	for i, s := range items {
+		vals[i] = Str(s)
+	}
+	return Edit{kind: kindScalarToFlowList, key: key, val: List(vals...)}
+}
+
 // SetBody replaces the text behind the closing delimiter; the head stays byte-identical.
 func SetBody(body string) Edit { return Edit{kind: kindSetBody, text: body} }
+
+// SetPath replaces the scalar at a key path: the first step is a top-level key, each further step a
+// mapping key (string) or a list index (int, 0-based), e.g. `SetPath([]any{"sources", 1, "resource"}, Str(p))`.
+// Only the bytes of that scalar change; its quote style and the trailing comment stay. v must be a Str or
+// a Plain. A missing node, a non-scalar, a multi-line scalar and a node inside flow style are refused.
+func SetPath(path []any, v Value) Edit { return Edit{kind: kindSetPath, path: path, val: v} }

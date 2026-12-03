@@ -7,7 +7,11 @@ import (
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
+	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
 
 // The statuses of ConvertFlatIndex. "unreadable" is added by InitIndexes for a file that is not
@@ -74,14 +78,60 @@ func ConvertFlatIndex(text string, force bool) (string, string) {
 }
 
 // IndexStub is Python index_stub: the text of the index.md that `reindex --init` creates in dir
-// when it has none, a title (the directory name) and an empty marker block.
-func IndexStub(dir string) string {
+// when it has none, a title (the directory name) and an empty marker block. A bundle root also
+// gets the §8.1 frontmatter with `okf_version` and `title`.
+func IndexStub(dir string, bundleRoot bool) string {
 	abs, err := catalogue.Abspath(dir)
 	title := ""
 	if err == nil && abs != "/" {
 		title = filepath.Base(abs)
 	}
-	return "# " + title + "\n\n## Contents\n\n" + catalogue.MarkStart + "\n" + catalogue.MarkEnd + "\n"
+	stub := "# " + title + "\n\n## Contents\n\n" + catalogue.MarkStart + "\n" + catalogue.MarkEnd + "\n"
+	if !bundleRoot {
+		return stub
+	}
+	withTitle, err := yamlpatch.Apply(stub, yamlpatch.NewKey("title", yamlpatch.Str(title)))
+	if err != nil { // the patcher refuses only a stub it cannot read back, which this one is not
+		panic("indexwrite: stub frontmatter: " + err.Error())
+	}
+	// okf_version is written double-quoted as the spec shows it (§8.1)
+	return "---\nokf_version: \"" + spec.CurrentVersion + "\"\n" + strings.TrimPrefix(withTitle, "---\n")
+}
+
+// bundleRootFrontmatter is the `reindex --init` addition to the index.md text of a bundle root
+// (§8.1): a title from the H1 and a description from the intro paragraph where the body has them
+// and the key is missing, written through the line patcher so that every other byte stays. A text
+// without frontmatter gets a new block without `okf_version` (added reports it; `okf migrate`
+// knows whether the bundle still relies on 0.2 fallbacks). A frontmatter the patcher refuses (it
+// does not parse, or the fence is not exact) is left as it is.
+func bundleRootFrontmatter(text, name string) (next string, added bool) {
+	doc := frontmatter.Read(text)
+	meta := catalogue.ParseBundleMeta(text, name)
+	var edits []yamlpatch.Edit
+	for _, kv := range [][2]string{{"title", meta.H1}, {"description", meta.Description}} {
+		if kv[1] != "" && !frontmatter.Has(doc.Root, kv[0]) {
+			edits = append(edits, yamlpatch.NewKey(kv[0], yamlpatch.Str(kv[1])))
+		}
+	}
+	if len(edits) == 0 {
+		return text, false
+	}
+	next, err := yamlpatch.Apply(text, edits...)
+	if err != nil {
+		return text, false
+	}
+	return next, doc.Head == ""
+}
+
+// isBundleRoot reports whether dir is the root of a bundle of the layout of root.
+func isBundleRoot(root, dir string) (bool, error) {
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(layout.Bundles(), func(b okflink.Bundle) bool {
+		return filepath.Clean(b.Root) == filepath.Clean(dir)
+	}), nil
 }
 
 // InitResult is one (root-relative path, status) result of InitIndexes.
@@ -130,6 +180,9 @@ func InitIndexes(root, target string, force bool) (results []InitResult, plan []
 type ReindexInfo struct {
 	Init                       []InitResult
 	Stale, Skipped, Unreadable []string
+	// NoVersion holds the paths of the bundle-root index files that init gave frontmatter without
+	// `okf_version`.
+	NoVersion []string
 }
 
 // PlanReindex is Python plan_reindex: the final text of every index file the `reindex` write run
@@ -154,10 +207,14 @@ func PlanReindex(root, dir string, init, force bool, view catalogue.TreeView) ([
 	info := ReindexInfo{Stale: []string{}, Skipped: []string{}, Unreadable: []string{}}
 	created := ""
 	if init {
+		bundleRoot, err := isBundleRoot(root, dir)
+		if err != nil {
+			return nil, info, err
+		}
 		idx := catalogue.Join(dir, "index.md")
 		if !catalogue.RealFS.IsFile(idx) {
 			created = relSlash(root, idx)
-			put(created, nil, IndexStub(dir))
+			put(created, nil, IndexStub(dir, bundleRoot))
 		}
 		results, conv, err := InitIndexes(root, dir, force)
 		if err != nil {
@@ -166,6 +223,24 @@ func PlanReindex(root, dir string, init, force bool, view catalogue.TreeView) ([
 		info.Init = results
 		for _, c := range conv {
 			put(c.Path, c.Old, *c.New)
+		}
+		if bundleRoot && created == "" {
+			rel := relSlash(root, idx)
+			text, ok := final[rel]
+			readable := true
+			if !ok {
+				if text, readable, err = catalogue.ReadFileVerbatim(idx); err != nil {
+					return nil, info, err
+				}
+			}
+			if readable {
+				if next, added := bundleRootFrontmatter(text, filepath.Base(dir)); next != text {
+					put(rel, &text, next)
+					if added {
+						info.NoVersion = append(info.NoVersion, rel)
+					}
+				}
+			}
 		}
 	}
 	type indexFile struct{ dir, name string }
@@ -246,7 +321,7 @@ func UncoveredIndexDirs(root, target string) ([]string, error) {
 				return nil
 			}
 			if !strings.Contains(text, catalogue.MarkStart) && !strings.Contains(text, catalogue.Exempt) {
-				concepts, err := catalogue.ListDirConcepts(dp, catalogue.RealFS)
+				concepts, err := catalogue.ListDirConcepts(okflink.BundleRootOf(root, dp), dp, catalogue.RealFS)
 				if err != nil {
 					failure = err
 					return nil

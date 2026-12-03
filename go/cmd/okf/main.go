@@ -12,6 +12,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"sync"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
@@ -20,6 +21,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/ctx"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
 )
 
@@ -30,10 +32,16 @@ func main() {
 	os.Exit(stdio.Exit(run(os.Args[1:])))
 }
 
-// run parses argv, dispatches and returns the process exit code (Python main()).
-func run(argv []string) int {
+// commandTree is the full command tree, built once: the completers register in a process-wide table.
+var commandTree = sync.OnceValue(func() *cli.App {
 	app := cli.NewApp()
 	commands.Register(app)
+	return app
+})
+
+// run parses argv, dispatches and returns the process exit code (Python main()).
+func run(argv []string) int {
+	app := commandTree()
 	// Steps that rewrite or answer before the parse are wired here, in this order: the shell
 	// completion protocol (_ARGCOMPLETE), which sees the command line as typed, and the
 	// `ctx <slug>` shorthand.
@@ -53,6 +61,7 @@ func run(argv []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	spec.PinClock(parsed.Args.AsOf)
 	call := func() (any, error) { return dispatch(parsed) }
 	if parsed.Args.JSON {
 		return envelope.Run(parsed.Args.Name(), call)

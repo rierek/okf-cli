@@ -142,7 +142,7 @@ generated: { by: <actor>, at: <UTC now> }
 
 - `<actor>`: your own `<agent>/<model>` identifier when you wrote the text; `human:<id>` only for a named person who wrote it.
 - `<UTC now>`: the output of `date -u +%Y-%m-%dT%H:%M:%SZ`.
-- Link only to files that exist; a link to a missing file is warning `kc/link/crosslink-format`.
+- Link only to files that exist; a link to a missing file is warning `okf/link/resolves`.
 
 ## 6. Generate the listings
 
@@ -195,7 +195,7 @@ Add `TYPES.md`, `TAGS.md`, `.okf.toml` and `.gitignore` when you created or chan
 | New subdirectory missing from the bundle listing | Only the subdirectory was reindexed | `reindex <bundle>` (the parent lists subdirectories that carry an `index.md`) |
 | `skipped (no markers)` | `index.md` without the marker pair | Add the pair, or `reindex <bundle> --init` |
 | `ERROR kc/asset/placement` | Non-markdown file outside `assets/` | Move it to `<bundle>/assets/` and link it there |
-| `ERROR okf/type/reserved-no-type` | An `index.md` carries `type:` | Remove the `type` key |
-| `WARNING kc/link/crosslink-format ... not resolving from root` | Link target does not exist | Point the link at an existing file |
+| `ERROR okf/reserved/index-frontmatter` | An `index.md` below the bundle root has frontmatter | Remove the frontmatter block |
+| `WARNING okf/link/resolves ... is not in the bundle` | Link target does not exist | Point the link at an existing file |
 | `find` misses the new concept; stderr `lexical index is stale` | Search index built before the write | `build-index`, then `find` again |
 | `find` covers only one bundle | `.okf.toml` holds a `bundle = "..."` key | Remove the key from a shared catalogue |

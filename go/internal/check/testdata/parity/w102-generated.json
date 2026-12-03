@@ -1,0 +1,24 @@
+{
+  "bundle": "w102-generated",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W102",
+      "message": "generated is a mapping with a by field (section 5.2)"
+    },
+    {
+      "path": "other.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W102",
+      "message": "generated is a mapping with a by field (section 5.2)"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "bundle": "w115-link",
+  "okf_version": "0.3",
+  "files_checked": 4,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "links.md",
+      "line": 18,
+      "level": "warning",
+      "code": "W115",
+      "message": "link target 'missing.md' is not in the bundle (section 6.1)"
+    },
+    {
+      "path": "links.md",
+      "line": 18,
+      "level": "warning",
+      "code": "W115",
+      "message": "link target 'sub/gone.md' is not in the bundle (section 6.1)"
+    },
+    {
+      "path": "links.md",
+      "line": 18,
+      "level": "warning",
+      "code": "W115",
+      "message": "link target '/rooted-gone.md#frag' is not in the bundle (section 6.1)"
+    }
+  ]
+}

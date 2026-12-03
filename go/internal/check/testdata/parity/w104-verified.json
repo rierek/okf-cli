@@ -1,0 +1,31 @@
+{
+  "bundle": "w104-verified",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W104",
+      "message": "verified[0] needs by and at; consumers ignore it (section 5.2)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W104",
+      "message": "verified[1] needs by and at; consumers ignore it (section 5.2)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W104",
+      "message": "verified[2] needs by and at; consumers ignore it (section 5.2)"
+    }
+  ]
+}

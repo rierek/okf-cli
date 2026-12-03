@@ -16,7 +16,7 @@ import { intervals, parseTape, stillLabels } from './timeline.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const okf = join(repo, 'go/bin/okf');
-const fixture = join(repo, 'tests/golden/catalogue');
+const fixture = join(repo, 'tests/catalogue');
 const tapeDir = fileURLToPath(new URL('./tapes/', import.meta.url));
 const outDir = join(repo, 'site/public/media/tui');
 // A fixed, short work path: the TUI header shows the catalogue root, and it should read well in the GIFs.

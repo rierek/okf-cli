@@ -139,7 +139,7 @@ func (m model) bufferList(outerW, innerH int) string {
 		if e.Note != "" {
 			mark = theme.Accent.Render(noteMark)
 		}
-		rows[i] = listRow(mark, e.Title, e.Type, e.Bundle, rowW)
+		rows[i] = listRow(mark, e.Title, e.Type, e.Bundle, e.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, m.bufCursor)
 	return renderPane(pane{rows: windowAround(rows, innerH, m.bufCursor), cursor: m.bufCursor - start, isList: true}, "Buffer", outerW-2, innerH, true)

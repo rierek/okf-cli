@@ -1,0 +1,24 @@
+{
+  "bundle": "w122-date-only",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W122",
+      "message": "write generated.at as a date-time, because consumers compare it with verified[].at (section 5)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W122",
+      "message": "write verified[0].at as a date-time, because consumers compare it with generated.at (section 5)"
+    }
+  ]
+}

@@ -14,15 +14,14 @@ class OkfCli < Formula
 
   depends_on "go" => :build
   depends_on "just" => :build
-  depends_on "uv" # the MCP server runs as `uv run --with "mcp<2"`; the binary itself never calls uv
 
   def install
     system "just", "go-build"
     # `okf install` finds its package root as the nearest ancestor of the binary that holds
-    # skills/okf/SKILL.md and mcp/okf_mcp.py; here that is the keg prefix, next to bin/okf.
+    # skills/okf/SKILL.md; here that is the keg prefix, next to bin/okf. The MCP server is
+    # `okf mcp`: it needs no file besides the binary.
     bin.install "go/bin/okf"
     (prefix/"skills").install "skills/okf"
-    (prefix/"mcp").install "mcp/okf_mcp.py"
   end
 
   def caveats
@@ -36,10 +35,16 @@ class OkfCli < Formula
 
   test do
     assert_match "usage:", shell_output("#{bin}/okf --help")
-    # the package root of the binary is the keg: skills/okf and mcp/okf_mcp.py sit next to bin/
-    plan = shell_output("#{bin}/okf install --json --only claude")
-    assert_match "\"source\": \"#{opt_prefix}\"", plan
+    # the package root of the binary is the keg: skills/okf sits next to bin/
     assert_path_exists prefix/"skills/okf/SKILL.md"
-    assert_path_exists prefix/"mcp/okf_mcp.py"
+    # a stub `claude` makes the plan name the MCP command: the keg's own binary, with `mcp`
+    (testpath/"stub").mkpath
+    (testpath/"stub/claude").write "#!/bin/sh\nexit 0\n"
+    chmod 0755, testpath/"stub/claude"
+    plan = with_env(PATH: "#{testpath}/stub:#{ENV["PATH"]}") do
+      shell_output("#{bin}/okf install --json --only claude")
+    end
+    assert_match "\"source\": \"#{opt_prefix}\"", plan
+    assert_match "okf -- #{opt_bin}/okf mcp", plan
   end
 end

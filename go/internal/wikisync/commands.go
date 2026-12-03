@@ -166,10 +166,11 @@ func runWikilinks(root string, a *cli.Args) (any, error) {
 			segments = append(segments, s)
 			excluded = excluded || strings.HasPrefix(s, ".") || strings.HasPrefix(s, "_") || s == "assets"
 		}
-		bundles, err := catalogue.ListBundles(root)
+		bundleDirs, err := catalogue.TopBundles(root)
 		if err != nil {
 			return nil, err
 		}
+		bundles := catalogue.BundleNames(bundleDirs)
 		isBundle := len(segments) > 0
 		if isBundle {
 			isBundle = false

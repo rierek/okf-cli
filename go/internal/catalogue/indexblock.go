@@ -81,26 +81,28 @@ func sortByTitle(rows []IndexRow) {
 	}
 }
 
-// ListDirConcepts is Python list_dir_concepts: the (title, slug, description) rows of the
-// non-reserved .md files directly in dirpath, sorted by case-folded title. Titles that fold equal
+// ListDirConcepts is the (title, slug, description) rows of the concepts (IsConcept) directly in
+// dirpath of the bundle bundleRoot (a symbolic link that leaves the bundle is no concept), each read
+// once through fs, sorted by case-folded title. Titles that fold equal
 // stay in file name order (ListDir is sorted; Python's os.listdir gave directory order).
-func ListDirConcepts(dirpath string, fs TreeView) ([]IndexRow, error) {
+func ListDirConcepts(bundleRoot, dirpath string, fs TreeView) ([]IndexRow, error) {
 	names, err := fs.ListDir(dirpath)
 	if err != nil {
 		return nil, err
 	}
 	rows := []IndexRow{}
 	for _, fn := range names {
-		if !strings.HasSuffix(fn, ".md") || IsReserved(fn) {
-			continue
-		}
 		ap := Join(dirpath, fn)
-		if !fs.IsFile(ap) {
+		if strings.HasPrefix(fn, ".") || !strings.HasSuffix(fn, ".md") || IsReserved(fn) || !fs.IsFile(ap) ||
+			leavesBundle(bundleRoot, ap) {
 			continue
 		}
-		m, err := MetaOf(ap, fs)
+		m, fm, err := MetaAndFm(ap, fs)
 		if err != nil {
 			return nil, err
+		}
+		if !IsConcept(fn, fm) {
+			continue
 		}
 		rows = append(rows, IndexRow{m.Title, strings.TrimSuffix(fn, ".md"), m.Description})
 	}
@@ -118,7 +120,12 @@ func IndexH1AndDesc(ap string, fs TreeView) (h1, desc string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	body := frontmatter.Read(text).Body
+	h1, desc = bodyH1AndDesc(frontmatter.Read(text).Body)
+	return h1, desc, nil
+}
+
+// bodyH1AndDesc is IndexH1AndDesc of an index body without its frontmatter.
+func bodyH1AndDesc(body string) (h1, desc string) {
 	lines := pytext.SplitLines(body, false)
 	heads := IterHeadings(body)
 	i := len(lines) // without an H1 the intro scan starts past the last line
@@ -139,7 +146,7 @@ func IndexH1AndDesc(ap string, fs TreeView) (h1, desc string, err error) {
 		}
 		break
 	}
-	return h1, desc, nil
+	return h1, desc
 }
 
 // ListSubdirsWithIndex is Python list_subdirs_with_index: the (title, subdirectory name,

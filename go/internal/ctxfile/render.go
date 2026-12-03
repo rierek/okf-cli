@@ -3,9 +3,20 @@ package ctxfile
 import (
 	"strings"
 
+	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
+
+// cellDest is the destination of a link cell for the member path p: relative to the `_ctx/` directory
+// that holds the file, D80-encoded (the form okflink.Layout.Link gives for a file there).
+func cellDest(p string) string {
+	if rest, ok := strings.CutPrefix(p, catalogue.CtxDir+"/"); ok {
+		return okflink.EncodePath(rest)
+	}
+	return "../" + okflink.EncodePath(p)
+}
 
 // ctxBody is the body of a ctx file that Python render_ctx builds: an empty line, the H1, the
 // table with one row per entry, every line ended by a newline.
@@ -13,7 +24,7 @@ func ctxBody(slug string, entries []CtxEntry) string {
 	var b strings.Builder
 	b.WriteString("\n# " + slug + "\n\n| pos | mode | path | comment |\n|---|---|---|---|\n")
 	for _, e := range entries {
-		cell := "[" + pySplitextRoot(pyBasename(e.Path)) + "](/" + e.Path + ")"
+		cell := "[" + pySplitextRoot(pyBasename(e.Path)) + "](" + cellDest(e.Path) + ")"
 		if strings.HasPrefix(e.Path, "~") || strings.HasPrefix(e.Path, "/") {
 			cell = "`" + e.Path + "`"
 		}

@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
@@ -25,6 +26,10 @@ type followNode struct {
 func followNodes(root, startAbs string, depth int, inbound bool) ([]followNode, error) {
 	if depth < 1 {
 		return []followNode{{startAbs, 0}}, nil
+	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
 	}
 	seq, err := linkscan.IterRenameScanMd(root)
 	if err != nil {
@@ -54,11 +59,14 @@ func followNodes(root, startAbs string, depth int, inbound bool) ([]followNode, 
 	seenOut := map[[2]string]bool{}
 	back := map[string]map[string]bool{}
 	for _, f := range files {
-		links, err := linkscan.FileMdLinks(root, f)
+		links, err := linkscan.FileMdLinks(layout, f)
 		if err != nil {
 			return nil, err
 		}
 		for _, l := range links {
+			if l.Kind == okflink.External {
+				continue // out of the catalogue or of an external bundle: not an edge
+			}
 			t, ok := node(l.Resolved)
 			if !ok {
 				continue

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Parsed is a successful parse: what to run and with which arguments.
@@ -27,6 +28,8 @@ type Args struct {
 	Root string
 	// UseGlobal is the --global flag.
 	UseGlobal bool
+	// AsOf is the --as-of instant; the zero time when the option is absent.
+	AsOf time.Time
 	// JSON is the --json flag of the command.
 	JSON bool
 	vals map[string]any

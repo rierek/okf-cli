@@ -1,0 +1,17 @@
+{
+  "bundle": "i203-extension-key",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 0,
+  "info": 1,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "info",
+      "code": "I203",
+      "message": "extension keys without the x- prefix: color, owner (section 4.1)"
+    }
+  ]
+}

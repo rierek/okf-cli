@@ -1,0 +1,31 @@
+{
+  "bundle": "w116-path-field",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W116",
+      "message": "superseded_by 'gone.md' does not resolve to a file in the bundle (section 6.2)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W116",
+      "message": "sources[0].resource '/Users/x/y' does not resolve to a file in the bundle (section 6.2)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W116",
+      "message": "resource '~/dotfiles/x' does not resolve to a file in the bundle (section 6.2)"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import (
 // options and every command with its arguments and verbs. The Python parser is the model:
 // every parser has -h/--help, which is listed with the kind "help".
 type Tree struct {
-	// Options are the global options: -h/--help, --root and --global.
+	// Options are the global options: -h/--help, --root, --global and --as-of.
 	Options []ArgInfo
 	// Commands are all directory commands in name order, hidden ones included (check Hidden).
 	Commands []CommandInfo

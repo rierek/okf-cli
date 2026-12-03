@@ -167,23 +167,34 @@ func (c TagCounts) Ranked() []TagCount {
 // under root (staging directories pruned, as every read path does). A tag listed twice in one
 // concept counts twice. Each concept is read and parsed once.
 func AllTags(root string) (TagCounts, error) {
-	bundles, err := ListBundles(root)
+	counts, _, err := TagsAndStatuses(root)
+	return counts, err
+}
+
+// TagsAndStatuses is AllTags plus the set of `status` values the concepts under root hold, as
+// written (a scalar that is not empty). One pass reads and parses each concept once.
+func TagsAndStatuses(root string) (TagCounts, map[string]bool, error) {
+	bundles, err := TopBundles(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	counts := TagCounts{}
+	counts, statuses := TagCounts{}, map[string]bool{}
 	for _, b := range bundles {
-		for _, ap := range IterConcepts(Join(root, b), true) {
+		for _, ap := range IterConcepts(b.Root, true) {
 			text, err := ReadFile(ap)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			for _, tag := range frontmatter.Tags(frontmatter.Read(text).Data()) {
+			fm := frontmatter.Read(text).Data()
+			for _, tag := range frontmatter.Tags(fm) {
 				counts[tag]++
+			}
+			if status := frontmatter.Text(fm, "status", ""); status != "" {
+				statuses[status] = true
 			}
 		}
 	}
-	return counts, nil
+	return counts, statuses, nil
 }
 
 // Fields is Python _entry_fields: the rank (or "") and the description lines of one entry.

@@ -1,0 +1,17 @@
+{
+  "bundle": "w111-runtime",
+  "okf_version": "0.3",
+  "files_checked": 5,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W111",
+      "message": "an Attested Computation needs runtime (section 10.2)"
+    }
+  ]
+}

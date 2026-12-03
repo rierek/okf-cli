@@ -1,0 +1,17 @@
+{
+  "bundle": "w107-source-id",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W107",
+      "message": "sources[1].id 'a' is not unique (section 5.1)"
+    }
+  ]
+}

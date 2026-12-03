@@ -1,0 +1,24 @@
+{
+  "bundle": "w110-tags-string",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W110",
+      "message": "write tags as a YAML list (sections 4.1 and 11.2); consumers read it as the single tag 'a, b'"
+    },
+    {
+      "path": "other.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W110",
+      "message": "write tags as a YAML list of strings (section 4.1)"
+    }
+  ]
+}

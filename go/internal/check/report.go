@@ -21,18 +21,18 @@ type Finding struct {
 // FindingOf is Python finding_of: the Finding for ruleID with the severity of the registry. An ID
 // no rule registers is a programming error and panics; a severity is never defaulted.
 func FindingOf(ruleID, path, message string) Finding {
-	for i := range rules {
-		if rules[i].ID == ruleID {
-			return Finding{ruleID, rules[i].Severity, path, message}
-		}
+	if r := ruleByID(ruleID); r != nil {
+		return Finding{ruleID, r.Severity, path, message}
 	}
 	panic("check: no rule " + pytext.ReprStr(ruleID) + " is registered")
 }
 
 // ReportFindings is Python report_findings, the one place that decides what counts: a finding
-// counts when its severity is error, or when strict is set; strict never changes a severity.
-// Errors come before warnings, each group by path, ties in input order, so the order does not
-// depend on the walk of the file system.
+// counts when its severity is error, or a warning under strict; an info finding never counts and
+// strict never changes a severity. Errors come before warnings and warnings before info, each
+// group by path, ties in input order, so the order does not depend on the walk of the file system.
+// A JSON row carries the `spec` and `fix` of its rule; the text report ends with one fix line per
+// distinct rule, before the count.
 //
 // In text mode the report is written to stdout and the data is nil; in JSON mode the data is
 // {"findings": [...]} and nothing is written. When any finding counts the error is the
@@ -41,24 +41,26 @@ func FindingOf(ruleID, path, message string) Finding {
 func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 	counting := 0
 	for _, f := range findings {
-		if strict || f.Severity == SeverityError {
+		if f.Severity == SeverityError || (strict && f.Severity == SeverityWarning) {
 			counting++
 		}
 	}
 	ordered := slices.Clone(findings)
 	slices.SortStableFunc(ordered, func(a, b Finding) int {
-		if ea, eb := a.Severity == SeverityError, b.Severity == SeverityError; ea != eb {
-			if ea {
-				return -1
-			}
-			return 1
+		if ra, rb := severityRank(a.Severity), severityRank(b.Severity); ra != rb {
+			return ra - rb
 		}
 		return strings.Compare(a.Path, b.Path)
 	})
 	if asJSON {
 		rows := make([]pyjson.Obj, len(ordered))
 		for i, f := range ordered {
-			rows[i] = pyjson.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message)
+			var specSection, fix string
+			if r := ruleByID(f.Rule); r != nil {
+				specSection, fix = r.Spec, r.Fix
+			}
+			rows[i] = pyjson.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message,
+				"spec", specSection, "fix", fix)
 		}
 		result := pyjson.O("findings", rows)
 		if counting > 0 {
@@ -70,6 +72,17 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 	for _, f := range ordered {
 		fmt.Fprintf(&sb, "%-9s%-20s %s  (%s)\n", strings.ToUpper(f.Severity), f.Rule, f.Path, f.Message)
 	}
+	var shown []string
+	for _, f := range ordered {
+		if r := ruleByID(f.Rule); r != nil && !slices.Contains(shown, f.Rule) {
+			shown = append(shown, f.Rule)
+			section := ""
+			if r.Spec != "" {
+				section = " (" + r.Spec + ")"
+			}
+			fmt.Fprintf(&sb, "FIX %s%s: %s\n", f.Rule, section, r.Fix)
+		}
+	}
 	if counting > 0 {
 		fmt.Fprintf(&sb, "%d VIOLATIONS\n", counting)
 	} else {
@@ -80,6 +93,17 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		return nil, okferr.New(okferr.NonConformant, "")
 	}
 	return nil, nil
+}
+
+// severityRank orders the severities in a report: error, warning, info.
+func severityRank(severity string) int {
+	switch severity {
+	case SeverityError:
+		return 0
+	case SeverityWarning:
+		return 1
+	}
+	return 2
 }
 
 // IgnorePatterns is Python ignore_patterns: the suppression set, every --ignore pattern plus the

@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
@@ -52,17 +53,16 @@ func semanticCoverageLine(root string, paths []string, thorough bool) (string, e
 		return "semantic index: complete — all " + strconv.Itoa(cov.Total) + " concept(s) embedded", nil
 	}
 	return "semantic index: partial — " + strconv.Itoa(cov.Embedded) + " of " + strconv.Itoa(cov.Total) +
-		" concept(s) embedded; the rest is invisible to the semantic arm (rebuild: cli/embeddings/" +
-		"build_tagvec.py --target concepts)", nil
+		" concept(s) embedded; the rest is invisible to the semantic arm (rebuild: okf build-semantic-index)", nil
 }
 
 // renderCatalogueState is Python render_catalogue_state: the live half of the onboarding, facts
 // read off this catalogue rather than asserted in prose.
-func renderCatalogueState(root string, bundles []string, thorough bool) (string, error) {
+func renderCatalogueState(root string, bundles []okflink.Bundle, thorough bool) (string, error) {
 	var paths []string
 	for _, b := range bundles {
-		for cid := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			paths = append(paths, b+"/"+cid)
+		for cid := range catalogue.IterConcepts(b.Root, true) {
+			paths = append(paths, b.Name+"/"+cid)
 		}
 	}
 	lines := []string{"## This catalogue", "", "root: " + root,
@@ -120,7 +120,7 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 		guide, commands = primeIntro, cli.RenderOverview(app.Directory(), 96, false)
 		find = "## find — the entry point, in full\n\n" + pytext.Strip(app.CommandHelp("find"))
 	}
-	bundleNames, err := catalogue.ListBundles(root)
+	bundleNames, err := topBundles(root)
 	if err != nil {
 		return nil, err
 	}
@@ -138,8 +138,8 @@ func runPrime(app *cli.App, root string, a *cli.Args) (any, error) {
 	bundles := make([]string, len(bundleNames))
 	for i, b := range bundleNames {
 		if compact {
-			bundles[i] = renderBundleLine(root, b)
-		} else if bundles[i], err = renderBundleBlock(root, b, full); err != nil {
+			bundles[i] = renderBundleLine(b)
+		} else if bundles[i], err = renderBundleBlock(b, full); err != nil {
 			return nil, err
 		}
 	}

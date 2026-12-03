@@ -1,0 +1,17 @@
+{
+  "bundle": "w123-superseded-by",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W123",
+      "message": "superseded_by has a meaning only with status: deprecated (section 5.4)"
+    }
+  ]
+}

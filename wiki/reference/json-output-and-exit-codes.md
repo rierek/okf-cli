@@ -25,9 +25,11 @@ What `data` holds:
 
 | Command family | `data` |
 |---|---|
-| `find` | `{"hits": [...], "nearest_tags": [...]}`; a hit has `rank`, `title`, `type`, `path`, `description`, `snippet`, `provenance`, `tier`, `stale` |
-| `list` | array of `{title, type, path, description, tier, stale}` |
-| `read` | `{"path", "text"}` |
+| `find` | `{"hits": [...], "nearest_tags": [...]}`; a hit has `rank`, `title`, `type`, `path`, `description`, `snippet`, `provenance`, `tier`, `staleness` |
+| `list` | array of `{title, type, path, description, tier, staleness}` |
+| `index --full` | `{"bundle", "concepts": [{id, title, type, description, tier, staleness}]}` |
+| `recent` | array of `{created, created_ts, title, type, path, description, tier, staleness}` |
+| `read` | `{"path", "text", "tier", "staleness"}` |
 | `toc` | `{"path", "title", "type", "headings": [{"level", "text"}]}` |
 | `tags` | `{"tags": [{"tag", "count"}]}` |
 | `check` | `{"findings": [{"rule", "severity", "path", "message"}]}` |
@@ -56,7 +58,7 @@ Observed runs of the error classes on commands that mutate or check a catalogue 
 | `archive` | missing concept | 3 |
 | `ctx add`, `ctx drop`, `ctx move`, `ctx remove`, `ctx rename` | unknown slug | 3 |
 | `ctx create` | slug already exists | 2 |
-| `fix-crosslinks`, `migrate`, `sync-update` | target is not a directory | 3 |
+| `migrate`, `sync-update` | target is not a directory | 3 |
 | `merge-tags`, `normalize-tags`, `remove-tags` | malformed `--where` | 2 |
 | `registry convert` | file other than `TAGS.md` or `TYPES.md` | 2 (usage error) |
 | `rename` | paths without `.md` | 2 |
@@ -84,7 +86,7 @@ Failure with data (`check`, shortened):
 
 ```text
 $ okf check recipes --json
-{"command": "check", "ok": false, "data": {"findings": [{"rule": "okf/type/reserved-no-type", "severity": "error", "path": "recipes/readme.md", "message": "reserved file must not carry `type`"}, ...]}, ...}
+{"command": "check", "ok": false, "data": {"findings": [{"rule": "okf/reserved/index-frontmatter", "severity": "error", "path": "recipes/soups/index.md", "message": "an index.md below the bundle root has no frontmatter"}, ...]}, ...}
 [exit 4]
 ```
 

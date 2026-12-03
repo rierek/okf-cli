@@ -68,17 +68,17 @@ func PlanDelta(tags []string, model, dbPath string) ([]Triple, error) {
 // concept is one catalogue concept: its identity `<bundle>/<concept-id>` and its file.
 type concept struct{ path, abs string }
 
-// concepts is Python _iter_all_concepts under sorted(): every concept of every bundle (ListBundles,
+// concepts is Python _iter_all_concepts under sorted(): every concept of every bundle (TopBundles,
 // so scaffolding directories included) ordered by identity, then file.
 func concepts(root string) ([]concept, error) {
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
 	var all []concept
 	for _, b := range bundles {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			all = append(all, concept{b + "/" + cid, ap})
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			all = append(all, concept{b.Name + "/" + cid, ap})
 		}
 	}
 	slices.SortFunc(all, func(x, y concept) int {
@@ -135,16 +135,20 @@ type Coverage struct{ Embedded, Total int }
 // SemanticCoverage is Python semantic_coverage: the coverage of the concepts named in paths
 // (`<bundle>/<concept-id>`, as many entries as the caller lists, duplicates included in Total),
 // or ok false when the catalogue has no tag-vector store file or the store is unusable (an
-// error of SQLite). It plans the concept delta against SemanticModel, the same content-hash
+// error of SQLite). It plans the concept delta against the model of the configured endpoint, the same content-hash
 // comparison the producer acts on, and counts the asked paths the delta does not name. It reads
 // and hashes every concept, so it is not for a hot path. Any other failure, such as an
 // unreadable concept, is returned.
 func SemanticCoverage(root string, paths []string) (cov Coverage, ok bool, err error) {
+	ep, err := LoadEndpoint()
+	if err != nil {
+		return Coverage{}, false, err
+	}
 	db := sqlstore.TagvecPath(root)
 	if !catalogue.RealFS.IsFile(db) {
 		return Coverage{}, false, nil
 	}
-	delta, err := PlanConceptDelta(root, SemanticModel, db, "", 0)
+	delta, err := PlanConceptDelta(root, ep.Model, db, "", 0)
 	if err != nil {
 		if sqlstore.IsDatabaseError(err) {
 			return Coverage{}, false, nil

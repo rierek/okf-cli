@@ -1,0 +1,31 @@
+{
+  "bundle": "w103-actor",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W103",
+      "message": "generated.by is an actor: <producer>/<version> or <scheme>:<id>, such as human:<id> (section 7); found 'someone'"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W103",
+      "message": "verified[0].by is an actor: <producer>/<version> or <scheme>:<id>, such as human:<id> (section 7); found 'a b/c'"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W103",
+      "message": "sources[0].author is an actor: <producer>/<version> or <scheme>:<id>, such as human:<id> (section 7); found 'nobody'"
+    }
+  ]
+}

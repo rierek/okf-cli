@@ -10,11 +10,13 @@
 package indexwrite
 
 import (
+	"path"
 	"path/filepath"
 	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
@@ -46,21 +48,18 @@ func walkDirs(dirnames []string) []string {
 }
 
 // RenderBlock is Python render_block: the OKF bullet list of an index, subdirectories first, then
-// concept files. Links are catalogue-root-absolute (`/bundle/subdir/concept.md`) so Obsidian
-// resolves them from the vault root. dirRel is the index directory's path relative to the root
-// ("" or "." is the root itself). A description is whitespace-collapsed and follows ` - `.
+// concept files. Links are relative to the directory of the index file (spec 0.3: `sub/index.md`,
+// `name.md`) and percent-encoded as okflink.EncodePath does. dirRel is the listed directory's path
+// below the index file's directory ("" is that directory itself). A description is
+// whitespace-collapsed and follows ` - `.
 func RenderBlock(subdirs, concepts []catalogue.IndexRow, dirRel string) string {
-	if dirRel == "." {
-		dirRel = ""
-	}
-	dirRel = strings.Trim(dirRel, "/")
-	prefix := "/"
-	if dirRel != "" {
-		prefix = "/" + dirRel + "/"
+	prefix := ""
+	if dirRel = strings.Trim(dirRel, "/"); dirRel != "" {
+		prefix = dirRel + "/"
 	}
 	lines := make([]string, 0, len(subdirs)+len(concepts))
 	row := func(r catalogue.IndexRow, tail string) {
-		line := "* [" + r.Title + "](" + prefix + r.Name + tail + ")"
+		line := "* [" + r.Title + "](" + okflink.EncodePath(prefix+r.Name+tail) + ")"
 		if d := catalogue.Collapse(r.Description); d != "" {
 			line += " - " + d
 		}
@@ -77,10 +76,15 @@ func RenderBlock(subdirs, concepts []catalogue.IndexRow, dirRel string) string {
 
 // RenderTree is Python render_tree: the recursive variant of RenderBlock for a managed
 // `index-map.md`. It lists the whole subtree below dir as a nested bullet list, two spaces per
-// level, with the same link form and the same order (subdirectories first, then concepts). Only a
-// subdirectory that carries an index.md is descended into.
+// level, with the same link form (relative to dir, the directory of the index-map.md) and the same
+// order (subdirectories first, then concepts). Only a subdirectory that carries an index.md is
+// descended into.
 func RenderTree(dir, root string, depth int, view catalogue.TreeView) (string, error) {
-	dirRel := relSlash(root, dir)
+	return renderTree(dir, dir, root, "", depth, view)
+}
+
+// renderTree lists the directory dir, which lies rel below top, the directory of the index file.
+func renderTree(dir, top, root, rel string, depth int, view catalogue.TreeView) (string, error) {
 	pad := strings.Repeat("  ", depth)
 	var lines []string
 	subs, err := catalogue.ListSubdirsWithIndex(dir, view)
@@ -88,8 +92,8 @@ func RenderTree(dir, root string, depth int, view catalogue.TreeView) (string, e
 		return "", err
 	}
 	for _, s := range subs {
-		lines = append(lines, pad+RenderBlock([]catalogue.IndexRow{s}, nil, dirRel))
-		child, err := RenderTree(catalogue.Join(dir, s.Name), root, depth+1, view)
+		lines = append(lines, pad+RenderBlock([]catalogue.IndexRow{s}, nil, rel))
+		child, err := renderTree(catalogue.Join(dir, s.Name), top, root, path.Join(rel, s.Name), depth+1, view)
 		if err != nil {
 			return "", err
 		}
@@ -97,11 +101,11 @@ func RenderTree(dir, root string, depth int, view catalogue.TreeView) (string, e
 			lines = append(lines, child)
 		}
 	}
-	concepts, err := catalogue.ListDirConcepts(dir, view)
+	concepts, err := catalogue.ListDirConcepts(okflink.BundleRootOf(root, dir), dir, view)
 	if err != nil {
 		return "", err
 	}
-	if body := RenderBlock(nil, concepts, dirRel); body != "" {
+	if body := RenderBlock(nil, concepts, rel); body != "" {
 		for _, ln := range strings.Split(body, "\n") {
 			lines = append(lines, pad+ln)
 		}
@@ -120,11 +124,11 @@ func ManagedBlockFor(dir, root, idxName string, view catalogue.TreeView) (string
 	if err != nil {
 		return "", err
 	}
-	concepts, err := catalogue.ListDirConcepts(dir, view)
+	concepts, err := catalogue.ListDirConcepts(okflink.BundleRootOf(root, dir), dir, view)
 	if err != nil {
 		return "", err
 	}
-	return RenderBlock(subs, concepts, relSlash(root, dir)), nil
+	return RenderBlock(subs, concepts, ""), nil
 }
 
 // ReplaceManagedBlock is Python replace_managed_block: text with the content between the markers

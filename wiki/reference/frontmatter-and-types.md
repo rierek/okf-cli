@@ -35,7 +35,7 @@ stale_after: 2099-01-01T00:00:00Z
 
 | Field | Required | Content | Check rule |
 |---|---|---|---|
-| `type` | yes | A type registered in `TYPES.md`. Must not be empty. | `okf/frontmatter/type-nonempty`, `kc/type/registered` |
+| `type` | yes | A type registered in `TYPES.md`. Must not be empty; without it the file is no concept. | `okf/concept/not-concept`, `kc/type/registered` |
 | `title` | no | Display title. | |
 | `description` | no | One-line summary. | |
 | `tags` | no | Tags registered in `TAGS.md`, written as a block list. | `kc/tag/registered`, `kc/frontmatter/tags-block-form` |
@@ -44,11 +44,11 @@ stale_after: 2099-01-01T00:00:00Z
 | `sources` | no | List of `{resource, ...}`. | `okf/provenance/*` |
 | `verified` | no | List of `{by, at}`. | `okf/trust/verified` |
 | `stale_after` | no | Instant after which the concept is stale. | `okf/lifecycle/stale-after` |
-| `superseded_by` | no | Concept that replaces this one. Used on Decision concepts. | `kc/supersede/resolves`, `kc/supersede/scope` |
+| `superseded_by` | no | Path of the concept that replaces this one, on any type; meaningful with `status: deprecated`. | `okf/link/path-field`, `okf/lifecycle/superseded-by` |
 
-Reserved files (`index.md`, `log.md`, `readme.md`, `index-map.md`) are not concepts and carry no `type` (rule `okf/type/reserved-no-type`).
+`index.md` and `log.md` are reserved files, not concepts. Only the bundle-root `index.md` has frontmatter (`okf_version`, `title`, `description`, `license`): rules `okf/reserved/index-frontmatter`, `okf/reserved/log-frontmatter` and `okf/bundle/root-index`.
 
-An actor (`by`) is `human:<id>`, `process:<id>` or `<producer>/<version>`. An instant is ISO 8601 with an explicit offset (rule `okf/format/timestamp`).
+An actor (`by`) is `<producer>/<version>` or `<scheme>:<id>` such as `human:<id>`, `process:<id>` or `team:<id>`. An instant is an RFC 3339 date-time with an offset, or a date (rule `okf/format/timestamp`).
 
 ## Types
 
@@ -79,11 +79,13 @@ okf derives a **trust tier** from `verified` only:
 
 | Tier | Meaning |
 |---|---|
-| `unverified` | No entry names a `by`. |
-| `human-reviewed` | At least one entry has a `human:<id>` actor. |
-| `machine-confirmed` | Any other verified entry. |
+| `unverified` | No current event. |
+| `human-reviewed` | At least one current event has a `human:<id>` actor. |
+| `machine-confirmed` | Any other current event. |
 
-`--json` output of `list`, `find`, `read` and `recent` shows the tier as `tier` and the stale state as `stale`.
+An event is current when it has a valid `by` and a parseable `at`, and `at` is not before `generated.at` (without a parseable `generated.at`, every such event is current).
+
+`--json` output of `list`, `find`, `read` and `recent` shows the tier as `tier` and the stale state as `staleness` (`fresh`, `stale` or `malformed`).
 
 The v0.2 rules of `check` run in bundles whose root `index.md` declares `okf_version: "0.2"`. [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) moves a catalogue to 0.2. See [Migrate to OKF 0.2](/okf-cli/use-cases/migrate-to-okf-0-2/).
 
@@ -102,7 +104,7 @@ It refuses shapes it cannot edit safely:
 A refused file ends the whole run with exit 2 and the message `<path>: <reason>`. okf writes nothing, also in a dry run. Fix the file by hand, then run again.
 
 :::note
-`okf check` reports invalid frontmatter as `okf/frontmatter/parseable`.
+`okf check` reports a block that does not parse or is not closed as `okf/frontmatter/parseable`, and a repeated key as `okf/frontmatter/duplicate-key`.
 :::
 
 Read next: [Conformance checks](/okf-cli/features/conformance-checks/), [Safe edits](/okf-cli/features/safe-edits/).

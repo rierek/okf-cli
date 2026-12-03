@@ -9,6 +9,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
@@ -31,7 +32,24 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// runRefs is Python cmd_refs: the inbound and outbound markdown links of one file.
+// fieldValue is the JSON value of a link's path field: null for a body link.
+func fieldValue(field string) any {
+	if field == "" {
+		return nil
+	}
+	return field
+}
+
+// fieldLabel is the text-mode mark of a path-field link: `  [superseded_by]`.
+func fieldLabel(field string) string {
+	if field == "" {
+		return ""
+	}
+	return "  [" + field + "]"
+}
+
+// runRefs is Python cmd_refs: the inbound and outbound links of one file: markdown links and, labelled with
+// their key path, path fields (§6.4).
 func runRefs(root string, a *cli.Args) (any, error) {
 	scanRoot := root
 	if s := a.String("scan_root"); s != "" {
@@ -54,20 +72,23 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.NotFound, "refs: target not found: %s", path)
 	}
 	wantIn, wantOut := !a.Bool("only_out"), !a.Bool("only_in")
+	layout, err := okflink.Open(scanRoot)
+	if err != nil {
+		return nil, err
+	}
 	var hits []linkscan.Ref
 	if wantIn {
-		var err error
-		if hits, err = linkscan.BuildRefMatrix(scanRoot, target); err != nil {
+		if hits, err = linkscan.BuildRefMatrix(layout, target); err != nil {
 			return nil, err
 		}
 	}
 	type outbound struct {
-		link, target string
-		exists       bool
+		link, target, field string
+		exists, external    bool
 	}
 	var out []outbound
 	if info, err := os.Stat(target); wantOut && strings.HasSuffix(target, ".md") && err == nil && info.Mode().IsRegular() {
-		links, err := linkscan.OutboundLinks(scanRoot, target)
+		links, err := linkscan.OutboundLinks(layout, target)
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +97,7 @@ func runRefs(root string, a *cli.Args) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, outbound{l.Raw, shown, l.Exists})
+			out = append(out, outbound{l.Raw, shown, l.Field, l.Exists, l.External})
 		}
 	}
 	if a.JSON {
@@ -92,14 +113,14 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		if wantIn {
 			in := make([]pyjson.Obj, len(hits))
 			for i, h := range hits {
-				in[i] = pyjson.O("source", h.Source, "link", h.Raw)
+				in[i] = pyjson.O("source", h.Source, "link", h.Raw, "field", fieldValue(h.Field))
 			}
 			d.Set("inbound", in)
 		}
 		if wantOut {
 			o := make([]pyjson.Obj, len(out))
 			for i, l := range out {
-				o[i] = pyjson.O("link", l.link, "target", l.target, "exists", l.exists)
+				o[i] = pyjson.O("link", l.link, "target", l.target, "exists", l.exists, "external", l.external, "field", fieldValue(l.field))
 			}
 			d.Set("outbound", o)
 		}
@@ -110,7 +131,7 @@ func runRefs(root string, a *cli.Args) (any, error) {
 	if wantIn {
 		printf(w, "inbound (%d):\n", len(hits))
 		for _, h := range hits {
-			printf(w, "  %s  ->  %s\n", h.Source, h.Raw)
+			printf(w, "  %s  ->  %s%s\n", h.Source, h.Raw, fieldLabel(h.Field))
 		}
 		if len(hits) == 0 {
 			printf(w, "  (none)\n")
@@ -120,10 +141,13 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		printf(w, "outbound (%d):\n", len(out))
 		for _, l := range out {
 			missing := ""
-			if !l.exists {
+			switch {
+			case l.external:
+				missing = "  [external]"
+			case !l.exists:
 				missing = "  [missing]"
 			}
-			printf(w, "  %s  ->  %s%s\n", l.link, l.target, missing)
+			printf(w, "  %s  ->  %s%s%s\n", l.link, l.target, fieldLabel(l.field), missing)
 		}
 		if len(out) == 0 {
 			printf(w, "  (none)\n")

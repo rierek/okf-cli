@@ -30,15 +30,9 @@ Remove the stale launcher (`brew upgrade okf-cli`, `pipx uninstall okf-cli`, `uv
 4. An alias must start with the word `okf`, resolved through `PATH`. `alias okf='okf --root ~/kc'` works. An alias that starts with an absolute path does not trigger completion.
 5. After a binary upgrade, run `okf install --apply`: the completion scripts are copies.
 
-:::note
-The installed zsh script has a comment that names argcomplete and `okf-cli.py`. The comment is stale. The Go binary answers completion requests itself, and completion works [jh7t].
-:::
+## `BLOCKED <agent> source not found`
 
-## `BLOCKED <agent> source not found` and `uv is not on PATH`
-
-**`source not found: …/skills/okf`.** The binary has no `skills/okf` and `mcp/okf_mcp.py` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`.
-
-**`uv is not on PATH`.** The MCP server runs through `uv`. Install [`uv`](https://docs.astral.sh/uv/), then run `okf install --apply` again. The CLI itself does not need it.
+**`source not found: …/skills/okf`.** The binary has no `skills/okf` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`. The MCP and shell steps do not need it.
 
 A blocked plan exits 1 and prints only `install failed with exit code 1` [fs8c]. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
 
@@ -69,6 +63,6 @@ okf --root /path find git     # right
 
 The line patcher of the frontmatter writer refused a file it cannot patch safely. It wrote nothing, also in a dry run. Edit the file by hand or repair its frontmatter, then run the command again. See [Safe edits](/okf-cli/features/safe-edits/) and [Known limitations](/okf-cli/known-limitations/).
 
-## A tag registration warns about `build_tagvec.py`
+## A tag registration warns that auto-embed was skipped
 
-The warning names a script the Go binary does not ship [erpf]. Ignore it, or run `okf build-tagvec --produce`.
+The embedding server did not answer. The tag is registered anyway. Start the server, then run `okf build-tagvec --produce`.

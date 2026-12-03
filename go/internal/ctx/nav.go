@@ -8,6 +8,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/stdio"
@@ -33,7 +34,7 @@ func splitextRoot(p string) string {
 // and whether that exists (outbound), with the link as written.
 type navLink struct {
 	source, target, raw string
-	exists              bool
+	exists, external    bool
 }
 
 // obj is the JSON object of a link, in Python's key order.
@@ -41,7 +42,7 @@ func (l navLink) obj(inbound bool) pyjson.Obj {
 	if inbound {
 		return pyjson.O("source", l.source, "link", l.raw)
 	}
-	return pyjson.O("target", l.target, "link", l.raw, "exists", l.exists)
+	return pyjson.O("target", l.target, "link", l.raw, "exists", l.exists, "external", l.external)
 }
 
 func (l navLink) line(inbound bool) string {
@@ -49,7 +50,10 @@ func (l navLink) line(inbound bool) string {
 		return fmt.Sprintf("  <- %s  (%s)", l.source, l.raw)
 	}
 	missing := ""
-	if !l.exists {
+	switch {
+	case l.external:
+		missing = "  [external]"
+	case !l.exists:
 		missing = "  [missing]"
 	}
 	return fmt.Sprintf("  -> %s  (%s)%s", l.target, l.raw, missing)
@@ -114,15 +118,19 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 		return out, nil
 	}
 
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	links := make([][]navLink, len(ms))
 	if inbound {
 		// one catalogue scan per call; the links are bucketed by member afterwards
-		for l, err := range linkscan.IterMdLinks(root) {
+		for l, err := range linkscan.IterMdLinks(layout) {
 			if err != nil {
 				return nil, err
 			}
-			if strings.HasPrefix(l.Source, catalogue.CtxDir+"/") {
-				continue
+			if strings.HasPrefix(l.Source, catalogue.CtxDir+"/") || l.Kind == okflink.External {
+				continue // a link out of the catalogue, or out of an external bundle, names no member
 			}
 			targets, err := owners(l.Resolved)
 			if err != nil {
@@ -150,11 +158,19 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 			if !ms[i].alive || !strings.HasSuffix(ms[i].path, ".md") {
 				continue
 			}
-			outs, err := linkscan.OutboundLinks(root, abs[i])
+			outs, err := linkscan.OutboundLinks(layout, abs[i])
 			if err != nil {
 				return nil, err
 			}
 			for _, o := range outs {
+				if o.External { // never looked up, never a member
+					target, err := linkscan.RefsDisplay(root, o.Target)
+					if err != nil {
+						return nil, err
+					}
+					links[i] = append(links[i], navLink{target: target, raw: o.Raw, external: true})
+					continue
+				}
 				if !include {
 					toMember, err := owners(o.Target)
 					if err != nil {

@@ -1,0 +1,17 @@
+{
+  "bundle": "e002-unclosed",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 1,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "error",
+      "code": "E002",
+      "message": "frontmatter does not parse as a YAML mapping: the closing --- line is missing (section 4)"
+    }
+  ]
+}

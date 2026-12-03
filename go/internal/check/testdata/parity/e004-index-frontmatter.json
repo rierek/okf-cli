@@ -1,0 +1,17 @@
+{
+  "bundle": "e004-index-frontmatter",
+  "okf_version": "0.3",
+  "files_checked": 4,
+  "errors": 1,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "sub/index.md",
+      "line": 1,
+      "level": "error",
+      "code": "E004",
+      "message": "an index.md below the bundle root has no frontmatter (section 8)"
+    }
+  ]
+}

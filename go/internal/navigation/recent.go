@@ -322,10 +322,10 @@ func runRecent(root string, a *cli.Args) (any, error) {
 			if r.has {
 				created, createdTs = time.Unix(r.ts, 0).Format("2006-01-02T15:04:05-07:00"), r.ts
 			}
-			tier, stale := spec.TrustFields(m.fm, now)
+			tier, staleness := spec.TrustFields(m.fm, now)
 			out[i] = pyjson.O("created", created, "created_ts", createdTs, "title", m.meta.Title,
 				"type", m.meta.Type, "path", r.path, "description", m.meta.Description,
-				"tier", tier, "stale", stale)
+				"tier", tier, "staleness", staleness)
 		}
 		return out, nil
 	}

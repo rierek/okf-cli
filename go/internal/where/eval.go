@@ -81,8 +81,8 @@ func fieldValues(field, path string, load func() *yaml.Node, now time.Time) []st
 		return frontmatter.Tags(load())
 	case "tier":
 		return []string{spec.TrustTier(load())}
-	case "stale":
-		return []string{boolText(spec.IsStale(load(), now))}
+	case "staleness":
+		return []string{spec.Staleness(load(), now)}
 	case "status":
 		if texts := scalarTexts(leaves(load(), "status")); len(texts) > 0 {
 			return texts
@@ -187,13 +187,13 @@ func compareText(op, value, wanted string) bool {
 func holdsInstants(field, op string, literals []string, member bool, load func() *yaml.Node) bool {
 	var values []time.Time
 	for _, leaf := range leaves(load(), field) {
-		if t, ok := spec.ParseOkfDatetime(leaf); ok {
+		if t, ok := spec.ParseTimestamp(leaf); ok {
 			values = append(values, t)
 		}
 	}
 	wanted := make([]time.Time, len(literals))
 	for i, literal := range literals {
-		wanted[i], _ = spec.ParseOkfDatetimeText(literal)
+		wanted[i], _ = spec.ParseTimestampText(literal)
 	}
 	switch {
 	case member:

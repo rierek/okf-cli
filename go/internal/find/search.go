@@ -38,7 +38,11 @@ type Hit struct {
 	Tags        []string
 	Provenance  string // "lexical" | "semantic"
 	Tier        string
-	Stale       bool
+	Staleness   string
+	// Status and SupersededBy are the `status` and `superseded_by` values as written ("" when absent);
+	// VerifiedBeforeChange is spec.VerifiedBeforeChange.
+	Status, SupersededBy string
+	VerifiedBeforeChange bool
 }
 
 // NoteSemanticOwns is the note that the semantic arm owns the ranking; the provenance of each hit
@@ -69,9 +73,11 @@ func Compile(root string, expression *string, includeTopics bool) (*where.FindFi
 	}
 	var corpus []string
 	if bundle, _ := config["bundle"].(string); bundle != "" && !includeTopics {
-		if corpus, err = catalogue.ListSearchBundles(root, false, ""); err != nil {
+		bundles, err := catalogue.ListSearchBundles(root, false)
+		if err != nil {
 			return nil, err
 		}
+		corpus = catalogue.BundleNames(bundles)
 	}
 	return where.CompileWhere(expression, includeTopics, corpus)
 }
@@ -166,12 +172,12 @@ func Reload(root string, h Hit, query string) (Hit, error) {
 	if r == nil {
 		return h, fmt.Errorf("%s no longer exists", h.Abs)
 	}
-	return newHit(root, r, time.Now()), nil
+	return newHit(root, r, spec.Utcnow()), nil
 }
 
 // newHit is the screen form of a ranked hit.
 func newHit(root string, h *rank.Hit, now time.Time) Hit {
-	tier, stale := spec.TrustFields(h.FM, now)
+	tier, staleness := spec.TrustFields(h.FM, now)
 	bundle, _, _ := strings.Cut(h.Path, "/")
 	if rest, ok := strings.CutPrefix(h.Path, "_archive/"); ok {
 		inner, _, _ := strings.Cut(rest, "/")
@@ -180,6 +186,8 @@ func newHit(root string, h *rank.Hit, now time.Time) Hit {
 	return Hit{
 		Path: h.Path, Abs: catalogue.Join(root, filepath.FromSlash(h.Path)+".md"), Bundle: bundle,
 		Title: h.Title, Type: h.Type, Description: h.Desc, Snippet: h.Snip,
-		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Stale: stale,
+		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Staleness: staleness,
+		Status: frontmatter.Text(h.FM, "status", ""), SupersededBy: frontmatter.Text(h.FM, "superseded_by", ""),
+		VerifiedBeforeChange: spec.VerifiedBeforeChange(h.FM),
 	}
 }

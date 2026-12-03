@@ -1,0 +1,2 @@
+One ctx bundle in reading order: entries with live title, type,
+description, comment, alive flag and token estimate.

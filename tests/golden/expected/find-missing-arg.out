@@ -1,6 +1,0 @@
-$ okf find
-exit: 2
---- stdout
---- stderr
-<usage error>
---- files

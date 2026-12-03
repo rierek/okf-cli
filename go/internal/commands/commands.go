@@ -3,6 +3,7 @@
 package commands
 
 import (
+	"nas/volume1/data/git/okf-tools/go/internal/adopt"
 	"nas/volume1/data/git/okf-tools/go/internal/buildtagvec"
 	"nas/volume1/data/git/okf-tools/go/internal/check"
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
@@ -13,6 +14,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
 	"nas/volume1/data/git/okf-tools/go/internal/info"
 	"nas/volume1/data/git/okf-tools/go/internal/install"
+	"nas/volume1/data/git/okf-tools/go/internal/mcpserver"
 	"nas/volume1/data/git/okf-tools/go/internal/move"
 	"nas/volume1/data/git/okf-tools/go/internal/navigation"
 	"nas/volume1/data/git/okf-tools/go/internal/rewrite"
@@ -26,7 +28,9 @@ import (
 // package is not listed answers with a "not yet ported" error. A new command package adds ONE entry
 // here, the mirror of Python's COMMAND_MODULES; there is no discovery.
 var commands = []func(*cli.App){
+	adopt.Register,
 	check.Register,
+	check.RegisterRule,
 	ctx.Register,
 	buildtagvec.Register,
 	find.Register,
@@ -35,6 +39,7 @@ var commands = []func(*cli.App){
 	indexwrite.Register,
 	info.Register,
 	install.Register,
+	mcpserver.Register,
 	move.Register,
 	rewrite.Register,
 	semantic.Register,

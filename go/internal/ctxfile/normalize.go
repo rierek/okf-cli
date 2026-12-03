@@ -93,17 +93,17 @@ func (n *normalizer) filesystem(p string) string {
 		return pyRelpath(ap, n.rootAbs)
 	}
 	real := pyRealpath(ap)
-	bundles, err := catalogue.ListBundles(n.root)
+	bundles, err := catalogue.TopBundles(n.root)
 	if err != nil && n.err == nil {
 		n.err = err
 	}
 	for _, b := range bundles {
-		bp := catalogue.Join(n.root, b)
+		bp := b.Root
 		if !pyIslink(bp) {
 			continue
 		}
 		if target := pyRealpath(bp); pyUnder(real, target) {
-			return b + "/" + pyRelpath(real, target)
+			return b.Name + "/" + pyRelpath(real, target)
 		}
 	}
 	home := pyAbspath(catalogue.ExpandUser("~"))

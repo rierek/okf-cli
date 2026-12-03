@@ -1,3 +1,4 @@
+# fish TAB completion for okf, answered by the okf binary.
 
 function __fish_okf_complete
     set -lx _ARGCOMPLETE 1

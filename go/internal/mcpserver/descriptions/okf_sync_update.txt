@@ -1,0 +1,6 @@
+Re-materialise every outdated consumer block from its canon owner.
+Defaults to a dry-run preview; pass apply=True to write. A block whose
+LOCAL copy was modified is refused, not overwritten: reconcile that
+edit into the canon owner first. force=True discards the local copy
+instead. A block whose owner is gone or whose markers are broken is
+reported and never written — that is a human decision.

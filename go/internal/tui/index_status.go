@@ -7,7 +7,6 @@ package tui
 import (
 	"fmt"
 	"io"
-	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -20,11 +19,18 @@ import (
 
 // embedVectors is the embedding backend of the semantic refresh; tests replace it, so no test
 // reaches the network.
-var embedVectors = tagvec.EmbedVoyage
+var embedVectors = tagvec.Embed
 
-const voyageKeyVar = "VOYAGE_API_KEY"
-
-func voyageKeySet() bool { return os.Getenv(voyageKeyVar) != "" }
+// missingKeyVar is the environment variable the configured embedding endpoint needs and lacks.
+// It is "" when the key is there, none is needed or the settings cannot be read: a check or
+// refresh then reports the settings error.
+func missingKeyVar() string {
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return ""
+	}
+	return ep.MissingKey()
+}
 
 // indexKind names one of the two indexes.
 type indexKind int
@@ -114,7 +120,7 @@ func checkIndex(root string, k indexKind) tea.Cmd {
 			msg.state = map[fts.State]indexState{fts.Absent: indexAbsent, fts.Stale: indexStale, fts.Current: indexCurrent}[st]
 			return msg
 		}
-		if !voyageKeySet() { // the semantic index cannot be used or refreshed without the key
+		if missingKeyVar() != "" { // the semantic index cannot be used or refreshed without the key
 			return msg
 		}
 		cov, ok, err := semantic.Coverage(root)
@@ -162,8 +168,8 @@ func (m model) handleIndexChecked(msg indexCheckedMsg) (tea.Model, tea.Cmd) {
 // refreshBox is the dialog the `r` key opens: the choice of the index to refresh.
 func (m model) refreshBox() string {
 	sem := theme.Accent.Render("s") + "  semantic index: embed the missing concepts"
-	if !voyageKeySet() {
-		sem = theme.Dim.Render("s  semantic index: unavailable, " + voyageKeyVar + " is not set")
+	if v := m.refreshKeyVar; v != "" {
+		sem = theme.Dim.Render("s  semantic index: unavailable, " + v + " is not set")
 	}
 	body := "\n" + theme.Accent.Render("l") + "  lexical index: rebuild\n" + sem + "\n\n" +
 		theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
@@ -205,11 +211,11 @@ func (m model) startLexical() (model, tea.Cmd) {
 	return m, tea.Batch(toast, run)
 }
 
-// startSemanticPlan counts the concepts to embed; the confirm dialog follows. Without the API key
-// nothing runs and the toast names the key.
+// startSemanticPlan counts the concepts to embed; the confirm dialog follows. Without the key the
+// configured endpoint needs, nothing runs and the toast names the variable.
 func (m model) startSemanticPlan() (model, tea.Cmd) {
-	if !voyageKeySet() {
-		return m.showToast(toastWarn, "Semantic refresh unavailable", voyageKeyVar+" is not set", false)
+	if v := missingKeyVar(); v != "" {
+		return m.showToast(toastWarn, "Semantic refresh unavailable", v+" is not set", false)
 	}
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)
@@ -235,10 +241,14 @@ func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
 	case msg.pending == 0:
 		return m.showToast(toastInfo, "The semantic index is current", "No concept to embed.", false)
 	}
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return m.showToast(toastError, "Semantic refresh failed", err.Error(), true)
+	}
 	return m.openConfirm(confirmDialog{
 		kind:  confirmSemanticRefresh,
 		title: "Embed concepts?",
-		body:  fmt.Sprintf("Embed %d concept(s) with Voyage AI?\nTheir text goes to the Voyage API.", msg.pending),
+		body:  fmt.Sprintf("Embed %d concept(s) with %s?\nTheir text goes to %s.", msg.pending, ep.Model, ep.URL),
 		yes:   "embed",
 	}), nil
 }

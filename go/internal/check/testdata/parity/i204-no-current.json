@@ -1,0 +1,17 @@
+{
+  "bundle": "i204-no-current",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 0,
+  "info": 1,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "info",
+      "code": "I204",
+      "message": "no verification is current: each verified event is older than generated.at, so consumers read the concept as unverified (section 5.3)"
+    }
+  ]
+}

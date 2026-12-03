@@ -6,38 +6,41 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 )
 
-// Filled is Python filled: a value that says something, that is not absent or null, not blank
-// text, not an empty list or mapping. Every other scalar is filled.
-func Filled(n *yaml.Node) bool {
+// Absent reports a value that says nothing (OKF §11.2 rule 1): missing, null, an empty string or an
+// empty list. Blank text such as "  " and an empty mapping are values.
+func Absent(n *yaml.Node) bool {
 	switch {
 	case frontmatter.IsNull(n):
-		return false
+		return true
 	case isStr(n):
-		return pytext.Strip(frontmatter.ScalarText(n)) != ""
+		return frontmatter.ScalarText(n) == ""
 	case frontmatter.IsSeq(n):
-		return len(frontmatter.Elems(n)) > 0
-	case frontmatter.IsMap(n):
-		return len(frontmatter.Items(n)) > 0
+		return len(frontmatter.Elems(n)) == 0
 	}
-	return true
+	return false
 }
 
-// VerifiedEntries is Python verified_entries: the `verified` entries of a frontmatter, a bare
-// mapping counting as one entry (OKF §5.2, §11). ok is false when `verified` is absent or neither
-// a mapping nor a list; an empty list gives no entries and ok true. The items of a list come back
-// as written, so a caller checks them with frontmatter.IsMap. The slice is shared with the tree.
+// AsList reads a value as a list (OKF §11.2 rule 2): the items of a list, one item for any other
+// present value, none for an absent one. The slice may share the tree.
+func AsList(n *yaml.Node) []*yaml.Node {
+	switch {
+	case Absent(n):
+		return nil
+	case frontmatter.IsSeq(n):
+		return frontmatter.Elems(n)
+	}
+	return []*yaml.Node{frontmatter.Deref(n)}
+}
+
+// VerifiedEntries is the `verified` entries of a frontmatter read through AsList, a bare mapping
+// counting as one entry (OKF §5.2, §11.2). ok is false when `verified` is neither a mapping nor a
+// list; an empty list gives no entries and ok true. The items come back as written, so a caller
+// checks them with frontmatter.IsMap. The slice is shared with the tree.
 func VerifiedEntries(fm *yaml.Node) (entries []*yaml.Node, ok bool) {
 	value := frontmatter.Lookup(fm, "verified")
-	switch {
-	case frontmatter.IsMap(value):
-		return []*yaml.Node{frontmatter.Deref(value)}, true
-	case frontmatter.IsSeq(value):
-		return frontmatter.Elems(value), true
-	}
-	return nil, false
+	return AsList(value), frontmatter.IsMap(value) || frontmatter.IsSeq(value)
 }
 
 // VerifiedIsWellFormed is Python verified_is_well_formed: `verified` is a mapping or a list of
@@ -55,40 +58,81 @@ func VerifiedIsWellFormed(fm *yaml.Node) bool {
 	return true
 }
 
-// TrustTier is Python trust_tier (OKF §5.3), from `verified` alone: "unverified" without an entry
-// that names a `by`, "human-reviewed" when one such actor is `human:<id>`, else
-// "machine-confirmed" (an actor outside the convention is no human).
+// TrustTier is Python trust_tier (OKF §5.3), from the current verification events: an event counts
+// when it has a valid actor `by` and a parseable `at`, and `at` is not before `generated.at` (a
+// missing or unparseable `generated.at` makes every event current). "human-reviewed" when a
+// counted actor has the scheme `human`, "machine-confirmed" for any other counted actor, else
+// "unverified".
 func TrustTier(fm *yaml.Node) string {
 	entries, _ := VerifiedEntries(fm)
-	named := false
+	generatedAt, hasGenerated := ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(fm, "generated"), "at"))
+	tier := "unverified"
 	for _, entry := range entries {
-		if !frontmatter.IsMap(entry) {
+		kind, _, ok := ParseActor(frontmatter.Lookup(entry, "by"))
+		at, parsed := ParseTimestamp(frontmatter.Lookup(entry, "at"))
+		if !ok || !parsed || hasGenerated && at.Before(generatedAt) {
 			continue
 		}
-		by := frontmatter.Lookup(entry, "by")
-		if !Filled(by) {
-			continue
-		}
-		named = true
-		if kind, _, ok := ParseActor(by); ok && kind == "human" {
+		if kind == "human" {
 			return "human-reviewed"
 		}
+		tier = "machine-confirmed"
 	}
-	if named {
-		return "machine-confirmed"
-	}
-	return "unverified"
+	return tier
 }
 
-// IsStale is Python is_stale (OKF §5.5): `stale_after`, the one source, parses and now has reached
-// it. An absent or unparseable `stale_after` is not stale.
-func IsStale(fm *yaml.Node, now time.Time) bool {
-	at, ok := ParseOkfDatetime(frontmatter.Lookup(fm, "stale_after"))
-	return ok && !now.Before(at)
+// VerifiedBeforeChange reports that the concept has verification events and that every one of them
+// (a valid actor `by` and a parseable `at`) is older than `generated.at`: the content changed after
+// it was verified, so the tier falls back to "unverified" (OKF §5.3). False without a parseable
+// `generated.at`.
+func VerifiedBeforeChange(fm *yaml.Node) bool {
+	entries, _ := VerifiedEntries(fm)
+	generatedAt, hasGenerated := ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(fm, "generated"), "at"))
+	if !hasGenerated {
+		return false
+	}
+	seen := false
+	for _, entry := range entries {
+		_, _, ok := ParseActor(frontmatter.Lookup(entry, "by"))
+		at, parsed := ParseTimestamp(frontmatter.Lookup(entry, "at"))
+		if !ok || !parsed {
+			continue
+		}
+		if !at.Before(generatedAt) {
+			return false
+		}
+		seen = true
+	}
+	return seen
 }
 
-// TrustFields is Python trust_fields: the `tier` and `stale` values every concept record of
-// `--json` output carries, in that order.
-func TrustFields(fm *yaml.Node, now time.Time) (tier string, stale bool) {
-	return TrustTier(fm), IsStale(fm, now)
+// The states Staleness returns.
+const (
+	Fresh     = "fresh"
+	Stale     = "stale"
+	Malformed = "malformed"
+)
+
+// Staleness is the freshness of a concept (OKF §5.5, §11.2), from `stale_after` alone: Stale when it
+// parses as a timestamp and now has reached it, Fresh when it is absent (missing, null or empty) or
+// not yet reached, Malformed when it is present and does not parse. A malformed value is never fresh.
+func Staleness(fm *yaml.Node, now time.Time) string {
+	value := frontmatter.Lookup(fm, "stale_after")
+	if Absent(value) {
+		return Fresh
+	}
+	at, ok := ParseTimestamp(value)
+	switch {
+	case !ok:
+		return Malformed
+	case now.Before(at):
+		return Fresh
+	}
+	return Stale
+}
+
+// TrustFields is the `tier` and `staleness` values every concept record of `--json` output
+// carries, in that order.
+func TrustFields(fm *yaml.Node, now time.Time) (tier, staleness string) {
+	return TrustTier(fm), Staleness(fm, now)
 }

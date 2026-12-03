@@ -10,6 +10,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/spec"
@@ -24,8 +25,8 @@ import (
 func runVerify(root string, a *cli.Args) (any, error) {
 	by, concept := a.String("by"), a.String("concept")
 	if _, _, ok := spec.ParseActorText(by); !ok {
-		return nil, okferr.Newf(okferr.InvalidInput, "--by %s is not `<producer>/<version>`, `human:<id>` or "+
-			"`process:<id>`", pytext.ReprStr(by))
+		return nil, okferr.Newf(okferr.InvalidInput, "--by %s is not `<producer>/<version>` or `<scheme>:<id>` "+
+			"(no whitespace)", pytext.ReprStr(by))
 	}
 	ap, err := catalogue.ResolveConcept(root, concept)
 	if err != nil {
@@ -33,6 +34,13 @@ func runVerify(root string, a *cli.Args) (any, error) {
 	}
 	if catalogue.IsReserved(filepath.Base(ap)) {
 		return nil, okferr.Newf(okferr.InvalidInput, "%s is a reserved file; verify takes a concept", concept)
+	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := layout.RefuseWrite(ap); err != nil {
+		return nil, err
 	}
 	stored, err := os.ReadFile(ap)
 	if err != nil {

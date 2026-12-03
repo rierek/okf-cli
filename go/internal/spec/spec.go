@@ -3,9 +3,8 @@
 // the derived output, the filters and `verify` share.
 //
 // A frontmatter is the root mapping node of package frontmatter, nil when the file has none. A
-// value Python saw as a typed scalar is decided by frontmatter.Tag, with two exceptions: an
-// explicit `!!str` tag (ruamel loads a TaggedScalar, no str) and whether an unquoted scalar is a
-// timestamp (decided as ruamel decides it, see ParseOkfDatetime). A function whose Python argument
+// value Python saw as a typed scalar is decided by frontmatter.Tag, with one exception: an
+// explicit `!!str` tag (ruamel loads a TaggedScalar, no str). A function whose Python argument
 // is a str or a frontmatter value comes twice: the plain name takes the frontmatter value (a
 // *yaml.Node), the Text name a Go string.
 package spec

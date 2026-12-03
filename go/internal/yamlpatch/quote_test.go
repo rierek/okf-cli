@@ -19,7 +19,7 @@ func TestQuotingRuleExactText(t *testing.T) {
 		// plain
 		{"a", "a"}, {"a b", "a b"}, {"it's fine", "it's fine"}, {"-a", "-a"}, {"a#b", "a#b"}, {"a:b", "a:b"},
 		{"https://example.org/pasta", "https://example.org/pasta"}, {"human:golden", "human:golden"},
-		{"é", "é"}, {"日本語 😀", "日本語 😀"}, {"yes", "yes"}, {"12:30", "12:30"}, {"a, b", "a, b"},
+		{"é", "é"}, {"日本語 😀", "日本語 😀"}, {"12:30", "12:30"}, {"a, b", "a, b"},
 		{"a ---", "a ---"}, {"a\\b", "a\\b"}, {"a\"b", "a\"b"}, {":a", ":a"}, {"---", "---"}, {"--- a", "--- a"}, {"...", "..."},
 		// a tab is double-quoted: yaml.v3 reads it inside a plain scalar, ruamel (the Python CLI) cannot
 		{"a\tb", "\"a\\tb\""}, {"\ta", "\"\\ta\""}, {"a\t", "\"a\\t\""}, {"\t", "\"\\t\""}, {"a \tb", "\"a \\tb\""},
@@ -31,6 +31,9 @@ func TestQuotingRuleExactText(t *testing.T) {
 		{"0_", "'0_'"}, {"1_0", "'1_0'"}, {"0b101", "'0b101'"}, {"017", "'017'"}, {"-.INF", "'-.INF'"}, {"5.", "'5.'"}, {"1e-3", "'1e-3'"}, {"!", "'!'"}, {"&", "'&'"}, {"*", "'*'"},
 		// ... and these look like a number or a date to a human but are strings to both readers
 		{"_", "_"}, {"__", "__"}, {"inf", "inf"}, {"NaN", "NaN"}, {"0b2", "0b2"}, {"1e", "1e"}, {"0x", "0x"}, {"1.2.3", "1.2.3"}, {"2026-01-01 junk", "2026-01-01 junk"},
+		// YAML 1.1 readers (PyYAML, validate.py) read these words as booleans or null: quoted, in any case
+		{"yes", "'yes'"}, {"No", "'No'"}, {"ON", "'ON'"}, {"off", "'off'"}, {"y", "'y'"}, {"N", "'N'"}, {"True", "'True'"}, {"FALSE", "'FALSE'"},
+		{"null", "'null'"}, {"Null", "'Null'"}, {"~", "'~'"}, {"yes please", "yes please"}, {"yesterday", "yesterday"}, {"nope", "nope"},
 		// yaml.v3 reads these as timestamps, ruamel as strings: they are quoted all the same
 		{"2026-1-1", "'2026-1-1'"}, {"2026-01-1", "'2026-01-1'"}, {"2026-1-01", "'2026-1-01'"},
 		// single quotes: the plain form reads back as something else, or not at all

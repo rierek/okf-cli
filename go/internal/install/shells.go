@@ -100,8 +100,8 @@ func wrapperStep(c *ctx, un bool) (*step, bool) {
 	if found := c.which("okf"); found != "" {
 		return newStep("shell", "PATH", "skip", "okf is already on PATH: "+c.short(found), nil), false
 	}
-	if !c.sourceTree() { // pipx/uv put their own console script in a bin directory; that is not ours to touch
-		return newStep("shell", "PATH", "skip", "okf is not on PATH; run `pipx ensurepath` (or add its bin directory to PATH)", nil), false
+	if !c.sourceTree() { // an installed binary sits in a directory that is not ours to touch
+		return newStep("shell", "PATH", "skip", "okf is not on PATH; add its bin directory to PATH", nil), false
 	}
 	return place() // a foreign file in the way comes back BLOCKED
 }
@@ -190,11 +190,8 @@ func putText(dest, text string, mode os.FileMode) error {
 		return osError(err)
 	}
 	tmp := pyJoin(pyDirname(dest), ".okf-cli.tmp."+pyBasename(dest))
-	if err := clear(tmp); err != nil {
+	if err := writeNew(tmp, []byte(text)); err != nil {
 		return err
-	}
-	if err := os.WriteFile(tmp, []byte(text), 0o666); err != nil {
-		return osError(err)
 	}
 	if err := os.Chmod(tmp, mode); err != nil {
 		return osError(err)

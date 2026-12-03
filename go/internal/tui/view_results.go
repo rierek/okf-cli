@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -101,7 +102,7 @@ func (m model) listPane(outerW, innerH int) string {
 	rowW := max(outerW-6, 1) // border, the cursor mark, and the margin renderPane keeps
 	rows := make([]string, len(s.hits))
 	for i, h := range s.hits {
-		rows[i] = listRow(bufferMark(m.buffered(i)), h.Title, h.Type, h.Bundle, rowW)
+		rows[i] = listRow(bufferMark(m.buffered(i)), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, s.cursor)
 	return renderPane(pane{rows: windowAround(rows, innerH, s.cursor), cursor: s.cursor - start, isList: true}, "Results", outerW-2, innerH, m.focus == focusList)
@@ -115,13 +116,27 @@ func bufferMark(buffered bool) string {
 	return "  "
 }
 
-// listRow is one list row: the two-cell mark, the title, then type and bundle dimmed.
-func listRow(mark, title, typ, bundle string, w int) string {
+// statusDeprecated is the `status` value that marks a concept as no longer current (§5.4).
+const statusDeprecated = "deprecated"
+
+// deprecatedBadge marks a deprecated row between the title and the metadata.
+const deprecatedBadge = "[deprecated]"
+
+// listRow is one list row: the two-cell mark, the title, the deprecated badge when the concept is
+// deprecated, then type and bundle dimmed.
+func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 	w -= 2
 	meta := truncate(typ+" · "+bundle, max(w/2, 1))
 	titleW := max(w-ansi.StringWidth(meta)-2, 1)
-	title = truncate(title, titleW)
-	pad := strings.Repeat(" ", max(titleW-ansi.StringWidth(title), 0)+2)
+	badgeW := 0
+	if deprecated {
+		badgeW = len(deprecatedBadge) + 1
+	}
+	title = truncate(title, max(titleW-badgeW, 1))
+	pad := strings.Repeat(" ", max(titleW-badgeW-ansi.StringWidth(title), 0)+2)
+	if deprecated {
+		title += " " + lipgloss.NewStyle().Foreground(theme.Yellow).Render(deprecatedBadge)
+	}
 	return mark + title + pad + theme.Muted.Render(meta)
 }
 
@@ -188,17 +203,24 @@ func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 		}
 		return s
 	}
-	stale := "no"
-	if e.Stale {
-		stale = "yes"
+	stale := map[string]string{spec.Stale: "yes", spec.Malformed: spec.Malformed}[e.Staleness]
+	if stale == "" {
+		stale = "no"
+	}
+	tier := or(e.Tier, "-")
+	if e.VerifiedBeforeChange {
+		tier += " (verified before the last change)"
 	}
 	rows := []string{theme.Header.Render(truncate(e.Title, w))}
 	rows = append(rows, detailField("type", or(e.Type, "-"), w)...)
 	rows = append(rows, detailField("bundle", e.Bundle, w)...)
 	rows = append(rows, detailField("tags", or(strings.Join(e.Tags, ", "), "-"), w)...)
 	rows = append(rows, detailField("provenance", e.Provenance, w)...)
-	rows = append(rows, detailField("tier", or(e.Tier, "-"), w)...)
+	rows = append(rows, detailField("tier", tier, w)...)
 	rows = append(rows, detailField("stale", stale, w)...)
+	if status := e.statusText(); status != "" {
+		rows = append(rows, detailField("status", status, w)...)
+	}
 	if e.Abs != "" {
 		rows = append(rows, detailField("path", e.Abs, w)...)
 	}

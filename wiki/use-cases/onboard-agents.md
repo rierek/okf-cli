@@ -71,10 +71,6 @@ Mix, rise, bake. Related: [pasta](pasta.md).
 
 An agent that finds a concept with ranked search and reads one section of it, with no blind `grep` over files. Curate more topics with [Context bundles](/okf-cli/features/context-bundles/).
 
-## Limits
-
-- The `prime` state text, like `tags --register`, names `build_tagvec.py`, which a Go install lacks [erpf]. Ignore it, or run `okf build-tagvec --produce`. See [Known limitations](/okf-cli/known-limitations/).
-
 ## Reference
 
 - [Agent onboarding](/okf-cli/overview/agent-onboarding/)

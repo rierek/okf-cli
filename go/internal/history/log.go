@@ -42,7 +42,7 @@ func parseLog(top string, raw []byte) (*scopeLog, error) {
 	for _, chunk := range chunks[1:] {
 		head, rest, _ := bytes.Cut(chunk, []byte{0})
 		when, email, _ := strings.Cut(decode(head), "\x1f")
-		at, _ := spec.ParseOkfDatetimeText(when)
+		at, _ := spec.ParseTimestampText(when)
 		l.commits = append(l.commits, Commit{Time: at, Email: email})
 		fields := strings.Split(decode(rest), "\x00")
 		for i := 0; i < len(fields); {
@@ -153,7 +153,7 @@ func generatedAt(d frontmatter.Doc) (time.Time, bool) {
 	if !frontmatter.IsMap(generated) {
 		return time.Time{}, false
 	}
-	return spec.ParseOkfDatetime(frontmatter.Lookup(generated, "at"))
+	return spec.ParseTimestamp(frontmatter.Lookup(generated, "at"))
 }
 
 func (l *scopeLog) close() error {

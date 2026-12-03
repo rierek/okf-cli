@@ -1,0 +1,4 @@
+(Re)build the FTS5 lexical index at <root>/.fts/fts.sqlite. Local
+only, no network, no change to catalogue content. Run this when
+okf_find reports the lexical index as absent or stale — that note
+names this command, and this tool is how you act on it.

@@ -99,6 +99,10 @@ func ljust(s string, width int) string {
 // tagsRegister is the --register branch of cmd_tags: registration in TAGS.md, then the best-effort
 // embedding of the new tags.
 func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
+	ep, err := tagvec.LoadEndpoint() // invalid settings end the command before anything is registered
+	if err != nil {
+		return nil, err
+	}
 	added, already, err := registerEntries(root, entries)
 	var refused *refusal
 	if errors.As(err, &refused) {
@@ -111,7 +115,7 @@ func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
 		if !a.JSON {
 			stdio.Printf("registered %d new tag(s) in TAGS.md: %s\n", len(added), strings.Join(added, ", "))
 		}
-		autoEmbedNewTags(root, added)
+		autoEmbedNewTags(os.Stderr, root, ep, added)
 	}
 	if len(already) > 0 && !a.JSON {
 		stdio.Printf("already registered: %s\n", strings.Join(already, ", "))
@@ -119,26 +123,27 @@ func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
 	return pyjson.O("registered", added, "already_registered", already), nil
 }
 
-// autoEmbedNewTags is Python auto_embed_new_tags: the best-effort bge-m3 embedding of newly
-// registered tags, scoped to just those (never a full re-embed), so that registration and embedding
-// coverage do not drift apart. It never fails: `tags --register` must succeed without a reachable
-// Ollama; a failure is one stderr warning. Vectors are written only after a successful embedding.
-func autoEmbedNewTags(root string, tags []string) {
-	rows, err := embedNewTags(root, tags)
+// autoEmbedNewTags is Python auto_embed_new_tags: the best-effort embedding of newly registered
+// tags with the configured endpoint and model, scoped to just those (never a full re-embed), so that
+// registration and embedding coverage do not drift apart. It never fails: `tags --register` must
+// succeed without a reachable endpoint; a failure is one warning on w that names the cause and the
+// remedy. Vectors are written only after a successful embedding.
+func autoEmbedNewTags(w io.Writer, root string, ep tagvec.Endpoint, tags []string) {
+	rows, err := embedNewTags(root, ep, tags)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: auto-embed skipped for new tag(s) (%s) \u2014 "+
-			"run cli/embeddings/build_tagvec.py --produce manually later\n", err)
+		fmt.Fprintf(w, "warning: auto-embed skipped for new tag(s) (%s) \u2014 "+
+			"run okf build-tagvec --produce manually later\n", err)
 		return
 	}
 	if rows > 0 {
-		fmt.Fprintf(os.Stderr, "auto-embedded %d new tag(s) (bge-m3)\n", rows)
+		fmt.Fprintf(w, "auto-embedded %d new tag(s) (%s)\n", rows, ep.Model)
 	}
 }
 
 // embedNewTags plans the delta of tags against the store, embeds it and writes the rows; it returns
 // the number of rows written.
-func embedNewTags(root string, tags []string) (int, error) {
-	const model = "bge-m3"
+func embedNewTags(root string, ep tagvec.Endpoint, tags []string) (int, error) {
+	model := ep.Model
 	output := filepath.Join(root, ".tagvec", "tag_vectors.sqlite")
 	delta, err := tagvec.PlanDelta(tags, model, output)
 	if err != nil || len(delta) == 0 {
@@ -148,13 +153,13 @@ func embedNewTags(root string, tags []string) (int, error) {
 	for i, t := range delta {
 		texts[i] = t.Text
 	}
-	vectors, err := tagvec.EmbedBGEM3(texts)
+	vectors, err := tagvec.Embed(ep, texts)
 	if err != nil {
 		return 0, err
 	}
 	rows := make([]tagvec.TagRow, len(delta))
 	for i, t := range delta {
-		rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: tagvec.Dim(model), Vec: tagvec.PackVec(vectors[i])}
+		rows[i] = tagvec.TagRow{Key: t.Key, Tag: t.Item, Model: model, Dim: len(vectors[i]), Vec: tagvec.PackVec(vectors[i])}
 	}
 	if err := tagvec.WriteTagRows(output, rows); err != nil {
 		return 0, err

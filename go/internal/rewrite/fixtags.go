@@ -3,6 +3,7 @@ package rewrite
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/check"
@@ -11,10 +12,11 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
-// scanTarget is the target gate of cmd_fix_xml_tags and cmd_fix_crosslinks: a target that is not a
+// scanTarget is the target gate of cmd_fix_xml_tags: a target that is not a
 // directory below the root is not_found (a typo would otherwise scan nothing and exit 0).
 func scanTarget(root, target string) error {
 	if target != "" && !catalogue.RealFS.IsDir(catalogue.Join(root, trimSlashes(target))) {
@@ -40,7 +42,9 @@ func relSlash(root, ap string) (string, error) {
 // planFixXMLTags is Python fix_xml_like_tags: the angle-bracket placeholder chains wrapped in
 // inline code across every non-reserved .md under target. It writes nothing and returns the
 // number of files touched, the chains wrapped, the plan and the files that are not valid UTF-8.
-func planFixXMLTags(root, target string) (touched, chains int, plan []diffs.PlanEntry, skipped []string, err error) {
+//
+// A file in a published or external bundle is left out and counted in readOnly.
+func planFixXMLTags(root, target string, layout *okflink.Layout) (touched, chains int, plan []diffs.PlanEntry, skipped []string, readOnly []okflink.ReadOnlyCount, err error) {
 	skipped = []string{}
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
@@ -49,6 +53,10 @@ func planFixXMLTags(root, target string) (touched, chains int, plan []diffs.Plan
 	for _, sc := range scopes {
 		for ap := range catalogue.IterAllMd(sc.Path, false) {
 			if catalogue.IsReserved(filepath.Base(ap)) {
+				continue
+			}
+			if r, ro := layout.ReadOnly(ap); ro {
+				readOnly = okflink.CountReadOnly(readOnly, r)
 				continue
 			}
 			var rel, text string
@@ -90,26 +98,39 @@ func runFixXMLTags(root string, a *cli.Args) (any, error) {
 	if err := scanTarget(root, target); err != nil {
 		return nil, err
 	}
-	touched, chains, plan, skipped, err := planFixXMLTags(root, target)
+	dry := a.Bool("check")
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if target != "" && !dry { // an explicit target refuses, a scope over several bundles skips
+		if err := layout.RefuseWrite(catalogue.Join(root, trimSlashes(target))); err != nil {
+			return nil, err
+		}
+	}
+	touched, chains, plan, skipped, readOnly, err := planFixXMLTags(root, target, layout)
 	if err != nil {
 		return nil, err
 	}
 	files := diffs.UnifiedDiffs(plan, nil)
-	dry := a.Bool("check")
 	if !dry {
 		if err := diffs.WritePlan(root, plan); err != nil {
 			return nil, err
 		}
 	}
 	if a.JSON {
-		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped), nil
+		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "read_only", okflink.ReadOnlyData(readOnly)), nil
 	}
 	verb := "wrapped"
 	if dry {
 		verb = "would wrap"
 	}
-	printFixReport(files, skipped,
-		fmt.Sprintf("fix-xml-tags: %d file(s) %s, %d chain(s) total\n", touched, verb, chains))
+	var tail strings.Builder
+	for _, c := range readOnly {
+		tail.WriteString(c.Text() + "\n")
+	}
+	fmt.Fprintf(&tail, "fix-xml-tags: %d file(s) %s, %d chain(s) total\n", touched, verb, chains)
+	printFixReport(files, skipped, tail.String())
 	return nil, nil
 }
 
