@@ -74,3 +74,30 @@ func TestMigrateVersionBlocks(t *testing.T) {
 		t.Errorf("ambiguous bundle bumped:\n%s", d)
 	}
 }
+
+// Findings that are no fallback and no ambiguity (dangling, unresolvable, not-a-bundle-path) do not block.
+func TestMigrateVersionIgnoresNonBlockingFindings(t *testing.T) {
+	root := migrateCatalogue(t, "", map[string]string{
+		"own/index.md": legacyRoot,
+		"own/a.md":     "---\ntype: Note\nresource: ~/host.csv\n---\n[gone](/own/gone.md) [nope](/nowhere/x.md)\n",
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "version")
+	if d := diffOf(r, "own/index.md"); !strings.Contains(d, `+okf_version: "0.3"`) && !strings.Contains(d, `okf_version: "0.3"`) {
+		t.Errorf("not bumped:\n%s", d)
+	}
+	for _, f := range versionFindings(r) {
+		t.Errorf("unexpected finding %s", f)
+	}
+}
+
+// A target below the bundle root plans no bump and says so.
+func TestMigrateVersionSkipsPartialScope(t *testing.T) {
+	root := migrateCatalogue(t, "", map[string]string{"own/index.md": legacyRoot, "own/sub/a.md": fm + "x\n"}, "a@b.c")
+	r := migrate(t, root, "own/sub", "--step", "version")
+	if len(r.Files) != 0 {
+		t.Errorf("planned %+v", r.Files)
+	}
+	if got := strings.Join(versionFindings(r), "\n"); !strings.Contains(got, "own/index.md version-skipped") || !strings.Contains(got, "not fully in scope") {
+		t.Errorf("findings:\n%s", got)
+	}
+}

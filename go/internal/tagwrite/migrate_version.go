@@ -26,7 +26,7 @@ func (m *migrateRun) stepSelected(name string) bool {
 // stays and a finding `version-blocked` names each blocker. A fallback counts as used when a step of
 // this run does not rewrite it away: the steps `links` and `paths` rewrite theirs, so `--step version`
 // alone sees them all and plans no link or path change. A bundle that declares 0.3 or later, and a
-// bundle only partly in scope (target below its root), plan nothing. candidates are the files of the
+// bundle only partly in scope (target below its root) plan nothing, the latter with a finding `version-skipped`. candidates are the files of the
 // run; a bundle's root index.md must be one of them.
 func (m *migrateRun) planVersions(candidates []string, target string) error {
 	byBundle := map[string][]string{}
@@ -42,7 +42,12 @@ func (m *migrateRun) planVersions(candidates []string, target string) error {
 		byBundle[b.Root] = append(byBundle[b.Root], ap)
 	}
 	for _, b := range order {
-		if !b.Legacy || !m.wholeBundleInScope(b, target) {
+		if !b.Legacy {
+			continue
+		}
+		if !m.wholeBundleInScope(b, target) {
+			m.finding(relPath(m.root, filepath.Join(b.Root, "index.md")), "version", "version-skipped",
+				b.Name+" keeps okf_version "+quoteValue(b.Version)+": bundle not fully in scope")
 			continue
 		}
 		if err := m.planVersion(b, byBundle[b.Root]); err != nil {
