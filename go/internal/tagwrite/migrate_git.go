@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // The git guard of migrate: `--apply` writes only files that git can restore. A planned file that is

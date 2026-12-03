@@ -11,8 +11,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // settleIndex runs cmd and every command it spawns and feeds the index messages to Update. Cursor blink

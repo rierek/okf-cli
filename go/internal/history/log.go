@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // zeros is the id of no object, the old side of an added file.

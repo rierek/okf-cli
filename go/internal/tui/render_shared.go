@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // pane is the content of one bordered pane: rows, plus a cursor when it is a list.

@@ -19,11 +19,11 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // Register attaches the `install` command.

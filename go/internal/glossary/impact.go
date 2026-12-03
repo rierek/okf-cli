@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // UseKind is the way a register or document holds an entry.

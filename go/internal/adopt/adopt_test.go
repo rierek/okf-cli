@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/adopt"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/adopt"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 func adoptCmd(t *testing.T, root string, args ...string) (string, error) {

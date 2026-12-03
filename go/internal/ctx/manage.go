@@ -8,17 +8,17 @@ import (
 	"strings"
 	"syscall"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/check"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/move"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/check"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/indexwrite"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/move"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // report is Python _ctx_report: the findings of the given bundles through the finding report.

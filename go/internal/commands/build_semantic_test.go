@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // runEnvelope is `okf <args> --json`: the exit code and the decoded envelope.

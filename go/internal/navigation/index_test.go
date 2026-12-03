@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // index runs `okf index <args>` against the root and returns what it printed (JSON as one line).

@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 // linkEdit is one rewritten link destination.

@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/commands"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/commands"
 )
 
 // groups is the order of the purposes in okf --help (cli.groupOrder).

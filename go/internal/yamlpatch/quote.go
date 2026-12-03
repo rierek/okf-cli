@@ -6,7 +6,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 // scalarCtx is where a new scalar is written; plain scalars read differently in each.

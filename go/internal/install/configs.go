@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The three edit strategies of the MCP file fallback. Edits never guess: anything unusual is an

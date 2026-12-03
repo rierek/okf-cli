@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 func TestAsOfOption(t *testing.T) {

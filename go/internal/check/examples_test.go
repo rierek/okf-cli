@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/check"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/check"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // The four example bundles of the spec (testdata/okf-examples, spec commit 527e81a) are the reference

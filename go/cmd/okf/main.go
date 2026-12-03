@@ -14,16 +14,16 @@ import (
 	"os"
 	"sync"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/commands"
-	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/ctx"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/commands"
+	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/ctx"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // main makes a broken pipe an error of the write (stdio.Init) and ends with the status that takes

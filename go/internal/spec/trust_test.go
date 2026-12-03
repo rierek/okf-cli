@@ -3,7 +3,7 @@ package spec
 import (
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 )
 
 func TestParseActorText(t *testing.T) {

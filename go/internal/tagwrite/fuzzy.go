@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 // fuzzyMatches is Python fuzzy_matches: the candidates that match query, merging two signals so

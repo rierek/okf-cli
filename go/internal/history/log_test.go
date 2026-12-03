@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/history"
+	"github.com/rierek/okf-cli/go/internal/history"
 )
 
 func git(t *testing.T, dir string, args ...string) {

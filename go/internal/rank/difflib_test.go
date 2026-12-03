@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 // tags is a registered tag list, sorted as the caller hands it over.

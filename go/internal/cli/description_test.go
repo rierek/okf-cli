@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 // The top help names spec 0.3 and the root detection order: marker, bundle frontmatter, single bundle.

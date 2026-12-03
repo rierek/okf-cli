@@ -3,7 +3,7 @@ package tagvec
 import (
 	"database/sql"
 
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
 )
 
 // TagRow is one row of the `emb` table; Vec is the PackVec blob.

@@ -18,7 +18,7 @@ import (
 
 	"modernc.org/sqlite"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // ftsTokenizer is the FTS5 tokenizer of the lexical index: unicode61 folds diacritics (a German

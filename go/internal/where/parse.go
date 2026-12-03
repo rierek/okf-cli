@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // Syntax tree of one expression. The parser knows no field names.

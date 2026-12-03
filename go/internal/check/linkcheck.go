@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The body-link rules (§6.1): a link of a concept names a file of its bundle. They read the links of

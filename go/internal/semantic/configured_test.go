@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 func noFilter(t *testing.T) *where.FindFilters {

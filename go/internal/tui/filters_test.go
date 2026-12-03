@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // choose opens the menu of field from the list, flips the values and closes the menu with esc;

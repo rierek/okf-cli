@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // IterRenameScanMd is every .md file the rename inbound scan must see, as absolute paths in scan

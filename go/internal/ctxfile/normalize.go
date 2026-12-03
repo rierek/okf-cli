@@ -3,8 +3,8 @@ package ctxfile
 import (
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // CtxEntryAbspath is Python ctx_entry_abspath: the file an entry path names. A path that starts

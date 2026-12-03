@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
 )
 
 // Overlapping searches look up and store query vectors at once; under -race the cache must not

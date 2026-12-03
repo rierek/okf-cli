@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"github.com/rierek/okf-cli/go/internal/glossary"
 )
 
 // The register line and `show --json` come out of the one encoder: extension numbers and text read

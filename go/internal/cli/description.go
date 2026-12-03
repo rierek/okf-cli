@@ -1,6 +1,6 @@
 package cli
 
-import "nas/volume1/data/git/okf-tools/go/internal/spec"
+import "github.com/rierek/okf-cli/go/internal/spec"
 
 // Version is the okf-cli build version; the release task sets the release number.
 const Version = "0.3.0"

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 func write(t *testing.T, root string, files ...string) {

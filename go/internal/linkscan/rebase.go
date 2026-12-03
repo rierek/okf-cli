@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/okflink"
 )
 
 // rewriteLinks is text with the destination of every link that resolves from fileAbs replaced by

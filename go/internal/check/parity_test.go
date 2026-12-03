@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/check"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/check"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // parityNow is the instant of every parity run; the recorded validate.py findings were captured

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // PlanEntry is one file of a write plan: the text it has now and the text the write run gives it.

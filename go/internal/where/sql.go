@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // Column maps naming which fields each table can filter natively. The FTS `docs` table carries all

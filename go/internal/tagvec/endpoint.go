@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // Endpoint is the embedding service of the semantic arm: one OpenAI-compatible /v1/embeddings URL,

@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // Set is every register a lookup can read: the own register and the others available on the host.

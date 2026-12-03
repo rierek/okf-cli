@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // The path functions of Python's posixpath that the move core is built on. Go's filepath.Clean,

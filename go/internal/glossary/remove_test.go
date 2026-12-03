@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // The remove tests run on the impact host (impact_test.go): a owns Alpha > Beta > Leaf, Methods

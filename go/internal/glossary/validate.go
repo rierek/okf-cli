@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // Severity of a finding: an error makes the validation fail, a warning does not.

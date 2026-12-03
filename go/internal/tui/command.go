@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 // Register attaches the `tui` command. The root arrives resolved by the same dispatch as every
