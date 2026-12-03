@@ -131,3 +131,19 @@ func TestMigrateWithoutMountKeepsOwnNameLinks(t *testing.T) {
 		t.Errorf("version bumped:\n%s", got)
 	}
 }
+
+// A target below the root of a single bundle plans no bump and says so, mounted or not.
+func TestMigrateVersionSkipsPartialScopeInSingleBundle(t *testing.T) {
+	hull := hullRoot(t)
+	r := migrate(t, hull, "sub", "--step", "version")
+	if len(r.Files) != 0 {
+		t.Errorf("planned %+v", r.Files)
+	}
+	var skipped bool
+	for _, f := range r.Findings {
+		skipped = skipped || (f.Step == "version" && f.Kind == "version-skipped")
+	}
+	if !skipped {
+		t.Errorf("findings: %+v", r.Findings)
+	}
+}
