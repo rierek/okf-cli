@@ -1,6 +1,6 @@
-# okf-cli — CLI and MCP server for Open Knowledge Format (OKF) v0.2 catalogues
+# okf-cli — CLI and MCP server for Open Knowledge Format (OKF) 0.3 catalogues
 
-Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format (OKF) v0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) bundles** — markdown files with YAML frontmatter, built for humans and AI agents.
+Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format (OKF) 0.3](https://github.com/open-knowledge-format/open-knowledge-format) bundles** — markdown files with YAML frontmatter, built for humans and AI agents. okf-cli is the catalogue layer on top of conformant bundles (it checks them like the reference validator and adds catalogue functions such as cross-bundle links, ctx bundles and canon blocks) and a **persistent context layer, not a memory layer**: [what that means](https://rierek.github.io/okf-cli/about/context-layer/), [how it conforms](https://rierek.github.io/okf-cli/reference/conformance/).
 
 **Documentation:** <https://rierek.github.io/okf-cli/> — install, first steps, features, command reference and agent onboarding.
 
@@ -8,10 +8,10 @@ Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format 
 - **Predictable.** Every command answers `--json` with one envelope, and every failure has an exit code that names its class.
 - **Hybrid search.** Local SQLite FTS5/BM25 plus optional semantic arm (embeddings from a configurable OpenAI-compatible endpoint, default Voyage), narrowed by one `--where` filter language.
 - **Safe refactoring.** `rename` and `archive` move a concept and rewrite every inbound and outbound link. Every mutating command previews a unified diff before `--apply` writes it.
-- **Trust and freshness.** OKF v0.2 provenance (`generated`, `sources`, `verified`, `stale_after`) is checked by `check`, recorded by `verify` and queried by `--where`.
+- **Trust and freshness.** OKF 0.3 provenance (`generated`, `sources`, `verified`, `stale_after`) is checked by `check`, recorded by `verify` and queried by `--where`.
 - **Catalogue-aware.** Works across many bundles at once, not only one.
 
-Keywords: Open Knowledge Format, OKF v0.2, knowledge base CLI, markdown frontmatter, MCP server, Claude Code, agent memory, Obsidian, BM25, link checker, wikilinks.
+Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge base CLI, markdown frontmatter, MCP server, Claude Code, agent memory, Obsidian, BM25, link checker, wikilinks.
 
 ## Install
 
@@ -21,7 +21,7 @@ brew install okf-cli
 
 Release binaries and a source build: [Installation](https://rierek.github.io/okf-cli/overview/installation/). First steps, command reference and agent onboarding are on the same site.
 
-Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.2, so okf-cli 0.2.x). Only the patch number counts CLI releases.
+Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.3, so okf-cli 0.3.x). Only the patch number counts CLI releases.
 
 ## Demo
 
@@ -59,14 +59,14 @@ rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambigu
 | link-safe move/rename | yes | rarely |
 | search | BM25 + semantic, local index | varies |
 
-Catalogue-aware fork inspired by Cole Medin's single-bundle OKF CLI. Related OKF projects: [open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
+Catalogue-aware fork inspired by Cole Medin's single-bundle OKF CLI. Related OKF projects: [open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
 
 The Go binary replaced the Python CLI in 0.2.5; the [0.2.5 release page](https://rierek.github.io/okf-cli/releases/v0-2-5/) lists what differs.
 
 ## Learn more
 
 - [Google Cloud blog: How the Open Knowledge Format can improve data sharing](https://cloud.google.com/blog/products/data-analytics/how-the-open-knowledge-format-can-improve-data-sharing) — the original announcement
-- [OKF v0.2 specification](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) and [reference repository](https://github.com/GoogleCloudPlatform/open-knowledge-format)
+- [OKF 0.3 specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) and [reference repository](https://github.com/open-knowledge-format/open-knowledge-format)
 - [okf.md](https://okf.md/) — community guide: [spec walkthrough](https://okf.md/spec/), [FAQ](https://okf.md/faq/), [tools](https://okf.md/tools/), [ecosystem map](https://okf.md/ecosystem-map/)
 - [Karpathy's LLM Wiki gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) — the idea that inspired much of the ecosystem
 
@@ -89,7 +89,7 @@ The Go module is `go/` (own `go.mod`, pure Go, no cgo; dependencies in `go/go.mo
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Spec changes go upstream to [open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Spec changes go upstream to [open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format).
 
 ## License
 

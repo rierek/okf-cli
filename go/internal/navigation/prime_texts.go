@@ -10,6 +10,7 @@ const primeIntro = "# OKF Knowledge Catalogue — agent onboarding\n" +
 	"folder of Markdown *concepts*, each with YAML frontmatter carrying a non-empty\n" +
 	"`type`. A concept-id is its path below the bundle, minus `.md`. The store is a\n" +
 	"plain git repo — ordinary file tools and git apply.\n" +
+	"okf-cli is a persistent context layer, not a memory layer: https://rierek.github.io/okf-cli/about/context-layer/\n" +
 	"\n" +
 	"Every invocation needs `--root <catalogue>`; without it the CLI searches cwd and\n" +
 	"its ancestors for a catalogue marker and fails if it finds none. It never falls\n" +
@@ -54,6 +55,7 @@ const primeIntroCompact = "# OKF Knowledge Catalogue — agent onboarding\n" +
 	"folder of Markdown *concepts*, each with YAML frontmatter carrying a non-empty\n" +
 	"`type`. A concept-id is its path below the bundle, minus `.md`. The store is a\n" +
 	"plain git repo — ordinary file tools and git apply.\n" +
+	"okf-cli is a persistent context layer, not a memory layer: https://rierek.github.io/okf-cli/about/context-layer/\n" +
 	"\n" +
 	"## Retrieve — by command, not by blind grep\n" +
 	"\n" +
