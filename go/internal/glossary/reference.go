@@ -15,7 +15,22 @@ const ReachTerm = "term"
 // when the chain breaks: missing is then the scope of the register the set does not hold, empty
 // when the register has no such term or the chain loops.
 func (s *Set) termOrigin(ref *Record) (rec *Record, reg *Register, missing string) {
-	return s.origin(ref, KindTerm, KindTermRef)
+	if r, ok := s.origins[ref]; ok {
+		return r.rec, r.reg, r.missing
+	}
+	rec, reg, missing = s.origin(ref, KindTerm, KindTermRef)
+	if s.origins == nil {
+		s.origins = map[*Record]termOriginResult{}
+	}
+	s.origins[ref] = termOriginResult{rec, reg, missing}
+	return rec, reg, missing
+}
+
+// termOriginResult is what termOrigin answers for one term reference, kept per Set.
+type termOriginResult struct {
+	rec     *Record
+	reg     *Register
+	missing string
 }
 
 // register is the register of the set with this scope, the own one included (a register may
@@ -98,16 +113,8 @@ func (s *Set) referencedChildren(reg *Register, parent *Record) []*Record {
 		return nil
 	}
 	var out []*Record
-	for i := range reg.Records {
-		ref := &reg.Records[i]
-		if ref.Kind != KindTermRef {
-			continue
-		}
-		child, creg, _ := s.termOrigin(ref)
-		if child == nil || child == parent || !s.inView(child) {
-			continue
-		}
-		if slices.ContainsFunc(child.Parents, func(id string) bool { return s.pointsAt(creg, id, parent) }) {
+	for _, ref := range s.refIndexOf(reg).children[parent] {
+		if child, _, _ := s.termOrigin(ref); child != parent && s.inView(child) {
 			out = append(out, ref)
 		}
 	}
@@ -258,13 +265,7 @@ func (s *Set) directReference(rec *Record) *Record {
 	if rec.Kind == KindCollection {
 		kind = KindColRef
 	}
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if m := pointer.FindStringSubmatch(own.Target); own.Kind == kind && m != nil && m[1] == rec.Scope && m[2] == rec.ID {
-			return own
-		}
-	}
-	return nil
+	return s.refIndexOf(s.Own).direct[targetKey{kind, rec.Scope, rec.ID}]
 }
 
 // PlanSet plans `set` over the registers of the set: the own register changes only its own terms.

@@ -10,7 +10,7 @@ import (
 
 // acrossHost lays out a host in a temp dir: a user config (never the real one: XDG_CONFIG_HOME
 // points at it) and the given files, paths relative to the dir.
-func acrossHost(t *testing.T, config string, files map[string]string) string {
+func acrossHost(t testing.TB, config string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	files["config/okf/config.toml"] = config

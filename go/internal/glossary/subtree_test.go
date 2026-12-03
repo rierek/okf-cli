@@ -70,6 +70,7 @@ func TestHierarchyCyclesReportsCrossRegisterCyclesOnce(t *testing.T) {
 	}
 	// an unreachable register is named
 	b.Records[1].Target = "z#0001"
+	set = &Set{Own: a, Others: []*Register{b}} // a Set reads its registers once (origins are kept)
 	if _, unchecked := set.hierarchyCycles(); !slices.Equal(unchecked, []string{"z"}) {
 		t.Errorf("the register no one gives is named: %v", unchecked)
 	}

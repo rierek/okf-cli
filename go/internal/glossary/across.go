@@ -29,6 +29,8 @@ type Set struct {
 	// Impact keeps the view of each register (viewOf) and the scopes the pointers name that the
 	// host lacks (pointerGaps) the same way.
 	indexes  map[*Register]*parentIndex
+	refs     map[*Register]*refIndex
+	origins  map[*Record]termOriginResult
 	subtrees map[*Record]*subtree
 	views    map[*Register]*Set
 	gaps     []string
@@ -240,23 +242,12 @@ func (s *Set) referenceTo(rec *Record) (ref *Record, branch bool) {
 	if direct := s.directReference(rec); direct != nil || rec.Kind != KindTerm {
 		return direct, false
 	}
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if own.Kind != KindTermRef {
-			continue
-		}
-		if origin, _, _ := s.termOrigin(own); origin == rec {
-			return own, false
-		}
+	idx := s.refIndexOf(s.Own)
+	if refs := idx.byOrigin[rec]; len(refs) > 0 {
+		return refs[0], false
 	}
-	for i := range s.Own.Records {
-		own := &s.Own.Records[i]
-		if own.Kind != KindTermRef || own.Reach != ReachSubtree {
-			continue
-		}
-		if origin, reg, _ := s.termOrigin(own); origin != nil && s.inSubtree(origin, reg, rec) {
-			return own, true
-		}
+	if via := idx.viaSubtree(s)[rec]; via != nil {
+		return via, true
 	}
 	return nil, false
 }
