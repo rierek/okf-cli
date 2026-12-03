@@ -147,3 +147,22 @@ func TestMigrateVersionSkipsPartialScopeInSingleBundle(t *testing.T) {
 		t.Errorf("findings: %+v", r.Findings)
 	}
 }
+
+// --mount is for a source outside the catalogue: the published copy itself, or any directory of the
+// catalogue (also through a symbolic link), is refused and nothing is written.
+func TestMigrateMountRefusesSourceInsideTheCatalogue(t *testing.T) {
+	cat := catalogueWith(t, "[published]\nown = \"/src/own\"\n", prefixed("own/", hullFiles()))
+	link := filepath.Join(t.TempDir(), "via-link")
+	if err := os.Symlink(filepath.Join(cat, "own"), link); err != nil {
+		t.Skip("no symlinks:", err)
+	}
+	for _, root := range []string{filepath.Join(cat, "own"), filepath.Join(cat, "own", "sub"), link} {
+		_, err := runErr(t, root, "migrate", "--mount", filepath.Join(cat, "own"), "--apply")
+		if e := okferr.As(err); e == nil || e.Kind != okferr.InvalidInput || !strings.Contains(e.Message, "outside the catalogue") {
+			t.Errorf("--root %s: %v", root, err)
+		}
+	}
+	if got := read1(t, cat, "own/top.md"); got != hullFiles()["top.md"] {
+		t.Errorf("the published copy was written:\n%s", got)
+	}
+}

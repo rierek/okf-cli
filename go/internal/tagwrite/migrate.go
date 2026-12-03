@@ -400,5 +400,22 @@ func openMigrateLayout(root, mount string) (*okflink.Layout, error) {
 		return nil, okferr.Newf(okferr.InvalidInput, "--mount %s names no bundle directory of a catalogue (%s needs a catalogue marker and %s must be a bundle directory)",
 			mount, kc, filepath.Base(mount))
 	}
+	// --mount is for a source outside the catalogue: a root that is the mount or lies in its catalogue
+	// would skip the read-only guard of the mounted bundle and write into a published copy.
+	if realRoot, realKc := realDir(root), realDir(kc); realRoot == realKc || strings.HasPrefix(realRoot, realKc+string(filepath.Separator)) {
+		return nil, okferr.Newf(okferr.InvalidInput, "--mount needs a source outside the catalogue %s, not %s", kc, root)
+	}
 	return okflink.OpenMounted(root, kc, filepath.Base(mount))
+}
+
+// realDir is the absolute path of dir with its symbolic links resolved (dir itself when it cannot be).
+func realDir(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return dir
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real
+	}
+	return abs
 }
