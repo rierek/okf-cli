@@ -571,7 +571,8 @@ func TestLineEditorOpensOneValuePerLine(t *testing.T) {
 	if m, _ := press(refs, "ctrl+s"); m.toast == nil || m.toast.kind != toastError || register(t, root) != before {
 		t.Errorf("refused reference: toast %+v, register changed %v", m.toast, register(t, root) != before)
 	}
-	for _, node := range []model{termOn(t, root, "Shared"), walkTo(t, glossaryOn(t, root), "Basics")} {
+	nodes := []model{termOn(t, root, "Shared"), walkTo(t, glossaryOn(t, root), "Basics"), walkTo(t, glossaryOn(t, root), "Extcol", "Brought")}
+	for _, node := range nodes {
 		for _, k := range []string{"i", "x", "p", "o", "u"} {
 			if m, _ := press(node, k); m.overlay == overlayText {
 				t.Errorf("%s opens the line editor on %q: want own terms only", k, node.gloss.focused().label)
