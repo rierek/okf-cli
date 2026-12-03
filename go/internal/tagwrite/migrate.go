@@ -13,14 +13,11 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/history"
 	"nas/volume1/data/git/okf-tools/go/internal/okferr"
 	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
 	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
 )
 
@@ -47,7 +44,7 @@ var migrateSteps = []migrateStep{
 	{"paths", (*migrateRun).pathsStep},
 	{"reserved", (*migrateRun).reservedStep},
 	{"tags", (*migrateRun).tagsStep},
-	{"timestamp", (*migrateRun).timestampStep}, // replaced by the generated step of D74
+	{"timestamp", (*migrateRun).timestampStep},
 	{"version", (*migrateRun).versionStep},
 }
 
@@ -88,6 +85,10 @@ func registerMigrate(app *cli.App) {
 					strings.Join(migrateStepNames(), ", ") + " (default: all)"},
 			{Flags: []string{"--mount"}, Metavar: []string{"PATH"},
 				Help: "migrate the root, a single bundle, as the bundle at PATH of its catalogue: its own name, the sibling bundles and the catalogue config come from there; only files under --root are written"},
+			{Flags: []string{"--actor"}, Dest: "actors", Action: cli.Append, Metavar: []string{"RULE"},
+				Help: "<selector>[,<selector>…]=<actor>: the actor of `generated.by` for the files the selectors name; " +
+					"repeatable. A selector is * or a type, each optionally with @topics or @archive. Most specific wins: " +
+					"<Type>@archive, *@archive, <Type>@topics, <Type>, *@topics, *. Without a rule a file with `timestamp` stays"},
 			{Flags: []string{"--apply"}, Action: cli.StoreTrue,
 				Help: "write the previewed changes (default: dry-run preview only)"},
 			cli.JSON(),
@@ -112,48 +113,18 @@ type migrateFile struct {
 // migrateRun is the plan of one `migrate` run (Python _plan): the new texts, the findings, how many
 // files each step changes and how many concepts hold each old status value.
 type migrateRun struct {
-	root     string
-	authors  map[string]string
-	hist     *history.History
-	layout   *okflink.Layout
-	steps    []migrateStep
-	mounted  bool // the root is a hull source read as a bundle of a catalogue (--mount)
-	plan     []diffs.PlanEntry
-	findings []migrateFinding
-	changed  map[string]int
-	counts   map[string]int
-	readOnly []okflink.ReadOnlyCount
-	blocking []migrateFinding // planned files git could not restore: they refuse --apply
-}
-
-// migrateAuthors is Python _author_table: the `git_authors` table of `.okf.toml` ({email: actor}).
-// A table that is none, or a value that follows no actor convention, is invalid_input before any
-// file is planned.
-func migrateAuthors(root string) (map[string]string, error) {
-	config, err := catalogue.LoadConfig(root)
-	if err != nil {
-		return nil, err
-	}
-	raw, present := config["git_authors"]
-	if !present {
-		return map[string]string{}, nil
-	}
-	table, ok := raw.(map[string]any)
-	if !ok {
-		return nil, okferr.New(okferr.InvalidInput, "git_authors in .okf.toml is not a table of email = actor")
-	}
-	authors := make(map[string]string, len(table))
-	// ponytail: the first offender in key order is named, Python names the first in file order;
-	// the TOML metadata of a second decode would give that order if it ever matters.
-	for _, email := range slices.Sorted(maps.Keys(table)) {
-		actor, _ := table[email].(string)
-		if _, _, ok := spec.ParseActorText(actor); !ok {
-			return nil, okferr.Newf(okferr.InvalidInput, "git_authors[%s] in .okf.toml is not an actor "+
-				"(<scheme>:<id> or <producer>/<version>): %s", email, pytext.Repr(table[email]))
-		}
-		authors[email] = actor
-	}
-	return authors, nil
+	root       string
+	actors     actorRules
+	topicRoots map[string]bool // bundle root to: topics/ is a topic root
+	layout     *okflink.Layout
+	steps      []migrateStep
+	mounted    bool // the root is a hull source read as a bundle of a catalogue (--mount)
+	plan       []diffs.PlanEntry
+	findings   []migrateFinding
+	changed    map[string]int
+	counts     map[string]int
+	readOnly   []okflink.ReadOnlyCount
+	blocking   []migrateFinding // planned files git could not restore: they refuse --apply
 }
 
 // planMigrate is Python _plan over the §3.2 file set: every .md file of every own bundle under the
@@ -161,11 +132,7 @@ func migrateAuthors(root string) (map[string]string, error) {
 // stored text in memory, one change per file. A file in a read-only bundle (external or a published
 // copy) is left out and counted. A file whose edits the writer refuses ends the run before
 // anything is written.
-func planMigrate(root, target, mount string, steps []migrateStep) (*migrateRun, error) {
-	authors, err := migrateAuthors(root)
-	if err != nil {
-		return nil, err
-	}
+func planMigrate(root, target, mount string, steps []migrateStep, actors actorRules) (*migrateRun, error) {
 	layout, err := openMigrateLayout(root, mount)
 	if err != nil {
 		return nil, err
@@ -177,9 +144,8 @@ func planMigrate(root, target, mount string, steps []migrateStep) (*migrateRun, 
 			return nil, err
 		}
 	}
-	m := &migrateRun{root: root, authors: authors, hist: history.New(root), layout: layout, steps: steps,
+	m := &migrateRun{root: root, actors: actors, topicRoots: map[string]bool{}, layout: layout, steps: steps,
 		mounted: mount != "", changed: map[string]int{}, counts: map[string]int{}}
-	defer m.hist.Close()
 	scopes, err := catalogue.ResolveScopes(root, target, false, false)
 	if err != nil {
 		return nil, err
@@ -221,9 +187,6 @@ func planMigrate(root, target, mount string, steps []migrateStep) (*migrateRun, 
 		return nil, err
 	}
 	m.findings = append(m.findings, m.blocking...)
-	for _, note := range m.hist.Notes() {
-		envelope.Note(note)
-	}
 	return m, nil
 }
 
@@ -312,38 +275,6 @@ func (m *migrateRun) statusStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 	return nil, nil
 }
 
-// timestampStep replaces `timestamp` by `generated {by, at}` from the last body-changing commit (OKF
-// D18), or deletes it when `generated` exists; without a usable commit the field is a finding.
-func (m *migrateRun) timestampStep(f *migrateFile) ([]yamlpatch.Edit, error) {
-	switch {
-	case !frontmatter.Has(f.data, "timestamp"):
-		return nil, nil
-	case frontmatter.Has(f.data, "generated"):
-		return []yamlpatch.Edit{yamlpatch.DeleteKey("timestamp")}, nil
-	}
-	commit, err := m.hist.LastBodyCommit(f.ap, false)
-	if err != nil {
-		return nil, err
-	}
-	if commit == nil {
-		m.finding(f.path, "timestamp", "no-commit", "no body-changing commit found in git history")
-		return nil, nil
-	}
-	by := m.authors[commit.Email]
-	if by == "" {
-		local, _, _ := strings.Cut(commit.Email, "@")
-		by = "human:" + local
-	}
-	if _, _, ok := spec.ParseActorText(by); !ok {
-		m.finding(f.path, "timestamp", "no-actor", "author email "+pytext.ReprStr(commit.Email)+
-			" maps to no actor; add it to git_authors")
-		return nil, nil
-	}
-	at := yamlpatch.Str(spec.Isoformat(commit.Time))
-	return []yamlpatch.Edit{yamlpatch.ReplaceKey("timestamp", "generated",
-		yamlpatch.Map("by", yamlpatch.Str(by), "at", at))}, nil
-}
-
 // sourcesStep moves the citation sections of the body into `sources` (D24). A `sources` that is
 // there but falsy is replaced in place, as Python's assignment does; a truthy one is a finding.
 func (m *migrateRun) sourcesStep(f *migrateFile) ([]yamlpatch.Edit, error) {
@@ -377,7 +308,11 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	m, err := planMigrate(root, target, a.String("mount"), steps)
+	actors, err := parseActorRules("--actor", a.Strings("actors"))
+	if err != nil {
+		return nil, err
+	}
+	m, err := planMigrate(root, target, a.String("mount"), steps, actors)
 	if err != nil {
 		return nil, err
 	}

@@ -46,7 +46,7 @@ ERROR: no catalogue found in cwd or its ancestors and no root in /tmp/okf-facts/
 
 | File | Scope | Keys |
 |---|---|---|
-| `<root>/.okf.toml` | one catalogue | `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `[git_authors]` |
+| `<root>/.okf.toml` | one catalogue | `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles` |
 | `~/.config/okf/config.toml` | the user | `root`, `[tui]` |
 
 ### `.okf.toml`
@@ -58,7 +58,6 @@ ERROR: no catalogue found in cwd or its ancestors and no root in /tmp/okf-facts/
 | `ignore_rules` | list | Rule ids that `check` skips. An entry ending in `*` is a prefix. |
 | `registry_format` | `"table"` or `"block"` | Form that `okf tags --register` writes. Any other value is exit 2: `registry_format must be "table" or "block"`. |
 | `wikilink_checked_bundles` | list | Bundles in which wikilinks are checked. |
-| `[git_authors]` | table | Maps an e-mail address to an actor (`human:<id>`). [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) uses it. |
 
 Example:
 
@@ -66,9 +65,6 @@ Example:
 registry_format = "table"
 wikilink_checked_bundles = ["handbook"]
 ignore_rules = ["kc/asset/entry-file-description"]
-
-[git_authors]
-"golden@example.org" = "human:golden"
 ```
 
 ### `~/.config/okf/config.toml`

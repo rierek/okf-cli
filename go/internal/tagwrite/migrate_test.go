@@ -49,9 +49,9 @@ func TestMigrateStepsAlone(t *testing.T) {
 	for step, want := range map[string]struct{ has, lacks []string }{
 		"status":    {[]string{"+status: deprecated"}, []string{"+sources:", "generated:"}},
 		"sources":   {[]string{"+sources:", "https://example.org/a"}, []string{"deprecated", "generated:"}},
-		"timestamp": {[]string{"-timestamp: 2026-01-01", "+generated:", "by: human:a"}, []string{"deprecated", "+sources:"}},
+		"timestamp": {[]string{"-timestamp: 2026-01-01", "+generated:", "by: human:a", "at: '2026-01-01T00:00:00Z'"}, []string{"deprecated", "+sources:"}},
 	} {
-		r := migrate(t, root, "--step", step)
+		r := migrate(t, root, "--step", step, "--actor", "*=human:a")
 		if len(r.Steps) != 1 || r.Steps[0].Step != step || r.Steps[0].Files != 1 || len(r.Files) != 1 {
 			t.Fatalf("--step %s: steps %+v, %d file(s)", step, r.Steps, len(r.Files))
 		}
@@ -67,7 +67,7 @@ func TestMigrateStepsAlone(t *testing.T) {
 			}
 		}
 	}
-	all := migrate(t, root)
+	all := migrate(t, root, "--actor", "*=human:a")
 	if len(all.Files) != 2 || strings.Join(stepNames(all), " ") != "status sources links paths reserved tags timestamp version" {
 		t.Fatalf("all steps: %+v, %d file(s)", all.Steps, len(all.Files))
 	}
@@ -396,5 +396,160 @@ func TestMigrateTagsStep(t *testing.T) {
 	}
 	if len(r.Findings) != 1 || r.Findings[0].Path != "b/block.md" || r.Findings[0].Kind != "not-mechanical" {
 		t.Errorf("findings %+v", r.Findings)
+	}
+}
+
+// --actor rules: the most specific selector wins, in the order of D88; a file no rule names stays.
+func TestMigrateTimestampActorPrecedence(t *testing.T) {
+	note := func(typ string) string {
+		return "---\n" + typ + "timestamp: 2026-03-04T05:06:07Z\n---\nBody\n"
+	}
+	anchor := "---\ntype: TopicAnchor\n---\n"
+	files := map[string]string{
+		"b/index.md":               "---\nokf_version: \"0.2\"\n---\n",
+		"b/plain.md":               note("type: Note\n"),
+		"b/typeless.md":            note(""),
+		"b/Other.md":               note("type: Guide\n"),
+		"b/topics/topics.md":       anchor,
+		"b/topics/t/n.md":          note("type: Note\n"),
+		"b/topics/t/g.md":          note("type: Guide\n"),
+		"b/topics/_archive/x/n.md": note("type: Note\n"),
+		"b/_archive/old/n.md":      note("type: Note\n"),
+		"b/_archive/old/topic.md":  note("type: Topic\n"),
+		"b/_archive/topics/n.md":   note("type: Note\n"), // topics/ is no topic root in _archive/
+		"c/index.md":               "---\nokf_version: \"0.2\"\n---\n",
+		"c/topics/n.md":            note("type: Note\n"), // topics/ without an anchor is no topic root
+		"c/_archive/n.md":          note("type: Note\n"),
+	}
+	root := migrateCatalogue(t, "", files, "a@b.c")
+	args := []string{"--step", "timestamp", "--apply",
+		"--actor", "Note@archive=archive:note", "--actor", "*@archive=archive:any",
+		"--actor", "Note@topics,Topic@topics=process:topic", "--actor", "Note=human:note",
+		"--actor", "*@topics=process:any-topic", "--actor", "*=human:anyone"}
+	r := migrate(t, root, args...)
+	by := map[string]string{
+		"b/plain.md": "human:note", "b/typeless.md": "human:anyone", "b/Other.md": "human:anyone",
+		"b/topics/t/n.md": "process:topic", "b/topics/t/g.md": "process:any-topic",
+		"b/topics/_archive/x/n.md": "process:topic",
+		"b/_archive/old/n.md":      "archive:note", "b/_archive/old/topic.md": "archive:any",
+		"b/_archive/topics/n.md": "archive:note",
+		"c/topics/n.md":          "human:note", "c/_archive/n.md": "archive:note",
+	}
+	if len(r.Files) != len(by) {
+		t.Errorf("%d file(s) planned, want %d", len(r.Files), len(by))
+	}
+	for path, actor := range by {
+		if got := read(t, root, path); !strings.Contains(got, "generated:\n  by: "+actor+"\n  at: '2026-03-04T05:06:07Z'\n") || strings.Contains(got, "timestamp") {
+			t.Errorf("%s:\n%s\nwant by %s", path, got, actor)
+		}
+	}
+	again := migrate(t, root, "--step", "timestamp", "--actor", "*=human:anyone")
+	if len(again.Files) != 0 || len(again.Findings) != 0 {
+		t.Errorf("a second run plans %d file(s), %d finding(s)", len(again.Files), len(again.Findings))
+	}
+}
+
+func TestMigrateTimestampWithoutARuleStays(t *testing.T) {
+	typeless := "---\ntimestamp: 2026-03-04\n---\nBody\n"
+	root := migrateCatalogue(t, "", map[string]string{
+		"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": typeless,
+		"b/n.md": "---\ntype: Note\ntimestamp: 2026-03-04\n---\nBody\n",
+	}, "a@b.c")
+	r := migrate(t, root, "--step", "timestamp", "--apply", "--actor", "Note=human:n")
+	if got := read(t, root, "b/a.md"); got != typeless {
+		t.Errorf("a typeless file changed: %q", got)
+	}
+	if len(r.Findings) != 1 || r.Findings[0].Path != "b/a.md" || r.Findings[0].Kind != "no-actor-rule" {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	if len(r.Files) != 1 || r.Files[0].Path != "b/n.md" {
+		t.Errorf("files %+v", r.Files)
+	}
+}
+
+func TestMigrateTimestampInvalidActorRules(t *testing.T) {
+	root := migrateCatalogue(t, "", map[string]string{"b/a.md": old}, "a@b.c")
+	for _, rules := range [][]string{
+		{"*=someone"}, {"*"}, {"=human:a"}, {"Note@elsewhere=human:a"}, {"@topics=human:a"}, {"*=human:a", "*=human:b"},
+	} {
+		args := []string{"migrate", "--step", "timestamp"}
+		for _, r := range rules {
+			args = append(args, "--actor", r)
+		}
+		_, err := runErr(t, root, args...)
+		if oe := okferr.As(err); oe == nil || oe.Kind != okferr.InvalidInput {
+			t.Errorf("--actor %v: err = %v, want invalid_input", rules, err)
+		}
+	}
+}
+
+// Values are copied as text: date-only gets a midnight, every other form stays as it is, quoted.
+func TestMigrateTimestampValues(t *testing.T) {
+	cases := map[string]string{
+		"2026-01-05":                "'2026-01-05T00:00:00Z'",
+		"2026-01-05T10:00:00Z":      "'2026-01-05T10:00:00Z'",
+		"2026-01-05T10:00:00+02:00": "'2026-01-05T10:00:00+02:00'",
+		"2026-01-05T10:00:00.250Z":  "'2026-01-05T10:00:00.250Z'",
+		"'2026-01-05T10:00:00Z'":    "'2026-01-05T10:00:00Z'",
+		"\"2026-01-05\"":            "'2026-01-05T00:00:00Z'",
+		"soon":                      "soon",
+	}
+	files := map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n"}
+	i := 0
+	names := map[string]string{}
+	for in := range cases {
+		i++
+		name := "b/" + string(rune('a'+i)) + ".md"
+		names[in] = name
+		files[name] = "---\ntype: Note\ntimestamp: " + in + "  # c\n---\nB\n"
+	}
+	root := migrateCatalogue(t, "", files, "a@b.c")
+	migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*=human:a")
+	for in, want := range cases {
+		got := read(t, root, names[in])
+		if !strings.Contains(got, "generated:\n  by: human:a\n  at: "+want+"\n") {
+			t.Errorf("timestamp %s:\n%s\nwant at: %s", in, got, want)
+		}
+	}
+}
+
+// generated stays when both fields exist; only timestamp goes.
+func TestMigrateTimestampKeepsGenerated(t *testing.T) {
+	both := "---\ntype: Note\ngenerated: {by: human:z, at: '2025-01-01T00:00:00Z'}\ntimestamp: 2026-01-01T00:00:00Z\n---\nB\n"
+	root := migrateCatalogue(t, "", map[string]string{"b/index.md": "---\nokf_version: \"0.2\"\n---\n", "b/a.md": both}, "a@b.c")
+	migrate(t, root, "--step", "timestamp", "--apply")
+	if got, want := read(t, root, "b/a.md"), "---\ntype: Note\ngenerated: {by: human:z, at: '2025-01-01T00:00:00Z'}\n---\nB\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// The topic root and the archive are read from the bundle root, so a bundle plans the same files
+// inside a catalogue and on its own (criterion 10).
+func TestMigrateTimestampSameInCatalogueAndSingleBundle(t *testing.T) {
+	files := map[string]string{
+		"index.md": "---\nokf_version: \"0.2\"\n---\n", "topics/topics.md": "---\ntype: TopicAnchor\n---\n",
+		"topics/t/n.md": "---\ntype: Note\ntimestamp: 2026-01-01\n---\nB\n",
+		"_archive/n.md": "---\ntype: Note\ntimestamp: 2026-01-02\n---\nB\n",
+		"n.md":          "---\ntype: Note\ntimestamp: 2026-01-03\n---\nB\n",
+	}
+	args := []string{"--step", "timestamp", "--actor", "Note@topics=process:t", "--actor", "Note@archive=human:a", "--actor", "*=human:n"}
+	inCat := map[string]string{}
+	for p, c := range files {
+		inCat["b/"+p] = c
+	}
+	catalogueRun := migrate(t, migrateCatalogue(t, "", inCat, "a@b.c"), args...)
+	bundle := t.TempDir() // no .okf.toml: the root is a bundle of its own
+	writeAll(t, bundle, files)
+	for _, g := range [][]string{{"init", "-q"}, {"add", "-A"}, {"commit", "-q", "-m", "fixture"}} {
+		gitIn(t, bundle, "a@b.c", g...)
+	}
+	single := migrate(t, bundle, args...)
+	if len(catalogueRun.Files) != 3 || len(single.Files) != 3 {
+		t.Fatalf("files %d and %d, want 3", len(catalogueRun.Files), len(single.Files))
+	}
+	for _, f := range single.Files {
+		if want := diffOf(catalogueRun, "b/"+f.Path); strings.ReplaceAll(want, "b/", "") != strings.ReplaceAll(f.Diff, "b/", "") {
+			t.Errorf("%s differs:\n%s\nvs\n%s", f.Path, f.Diff, want)
+		}
 	}
 }

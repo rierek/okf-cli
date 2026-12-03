@@ -9,8 +9,8 @@ description: "Migrate a catalogue to OKF 0.2 frontmatter with okf migrate: times
 
 ## Set it up
 
-1. Put the catalogue under git and commit. `migrate` reads author and time for `generated` from git history, so the migration also lands as one reviewable diff.
-2. Optional: map author e-mail addresses to actors in `.okf.toml` under `[git_authors]`. See [Configuration](/okf-cli/reference/configuration/).
+1. Put the catalogue under git and commit, so the migration lands as one reviewable diff and `--apply` can restore every file.
+2. Decide who made the content. `migrate` never reads git history or guesses an author: the step `timestamp` writes `generated: {by, at}` only for files that an `--actor` rule names, for example `--actor '*@topics=process:working-topics' --actor '*=human:erik'`. A selector is `*` or a type, each optionally with `@topics` (files under a topic root: `topics/` directly under the bundle root with a `topics.md` of type `TopicAnchor`) or `@archive` (files below `<bundle>/_archive/`); the most specific selector wins, in the order `<Type>@archive`, `*@archive`, `<Type>@topics`, `<Type>`, `*@topics`, `*`. A file with `timestamp` that no rule names stays and is a finding of kind `no-actor-rule`. `at` is the text of `timestamp` (a date gets `T00:00:00Z`); a file that has `generated` keeps it and loses only `timestamp`.
 3. Run `okf migrate` without `--apply`. It is a dry run.
 
 ```text title="Dry run (first lines)"
