@@ -72,6 +72,16 @@ func TopBundles(root string) ([]BundleDir, error) {
 	return ChildBundles(root)
 }
 
+// IDPrefix is what a concept id of bundle b carries in front of its bundle-relative id: `<name>/`
+// for a bundle under root, nothing in single-bundle mode, where root is the bundle and an id
+// resolves under root without a bundle segment (`okf read` and `okf list` print it so).
+func IDPrefix(root string, b BundleDir) string {
+	if abs, err := filepath.Abs(root); err == nil && abs == b.Root {
+		return ""
+	}
+	return b.Name + "/"
+}
+
 // ListIndexableBundles is Python list_indexable_bundles: the narrower bundle set for index and
 // search call sites only (build-index, the staleness counters, find's whole-catalogue scope). A
 // `.okf.toml` `bundle` key names exactly one real bundle among many scaffolding directories; the

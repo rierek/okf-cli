@@ -33,7 +33,7 @@ func rankLexically(root, query string, terms []string, limit int, filters *where
 	normalised := rank.NormaliseBM25(scores)
 	hits := []*rank.Hit{}
 	for i, r := range rows {
-		hit, err := hydrate(root, r.Path, terms, normalised[i], "lexical")
+		hit, err := hydrate(root, r.Path, terms, normalised[i], "lexical", note)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -46,10 +46,12 @@ func rankLexically(root, query string, terms []string, limit int, filters *where
 
 // hydrate is Python _hydrate_hit: the hit a ranked path stands for, read from the concept file
 // itself. Only the paths that rank are read, which is what makes the FTS arm cheaper than the full
-// scan. It is nil when the path no longer resolves (an index or embedding newer than the tree).
-func hydrate(root, path string, terms []string, score int, provenance string) (*rank.Hit, error) {
+// scan. It is nil when the path names no file: an index or embedding newer than the tree, or one
+// built under another path contract. note reports it, so the hit does not vanish silently.
+func hydrate(root, path string, terms []string, score int, provenance string, note func(string)) (*rank.Hit, error) {
 	ap := catalogue.Join(root, path+".md")
 	if !catalogue.RealFS.IsFile(ap) {
+		note("index lists " + path + ", which names no file; run okf build-index (and build-semantic-index) to refresh it")
 		return nil, nil
 	}
 	text, err := catalogue.ReadFile(ap)
@@ -77,7 +79,7 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 	}
 	hits := []*rank.Hit{}
 	for _, s := range ranked {
-		hit, err := hydrate(root, s.Path, terms, int(math.RoundToEven(100*s.Cosine)), "semantic")
+		hit, err := hydrate(root, s.Path, terms, int(math.RoundToEven(100*s.Cosine)), "semantic", note)
 		if err != nil {
 			return nil, err
 		}
@@ -105,9 +107,12 @@ func substringRanking(root string, terms []string, limit int, filters *where.Fin
 		if err != nil {
 			return nil, err
 		}
-		// The prefix is the bundle's position under root (`_archive/<b>` for an archived one), so
-		// a hit's path is one `okf read` resolves.
-		prefix := filepath.ToSlash(rel)
+		// The prefix is the bundle's position under root (`_archive/<b>` for an archived one, none
+		// for a root that is itself the bundle), so a hit's path is one `okf read` resolves.
+		prefix := ""
+		if rel != "." {
+			prefix = filepath.ToSlash(rel) + "/"
+		}
 		for cid, ap := range catalogue.IterConcepts(scope.Path, true) {
 			text, err := catalogue.ReadFile(ap)
 			if err != nil {
@@ -115,7 +120,7 @@ func substringRanking(root string, terms []string, limit int, filters *where.Fin
 			}
 			doc := frontmatter.Read(text)
 			fm, body := doc.Data(), doc.Body
-			path := prefix + "/" + cid
+			path := prefix + cid
 			if !filters.MatchesLoaded(path, fm) {
 				continue
 			}

@@ -77,8 +77,9 @@ func concepts(root string) ([]concept, error) {
 	}
 	var all []concept
 	for _, b := range bundles {
+		prefix := catalogue.IDPrefix(root, b)
 		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
-			all = append(all, concept{b.Name + "/" + cid, ap})
+			all = append(all, concept{prefix + cid, ap})
 		}
 	}
 	slices.SortFunc(all, func(x, y concept) int {
