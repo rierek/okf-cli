@@ -21,56 +21,85 @@ func (m *migrateRun) linksSelected() bool {
 	return slices.ContainsFunc(m.steps, func(s migrateStep) bool { return s.name == "links" })
 }
 
-// linkText is text with its catalogue-absolute body links rewritten (D83). A `/` link that does not
-// resolve from the bundle root names the catalogue: it becomes the relative link to that location
-// (D80 encoding, query, fragment, title and angle brackets kept), also when the target is missing
-// (finding `dangling`). One that resolves from the bundle root stays, and is an `ambiguous` finding
-// when its first segment is a sibling bundle. One that resolves nowhere stays (`unresolvable`).
-// URLs, anchors, relative links, wikilinks and every dead zone (code, comments, sync spans) are
-// untouched; a managed `okf:index` block is rewritten by the same rule.
-func (m *migrateRun) linkText(ap, path, text string) string {
+// bodyLink is one `/` link of a body that the step `links` judges: Rel is its rewrite (empty when it
+// stays), Kind the finding it earns (`ambiguous`, `unresolvable`, `dangling`, or none) with Detail,
+// Fallback whether it resolves only through a v0.2 fallback.
+type bodyLink struct {
+	linkscan.MdLink
+	Rel, Suffix  string
+	Kind, Detail string
+	Fallback     bool
+}
+
+// scanLinks judges every catalogue-absolute body link of the file ap (D83). A `/` link that does not
+// resolve from the bundle root names the catalogue: it is to become the relative link to that
+// location (D80 encoding), also when the target is missing (`dangling`). One that resolves from the
+// bundle root stays, and is `ambiguous` when its first segment is a sibling bundle. One that resolves
+// nowhere stays (`unresolvable`). URLs, anchors, relative links, wikilinks and every dead zone (code,
+// comments, sync spans) are none; a managed `okf:index` block is read by the same rule.
+func (m *migrateRun) scanLinks(ap, body string) []bodyLink {
 	if m.layout.Kind() != okflink.Catalogue {
-		return text
+		return nil
 	}
 	src, ok := m.layout.BundleOf(ap)
 	if !ok {
-		return text
+		return nil
 	}
-	body := frontmatter.Read(text).Body
-	head := text[:len(text)-len(body)]
 	probe := filepath.Join(m.layout.Root(), "_.md") // a catalogue-root file reads `/` as the catalogue root
-	var b strings.Builder
-	last := 0
+	var out []bodyLink
 	for _, l := range linkscan.MdLinks(body) {
 		if !strings.HasPrefix(l.Target, "/") || strings.HasPrefix(l.Target, "//") {
 			continue
 		}
-		path0, suffix := splitSuffix(l.Target)
-		if strings.Trim(path0, "/") == "" {
+		path, suffix := splitSuffix(l.Target)
+		if strings.Trim(path, "/") == "" {
 			continue
 		}
+		bl := bodyLink{MdLink: l, Suffix: suffix}
 		if t := m.layout.Resolve(ap, l.Target, okflink.BodyLink); t.Exists && t.Fallback == okflink.NoFallback {
-			first, _, _ := strings.Cut(strings.TrimLeft(path0, "/"), "/")
+			first, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 			if first != src.Name && m.isBundle(first) {
-				m.finding(path, "links", "ambiguous", "link "+l.Target+" resolves from the bundle root, and "+first+" is also a bundle: kept")
+				bl.Kind, bl.Detail = "ambiguous", "link "+l.Target+" resolves from the bundle root, and "+first+" is also a bundle: kept"
+				out = append(out, bl)
 			}
 			continue
+		} else {
+			bl.Fallback = t.Exists
 		}
 		t := m.layout.Resolve(probe, l.Target, okflink.BodyLink)
 		_, inBundle := m.layout.BundleOf(t.Abs)
 		switch {
 		case t.Kind == okflink.External || (!t.Exists && !inBundle):
-			m.finding(path, "links", "unresolvable", "link "+l.Target+" resolves neither from the bundle root nor through the catalogue: kept")
-			continue
-		case !t.Exists:
-			m.finding(path, "links", "dangling", "link "+l.Target+" names no file at "+m.layout.CataloguePath(t.Abs)+": rewritten")
+			bl.Kind, bl.Detail = "unresolvable", "link "+l.Target+" resolves neither from the bundle root nor through the catalogue: kept"
+		default:
+			if !t.Exists {
+				bl.Kind, bl.Detail = "dangling", "link "+l.Target+" names no file at "+m.layout.CataloguePath(t.Abs)+": rewritten"
+			}
+			bl.Rel = m.layout.Link(ap, t.Abs, false)
+			if strings.HasSuffix(path, "/") && !strings.HasSuffix(bl.Rel, "/") {
+				bl.Rel += "/"
+			}
 		}
-		rel := m.layout.Link(ap, t.Abs, false)
-		if strings.HasSuffix(path0, "/") && !strings.HasSuffix(rel, "/") {
-			rel += "/"
+		out = append(out, bl)
+	}
+	return out
+}
+
+// linkText is text with the links scanLinks rewrites replaced, their findings reported under `links`.
+func (m *migrateRun) linkText(ap, path, text string) string {
+	body := frontmatter.Read(text).Body
+	head := text[:len(text)-len(body)]
+	var b strings.Builder
+	last := 0
+	for _, l := range m.scanLinks(ap, body) {
+		if l.Kind != "" {
+			m.finding(path, "links", l.Kind, l.Detail)
+		}
+		if l.Rel == "" {
+			continue
 		}
 		b.WriteString(body[last:l.Start])
-		b.WriteString(rel + suffix)
+		b.WriteString(l.Rel + l.Suffix)
 		last = l.End
 	}
 	if last == 0 {

@@ -64,7 +64,7 @@ The `okf_version` key in the `index.md` at the root of a bundle names the versio
 - `/<bundle>/<concept>.md` links, the form that older okf versions wrote, are still read (this is an addition of okf, §12.1 does not list it);
 - the older field `timestamp` and a `# Citations` section are still understood (Appendix B of the specification).
 
-`okf check` prints `okf/bundle/version` for such a bundle. `okf migrate` converts the fields and files it can, but it does not write `okf_version` yet: set that key in the root `index.md` by hand when `migrate` is done. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/). [okf.md](https://okf.md/) is a community guide.
+`okf check` prints `okf/bundle/version` for such a bundle. `okf migrate` converts the fields and files it can; its last step, `version`, sets `okf_version: "0.3"` in the root `index.md` when the bundle then needs no v0.2 fallback and holds no ambiguous link, and otherwise reports `version-blocked` with the blocking findings. Use `okf migrate --step <name>` to run one step; see [migrate a catalogue](/okf-cli/use-cases/migrate-to-okf-0-2/). [okf.md](https://okf.md/) is a community guide.
 
 ## Links
 

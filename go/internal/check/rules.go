@@ -316,7 +316,7 @@ func checkBundleVersion(b *bundleCtx) ([]pathMessage, error) {
 		if b.info.Declared {
 			declares = fmt.Sprintf("declares okf_version %q (0.2 or older, or not a version)", b.info.Version)
 		}
-		return []pathMessage{{path, "bundle " + declares + "; run `okf migrate` to bring it to " + currentSpec}}, nil
+		return []pathMessage{{path, "bundle " + declares + "; run `okf migrate`; its step version sets okf_version to " + currentSpec}}, nil
 	}
 	if major, minor, ok := okflink.MajorMinor(b.info.Version); ok && (major > 0 || minor > 3) {
 		return []pathMessage{{path, fmt.Sprintf("bundle declares okf_version %q, newer than %s; checked best effort with the %s rules",

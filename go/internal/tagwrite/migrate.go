@@ -47,6 +47,7 @@ var migrateSteps = []migrateStep{
 	{"reserved", (*migrateRun).reservedStep},
 	{"tags", (*migrateRun).tagsStep},
 	{"timestamp", (*migrateRun).timestampStep}, // replaced by the generated step of D74
+	{"version", (*migrateRun).versionStep},
 }
 
 func migrateStepNames() []string {
@@ -196,6 +197,12 @@ func planMigrate(root, target string, steps []migrateStep) (*migrateRun, error) 
 			continue
 		}
 		if err := m.file(ap); err != nil {
+			return nil, err
+		}
+	}
+	if m.stepSelected("version") {
+		kept := slices.DeleteFunc(slices.Clone(candidates), func(ap string) bool { return ignored[relPath(root, ap)] })
+		if err := m.planVersions(kept, target); err != nil {
 			return nil, err
 		}
 	}
