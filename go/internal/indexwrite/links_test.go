@@ -45,3 +45,25 @@ func TestManagedBlocksLinkRelative(t *testing.T) {
 		}
 	}
 }
+
+// A concept named INDEX.md can host a managed block; the block never links its host.
+func TestManagedBlockLeavesOutItsHostFile(t *testing.T) {
+	root := initRoot(t, map[string]string{
+		"INDEX.md":     "---\ntype: Note\ntitle: Host\n---\n# Host\n\n" + managed,
+		"x.md":         "---\ntype: Note\ntitle: X\n---\n",
+		"adr/INDEX.md": "---\ntype: Note\ntitle: Adr host\n---\n# Adr\n\n" + managed,
+		"adr/a.md":     "---\ntype: Note\ntitle: A\n---\n",
+	})
+	if err := reindex(t, root, "b"); err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]string{"b/INDEX.md": "* [X](x.md)", "b/adr/INDEX.md": "* [A](a.md)"} {
+		got := readIndex(t, root, rel)
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", rel, want, got)
+		}
+		if strings.Contains(got, "](INDEX.md)") || strings.Contains(got, "[Host]") || strings.Contains(got, "[Adr host]") {
+			t.Errorf("%s lists its own file:\n%s", rel, got)
+		}
+	}
+}
