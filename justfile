@@ -49,7 +49,7 @@ go-find-smoke: go-build
     grep -q "^rank: 1" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
     printf '%s\n' "$hits" | head -n 3
 
-# Homebrew-Formel lokal pruefen: aus den Quellen bauen und `brew test` in einem Wegwerf-Tap (scripts/brew-local-check.sh)
+# Homebrew-Formel lokal pruefen: Release-Artefakte mit `just dist` bauen, Formel aus dem Template rendern, im Wegwerf-Tap installieren und `brew test` (scripts/brew-local-check.sh)
 brew-local-check:
     scripts/brew-local-check.sh
 
