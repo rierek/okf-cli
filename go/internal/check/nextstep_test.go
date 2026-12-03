@@ -13,23 +13,34 @@ func TestReportAdvisesMigrateOnlyWhenItBumps(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
+		args  []string
 		next  bool
 	}{
-		{"clean legacy bundle", map[string]string{"old/index.md": legacy, "old/a.md": concept("")}, true},
+		{"clean legacy bundle", map[string]string{"old/index.md": legacy, "old/a.md": concept("")}, nil, true},
 		{"ambiguous link blocks", map[string]string{
 			"amb/index.md": legacy, "amb/a.md": concept("") + "[x](/sib/c.md)\n", "amb/sib/c.md": concept(""),
 			"sib/index.md": index3, "sib/c.md": concept(""),
-		}, false},
+		}, nil, false},
 		{"one clean bundle among blocked", map[string]string{
 			"old/index.md": legacy, "old/a.md": concept(""),
 			"amb/index.md": legacy, "amb/a.md": concept("") + "[x](/sib/c.md)\n", "amb/sib/c.md": concept(""),
 			"sib/index.md": index3, "sib/c.md": concept(""),
-		}, true},
+		}, nil, true},
+		{"checked bundle blocked, another clean", map[string]string{
+			"old/index.md": legacy, "old/a.md": concept(""),
+			"amb/index.md": legacy, "amb/a.md": concept("") + "[x](/sib/c.md)\n", "amb/sib/c.md": concept(""),
+			"sib/index.md": index3, "sib/c.md": concept(""),
+		}, []string{"amb"}, false},
+		{"external bundle is not migrated", map[string]string{
+			".okf.toml": "external = [\"e\"]\n", "e/index.md": legacy, "e/a.md": concept(""),
+		}, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := tc.files
-			files[".okf.toml"] = ""
-			out, _ := run(t, tree(t, files))
+			if _, ok := files[".okf.toml"]; !ok {
+				files[".okf.toml"] = ""
+			}
+			out, _ := run(t, tree(t, files), tc.args...)
 			if !strings.Contains(out, "okf/bundle/version") {
 				t.Fatalf("no version finding:\n%s", out)
 			}

@@ -148,7 +148,7 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 	}
 	// A mounted source is written under its own root only: the mount target is where its copy lies,
 	// and that copy being published or external is no reason to refuse the source.
-	if target != "" && mount == "" {
+	if target != "" && mount == "" && !versionOnly { // a read-only bundle plans nothing: its files are left out below
 		if err := layout.RefuseWrite(catalogue.Join(root, target)); err != nil {
 			return nil, err
 		}
