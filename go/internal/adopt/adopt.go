@@ -114,11 +114,14 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	for _, m := range moves {
-		touched, _, err := rewrite.RewritePath(realRoot, m.old, m.new)
+		touched, _, skipped, err := rewrite.RewritePath(layout, realRoot, m.old, m.new)
 		if err != nil {
 			return nil, err
 		}
 		log.line("rewrite-path %s %s: %d file(s) written", m.old, m.new, touched)
+		for _, c := range skipped {
+			log.line("%s", c.Text())
+		}
 	}
 	findings, err := check.Scan(root, bundle, nil, nil)
 	if err != nil {
@@ -239,15 +242,17 @@ func planLinks(layout *okflink.Layout, repo string, moves map[string]string) (te
 		if !strings.HasSuffix(path, ".md") {
 			return nil
 		}
-		if r, ro := layout.ReadOnly(path); ro {
-			readOnly = okflink.CountReadOnly(readOnly, r)
-			return nil
-		}
 		text, ok, err := catalogue.ReadFileVerbatim(path)
 		if err != nil || !ok {
 			return err
 		}
 		next, e := rewriteLinks(layout, text, path, moves)
+		if r, ro := layout.ReadOnly(path); ro {
+			if len(e) > 0 {
+				readOnly = okflink.CountReadOnly(readOnly, r)
+			}
+			return nil
+		}
 		if len(e) > 0 {
 			texts[path] = next
 			for i := range e {

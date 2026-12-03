@@ -299,6 +299,9 @@ func TestLinksInReadOnlyBundlesAreLeftAloneAndCounted(t *testing.T) {
 	write(t, dir, "docs/.okf.toml", "[published]\nother = \"/src/other\"\n")
 	sh(t, dir, "git", "add", "-A")
 	sh(t, dir, "git", "commit", "-q", "-m", "published other")
+	write(t, dir, "docs/other/plain.md", "plain docs/runbook.md\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "plain mention")
 	before := read(t, dir, "docs/other/note.md")
 	out, err := adoptCmd(t, root, append(moveArgs, "--apply")...)
 	if err != nil {
@@ -306,6 +309,9 @@ func TestLinksInReadOnlyBundlesAreLeftAloneAndCounted(t *testing.T) {
 	}
 	if read(t, dir, "docs/other/note.md") != before {
 		t.Error("a file of a published bundle was rewritten")
+	}
+	if got := read(t, dir, "docs/other/plain.md"); got != "plain docs/runbook.md\n" {
+		t.Errorf("a plain mention in a published bundle was rewritten: %q", got)
 	}
 	if !strings.Contains(out, "read-only      other  (published copy of /src/other") || !strings.Contains(out, "file(s) skipped") {
 		t.Errorf("the skipped bundle is not reported:\n%s", out)

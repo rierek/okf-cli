@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/complete"
 	"nas/volume1/data/git/okf-tools/go/internal/diffs"
+	"nas/volume1/data/git/okf-tools/go/internal/okflink"
 	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
 )
 
@@ -89,8 +90,9 @@ func replaceStandalone(text, old, new string) (string, int) {
 
 // planRewritePath is Python rewrite_path: the literal old->new replace across the text files below
 // scanRoot. It writes nothing and returns the number of files touched, the plan and the files
-// that are not valid UTF-8.
-func planRewritePath(scanRoot, old, new string) (touched int, plan []diffs.PlanEntry, skipped []string, err error) {
+// that are not valid UTF-8. A file in a published or external bundle of layout is left out of the
+// plan and counted in readOnly when the replace would have changed it.
+func planRewritePath(layout *okflink.Layout, scanRoot, old, new string) (touched int, plan []diffs.PlanEntry, skipped []string, readOnly []okflink.ReadOnlyCount, err error) {
 	skipped = []string{}
 	catalogue.SortedWalk(scanRoot, func(dirpath string, dirnames, filenames []string) []string {
 		if err != nil {
@@ -120,13 +122,17 @@ func planRewritePath(scanRoot, old, new string) (touched int, plan []diffs.PlanE
 				continue
 			}
 			if newText, n := replaceStandalone(text, old, new); n > 0 {
+				if r, ro := layout.ReadOnly(ap); ro {
+					readOnly = okflink.CountReadOnly(readOnly, r)
+					continue
+				}
 				touched++
 				plan = append(plan, diffs.PlanEntry{Path: rel, Old: &text, New: &newText})
 			}
 		}
 		return catalogue.PruneWalkDirs(dirnames)
 	})
-	return touched, plan, skipped, err
+	return touched, plan, skipped, readOnly, err
 }
 
 func hasAnySuffix(name string, suffixes []string) bool {
@@ -149,7 +155,11 @@ func runRewritePath(root string, a *cli.Args) (any, error) {
 		scanRoot = abs
 	}
 	dry := a.Bool("check")
-	touched, plan, skipped, err := planRewritePath(scanRoot, a.String("old"), a.String("new"))
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	touched, plan, skipped, readOnly, err := planRewritePath(layout, scanRoot, a.String("old"), a.String("new"))
 	if err != nil {
 		return nil, err
 	}
@@ -160,13 +170,18 @@ func runRewritePath(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
-		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped), nil
+		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "read_only", okflink.ReadOnlyData(readOnly)), nil
 	}
 	verb := "written"
 	if dry {
 		verb = "affected (dry-run)"
 	}
-	printFixReport(files, skipped, fmt.Sprintf("%d file(s) %s\n", touched, verb))
+	var tail strings.Builder
+	for _, c := range readOnly {
+		tail.WriteString(c.Text() + "\n")
+	}
+	fmt.Fprintf(&tail, "%d file(s) %s\n", touched, verb)
+	printFixReport(files, skipped, tail.String())
 	return nil, nil
 }
 
