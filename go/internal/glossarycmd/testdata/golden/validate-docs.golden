@@ -6,7 +6,8 @@ warning: the glossary block for collection demo.col.parts shows names in "de", b
 error: the glossary block for collection demo.col.entrances no longer matches the register (docs/stale.md, line 3)
   fix: run okf glossary update to rewrite the block
 error: the glossary block demo.col.nowhere names no collection of the register (docs/stale.md, line 7)
-  fix: correct the handle in the start marker, or add the collection to the register
+  fix: correct the name in the start marker (the name of the collection, like demo.col.basics), or add the collection to the register
 validate docs: 2 errors, 1 warning
 --- stderr
-note: docs/far.md: line 3: block demo.col.far skipped: needs register 'gone', not available on this host
+note: the glossary block demo.col.far (docs/far.md, line 3) was not checked: it needs register 'gone', which is not available on this host
+  fix: make register 'gone' available on this host, then run okf glossary validate docs again

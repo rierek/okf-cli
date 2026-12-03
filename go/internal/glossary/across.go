@@ -87,7 +87,7 @@ func (s *Set) addPublished(root string, published map[string]any) error {
 	for _, scope := range scopes {
 		file, _ := published[scope].(string)
 		if !scopePattern.MatchString(scope) || file == "" || !filepath.IsLocal(file) {
-			return okferr.Newf(okferr.InvalidInput, "[published] %s = %q: a lowercase scope name and a path inside the root are required", scope, file)
+			return okferr.Newf(okferr.InvalidInput, "the entry %s = %q in [published] of .okf.toml is not valid: write a lowercase scope name like `softarch`, and a path that lies inside the root", scope, file)
 		}
 		s.add(scope, filepath.Join(root, file))
 	}
@@ -108,7 +108,7 @@ func (s *Set) addIncluded(config map[string]any) error {
 	for _, v := range names {
 		scope, _ := v.(string)
 		if !scopePattern.MatchString(scope) {
-			return okferr.Newf(okferr.InvalidInput, "[register] include entry %v: a lowercase scope name is required", v)
+			return okferr.Newf(okferr.InvalidInput, "include entry %v in .okf.toml has no valid scope name: write a lowercase scope like `softarch`", v)
 		}
 		if seen[scope] {
 			continue

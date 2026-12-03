@@ -27,7 +27,7 @@ After the origin of a term or collection renamed it, the own register still hold
 ```text
 $ okf glossary update
 docs/guide.md:5  demo.col.configuration  updated
-docs/old.md:3  demo.col.gone  error: marker "demo.col.gone" not resolvable to a collection
+docs/old.md:3  demo.col.gone  error: the glossary block demo.col.gone names no collection of the register
 ```
 
 A stale handle adds one line before the blocks:

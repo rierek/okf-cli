@@ -1,6 +1,9 @@
 package glossary
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // enums checks the values of the enumeration fields against their origin terms, as they are now
 // (R26): a value that was deleted or moved out of the subtree, a foreign draft, a status the field
@@ -35,9 +38,23 @@ func (d *dataCheck) enums() {
 			if sp.missing != "" {
 				continue
 			}
-			if why := set.enumProblem(f, sp, value); why != "" {
-				d.err(rec, fmt.Sprintf("has the field %s with a value that does not fit: %s", f.Name, why), fmt.Sprintf("set %s to a value the origin term offers", f.Name))
+			if why := set.enumWhyOf(f, sp, value); why.Raw != "" {
+				d.err(rec, fmt.Sprintf("has the field %s, whose value is not allowed: %s", f.Name, why.Plain), enumFix(set, f))
 			}
 		}
 	}
+}
+
+// enumFix names the values the field allows, and where the schema takes them from.
+func enumFix(set *Set, f Field) string {
+	words := "children"
+	if f.enumDepth() == "descendants" {
+		words = "descendants"
+	}
+	source := fmt.Sprintf("the schema takes the values from the %s of %s (enum_from)", words, f.EnumFrom)
+	allowed, _ := set.Allowed(f)
+	if len(allowed) == 0 {
+		return fmt.Sprintf("clear %s, or add terms below %s first; %s", f.Name, f.EnumFrom, source)
+	}
+	return fmt.Sprintf("set %s to one of %s; %s", f.Name, strings.Join(allowed, ", "), source)
 }

@@ -215,7 +215,7 @@ func (s *Schema) addKind(kind Kind, table any) {
 			if owner == kind {
 				s.fault(where, "redefines a field the register already has", "remove it; an extension only adds new fields, it never redefines, renames or removes one")
 			} else {
-				s.fault(where, fmt.Sprintf("uses a name that belongs to a field of %s", owner), "choose another name; an extension only adds new fields")
+				s.fault(where, fmt.Sprintf("uses a name that the register already uses for a field of %s entries", owner), "choose another name; an extension only adds new fields")
 			}
 			continue
 		}
@@ -389,7 +389,7 @@ func parseField(name string, raw any, statuses []string) (Field, []fieldProblem)
 	}
 	if f.Type == "enum" {
 		if !enumFrom.MatchString(f.EnumFrom) {
-			bad("is an enumeration without a valid enum_from", `add enum_from = "<handle>#<id>" naming the term whose children are the values`)
+			bad("is an enumeration without a valid enum_from", `add enum_from = "demo.trm.colour#1a2b", the name and the ID of the term whose children are the allowed values`)
 		}
 		if !slices.Contains([]string{"", "children", "descendants"}, f.EnumDepth) {
 			bad(fmt.Sprintf("has the enum_depth %q, which does not exist", f.EnumDepth), "use children or descendants")

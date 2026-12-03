@@ -76,8 +76,8 @@ func checkData(e *Env) ([]Finding, error) {
 	d.stale()
 	if d.aroundErr != nil {
 		d.findings = append(d.findings, Finding{Severity: SeverityError, Subject: reg.Scope,
-			Message: "the other registers could not be opened, so the checks that compare registers did not run (parent links across registers, enumeration values, stale handles): " + d.aroundErr.Error(),
-			Fix:     "remove the cause named above, then run okf glossary validate data again"})
+			Message: "the other registers that this one includes could not be opened (" + d.aroundErr.Error() + "), so loops of parent links, enumeration values and outdated handles across registers were not checked",
+			Fix:     "correct the cause named in brackets, then run okf glossary validate data again"})
 	}
 	return d.findings, nil
 }

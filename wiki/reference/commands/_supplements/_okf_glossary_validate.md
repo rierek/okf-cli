@@ -12,7 +12,7 @@ error: the glossary block for collection demo.col.basics no longer matches the r
 validate: 1 error, 0 warnings
 ```
 
-The output ends with a count line, `validate: 2 errors, 1 warnings` (`validate schema: …` for a named check); the noun is singular for one (`1 error`, `1 warning`).
+The output ends with a count line, `validate: 2 errors, 1 warning` (`validate schema: …` for a named check); the noun is singular for one (`1 error`, `1 warning`).
 
 - An **error** makes the call exit with `non_conformant` (exit code 4).
 - **Warnings** alone exit 0.
@@ -121,7 +121,7 @@ The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged t
 - Severity: error
 - When: the handle names no collection of the own register
 
-**`the glossary block <handle> names more than one entry of the register`**
+**`the glossary block <handle> matches more than one entry of the register`**
 
 - Severity: error
 - When: the handle names more than one record
@@ -148,7 +148,7 @@ The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged t
 
 A term with the flag `language_neutral` counts as translated and is left out of the language warning. A block that is out of date gets no second finding for the same fault; a block with a language warning that is up to date gets the warning only.
 
-A block of a collection that needs a register the host does not give (a term reference into a register that is not included or not mapped) is skipped: it gets no finding, and a `note:` line on stderr names the document, the block and the register (`block demo.col.far skipped: needs register 'gone', not available on this host`). An unavailable register never makes a block out of date.
+A block of a collection that needs a register the host does not give (a term reference into a register that is not included or not mapped) is skipped: it gets no finding, and a `note:` line on stderr names the document, the block and the register (`the glossary block demo.col.far (docs/far.md, line 3) was not checked: it needs register 'gone', which is not available on this host`, followed by an indented `fix:` line). An unavailable register never makes a block out of date.
 
 Without a declared register the check reports nothing and the note about the missing declaration shows.
 

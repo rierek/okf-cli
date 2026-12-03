@@ -48,7 +48,7 @@ func TestSetRefusesAForeignDraftEnumerationValue(t *testing.T) {
 
 func TestValidateDataReportsAnEnumerationValueThatIsAForeignDraft(t *testing.T) {
 	got := run(t, enumHost(t, "softarch.trm.draft-child#4c04"), "validate", "data")
-	if !strings.Contains(got, "exit: 4\n") || !strings.Contains(got, "error: term ham.trm.thing (ham.jsonl, line 1) has the field part with a value that does not fit: softarch.trm.draft-child#4c04 is a draft of register softarch") {
+	if !strings.Contains(got, "exit: 4\n") || !strings.Contains(got, "error: term ham.trm.thing (ham.jsonl, line 1) has the field part, whose value is not allowed: the term softarch.trm.draft-child#4c04 is still a draft in register softarch") {
 		t.Errorf("a register holding a foreign draft value fails validate data: %s", got)
 	}
 }

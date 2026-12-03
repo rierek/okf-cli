@@ -19,12 +19,12 @@ error: the schema extension b/register.schema.toml: field term.empty has no type
   fix: add type = "string", for example; the types are id, handle, string, text, bool, choice, enum, pointer, pointers, aliases, strings, references
 error: the schema extension b/register.schema.toml: field term.flagged has the attribute "required", which must be true or false
   fix: write required = true or required = false
-error: the schema extension b/register.schema.toml: field term.form uses a name that belongs to a field of collection
+error: the schema extension b/register.schema.toml: field term.form uses a name that the register already uses for a field of collection entries
   fix: choose another name; an extension only adds new fields
 error: the schema extension b/register.schema.toml: field term.idtype has the type "id", which only the register's own fields use
   fix: choose another type, for example string or text
 error: the schema extension b/register.schema.toml: field term.kinds is an enumeration without a valid enum_from
-  fix: add enum_from = "<handle>#<id>" naming the term whose children are the values
+  fix: add enum_from = "demo.trm.colour#1a2b", the name and the ID of the term whose children are the allowed values
 error: the schema extension b/register.schema.toml: field term.kinds has the enum_depth "deep", which does not exist
   fix: use children or descendants
 error: the schema extension b/register.schema.toml: field term.kinds has the enum_status "nonsense", which is not a status of the register

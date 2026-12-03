@@ -58,7 +58,7 @@ func TestValidateDocsReportsAnAmbiguousHandle(t *testing.T) {
 	twin := shelf + `{"id": "1c09", "kind": "collection", "name": "Entrances", "summary": "Twin.", "members": [], "form": "list"}
 `
 	root := docsRoot(t, twin, map[string]string{"a.md": "<!-- okf:glossary demo.col.entrances -->\nx\n" + closeMark + "\n"})
-	if got := messages(validateDocs(t, root), SeverityError); got != `a.md | the glossary block demo.col.entrances names more than one entry of the register (a.md, line 1)` {
+	if got := messages(validateDocs(t, root), SeverityError); got != `a.md | the glossary block demo.col.entrances matches more than one entry of the register (a.md, line 1)` {
 		t.Errorf("got %q", got)
 	}
 }
@@ -114,7 +114,7 @@ func TestValidateDocsSkipsABlockOfAnUnavailableRegisterWithANote(t *testing.T) {
 `
 	root := docsRoot(t, far, map[string]string{"a.md": "<!-- okf:glossary demo.col.far -->\nstale\n" + closeMark + "\n"})
 	r := validateDocs(t, root)
-	if len(r.Findings) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "a.md: line 1: block demo.col.far skipped: needs register 'gone'") {
+	if len(r.Findings) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "the glossary block demo.col.far (a.md, line 1) was not checked: it needs register 'gone'") {
 		t.Errorf("findings %v, notes %v", r.Findings, r.Notes)
 	}
 }

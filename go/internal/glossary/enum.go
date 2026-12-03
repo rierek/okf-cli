@@ -83,25 +83,37 @@ func (s *Set) enumSpace(f Field) enumSpace {
 	return sp
 }
 
+// enumWhy is the reason a value is no value of an enumeration field in two wordings: Raw, the short
+// text of the write verbs and the dependent check, and Plain, for a reader of `validate data` who
+// does not know the register model. Both are empty when the value is one.
+type enumWhy struct{ Raw, Plain string }
+
 // enumReason says why a term below the origin is no value of the field, "" when it is one. A
 // foreign draft is none (R5, D62), nor a term whose status the field filters out. With needRef a
 // foreign term must also be one this register sees through a reference (D40, D102).
 func (s *Set) enumReason(f Field, sp enumSpace, rec *Record, needRef bool) string {
+	return s.enumReasonOf(f, sp, rec, needRef).Raw
+}
+
+func (s *Set) enumReasonOf(f Field, sp enumSpace, rec *Record, needRef bool) enumWhy {
 	foreign := sp.reg != s.Own
 	if foreign {
 		if _, ok := s.foreignOrigin(rec, true); !ok {
-			return fmt.Sprintf("is a draft of register %s: a foreign draft is no value", sp.reg.Scope)
+			return enumWhy{fmt.Sprintf("is a draft of register %s: a foreign draft is no value", sp.reg.Scope),
+				fmt.Sprintf("is still a draft in register %s, and drafts of other registers are not allowed as values", sp.reg.Scope)}
 		}
 	}
 	if len(f.EnumStatus) > 0 && !slices.Contains(f.EnumStatus, rec.Status) {
-		return fmt.Sprintf("has status %s; the field takes %s", rec.Status, strings.Join(f.EnumStatus, ", "))
+		return enumWhy{fmt.Sprintf("has status %s; the field takes %s", rec.Status, strings.Join(f.EnumStatus, ", ")),
+			fmt.Sprintf("has the status %s, but the field accepts only terms with the status %s", rec.Status, strings.Join(f.EnumStatus, " or "))}
 	}
 	if foreign && needRef {
 		if _, ok := s.foreignOrigin(rec, false); !ok {
-			return fmt.Sprintf("is a term of register %s that this register does not reference: reference it first (okf glossary reference)", sp.reg.Scope)
+			return enumWhy{fmt.Sprintf("is a term of register %s that this register does not reference: reference it first (okf glossary reference)", sp.reg.Scope),
+				fmt.Sprintf("is a term of register %s, which this register does not reference yet", sp.reg.Scope)}
 		}
 	}
-	return ""
+	return enumWhy{}
 }
 
 // Allowed is the set of values an enumeration field allows from the current state of its origin:
@@ -124,34 +136,46 @@ func (s *Set) Allowed(f Field) (values []string, available bool) {
 // field filters out, or a foreign term the register does not reference. The origin term itself
 // being gone is a problem of every value. Callers handle sp.missing before.
 func (s *Set) enumProblem(f Field, sp enumSpace, value string) string {
+	return s.enumWhyOf(f, sp, value).Raw
+}
+
+// enumWhyOf is enumProblem in both wordings.
+func (s *Set) enumWhyOf(f Field, sp enumSpace, value string) enumWhy {
 	m := pointer.FindStringSubmatch(value)
 	if m == nil {
-		return fmt.Sprintf("%q is no handle#id of a term", value)
+		return enumWhy{fmt.Sprintf("%q is no handle#id of a term", value),
+			fmt.Sprintf("the value %q is not written as the name and the ID of a term, like demo.trm.colour#1a2b", value)}
 	}
 	if sp.origin == nil {
-		return fmt.Sprintf("%s: the origin term %s is removed or not visible", value, f.EnumFrom)
+		return enumWhy{fmt.Sprintf("%s: the origin term %s is removed or not visible", value, f.EnumFrom),
+			fmt.Sprintf("the term %s, which the field takes its values from, was removed or cannot be seen", f.EnumFrom)}
 	}
 	if m[1] == sp.reg.Scope {
 		for _, rec := range sp.members {
 			if rec.ID != m[2] {
 				continue
 			}
-			if why := s.enumReason(f, sp, rec, true); why != "" {
-				return value + " " + why
+			if why := s.enumReasonOf(f, sp, rec, true); why.Raw != "" {
+				return enumWhy{value + " " + why.Raw, "the term " + value + " " + why.Plain}
 			}
-			return ""
+			return enumWhy{}
 		}
 		for _, rec := range sp.reg.ByID(m[2]) {
 			if rec.Kind == KindRemoved {
-				return fmt.Sprintf("%s was removed in register %s", value, sp.reg.Scope)
+				return enumWhy{fmt.Sprintf("%s was removed in register %s", value, sp.reg.Scope),
+					fmt.Sprintf("the term %s was removed from register %s", value, sp.reg.Scope)}
 			}
 		}
 	}
-	word := "child"
+	word, words := "child", "children"
 	if f.enumDepth() == "descendants" {
-		word = "descendant"
+		word, words = "descendant", "descendants"
 	}
-	return fmt.Sprintf("%s is not a %s of %s", value, word, f.EnumFrom)
+	plain := fmt.Sprintf("the term %s is not a %s of %s", value, word, f.EnumFrom)
+	if m[2] == sp.origin.ID && m[1] == sp.reg.Scope {
+		plain = fmt.Sprintf("%s is the term the field starts from, and the field accepts only its %s", value, words)
+	}
+	return enumWhy{fmt.Sprintf("%s is not a %s of %s", value, word, f.EnumFrom), plain}
 }
 
 // enumValues applies the enumeration assignments of `set` to the term: every value is checked

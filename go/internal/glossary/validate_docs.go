@@ -55,7 +55,8 @@ func (s *Set) checkDoc(e *Env, doc document) []Finding {
 			add(b.Line, SeverityError, ev.Problem.Plain, ev.Problem.Fix)
 			continue
 		case BlockSkipped:
-			e.Note(fmt.Sprintf("%s: line %d: block %s skipped: %s", doc.rel, b.Line, b.Handle, ev.Message))
+			missing := registers(ev.Rendered.Missing)
+			e.Note(fmt.Sprintf("the glossary block %s (%s, line %d) was not checked: it needs %s, which is not available on this host\n  fix: make %s available on this host, then run okf glossary validate docs again", b.Handle, doc.rel, b.Line, missing, missing))
 			continue
 		case BlockUpdated:
 			add(b.Line, SeverityError, fmt.Sprintf("the glossary block for %s %s no longer matches the register", kindWords([]Kind{ev.Col.Kind}), b.Handle), "run okf glossary update to rewrite the block")

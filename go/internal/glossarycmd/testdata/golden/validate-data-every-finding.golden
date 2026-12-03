@@ -45,8 +45,8 @@ error: collection demo.col.set (b/register.jsonl, line 11) is missing the requir
   fix: add a value for req to the line
 error: removed entry 0c03 (b/register.jsonl, line 15) has the field name, which does not belong to a removed entry
   fix: delete the field name from the line
-error: term demo.trm.root (b/register.jsonl, line 2) has the field part with a value that does not fit: demo.trm.kinds#0a10 is not a child of demo.trm.kinds#0a10
-  fix: set part to a value the origin term offers
+error: term demo.trm.root (b/register.jsonl, line 2) has the field part, whose value is not allowed: demo.trm.kinds#0a10 is the term the field starts from, and the field accepts only its children
+  fix: clear part, or add terms below demo.trm.kinds#0a10 first; the schema takes the values from the children of demo.trm.kinds#0a10 (enum_from)
 error: term demo.trm.dup (b/register.jsonl, line 5) shares the ID 0a04 with another entry (lines 5, 6)
   fix: give one of the entries another unused ID
 error: term demo.trm.back (b/register.jsonl, line 13) uses the ID 0c01, which belonged to an entry that was removed (lines 12, 13) and is never reused
@@ -81,15 +81,15 @@ validate data: 1 error, 0 warnings
 $ okf glossary validate data
 exit: 4
 --- stdout
-error: the other registers could not be opened, so the checks that compare registers did not run (parent links across registers, enumeration values, stale handles): [register] include entry 7: a lowercase scope name is required
-  fix: remove the cause named above, then run okf glossary validate data again
+error: the other registers that this one includes could not be opened (include entry 7 in .okf.toml has no valid scope name: write a lowercase scope like `softarch`), so loops of parent links, enumeration values and outdated handles across registers were not checked
+  fix: correct the cause named in brackets, then run okf glossary validate data again
 validate data: 1 error, 0 warnings
 --- stderr
 
 $ okf glossary validate data
 exit: 4
 --- stdout
-error: term ham.trm.thing (ham.jsonl, line 1) has the field part with a value that does not fit: softarch.trm.draft-child#4c04 is a draft of register softarch: a foreign draft is no value
-  fix: set part to a value the origin term offers
+error: term ham.trm.thing (ham.jsonl, line 1) has the field part, whose value is not allowed: the term softarch.trm.draft-child#4c04 is still a draft in register softarch, and drafts of other registers are not allowed as values
+  fix: set part to one of softarch.trm.child#1c01; the schema takes the values from the children of softarch.trm.aos#6b1b (enum_from)
 validate data: 1 error, 0 warnings
 --- stderr

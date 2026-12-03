@@ -131,7 +131,7 @@ func TestExtensionCannotRedefineACoreField(t *testing.T) {
 
 func TestExtensionFieldNameOfAnotherKindsCoreFieldIsRefused(t *testing.T) {
 	got := messages(validateWith(t, registerToml, "[term.fields]\nform = { type = \"string\" }\n", "schema"), SeverityError)
-	if !strings.Contains(got, "field term.form uses a name that belongs to a field of collection") {
+	if !strings.Contains(got, "field term.form uses a name that the register already uses for a field of collection entries") {
 		t.Errorf("errors = %q", got)
 	}
 }

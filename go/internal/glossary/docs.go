@@ -146,7 +146,7 @@ func (s *Set) updateText(text string) (string, []BlockReport) {
 	blocks, problems := ScanBlocks(text)
 	var reports []BlockReport
 	for _, p := range problems {
-		reports = append(reports, BlockReport{Line: p.Line, Status: BlockError, Message: p.Message})
+		reports = append(reports, BlockReport{Line: p.Line, Status: BlockError, Message: p.Plain})
 	}
 	var out strings.Builder
 	pos := 0
@@ -181,7 +181,7 @@ func (s *Set) evalBlock(text string, b Block) blockEval {
 	ev := blockEval{BlockReport: BlockReport{Line: b.Line, Handle: b.Handle}}
 	col, problem := s.Own.markerCollection(b.Handle)
 	if problem != nil {
-		ev.Status, ev.Message, ev.Problem = BlockError, problem.Message, problem
+		ev.Status, ev.Message, ev.Problem = BlockError, problem.Plain, problem
 		return ev
 	}
 	ev.Rendered = s.Render(col)
@@ -209,19 +209,20 @@ func (r *Register) markerCollection(handle string) (*Record, *BlockProblem) {
 			hits = append(hits, h)
 		}
 	}
+	kind := ""
+	if len(hits) == 1 {
+		kind = kindWords([]Kind{hits[0].Record.Kind})
+	}
 	switch {
 	case len(hits) == 0:
-		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q not resolvable to a collection", handle),
-			Plain: fmt.Sprintf("the glossary block %s names no collection of the register", handle),
-			Fix:   "correct the handle in the start marker, or add the collection to the register"}
+		return nil, &BlockProblem{Plain: fmt.Sprintf("the glossary block %s names no collection of the register", handle),
+			Fix: "correct the name in the start marker (the name of the collection, like demo.col.basics), or add the collection to the register"}
 	case len(hits) > 1:
-		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q is ambiguous", handle),
-			Plain: fmt.Sprintf("the glossary block %s names more than one entry of the register", handle),
-			Fix:   "write the handle of the collection in the start marker so that it names one entry"}
+		return nil, &BlockProblem{Plain: fmt.Sprintf("the glossary block %s matches more than one entry of the register", handle),
+			Fix: "write the full name of the collection in the start marker, like demo.col.basics, so that it matches one entry"}
 	case hits[0].Record.Kind != KindCollection && hits[0].Record.Kind != KindColRef:
-		return nil, &BlockProblem{Message: fmt.Sprintf("marker %q names a %s, not a collection", handle, kindWords([]Kind{hits[0].Record.Kind})),
-			Plain: fmt.Sprintf("the glossary block %s names a %s, but a block shows a collection", handle, kindWords([]Kind{hits[0].Record.Kind})),
-			Fix:   "write the handle of a collection in the start marker"}
+		return nil, &BlockProblem{Plain: fmt.Sprintf("the glossary block %s names a %s, but a block shows a collection", handle, kind),
+			Fix: "write the name of a collection in the start marker, like demo.col.basics"}
 	}
 	return hits[0].Record, nil
 }

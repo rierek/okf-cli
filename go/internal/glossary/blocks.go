@@ -56,14 +56,19 @@ func (b Block) WithHandle(text, handle string) string {
 
 // BlockProblem is a marker that makes no block: a marker line that is none of the two forms, a
 // closing marker without an opening one, an opening marker without a closing one. The text of such
-// a marker is never touched. Message is the short text of `update`; Plain and Fix are the words of
-// `validate docs`: the problem for a reader who does not know the register, and what to do.
+// a marker is never touched. Plain says what is wrong in words for a reader who does not know the
+// register (Line is not set for a marker that names no collection); Fix says what to do. `update`
+// shows Plain, `validate docs` both.
 type BlockProblem struct {
-	Line    int
-	Message string
-	Plain   string
-	Fix     string
+	Line  int
+	Plain string
+	Fix   string
 }
+
+// exampleOpenMarker is an opening marker with a handle as an example for fix texts.
+var exampleOpenMarker = fmt.Sprintf(blockOpenFormat, "demo.col.basics")
+
+const exampleHandleHint = ", with the name of the collection in place of demo.col.basics"
 
 // ScanBlocks lists the glossary blocks of a document in order, and the markers that make none.
 // A marker inside a fenced code block is example text and counts for nothing (D55).
@@ -82,8 +87,8 @@ func ScanBlocks(text string) ([]Block, []BlockProblem) {
 	var problems []BlockProblem
 	var open *Block
 	unclosed := func() {
-		problems = append(problems, BlockProblem{open.Line, fmt.Sprintf("block %s has no closing marker %s", open.Handle, blockClose),
-			fmt.Sprintf("the glossary block %s is never closed", open.Handle), "add the end marker " + blockClose + " below the block"})
+		problems = append(problems, BlockProblem{Line: open.Line, Plain: fmt.Sprintf("the glossary block %s is never closed", open.Handle),
+			Fix: "add the end marker " + blockClose + " below the block"})
 		open = nil
 	}
 	offset := 0
@@ -104,19 +109,19 @@ func ScanBlocks(text string) ([]Block, []BlockProblem) {
 			open = &Block{Handle: line[m[2]:m[3]], Line: i + 1, HandleStart: start + m[2], HandleEnd: start + m[3], Body: offset, EOL: eol}
 		case blockCloseRE.MatchString(line):
 			if open == nil {
-				problems = append(problems, BlockProblem{i + 1, "closing marker without an opening marker",
-					"the end marker of a glossary block has no start marker before it", "delete the line, or add the start marker " + fmt.Sprintf(blockOpenFormat, "<handle>") + " above the block"})
+				problems = append(problems, BlockProblem{Line: i + 1, Plain: "the end marker of a glossary block has no start marker before it",
+					Fix: "delete the line, or add the start marker " + exampleOpenMarker + " above the block" + exampleHandleHint})
 				continue
 			}
 			open.Close = start
 			blocks = append(blocks, *open)
 			open = nil
 		case blockOpenLoose.MatchString(line):
-			problems = append(problems, BlockProblem{i + 1, fmt.Sprintf("marker is not of the form %s", fmt.Sprintf(blockOpenFormat, "<handle>")),
-				"this line looks like the start marker of a glossary block but is written wrongly", "write it exactly as " + fmt.Sprintf(blockOpenFormat, "<handle>")})
+			problems = append(problems, BlockProblem{Line: i + 1, Plain: "this line looks like the start marker of a glossary block but is written wrongly",
+				Fix: "write it exactly as " + exampleOpenMarker + exampleHandleHint})
 		case blockCloseLoose.MatchString(line):
-			problems = append(problems, BlockProblem{i + 1, fmt.Sprintf("marker is not of the form %s", blockClose),
-				"this line looks like the end marker of a glossary block but is written wrongly", "write it exactly as " + blockClose})
+			problems = append(problems, BlockProblem{Line: i + 1, Plain: "this line looks like the end marker of a glossary block but is written wrongly",
+				Fix: "write it exactly as " + blockClose})
 		}
 	}
 	if open != nil {
