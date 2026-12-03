@@ -23,7 +23,7 @@ func TestAddCollectionThenShowListsItAtTheMemberAndItsDescendants(t *testing.T) 
 	if show := run(t, root, "show", "Schablone"); !strings.Contains(show, "  collection: demo.col.wiring\n") {
 		t.Errorf("show lists the collection at the member term: %s", show)
 	}
-	if show := run(t, root, "show", "demo.col.wiring"); !strings.Contains(show, "presentation: table, names in de") || !strings.Contains(show, "member: demo.trm.template") {
+	if show := run(t, root, "show", "demo.col.wiring"); !strings.Contains(show, "presentation: table, names in de") || !strings.Contains(show, "member:       demo.trm.template") {
 		t.Errorf("show of the collection: %s", show)
 	}
 }

@@ -192,3 +192,13 @@ func TestExportGoldens(t *testing.T) {
 		t.Errorf("file differs from stdout:\n%s", file)
 	}
 }
+
+// R4: the piped answer and --json carry no escape sequence.
+func TestPipedAndJSONAnswersCarryNoEscapeSequence(t *testing.T) {
+	root := rootCopy(t, "root")
+	for _, args := range [][]string{{"list"}, {"show", "Root"}, {"show", "Schablone"}, {"list", "--json"}, {"show", "Root", "--json"}} {
+		if out := run(t, root, args...); strings.Contains(out, "\x1b") {
+			t.Errorf("okf glossary %v carries an escape sequence:\n%q", args, out)
+		}
+	}
+}

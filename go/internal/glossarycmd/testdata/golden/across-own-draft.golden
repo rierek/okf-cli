@@ -2,9 +2,12 @@ $ okf glossary show Entwurf
 exit: 0
 --- stdout
 ham.trm.entwurf#4e04  term  [own]
+  ## summary ##
   Entwurf — An own draft.
+
+  ## Fields ##
   status: draft
-  alias: Draft (en)
-  alias: Skizze
-  avoid: Konzept
+  alias:  Draft (en)
+  alias:  Skizze
+  avoid:  Konzept
 --- stderr

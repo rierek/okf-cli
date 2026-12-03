@@ -2,6 +2,9 @@ $ okf glossary show tem.trm.old-slug#8f08
 exit: 0
 --- stdout
 tem.trm.vorlage#8f08  term  [available]
+  ## summary ##
   Vorlage — A form to fill in (tem).
+
+  ## Fields ##
   status: approved
 --- stderr

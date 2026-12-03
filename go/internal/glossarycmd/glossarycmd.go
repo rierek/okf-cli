@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
@@ -88,7 +89,7 @@ func runShow(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return data, nil
 	}
-	stdio.Print(showText(set, res))
+	stdio.Print(showText(set, res, stdoutPainter()))
 	return nil, nil
 }
 
@@ -135,14 +136,14 @@ func collectionHandles(set *glossary.Set, h glossary.Hit) []string {
 }
 
 // showText is the text answer: one block per hit, or the removed IDs.
-func showText(set *glossary.Set, res glossary.Result) string {
+func showText(set *glossary.Set, res glossary.Result, paint painter) string {
 	var sb strings.Builder
 	for _, rec := range res.Removed {
 		fmt.Fprintf(&sb, "%s:%s  removed (tombstone): the entry left register %s; its ID is never given out again\n", rec.Scope, rec.ID, rec.Scope)
 	}
 	blocks := make([]string, len(res.Hits))
 	for i, h := range res.Hits {
-		blocks[i] = hitText(set, h, collectionHandles(set, h))
+		blocks[i] = hitText(set, h, collectionHandles(set, h), paint)
 	}
 	if len(blocks) > 1 {
 		fmt.Fprintf(&sb, "%d hits:\n\n", len(blocks))
@@ -163,66 +164,79 @@ func originMark(h glossary.Hit) string {
 	return h.Origin
 }
 
-func hitText(set *glossary.Set, h glossary.Hit, collections []string) string {
+// field is one line of the Fields section of a hit; status is painted, the others are plain.
+type field struct{ key, value string }
+
+// hitText is one hit: the head line, the summary, the description and the fields as aligned keys.
+func hitText(set *glossary.Set, h glossary.Hit, collections []string, paint painter) string {
 	reg, rec := h.Register, h.Record
-	var lines []string
-	add := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
 	if rec.Kind == glossary.KindTermRef {
-		add("%s  %s  [%s]", rec.ID, rec.Kind, h.Origin)
-		add("  reference to %s (reach %s)", rec.Target, rec.Reach)
-		return strings.Join(lines, "\n")
+		return fmt.Sprintf("%s  %s  [%s]\n  reference to %s (reach %s)", rec.ID, rec.Kind, h.Origin, rec.Target, rec.Reach)
 	}
-	add("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))
+	lines := []string{fmt.Sprintf("%s#%s  %s  [%s]", h.Handle, rec.ID, rec.Kind, originMark(h))}
 	if h.Via != nil { // the direct reference, else the branch that brings the entry (R44)
-		add("  %s", viaText(h))
+		lines = append(lines, "  "+viaText(h))
 	}
+	summary := rec.Name
 	if rec.Summary != "" {
-		add("  %s — %s", rec.Name, rec.Summary)
-	} else {
-		add("  %s", rec.Name)
+		summary += " — " + rec.Summary
 	}
+	lines = append(lines, "  ## summary ##", "  "+summary)
 	if rec.Description != "" {
-		add("  description: %s", rec.Description)
+		lines = append(lines, "", "  ## description ##", "  "+strings.ReplaceAll(rec.Description, "\n", "\n  "))
 	}
+	var fields []field
 	switch rec.Kind {
 	case glossary.KindColRef:
-		add("  collection reference to %s", rec.Target)
+		fields = append(fields, field{"target", rec.Target})
 	case glossary.KindCollection:
 		form := rec.Form
 		if rec.NamesLang != "" {
 			form += ", names in " + rec.NamesLang
 		}
-		add("  presentation: %s", form)
+		fields = append(fields, field{"presentation", form})
 		for _, m := range reg.Pointers(rec.Members) {
-			add("  member: %s", m)
+			fields = append(fields, field{"member", m})
 		}
 	case glossary.KindTerm:
-		add("  status: %s", rec.Status)
+		fields = append(fields, field{"status", rec.Status})
 		for _, a := range rec.Aliases {
 			if a.Lang != "" {
-				add("  alias: %s (%s)", a.Name, a.Lang)
+				fields = append(fields, field{"alias", fmt.Sprintf("%s (%s)", a.Name, a.Lang)})
 			} else {
-				add("  alias: %s", a.Name)
+				fields = append(fields, field{"alias", a.Name})
 			}
 		}
 		if rec.LanguageNeutral {
-			add("  name: valid in all languages")
+			fields = append(fields, field{"name", "valid in all languages"})
 		}
 		if len(rec.Avoid) > 0 {
-			add("  avoid: %s", strings.Join(rec.Avoid, ", "))
+			fields = append(fields, field{"avoid", strings.Join(rec.Avoid, ", ")})
 		}
 		for _, r := range rec.References {
-			add("  reference: %s %s", r.Type, r.Target)
+			fields = append(fields, field{"reference", r.Type + " " + r.Target})
 		}
 		for _, p := range set.Pointers(reg, rec.Parents) {
-			add("  parent: %s", p)
+			fields = append(fields, field{"parent", p})
 		}
 		for _, c := range collections {
-			add("  collection: %s", c)
+			fields = append(fields, field{"collection", c})
 		}
 		for _, key := range slices.Sorted(maps.Keys(rec.Extra)) {
-			add("  %s: %s", key, extraText(rec.Extra[key]))
+			fields = append(fields, field{key, extraText(rec.Extra[key])})
 		}
+	}
+	lines = append(lines, "", "  ## Fields ##")
+	keyW := 0
+	for _, f := range fields {
+		keyW = max(keyW, utf8.RuneCountInString(f.key)+1)
+	}
+	for _, f := range fields {
+		value := f.value
+		if f.key == "status" {
+			value = paint(value)
+		}
+		lines = append(lines, "  "+pad(f.key+":", keyW)+" "+value)
 	}
 	return strings.Join(lines, "\n")
 }

@@ -4,13 +4,21 @@ exit: 0
 2 hits:
 
 demo.trm.template#7b08  term  [own]
+  ## summary ##
   Template — A form to fill in.
+
+  ## Fields ##
   status: approved
-  alias: Schablone
+  alias:  Schablone
 
 demo.trm.pattern#8d09  term  [own]
+  ## summary ##
   Pattern — A form to follow.
-  description: Draft: not yet agreed.
+
+  ## description ##
+  Draft: not yet agreed.
+
+  ## Fields ##
   status: draft
-  alias: Schablone
+  alias:  Schablone
 --- stderr

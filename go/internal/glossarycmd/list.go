@@ -3,6 +3,7 @@ package glossarycmd
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
@@ -15,8 +16,8 @@ import (
 func listVerb() cli.Verb {
 	return cli.Verb{
 		Name: "list", Help: "list the terms of the own register as a compact index",
-		Description: "print one line per term: handle, name and status, in the order of the register " +
-			"file (by ID). The own terms come first, drafts included, then the terms of the included " +
+		Description: "print a table with one row per term: handle, name and status under a header, in the order of the register " +
+			"file (by ID); on a terminal the status is coloured unless NO_COLOR is set. The own terms come first, drafts included, then the terms of the included " +
 			"registers that the own register references; a foreign draft and an unreferenced foreign " +
 			"term are left out. Collections, references and removed entries are no terms. --json prints " +
 			"each term with ID, aliases, discouraged names (`avoid`), summary, status, scope and origin, " +
@@ -43,12 +44,23 @@ func runList(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return listData(index), nil
 	}
-	var text strings.Builder
-	for _, e := range index {
-		text.WriteString(e.Handle + "\t" + e.Record.Name + "\t" + e.Record.Status + "\n")
-	}
-	stdio.Print(text.String())
+	stdio.Print(listText(index, stdoutPainter()))
 	return nil, nil
+}
+
+// listText is the text answer: an aligned table, handle, name and status, under a header.
+func listText(index []glossary.IndexEntry, paint painter) string {
+	handleW, nameW := utf8.RuneCountInString("Term Reference"), utf8.RuneCountInString("Term")
+	for _, e := range index {
+		handleW = max(handleW, utf8.RuneCountInString(e.Handle))
+		nameW = max(nameW, utf8.RuneCountInString(e.Record.Name))
+	}
+	var text strings.Builder
+	text.WriteString(pad("Term Reference", handleW) + "  " + pad("Term", nameW) + "  Status\n")
+	for _, e := range index {
+		text.WriteString(pad(e.Handle, handleW) + "  " + pad(e.Record.Name, nameW) + "  " + paint(e.Record.Status) + "\n")
+	}
+	return text.String()
 }
 
 // listData is the index for the envelope: the compact fields of each term, none of the long ones.

@@ -1,4 +1,4 @@
-`okf glossary show NAME` finds an entry of the own register, and of the registers it includes, by its name, an alias, its handle or its ID. `handle#id` works too; the ID decides and the slug is a hint. It prints the handle, ID, status, summary, description, aliases, discouraged names, parents, typed references and the collections that hold the term.
+`okf glossary show NAME` finds an entry of the own register, and of the registers it includes, by its name, an alias, its handle or its ID. `handle#id` works too; the ID decides and the slug is a hint. It prints the handle, ID, status, summary, description, aliases, discouraged names, parents, typed references and the collections that hold the term. The text answer has a head line `<handle>#<id>  <kind>  [origin]`, a `## summary ##` section with name and summary, a `## description ##` section where the entry has one, and a `## Fields ##` section with aligned keys. On a terminal the status is coloured (Catppuccin Mocha: approved green, draft peach, removed grey) unless `NO_COLOR` is set; a pipe and `--json` carry no escape sequence.
 
 - The **collections** of a term are a computed view: `show` reads the members of the collections, nothing is stored at the term. A collection holds a term that is its member, a descendant of a member, or a term reached through a nested collection. A term of another register is held through the term reference the own register keeps to it.
 - A **discouraged name** (`avoid`) finds the term that avoids it and warns.
@@ -29,11 +29,17 @@ $ okf glossary show Aktivität --available
 2 hits:
 
 ham.trm.aktivitaet#1b01  term  [own]
+  ## summary ##
   Aktivität — What a person does (ham).
+
+  ## Fields ##
   status: approved
 
 tem.trm.aktivitaet#1b01  term  [available]
+  ## summary ##
   Aktivität — What happens in a project (tem).
+
+  ## Fields ##
   status: approved
 ```
 
@@ -50,10 +56,13 @@ A referenced term names the reference that brings it: `via reference <id> (reach
 ```text
 $ okf glossary show demo.trm.okf-toml
 demo.trm.okf-toml#3d04  term  [own]
+  ## summary ##
   okf.toml — The file `.okf.toml` of a root.
-  status: draft
-  parent: demo.trm.root
-  parent: other.trm.capability#9dc1
+
+  ## Fields ##
+  status:     draft
+  parent:     demo.trm.root
+  parent:     other.trm.capability#9dc1
   collection: demo.col.configuration
 ```
 

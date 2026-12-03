@@ -4,10 +4,16 @@ exit: 0
 2 hits:
 
 ham.trm.cafe#3d03  term  [own]
+  ## summary ##
   Cafe — A name that looks like an ID.
+
+  ## Fields ##
   status: approved
 
 tem.trm.tea#cafe  term  [available]
+  ## summary ##
   Tea — An ID that looks like a name.
+
+  ## Fields ##
   status: approved
 --- stderr

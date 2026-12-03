@@ -2,9 +2,12 @@ $ okf glossary show demo.trm.stale-slug#3d04
 exit: 0
 --- stdout
 demo.trm.okf-toml#3d04  term  [own]
+  ## summary ##
   okf.toml — The file `.okf.toml` of a root.
-  status: draft
-  parent: demo.trm.root
-  parent: other.trm.capability#9dc1
+
+  ## Fields ##
+  status:     draft
+  parent:     demo.trm.root
+  parent:     other.trm.capability#9dc1
   collection: demo.col.configuration
 --- stderr

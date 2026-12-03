@@ -17,11 +17,17 @@ Look up a term by its name, an alias, its handle or its ID:
 2 hits:
 
 ham.trm.aktivitaet#1b01  term  [own]
+  ## summary ##
   Aktivität — What a person does (ham).
+
+  ## Fields ##
   status: approved
 
 tem.trm.aktivitaet#1b01  term  [available]
+  ## summary ##
   Aktivität — What happens in a project (tem).
+
+  ## Fields ##
   status: approved
 ```
 
