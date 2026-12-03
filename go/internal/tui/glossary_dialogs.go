@@ -78,6 +78,7 @@ func (m model) openRenameDialog() (tea.Model, tea.Cmd) {
 	}
 	in := textinput.New()
 	in.Prompt = ""
+	in.Width = m.nameWidth()
 	in.SetValue(n.rec.Name)
 	in.CursorEnd()
 	cmd = in.Focus()
@@ -198,6 +199,7 @@ func (m model) keyGlossaryDialog(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.planRename()
 		}
 		var cmd tea.Cmd
+		d.input.Width = m.nameWidth()
 		m.gdlg.input, cmd = d.input.Update(msg)
 		return m, cmd
 	}
@@ -302,12 +304,21 @@ func (m model) dialogRows() int {
 	return m.stableRows()
 }
 
+const nameLabel = "New name: "
+
+// nameWidth is the width of the name field: the box less its label and the cursor. The field needs
+// it while it is edited, not only when it is drawn: only then does the end of a long name scroll
+// into view.
+func (m model) nameWidth() int { return m.stableWidth() - 2 - len(nameLabel) - 1 }
+
 // glossaryDialogBox is the glossary dialog.
 func (m model) glossaryDialogBox() string {
 	d := m.gdlg
 	hint := func(key, what string) string { return theme.Accent.Render(key) + theme.Dim.Render(": "+what+"   ") }
 	if d.stage == stageName {
-		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render("New name: ") + d.input.View()
+		in := d.input
+		in.Width = m.nameWidth()
+		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
 		return m.stableBox(d.title, body, hint("enter", "show the plan")+hint("esc", "cancel"), theme.Mauve)
 	}
 	lines := m.dialogLines()

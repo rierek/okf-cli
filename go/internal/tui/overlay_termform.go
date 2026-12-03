@@ -111,7 +111,7 @@ func (m model) openTermForm() (tea.Model, tea.Cmd) {
 	for _, field := range set.FormFields(n.rec) {
 		r := formRow{name: field.Name, was: field.Value, multi: field.Name == descriptionKey || field.Name == summaryKey, text: field.Value}
 		r.in = textinput.New()
-		r.in.Prompt, r.in.CharLimit = "", 0
+		r.in.Prompt, r.in.CharLimit, r.in.Width = "", 0, m.formValueW()-1
 		if r.multi {
 			r.show()
 		} else {
@@ -165,6 +165,7 @@ func (m model) keyTermForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	rows := slices.Clone(f.rows) // the model is copied by value: do not write into the shared slice
 	var cmd tea.Cmd
+	rows[f.cursor].in.Width = m.formValueW() - 1 // as drawn: the cursor stays in view while the author types
 	rows[f.cursor].in, cmd = rows[f.cursor].in.Update(msg)
 	m.termForm.rows = rows
 	return m.withFormTick(cmd)

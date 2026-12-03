@@ -603,3 +603,17 @@ func TestFormEditorsAndDialogsKeepOneBoxSizeAtEverySize(t *testing.T) {
 		}
 	}
 }
+
+// A value longer than the value column scrolls inside the field under the cursor: the end the
+// author types stays visible.
+func TestTermFormShowsTheEndOfALongValue(t *testing.T) {
+	m := formOn(t, formRoot(t), "Hierarchy (all terms)", "Alpha")
+	m, _ = press(m, "tab", "tab", "tab", "tab", "tab", "tab") // avoid
+	if m.termForm.rows[m.termForm.cursor].name != "avoid" {
+		t.Fatalf("cursor on %q, want avoid", m.termForm.rows[m.termForm.cursor].name)
+	}
+	m = fill(m, strings.Repeat("word, ", 40)+"ENDMARK")
+	if box := m.termFormBox(); !strings.Contains(box, "ENDMARK") {
+		t.Errorf("the end of the value is not visible:\n%s", box)
+	}
+}
