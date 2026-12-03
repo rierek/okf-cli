@@ -68,7 +68,7 @@ func fixOf(ruleID string) string {
 
 // ReportFindings is Python report_findings, the one place that decides what counts: a finding
 // counts when its severity is error, or a warning under strict; an info finding never counts and
-// strict never changes a severity. Within a rule the findings run by path, ties in input order, so
+// strict never changes a severity. Errors come before warnings and warnings before info, each group by path, ties in input order, so
 // the order does not depend on the walk of the file system.
 //
 // The text report has a summary table (rule, severity, count, what to do; errors first, then the most findings), the
@@ -89,7 +89,12 @@ func ReportFindings(findings []Finding, strict, asJSON bool) (any, error) {
 		}
 	}
 	ordered := slices.Clone(findings)
-	slices.SortStableFunc(ordered, func(a, b Finding) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortStableFunc(ordered, func(a, b Finding) int {
+		if ra, rb := severityRank(a.Severity), severityRank(b.Severity); ra != rb {
+			return ra - rb
+		}
+		return strings.Compare(a.Path, b.Path)
+	})
 	summary := summarize(findings)
 	if asJSON {
 		rows := make([]pyjson.Obj, len(ordered))
@@ -143,15 +148,41 @@ func width(s string) int { return utf8.RuneCountInString(s) }
 
 func padTo(s string, n int) string { return s + strings.Repeat(" ", max(n-width(s), 0)) }
 
-// writeSummary writes the table rule, severity, count, what to do; count is right-aligned.
+// hintWidth is the width at which the WHAT TO DO column wraps; a continuation line keeps the column.
+const hintWidth = 72
+
+// wrap breaks text at spaces into lines of at most n runes; a word longer than n stays whole.
+func wrap(text string, n int) []string {
+	var lines []string
+	line := ""
+	for _, w := range strings.Fields(text) {
+		if line != "" && width(line)+1+width(w) > n {
+			lines = append(lines, line)
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += w
+	}
+	return append(lines, line)
+}
+
+// writeSummary writes the table rule, severity, count, what to do; count is right-aligned and a long
+// hint wraps inside its column.
 func writeSummary(sb *strings.Builder, summary []ruleCount) {
 	ruleW, countW := width("RULE"), width("COUNT")
 	for _, s := range summary {
 		ruleW = max(ruleW, width(s.rule))
 	}
+	indent := strings.Repeat(" ", ruleW+2+width("SEVERITY")+2+countW+2)
 	row := func(rule, severity, count, fix string) {
+		lines := wrap(fix, hintWidth)
 		fmt.Fprintf(sb, "%s  %s  %s  %s\n", padTo(rule, ruleW), padTo(severity, width("SEVERITY")),
-			strings.Repeat(" ", countW-width(count))+count, fix)
+			strings.Repeat(" ", countW-width(count))+count, lines[0])
+		for _, l := range lines[1:] {
+			sb.WriteString(indent + l + "\n")
+		}
 	}
 	row("RULE", "SEVERITY", "COUNT", "WHAT TO DO")
 	for _, s := range summary {

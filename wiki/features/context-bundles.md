@@ -60,7 +60,7 @@ flowchart LR
 - The write verbs `create`, `add`, `drop`, `move`, `rename` and `remove` write at once. They have no preview. Use git to review or undo a change.
 - `okf ctx check` validates all bundles. Findings use the same report as `okf check`:
 
-```text title="```text title="okf --root <catalogue> ctx check"
+```text title="okf --root <catalogue> ctx check"
 RULE                      SEVERITY  COUNT  WHAT TO DO
 kc/ctx/dead-entry         error         1  Remove the row or restore the file.
 kc/ctx/archived-entry     warning       1  Point the row at the live concept or drop it.

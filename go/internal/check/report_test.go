@@ -90,6 +90,14 @@ func TestReportJSONSummary(t *testing.T) {
 	if total != len(env.Data.Findings) {
 		t.Errorf("summary counts %d, findings %d", total, len(env.Data.Findings))
 	}
+	// findings run errors, warnings, info; within a severity by path
+	for i := 1; i < len(env.Data.Findings); i++ {
+		p, c := env.Data.Findings[i-1], env.Data.Findings[i]
+		if sevRank[p["severity"].(string)] > sevRank[c["severity"].(string)] ||
+			p["severity"] == c["severity"] && p["path"].(string) > c["path"].(string) {
+			t.Errorf("findings out of order at %d: %v then %v", i, p, c)
+		}
+	}
 	if _, ok := env.Data.Findings[0]["path"]; !ok {
 		t.Errorf("finding row lost its fields: %v", env.Data.Findings[0])
 	}

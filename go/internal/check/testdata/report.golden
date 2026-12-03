@@ -1,8 +1,12 @@
 RULE                             SEVERITY  COUNT  WHAT TO DO
 okf/frontmatter/duplicate-key    error         2  Delete or rename the repeated key.
-kc/asset/entry-file-description  warning       4  Add an H1 and a `description` to the entry file, or create index.md.
+kc/asset/entry-file-description  warning       4  Add an H1 to the entry file and a `description` to the frontmatter of
+                                                  index.md (or a one-paragraph intro), or create index.md.
 okf/lifecycle/status             warning       1  Set `status` to draft, stable or deprecated.
-okf/bundle/version               info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
+okf/bundle/version               info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                                  sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                                  legacy fallback and holds no ambiguous link. A newer version is checked
+                                                  best effort.
 
 okf/frontmatter/duplicate-key (error, 2)
   PATH       MESSAGE

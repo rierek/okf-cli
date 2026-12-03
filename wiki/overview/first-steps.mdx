@@ -139,15 +139,21 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
    okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
    kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
    okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
-   okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root.
+   okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root;
+                                                      a host path names nothing in the bundle.
    kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
    kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
    kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
-   okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
+   okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or
+                                                      create it.
    okf/link/resolves                 warning       1  Fix the link target or create the file.
    kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
-   okf/bundle/version                info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
-   okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
+   okf/bundle/version                info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                                      sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                                      legacy fallback and holds no ambiguous link. A newer version is checked
+                                                      best effort.
+   okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules`
+                                                      in .okf.toml.
    …
    Next: okf migrate
    1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info

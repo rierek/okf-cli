@@ -35,7 +35,7 @@ var ruleTexts = map[string]ruleText{
 	"okf/link/resolves": {"§6.1", "W115", "A link in the body of a concept to a place in its bundle names a file that exists; images, code, anchors, URLs and paths outside the bundle are skipped.",
 		"Fix the link target or create the file."},
 	"okf/link/path-field": {"§6.2", "W116", "A path field (`resource`, `superseded_by`, `sources[].resource`, and of an Attested Computation `computation`, `executor.resource`, `attester.resource`; the `license` of the root index.md when it is no SPDX expression) names a file of the bundle.",
-		"Write the path relative to the file or `/`-rooted from the bundle root."},
+		"Write the path relative to the file or `/`-rooted from the bundle root; a host path names nothing in the bundle."},
 	"okf/link/path-field-fallback": {"§6.2", "W119", "In a bundle that declares 0.2 or nothing, a path field is relative to the file or `/`-rooted.",
 		"Write the path with a leading `/`: it holds from the bundle root."},
 	"okf/provenance/source-resource": {"§5.1", "W106", "Each `sources` entry is a mapping with a non-empty `resource`.",
@@ -81,7 +81,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/trust/drift": {"", "", "The body changed only together with a new `generated.at`.",
 		"Update `generated.at`, or restore the body."},
 	"okf/bundle/version": {"§12.1", "", "The bundle declares okf_version 0.3.",
-		"Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort."},
+		"Run `okf migrate` for a 0.2 or undeclared bundle: its step `version` sets `okf_version: \"0.3\"` in the root index.md once the bundle needs no legacy fallback and holds no ambiguous link. A newer version is checked best effort."},
 
 	"kc/name/filename-chars": {"", "", "A file name has no character that breaks links or tools.",
 		"Rename the file with `okf rename`."},
@@ -102,7 +102,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/link/wikilink-resolvable": {"", "", "Every `[[wikilink]]` of an opted-in bundle resolves.",
 		"Fix the link target or create the concept."},
 	"kc/sync/block": {"", "", "A materialised canon block is intact and matches its owner.",
-		"Repair markers or source by hand, or run `okf sync-update --apply --force` to overwrite the copy."},
+		"Repair broken markers or a missing source by hand. For consumer-modified or both-changed, run `okf sync-update --apply --force` to overwrite the copy, or carry the change into the owner first."},
 	"kc/sync/stale": {"", "", "A materialised canon block is current.",
 		"Run `okf sync-update --apply` to refresh the block."},
 	"kc/sync/canon-block": {"", "", "A canon block has a unique id and well-formed markers.",
@@ -111,7 +111,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/ctx/slug": {"", "", "A ctx file name is a slug.",
 		"Rename the file to lowercase letters, digits and hyphens that are no reserved name."},
 	"kc/ctx/row-format": {"", "", "Each ctx table row has pos, mode, path and comment.",
-		"Write the row as `| pos | mode | path | comment |`."},
+		"Write the row as `| pos | mode | path | comment |` with pos an integer or `-` and path a catalogue link or code span."},
 	"kc/ctx/mode": {"", "", "A ctx row mode is pflicht or nachschlag.", "Use one of the two modes."},
 	"kc/ctx/required-positions": {"", "", "Required ctx rows are numbered 1..n in table order.",
 		"Number the required rows 1, 2, 3, ... in table order."},
@@ -128,7 +128,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/asset/placement": {"", "", "Non-Markdown files sit under `assets/`.",
 		"Move the asset into `assets/`."},
 	"kc/asset/entry-file-description": {"", "", "The entry file of a bundle (INDEX-MAP.md or index.md) has an H1, and the bundle has a description: the `description` in the frontmatter of index.md, else the intro paragraph.",
-		"Add an H1 and a `description` to the entry file, or create index.md."},
+		"Add an H1 to the entry file and a `description` to the frontmatter of index.md (or a one-paragraph intro), or create index.md."},
 }
 
 func init() {

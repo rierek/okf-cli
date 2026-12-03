@@ -17,15 +17,21 @@ kc/asset/placement                error         1  Move the asset into `assets/`
 okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
 kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
 okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
-okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root.
+okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root;
+                                                   a host path names nothing in the bundle.
 kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
 kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
 kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
-okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or create it.
+okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or
+                                                   create it.
 okf/link/resolves                 warning       1  Fix the link target or create the file.
 kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
-okf/bundle/version                info          1  Run `okf migrate` to set okf_version 0.3; a newer version is checked best effort.
-okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules` in .okf.toml.
+okf/bundle/version                info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                                   sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                                   legacy fallback and holds no ambiguous link. A newer version is checked
+                                                   best effort.
+okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules`
+                                                   in .okf.toml.
 
 kc/asset/placement (error, 1)
   PATH                  MESSAGE
@@ -73,7 +79,7 @@ unresolved body        handbook/getting-started.md  [[does-not-exist]]
 
 - **Two rule families.** Rule IDs that start with `okf/` check the [OKF 0.3 specification](/okf-cli/reference/conformance/): frontmatter, concepts, trust and lifecycle fields, links and path fields, reserved files, Attested Computations. IDs that start with `kc/` are local invariants of a catalogue, such as registered tags and types, ctx bundle health, sync blocks and the drift of `generated`.
 - **Where the rules run.** The `okf/` rules run on every bundle, whatever `okf_version` it declares, and on a directory that is a single bundle. The version only picks the link reading: a bundle that declares 0.3 resolves `/` and bare path values as §6 says; a bundle that declares 0.2 or nothing also gets the 0.2 fallbacks: a `/<bundle>/…` link that holds only from the catalogue root is reported as `INFO kc/link/legacy-link`, a bare path field that holds only from the bundle root as `okf/link/path-field-fallback`, and `okf/bundle/version` points to `okf migrate`. The `kc/` rules run only in a catalogue (a root with `.okf.toml`, or `SPEC.md` with `TYPES.md`), in bundles that are not listed under `external`, and not on files below a `_`-prefixed directory or `assets/`.
-- **Severity.** `ERROR` sets the exit code: unreadable or duplicate frontmatter, frontmatter in a reserved file, and the `kc/` structure errors. `WARNING` prints, but changes the exit code only with `--strict`. `INFO` prints and never counts.
+- **Severity.** `error` sets the exit code: unreadable or duplicate frontmatter, frontmatter in a reserved file, and the `kc/` structure errors. `warning` prints, but changes the exit code only with `--strict`. `info` prints and never counts.
 - **Trust and lifecycle fields.** The rules read `generated`, `sources`, `verified`, `status`, `superseded_by` and `stale_after`. Example: `okf/trust/generated` reports a `generated` field without a non-empty `by`; `okf/lifecycle/status` reports a `status` outside draft, stable and deprecated. See [Frontmatter and types](/okf-cli/reference/frontmatter-and-types/).
 - **Links.** `okf/link/resolves` reports a link in the body whose target lies in the bundle and does not exist. `okf/link/path-field` does the same for path fields such as `resource` and `superseded_by`. A link that leaves the bundle root is no business of the `okf/` rules; `kc/link/resolves` reports a missing target in another bundle of the catalogue.
 - **Exit code.** Findings that count give exit 4 (`NonConformant`). A target that is not a directory gives exit 3. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
