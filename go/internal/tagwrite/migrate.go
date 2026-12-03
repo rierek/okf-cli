@@ -196,17 +196,25 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 	return m, nil
 }
 
-// file plans one file: the selected steps in order, all in one Apply. A file that is not UTF-8 or
-// has no readable frontmatter is skipped, the latter with a finding `unreadable-frontmatter`.
+// file plans one file: the selected steps in order, all in one Apply. A file that is not UTF-8 (finding
+// `not-utf-8`) or has no readable frontmatter (`unreadable-frontmatter`, an unclosed block included) is
+// left as it is.
 func (m *migrateRun) file(ap string) error {
 	text, ok, err := catalogue.ReadFileVerbatim(ap)
-	if err != nil || !ok {
+	if err != nil {
 		return err
 	}
+	if !ok {
+		m.finding(relPath(m.root, ap), "frontmatter", "not-utf-8", "the file is not valid UTF-8; it is left unchanged")
+		return nil
+	}
 	doc := frontmatter.Read(text)
-	if doc.Err != "" { // no step reads it: say so, so a leftover is never silent
-		m.finding(relPath(m.root, ap), "frontmatter", "unreadable-frontmatter",
-			"frontmatter does not parse ("+doc.Err+"); the file is left unchanged")
+	if doc.Err != "" || doc.Unclosed { // no step reads it: say so, so a leftover is never silent
+		reason := "frontmatter does not parse (" + doc.Err + ")"
+		if doc.Unclosed {
+			reason = "the closing `---` line is missing"
+		}
+		m.finding(relPath(m.root, ap), "frontmatter", "unreadable-frontmatter", reason+"; the file is left unchanged")
 		return nil
 	}
 	if doc.Head == "" { // no frontmatter: only the links of the body migrate
