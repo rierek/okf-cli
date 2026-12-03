@@ -110,6 +110,9 @@ type migrateRules struct{ actors, verified actorRules }
 // both flags (no fallback to a less specific selector), with its actor and its verified actor ("" for
 // a selector the flag does not name). found is false when no selector matches.
 func (r migrateRules) pick(typ, place string) (actor, verified string, found bool) {
+	if typ == "" {
+		return "", "", false // D88: a file without type is refused, `*` does not name it
+	}
 	for _, sel := range precedence(typ, place) {
 		a, inActors := r.actors[sel]
 		v, inVerified := r.verified[sel]
@@ -194,18 +197,24 @@ func (m *migrateRun) timestampStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 		return nil, nil
 	case actor == "":
 		detail := "no --actor rule names this file"
-		if found {
+		if frontmatter.Text(f.data, "type", "") == "" {
+			detail = "the file has no type: no rule, not even *, applies to it"
+		} else if found {
 			detail = "the most specific selector of this file has no --actor"
 		}
 		m.finding(f.path, "timestamp", "no-actor-rule", detail)
+		return nil, nil
+	case isFuture(ts.Value):
+		m.finding(f.path, "timestamp", "timestamp-in-future", "timestamp "+quoteValue(ts.Value)+" lies after now: it would be a generated.at that no later verification outdates")
 		return nil, nil
 	default:
 		edits = []yamlpatch.Edit{yamlpatch.ReplaceKey("timestamp", "generated",
 			yamlpatch.Map("by", yamlpatch.Str(actor), "at", yamlpatch.Str(timestampAt(ts.Value))))}
 	}
+	wrote := false
 	if verifiedBy != "" {
-		more, ok := m.verifiedEdits(f, ts, usable, hasGenerated, verifiedBy)
-		if ok {
+		var more []yamlpatch.Edit
+		if more, wrote = m.verifiedEdits(f, ts, usable, hasGenerated, verifiedBy); wrote {
 			edits = append(edits, more...)
 		}
 	}
@@ -214,8 +223,21 @@ func (m *migrateRun) timestampStep(f *migrateFile) ([]yamlpatch.Edit, error) {
 			" because generated.at would be newer than the verified events; the timestamp edits are dropped")
 		return nil, nil
 	}
+	if wrote {
+		m.verified = append(m.verified, migrateVerified{f.path, verifiedBy, timestampAt(ts.Value)})
+	}
 	return edits, nil
 }
+
+// isFuture reports that the timestamp text is an instant after now (`--as-of` pins it): such a value
+// as `generated.at` or `verified.at` would never be outdated by a later change (§5.3).
+func isFuture(text string) bool {
+	instant, ok := spec.ParseTimestampText(timestampAt(text))
+	return ok && instant.After(spec.Utcnow())
+}
+
+// migrateVerified is a `verified` event the run appends: the file, the actor and the instant.
+type migrateVerified struct{ path, by, at string }
 
 // verifiedEdits appends `{by, at}` to `verified`, `at` being the converted timestamp. It reports a
 // finding and appends nothing when the timestamp is older than the `generated.at` the file already
@@ -230,6 +252,10 @@ func (m *migrateRun) verifiedEdits(f *migrateFile, ts *yaml.Node, usable, hasGen
 	instant, ok := spec.ParseTimestampText(at)
 	if !ok {
 		m.finding(f.path, "timestamp", "timestamp-unparseable", "timestamp "+quoteValue(ts.Value)+" is no instant: no verified event is written")
+		return nil, false
+	}
+	if isFuture(ts.Value) {
+		m.finding(f.path, "timestamp", "timestamp-in-future", "timestamp "+quoteValue(ts.Value)+" lies after now: no verified event is written")
 		return nil, false
 	}
 	if generatedAt, has := spec.ParseTimestamp(frontmatter.Lookup(frontmatter.Lookup(f.data, "generated"), "at")); hasGenerated && has && instant.Before(generatedAt) {
