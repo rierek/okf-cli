@@ -61,3 +61,24 @@ func luminance(hex string) float64 {
 	}
 	return 0.2126*lin(v>>16&0xff) + 0.7152*lin(v>>8&0xff) + 0.0722*lin(v&0xff)
 }
+
+// latteText are darker shades of the latte tones for text: green and yellow sit at 3:1 and 2.3:1 on
+// the latte Base. Dark flavours keep their tones, and so does every background use (ToneBadge).
+var latteText = map[string]string{"green": "#26701a", "yellow": "#8a6500"}
+
+// textHex is the #rrggbb of a tone as text on the Base of the active flavour.
+func textHex(tone string) string {
+	if hex, ok := latteText[tone]; ok && active.Name == "latte" {
+		return hex
+	}
+	return active.Hex(tone)
+}
+
+// ToneText is the colour of a tone as text on the Base of the active flavour: ToneColor, except that
+// latte darkens green and yellow until they read.
+func ToneText(tone string) lipgloss.Color {
+	if tone == "overlay0" {
+		return ToneColor(tone)
+	}
+	return accentColor(textHex(tone))
+}
