@@ -32,13 +32,14 @@ type scopeLog struct {
 	byPath  map[string][]event // path -> its events, newest commit first
 	blobs   *blobs             // started when a version is first asked for
 	docs    map[string]frontmatter.Doc
+	blanked map[string]string // blob id -> withoutDestinations of its body, computed once
 }
 
 // parseLog reads the output of the `git log` of this package: per commit `\x01`, the committer
 // instant, `\x1f`, the author email, NUL, and the raw changes `:<modes> <old> <new> <status>`
 // each followed by NUL, its path and, for a rename, the second path and NUL.
 func parseLog(top string, raw []byte) (*scopeLog, error) {
-	l := &scopeLog{top: top, byPath: map[string][]event{}, docs: map[string]frontmatter.Doc{}}
+	l := &scopeLog{top: top, byPath: map[string][]event{}, docs: map[string]frontmatter.Doc{}, blanked: map[string]string{}}
 	chunks := bytes.Split(raw, []byte{1})
 	for _, chunk := range chunks[1:] {
 		head, rest, _ := bytes.Cut(chunk, []byte{0})
@@ -145,7 +146,17 @@ func (l *scopeLog) changes(ev event) (body, generated bool, err error) {
 	}
 	oldAt, oldHas := generatedAt(old)
 	newAt, newHas := generatedAt(added)
-	return withoutDestinations(old.Body) != withoutDestinations(added.Body), oldHas != newHas || (oldHas && !oldAt.Equal(newAt)), nil
+	return old.Body != added.Body && l.blank(ev.oldSHA, old) != l.blank(ev.newSHA, added), oldHas != newHas || (oldHas && !oldAt.Equal(newAt)), nil
+}
+
+// blank is withoutDestinations of the body of the version sha, read from doc d; each blob once.
+func (l *scopeLog) blank(sha string, d frontmatter.Doc) string {
+	b, ok := l.blanked[sha]
+	if !ok {
+		b = withoutDestinations(d.Body)
+		l.blanked[sha] = b
+	}
+	return b
 }
 
 // withoutDestinations is the body with the destination of every link and image cut out, link text
@@ -155,8 +166,12 @@ func withoutDestinations(body string) string {
 	var b strings.Builder
 	pos := 0
 	for _, l := range linkscan.MdLinks(body) {
-		b.WriteString(body[pos:l.Start])
-		pos = l.End
+		start, end := l.Start, l.End
+		if start > 0 && end < len(body) && body[start-1] == '<' && body[end] == '>' {
+			start, end = start-1, end+1 // `<dest>`: the angle brackets go with it
+		}
+		b.WriteString(body[pos:start])
+		pos = end
 	}
 	b.WriteString(body[pos:])
 	return b.String()

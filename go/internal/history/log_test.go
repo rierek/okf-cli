@@ -83,3 +83,16 @@ func TestBodyChangeIgnoresLinkDestinations(t *testing.T) {
 		t.Error("a change of the link text is no body change")
 	}
 }
+
+// `[x](<a b.md>)` rewritten to `[x](a%20b.md)` changes no destination text: the brackets go with it.
+func TestBodyChangeIgnoresAngleBracketDestinations(t *testing.T) {
+	root := t.TempDir()
+	git(t, root, "init", "-q")
+	write(t, root, "a.md", prose+"See [the page](<old dir/a b.md>).\n")
+	commit(t, root, "add")
+	write(t, root, "a.md", prose+"See [the page](new/a%20b.md).\n")
+	commit(t, root, "rewrite link")
+	if got := lastBody(t, root, "a.md"); got != "" {
+		t.Errorf("a rewrite from <dest> to an encoded dest counts as a body change: %q", got)
+	}
+}

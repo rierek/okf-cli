@@ -140,3 +140,25 @@ func TestBundleRootOf(t *testing.T) {
 		}
 	}
 }
+
+// The mount is the source of its published copy: it is authored in the mounted directory, so it is
+// not read-only there; the copies of the other bundles stay read-only.
+func TestOpenMountedSourceIsNotReadOnly(t *testing.T) {
+	_, root := catalogueWith(t, "external = [\"ext\"]\n[published]\npub = \"/src/pub\"\nown = \"/src/own\"\n")
+	source := t.TempDir()
+	write(t, filepath.Join(source, "a.md"), "x")
+	l, err := OpenMounted(source, root, "pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ro := l.ReadOnly(filepath.Join(source, "a.md")); ro {
+		t.Errorf("the mounted source is read-only: %+v", r)
+	}
+	want := ReadOnlyReason{"own", "/src/own"}
+	if r, ro := l.ReadOnly(filepath.Join(root, "own", "a.md")); !ro || r != want {
+		t.Errorf("another published copy: %+v, %v; want %+v", r, ro, want)
+	}
+	if _, ro := l.ReadOnly(filepath.Join(root, "ext", "a.md")); !ro {
+		t.Error("an external bundle lost its guard")
+	}
+}
