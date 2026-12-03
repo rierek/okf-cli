@@ -338,12 +338,20 @@ func (n *gnode) tags() string {
 	return "  " + strings.Join(tags, " · ")
 }
 
-// glossaryDetail is the detail pane of the node under the cursor, scrolled by the user.
+// glossaryDetail is the detail pane of the node under the cursor, scrolled by the user. The kind
+// badge of the node sits in the top border, where the scroll does not take it away.
 func (m model) glossaryDetail(outerW, innerH int) string {
-	return previewPane(m.glossaryDetailRows(max(outerW-4, 1)), m.gloss.scroll, outerW, innerH)
+	pane := previewPane(m.glossaryDetailRows(max(outerW-4, 1)), m.gloss.scroll, outerW, innerH)
+	n := m.gloss.focused()
+	if n == nil || m.kindBadge(n) == "" {
+		return pane
+	}
+	_, rest, _ := strings.Cut(pane, "\n")
+	return boxTopBorderBadge("Preview", m.kindBadge(n), outerW, lipgloss.NewStyle().Foreground(theme.Overlay)) + "\n" + rest
 }
 
-// glossaryDetailRows are the rows of the detail pane at text width w.
+// glossaryDetailRows are the rows of the detail pane at text width w: the head, the summary right
+// below it, then the fields of the node.
 func (m model) glossaryDetailRows(w int) []string {
 	g := m.gloss
 	n := g.focused()
@@ -370,6 +378,7 @@ func (m model) glossaryDetailRows(w int) []string {
 	case nodeCollection:
 		rows = append(rows, m.collectionRows(n, w)...)
 	case nodeColRef:
+		rows = append(rows, pillField("kind", []string{pill("collection reference", kindColour("reference"))}, w)...)
 		rows = append(rows, m.colRefOriginRows(n, w)...)
 		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
 		field("target", orDash(n.rec.Target))
@@ -380,6 +389,14 @@ func (m model) glossaryDetailRows(w int) []string {
 		field("note", n.label)
 	}
 	return rows
+}
+
+// summaryRows are the rows of the summary, a paragraph of its own, and a blank row after it.
+func summaryRows(summary string, w int) []string {
+	if summary == "" {
+		return []string{theme.Muted.Render("(no summary)"), ""}
+	}
+	return append(strings.Split(wrapText(summary, w), "\n"), "")
 }
 
 // colRefOriginRows are the origin and write lock of a collection reference, from the register the
@@ -395,7 +412,7 @@ func (m model) colRefOriginRows(n *gnode, w int) []string {
 	case target == nil:
 		field("origin", "no such collection, or the chain loops")
 	case reg == set.Own:
-		field("origin", "own")
+		field("origin", "this project")
 	default:
 		word, _ := set.Origin(target, true)
 		field("origin", word+" · project "+reg.Scope)
@@ -413,7 +430,7 @@ func scopesOf(regs []*glossary.Register) []string {
 	return out
 }
 
-// collectionRows are the detail rows of an own collection.
+// collectionRows are the detail rows of an own collection: the summary, the kind pill, the fields.
 func (m model) collectionRows(n *gnode, w int) []string {
 	own := m.gloss.set.Own
 	var members []string
@@ -422,17 +439,16 @@ func (m model) collectionRows(n *gnode, w int) []string {
 			members = append(members, shown)
 		}
 	}
-	field := func(label, value string) []string { return detailField(label, value, w) }
-	var rows []string
+	rows := summaryRows(n.rec.Summary, w)
+	rows = append(rows, pillField("kind", []string{pill("collection", kindColour("collection"))}, w)...)
 	for _, f := range [][2]string{
 		{"handle", own.HandleOf(n.rec) + "#" + n.rec.ID},
 		{"form", orDash(n.rec.Form)},
-		{"summary", orDash(n.rec.Summary)},
-		{"description", orDash(n.rec.Description)},
 		{"terms", fmt.Sprint(n.count)},
 		{"members", orDash(strings.Join(members, ", "))},
+		{"description", orDash(n.rec.Description)},
 	} {
-		rows = append(rows, field(f[0], f[1])...)
+		rows = append(rows, detailField(f[0], f[1], w)...)
 	}
 	return rows
 }
@@ -444,13 +460,36 @@ func orDash(s string) string {
 	return s
 }
 
-// termRows are the detail rows of a term: for a term of another register its origin and the write
-// lock, then the entry, the own parents and the collections that hold it, each apart.
+// termRows are the detail rows of a term: the summary under the head, for a term that shows
+// through a reference `reference to <handle>`, the pills of status, kind, aliases and collections,
+// then for a term of another register its origin and the write lock, the entry, the own parents
+// and the description.
 func (m model) termRows(n *gnode, w int) []string {
 	set := m.gloss.set
 	rec, reg := n.rec, n.reg
-	var rows []string
+	handle := reg.HandleOf(rec) + "#" + rec.ID
+	rows := summaryRows(rec.Summary, w)
 	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
+	kind := pill("term", kindColour("term"))
+	if n.ref != nil {
+		kind = pill("term reference", kindColour("reference"))
+		rows = append(rows, theme.Header.Render(truncate("reference to "+handle, w)), "")
+	}
+	aliases := make([]string, len(rec.Aliases))
+	for i, a := range rec.Aliases {
+		aliases[i] = a.Name
+		if a.Lang != "" {
+			aliases[i] += " (" + a.Lang + ")"
+		}
+	}
+	var cols []string
+	for _, c := range m.gloss.holds[tkey(reg, rec)] {
+		cols = append(cols, c.Name)
+	}
+	rows = append(rows, pillField("status", pillsOf(statusPill, rec.Status), w)...)
+	rows = append(rows, pillField("kind", []string{kind}, w)...)
+	rows = append(rows, pillField("aliases", pillsOf(tagSwatch, aliases...), w)...)
+	rows = append(rows, pillField("collections", pillsOf(tagSwatch, cols...), w)...)
 	if reg != set.Own {
 		field("origin", n.origin+" · project "+reg.Scope)
 		field("write lock", "read-only: the term belongs to project "+reg.Scope+", change it there")
@@ -460,32 +499,15 @@ func (m model) termRows(n *gnode, w int) []string {
 		if n.via != "" {
 			rows = append(rows, detailField("stands under", " collection reference "+n.via, w)...)
 		}
-	} else {
-		field("origin", "own")
 	}
-	field("handle", reg.HandleOf(rec)+"#"+rec.ID)
-	field("status", orDash(rec.Status))
-	field("summary", orDash(rec.Summary))
-	field("description", orDash(rec.Description))
-	aliases := make([]string, len(rec.Aliases))
-	for i, a := range rec.Aliases {
-		aliases[i] = a.Name
-		if a.Lang != "" {
-			aliases[i] += " (" + a.Lang + ")"
-		}
-	}
-	field("aliases", orDash(strings.Join(aliases, ", ")))
+	field("handle", handle)
 	field("avoid", orDash(strings.Join(rec.Avoid, ", ")))
 	if reg == set.Own {
 		field("own parents", orDash(strings.Join(m.parentNames(rec), ", ")))
 	} else {
 		field("children", orDash(strings.Join(m.ownChildren(n.refs), ", ")))
 	}
-	var cols []string
-	for _, c := range m.gloss.holds[tkey(reg, rec)] {
-		cols = append(cols, c.Name)
-	}
-	field("collections", orDash(strings.Join(cols, ", ")))
+	field("description", orDash(rec.Description))
 	return rows
 }
 

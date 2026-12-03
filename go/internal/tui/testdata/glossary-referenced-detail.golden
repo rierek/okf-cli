@@ -7,22 +7,22 @@
 │╭─ Show ────────────────────────────────────────╮ ╭─ Registers ──────────────────────────────────╮│
 ││ All                                         ▾ │ │ own + referenced                           ▾ ││
 │╰───────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯│
-│╭─ Glossary ──────────────────────────╮╭─ Preview ───────────────────────────────────────────────╮│
+│╭─ Glossary ──────────────────────────╮╭─ Preview ─────────────────────────────────  reference  ─╮│
 ││  - demo  own project                ││Shared                                                   ││
-││    - Basics  collection · 4         ││origin      referenced · project ext                     ││
-││      - Alpha                        ││write lock  read-only: the term belongs to project ext,  ││
-││          Beta  inherited            ││            change it there                              ││
-││▸     - Shared  [ext] referenced ·…  ││via         term reference a005, reach term              ││
-││          Delta  inherited           ││handle      ext.trm.shared#e001                          ││
-││    - Outer  collection · 4          ││status      approved                                     ││
-││      - Basics  collection · 4       ││summary     Used by two projects.                        ││
-││        - Alpha                      ││description -                                            ││
-││            Beta  inherited          ││aliases     -                                            ││
-││        + Shared  [ext] referenced…  ││avoid       -                                            ││
-││    - Extcol  reference · 2          ││children    Delta                                        ││
-││      + Brought  [ext] available ·…  ││collections Basics, Outer                                ││
-││    + Hierarchy (all terms)          ││                                                         ││
-││                                     ││                                                         ││
+││    - Basics  collection · 4         ││Used by two projects.                                    ││
+││      - Alpha                        ││                                                         ││
+││          Beta  inherited            ││reference to ext.trm.shared#e001                         ││
+││▸     - Shared  [ext] referenced ·…  ││                                                         ││
+││          Delta  inherited           ││status      ● approved                                   ││
+││    - Outer  collection · 4          ││kind        ● term reference                             ││
+││      - Basics  collection · 4       ││aliases     -                                            ││
+││        - Alpha                      ││collections ● Basics  ● Outer                            ││
+││            Beta  inherited          ││origin      referenced · project ext                     ││
+││        + Shared  [ext] referenced…  ││write lock  read-only: the term belongs to project ext,  ││
+││    - Extcol  reference · 2          ││            change it there                              ││
+││      + Brought  [ext] available ·…  ││via         term reference a005, reach term              ││
+││    + Hierarchy (all terms)          ││handle      ext.trm.shared#e001                          ││
+││                                     ││avoid       -                                            ││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
