@@ -202,3 +202,18 @@ func TestPipedAndJSONAnswersCarryNoEscapeSequence(t *testing.T) {
 		}
 	}
 }
+
+// A wide character fills two cells: the columns of the list and the keys of show align by display width.
+func TestListAlignsWideCharacters(t *testing.T) {
+	root := rootCopy(t, "root")
+	file := filepath.Join(root, "b", "register.jsonl")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := `{"id": "00aa", "handle": "demo.trm.go", "kind": "term", "name": "日本語 Go", "summary": "A wide name.", "status": "approved"}` + "\n"
+	if err := os.WriteFile(file, append([]byte(line), data...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "list-wide", run(t, root, "list"))
+}

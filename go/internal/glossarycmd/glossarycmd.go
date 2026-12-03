@@ -9,7 +9,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/charmbracelet/lipgloss"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
@@ -229,7 +230,7 @@ func hitText(set *glossary.Set, h glossary.Hit, collections []string, paint pain
 	lines = append(lines, "", "  ## Fields ##")
 	keyW := 0
 	for _, f := range fields {
-		keyW = max(keyW, utf8.RuneCountInString(f.key)+1)
+		keyW = max(keyW, lipgloss.Width(f.key)+1)
 	}
 	for _, f := range fields {
 		value := f.value

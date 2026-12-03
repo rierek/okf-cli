@@ -3,7 +3,8 @@ package glossarycmd
 import (
 	"slices"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/charmbracelet/lipgloss"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/envelope"
@@ -50,10 +51,10 @@ func runList(root string, a *cli.Args) (any, error) {
 
 // listText is the text answer: an aligned table, handle, name and status, under a header.
 func listText(index []glossary.IndexEntry, paint painter) string {
-	handleW, nameW := utf8.RuneCountInString("Term Reference"), utf8.RuneCountInString("Term")
+	handleW, nameW := lipgloss.Width("Term Reference"), lipgloss.Width("Term")
 	for _, e := range index {
-		handleW = max(handleW, utf8.RuneCountInString(e.Handle))
-		nameW = max(nameW, utf8.RuneCountInString(e.Record.Name))
+		handleW = max(handleW, lipgloss.Width(e.Handle))
+		nameW = max(nameW, lipgloss.Width(e.Record.Name))
 	}
 	var text strings.Builder
 	text.WriteString(pad("Term Reference", handleW) + "  " + pad("Term", nameW) + "  Status\n")
