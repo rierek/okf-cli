@@ -30,12 +30,13 @@ const (
 	overlayConfirm
 	overlayRefresh
 	overlayText
-	overlayFilterMenu // value menu of the focused filter field
-	overlayRoot       // root menu
-	overlayAgents     // agent picker of the hand-off
-	overlayPalette    // command center
-	overlayTermForm   // edit form of an own glossary term
-	overlayGlossary   // rename and remove dialogs of the glossary view
+	overlayFilterMenu   // value menu of the focused filter field
+	overlayRoot         // root menu
+	overlayAgents       // agent picker of the hand-off
+	overlayPalette      // command center
+	overlayValueMenu    // value menu of a glossary card (Status, Language-neutral)
+	overlayFieldConfirm // confirmation of a card save that breaks another register
+	overlayGlossary     // rename and remove dialogs of the glossary view
 )
 
 // screenKind is the screen under the overlays.
@@ -83,7 +84,8 @@ type model struct {
 	gloss   glossaryView   // data and cursor of screenGlossary
 	gdlg    glossaryDialog // state of overlayGlossary
 
-	termForm termForm // state of overlayTermForm
+	vmenu   valueMenu   // state of overlayValueMenu
+	pending *formResult // held plan of overlayFieldConfirm
 
 	lexical, semantic indexDot // the two index dots of the header
 

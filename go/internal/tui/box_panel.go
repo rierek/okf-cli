@@ -1,6 +1,6 @@
-// Copied from lif internal/tui/box_panel.go (panelBox, panelBoxWith), adapted: no hotkey badge and
-// no focus frame yet (the keys of the glossary cards come with the card editing); panelBoxWith takes
-// the finished top border, so a card can carry a badge there.
+// Copied from lif internal/tui/box_panel.go (panelBox, panelBoxWith), adapted: no focus frame;
+// panelBoxWith takes the finished top and bottom borders, so a card can carry a badge or a hotkey
+// there.
 
 package tui
 
@@ -20,11 +20,12 @@ func cardFrame() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Ov
 // (width-4); a longer line is cut.
 func panelBox(label, content string, width int) string {
 	width = max(width, 8)
-	return panelBoxWith(boxTopBorder(label, width, cardFrame()), content, width)
+	return panelBoxWith(boxTopBorder(label, width, cardFrame()), "", content, width)
 }
 
-// panelBoxWith is panelBox under a given top border of width cells.
-func panelBoxWith(top, content string, width int) string {
+// panelBoxWith is panelBox between a given top border and bottom border of width cells; an empty
+// bottom is the plain one.
+func panelBoxWith(top, bot, content string, width int) string {
 	width = max(width, 8)
 	frame := cardFrame()
 	inner := width - 4
@@ -33,6 +34,8 @@ func panelBoxWith(top, content string, width int) string {
 		l = clampVisible(l, inner)
 		lines[i] = frame.Render("│") + " " + l + strings.Repeat(" ", max(inner-lipgloss.Width(l), 0)) + " " + frame.Render("│")
 	}
-	bot := frame.Render("╰" + borderDashes(width-2) + "╯")
+	if bot == "" {
+		bot = boxBottomBorder("", width, frame)
+	}
 	return top + "\n" + strings.Join(lines, "\n") + "\n" + bot
 }

@@ -1,0 +1,496 @@
+package tui
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/glossarycmd"
+	"nas/volume1/data/git/okf-tools/go/internal/pyjson"
+	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+)
+
+// extPointing is the register of project ext with a term reference into the own register: Gamma
+// (a draft there) becomes visible to ext when it is approved.
+const extPointing = extRegister + `{"id":"e0f1","kind":"termref","target":"demo.trm.gamma#a003","reach":"term"}
+`
+
+// editRoot is a fixture root whose ext register points at the own draft Gamma.
+func editRoot(t *testing.T) string {
+	t.Helper()
+	return fixture(t, ownRegister, map[string]string{"ext": extPointing})
+}
+
+// termOn is the glossary view on root with the cursor on the own term name.
+func termOn(t *testing.T, root, name string) model {
+	t.Helper()
+	m := glossaryOn(t, root)
+	m.root = root // the model of the test starts on a root that does not exist
+	return walkTo(t, m, "Hierarchy (all terms)", name)
+}
+
+// editText opens the text box with key k, puts text into it and saves.
+func editText(t *testing.T, m model, k, text string) model {
+	t.Helper()
+	m, _ = press(m, k)
+	if m.overlay != overlayText {
+		t.Fatalf("%s opens overlay %v, want the text box", k, m.overlay)
+	}
+	m.text.area.SetValue(text)
+	m, _ = press(m, "ctrl+s")
+	return m
+}
+
+func register(t *testing.T, root string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "register.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// changedLines are the lines of after that differ from before, which have as many lines.
+func changedLines(t *testing.T, before, after string) []string {
+	t.Helper()
+	was, now := strings.SplitAfter(before, "\n"), strings.SplitAfter(after, "\n")
+	if len(was) != len(now) {
+		t.Fatalf("lines %d, want %d: one replaced line", len(now), len(was))
+	}
+	var out []string
+	for i := range was {
+		if was[i] != now[i] {
+			out = append(out, now[i])
+		}
+	}
+	return out
+}
+
+// Criterion 5: each field saves at once in its card as one `set` with that field: the status and
+// language-neutral through the value menu, the summary and the description through the text box.
+func TestCardKeysSaveEachFieldAtOnce(t *testing.T) {
+	for _, c := range []struct {
+		name, want string
+		edit       func(model) model
+	}{
+		{"status", `"status": "approved"`, func(m model) model { m, _ = press(m, "s", "down", "enter"); return m }},
+		{"language-neutral", `"language_neutral": true`, func(m model) model { m, _ = press(m, "n", "up", "enter"); return m }},
+		{"summary", `"summary": "A new summary."`, func(m model) model { return editText(t, m, "c", "A new summary.") }},
+		{"description", `"description": "A new description."`, func(m model) model { return editText(t, m, "d", "A new description.") }},
+	} {
+		root, term := editRoot(t), "Alpha"
+		if c.name == "status" { // only a draft takes a status, and no other register references this one
+			root, term = glossaryFixture(t, ownRegister), "Gamma"
+		}
+		before := register(t, root)
+		m := c.edit(termOn(t, root, term))
+		if m.overlay != overlayNone || m.toast == nil || !strings.HasPrefix(m.toast.title, "Written") {
+			t.Fatalf("%s: overlay %v, toast %+v, want written at once", c.name, m.overlay, m.toast)
+		}
+		if got := changedLines(t, before, register(t, root)); len(got) != 1 || !strings.Contains(got[0], c.want) {
+			t.Errorf("%s: changed lines %q, want one with %s", c.name, got, c.want)
+		}
+	}
+}
+
+// The value menu opens on the current value; esc, or enter on the current value, writes nothing.
+func TestValueMenuWritesNothingWithoutAChange(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	m, _ := press(termOn(t, root, "Alpha"), "s")
+	if m.overlay != overlayValueMenu || m.vmenu.options[m.vmenu.cursor] != "approved" {
+		t.Fatalf("overlay %v, cursor on %q: want the menu on approved", m.overlay, m.vmenu.options[m.vmenu.cursor])
+	}
+	assertGolden(t, "glossary-card-status-menu", withTestRoot(m))
+	for _, keys := range [][]string{{"esc"}, {"enter"}} {
+		next, _ := press(m, keys...)
+		if next.overlay != overlayNone || register(t, root) != before {
+			t.Errorf("%v: overlay %v, register changed %v", keys, next.overlay, register(t, root) != before)
+		}
+	}
+}
+
+// withTestRoot shows the fixed test root in the frame of a model on a temporary root.
+func withTestRoot(m model) model {
+	m.root = testRoot
+	return m
+}
+
+// Criterion 2: a save that breaks something in another register waits in a confirmation box that
+// lists the breakage; esc discards it, enter writes.
+func TestCardSaveThatBreaksAnotherRegisterAsksFirst(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	m, _ := press(termOn(t, root, "Gamma"), "s", "down", "enter") // draft to approved
+	if m.overlay != overlayFieldConfirm || register(t, root) != before {
+		t.Fatalf("overlay %v, register changed %v: want the confirmation box", m.overlay, register(t, root) != before)
+	}
+	box := strings.Join(strings.Fields(ansi.Strip(m.fieldConfirmBox())), " ")
+	for _, want := range []string{"Changes in other registers", "dependent register ext", "enter: write anyway", "esc: discard"} {
+		if !strings.Contains(box, want) {
+			t.Errorf("box lacks %q:\n%s", want, box)
+		}
+	}
+	if strings.Contains(box, "not checked") {
+		t.Errorf("the box lists what was not checked, which is no breakage:\n%s", box)
+	}
+	assertGolden(t, "glossary-card-confirm", withTestRoot(m))
+
+	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+		t.Errorf("esc: overlay %v, register changed %v", esc.overlay, register(t, root) != before)
+	}
+	m, _ = press(m, "enter")
+	if got := changedLines(t, before, register(t, root)); m.overlay != overlayNone || len(got) != 1 || !strings.Contains(got[0], `"status": "approved"`) {
+		t.Fatalf("enter: overlay %v, changed %q", m.overlay, got)
+	}
+}
+
+// Criterion 3: a warning that concerns only the own register, here a summary of four sentences,
+// writes at once and names the warning in the notice.
+func TestCardSaveWritesAtOnceWithAnOwnWarning(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	m := editText(t, termOn(t, root, "Alpha"), "c", "One. Two. Three. Four.")
+	if m.overlay != overlayNone || register(t, root) == before {
+		t.Fatalf("overlay %v: want the write at once", m.overlay)
+	}
+	if m.toast == nil || m.toast.kind != toastWarn || !strings.Contains(m.toast.context, "summary has 4 sentences, more than 3") {
+		t.Errorf("toast %+v does not name the warning", m.toast)
+	}
+}
+
+// A refused plan writes nothing and names the refusal.
+func TestCardSaveShowsARefusal(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	m := editText(t, termOn(t, root, "Alpha"), "c", "") // an empty summary is refused
+	if register(t, root) != before || m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.context, "summary: required") {
+		t.Errorf("register changed %v, toast %+v", register(t, root) != before, m.toast)
+	}
+}
+
+// A finding without a kind holds the write: the hold fails closed.
+func TestCardSaveHoldsAFindingWithoutAKind(t *testing.T) {
+	r := &formResult{plan: &glossary.Plan{Findings: []glossary.ImpactFinding{{Message: "no kind set"}}}}
+	if !r.held() || len(r.findings(false)) != 0 {
+		t.Errorf("held %v, notices %q: a finding of no kind must hold", r.held(), r.findings(false))
+	}
+}
+
+// Criterion 4 and the write lock: only an own term has card keys; a foreign term, a collection and
+// the root take none and show none in a frame; the footer offers them on an own term only, and no
+// key renames. (The text cards with c and d sit below the pane at this size: TestCardKeysSitInTheirFrame.)
+func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
+	root := editRoot(t)
+	own := termOn(t, root, "Alpha")
+	foreign := walkTo(t, glossaryOn(t, root), "Extcol", "Brought")
+	collection := walkTo(t, glossaryOn(t, root), "Basics")
+	for name, m := range map[string]model{"foreign term": foreign, "collection": collection, "root": glossaryOn(t, root)} {
+		for _, k := range []string{"s", "n", "c", "d"} {
+			if next, _ := press(m, k); next.overlay != overlayNone {
+				t.Errorf("%s: %s opens overlay %v", name, k, next.overlay)
+			}
+		}
+		if v := ansi.Strip(m.View()); strings.Contains(v, "(s)") || strings.Contains(v, "(n)") {
+			t.Errorf("%s shows a card key or arrow:\n%s", name, v)
+		}
+	}
+	v := strings.ReplaceAll(ansi.Strip(own.View()), "\u00a0", " ") // the footer joins key and help with a no-break space
+	for _, want := range []string{"(s)", "(n)", "s status", "c summary"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("own term lacks %q:\n%s", want, v)
+		}
+	}
+	if strings.Contains(v, "(e)") || strings.Contains(v, "e edit") {
+		t.Errorf("the own term still offers e:\n%s", v)
+	}
+	if next, _ := press(own, "e"); next.overlay != overlayNone {
+		t.Errorf("e opens overlay %v", next.overlay)
+	}
+}
+
+// R5: a card of fixed height (Status, Language-neutral) has its key in the bottom border, a card
+// whose height follows its content (Summary, Description) in the top border; Part of has none.
+func TestCardKeysSitInTheirFrame(t *testing.T) {
+	m := termOn(t, editRoot(t), "Alpha")
+	for _, w := range []int{100, 60} { // side by side, and stacked below cardStackW
+		lines := m.glossaryCards(w, 40)
+		for _, c := range []struct{ label, key string }{{"Status", "(s)"}, {"Language-neutral", "(n)"}, {"Summary", "(c)"}, {"Description", "(d)"}} {
+			top := -1
+			for i, l := range lines {
+				if strings.Contains(ansi.Strip(l), "─ "+c.label+" ") {
+					top = i
+					break
+				}
+			}
+			if top < 0 {
+				t.Fatalf("width %d: no card %s", w, c.label)
+			}
+			at := top
+			if c.label == "Status" || c.label == "Language-neutral" {
+				at = top + 2
+			}
+			if !strings.Contains(cellOf(lines[at], lines[top], c.label), c.key) {
+				t.Errorf("width %d: %s key %s not on line %d:\n%s", w, c.label, c.key, at, ansi.Strip(strings.Join(lines, "\n")))
+			}
+		}
+		for _, l := range lines {
+			if s := ansi.Strip(l); strings.Contains(s, "Part of") && strings.Contains(s, "(") {
+				t.Errorf("width %d: Part of carries a key: %q", w, s)
+			}
+		}
+	}
+}
+
+// cellOf is the part of line under the card whose top border on top holds label: the columns from
+// that label's corner to the next corner.
+func cellOf(line, top, label string) string {
+	t, l := []rune(ansi.Strip(top)), []rune(ansi.Strip(line))
+	at := strings.Index(string(t), "─ "+label)
+	start := len([]rune(string(t)[:at])) - 1
+	end := start + 1
+	for end < len(t) && t[end] != '╮' {
+		end++
+	}
+	return string(l[start:min(end+1, len(l))])
+}
+
+func TestBoxBordersCarryTheHotkeyAtExactWidth(t *testing.T) {
+	frame := cardFrame()
+	for w := 8; w <= 40; w++ { // panelBox is at least 8 cells wide
+		bot, top := boxBottomBorder("s", w, frame), boxTopBorderHotkey("Summary", "c", w, frame)
+		if lipgloss.Width(bot) != w || lipgloss.Width(top) != w {
+			t.Fatalf("width %d: bottom %d, top %d cells", w, lipgloss.Width(bot), lipgloss.Width(top))
+		}
+		if fits := w >= 2+5+3+1; strings.Contains(ansi.Strip(bot), "(s)") != fits {
+			t.Errorf("width %d: bottom %q, badge expected %v", w, ansi.Strip(bot), fits)
+		}
+		if fits := w >= 2+2+7+1+5+3+1; strings.Contains(ansi.Strip(top), "(c)") != fits {
+			t.Errorf("width %d: top %q, badge expected %v", w, ansi.Strip(top), fits)
+		}
+	}
+	if got := ansi.Strip(boxBottomBorder("s", 14, frame)); got != "╰──── (s) ───╯" {
+		t.Errorf("bottom %q", got)
+	}
+	if got := ansi.Strip(boxTopBorderHotkey("Summary", "c", 24, frame)); got != "╭─ Summary ──── (c) ───╮" {
+		t.Errorf("top %q", got)
+	}
+}
+
+// The own register of the multi-line tests: Alpha has a description of three lines, one of them
+// indented with a tab.
+const multiLine = "Line one.\nLine two.\n\tIndented."
+
+const multiRegister = `{"id":"a001","kind":"term","name":"Alpha","summary":"First letter.","description":"Line one.\nLine two.\n\tIndented.","status":"approved"}
+`
+
+func descriptionOf(t *testing.T, root string) string {
+	t.Helper()
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set.Own.ByID("a001")[0].Description
+}
+
+// The description opens in the text box with its line breaks; saving it untouched writes nothing
+// (the tab the area shows as spaces stays a tab), esc writes nothing, an edit reaches the register
+// with its breaks.
+func TestDescriptionCardEditsTheTextWithItsBreaks(t *testing.T) {
+	root := fixture(t, multiRegister, map[string]string{"ext": extRegister})
+	before := register(t, root)
+	m, _ := press(termOn(t, root, "Alpha"), "d")
+	if m.overlay != overlayText || m.text.area.Value() != strings.ReplaceAll(multiLine, "\t", "    ") {
+		t.Fatalf("overlay %v, text %q: want the box on the description", m.overlay, m.text.area.Value())
+	}
+	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+		t.Errorf("esc: overlay %v, register changed", esc.overlay)
+	}
+	if same, _ := press(m, "ctrl+s"); same.overlay != overlayNone || register(t, root) != before {
+		t.Errorf("untouched save: overlay %v, register changed", same.overlay)
+	}
+	m.text.area.SetValue("Changed one.\nChanged two.")
+	if m, _ = press(m, "ctrl+s"); descriptionOf(t, root) != "Changed one.\nChanged two." {
+		t.Errorf("description %q", descriptionOf(t, root))
+	}
+}
+
+// The text boxes of the summary and the description and the dialogs of the glossary view have one
+// width and one height at every terminal size, so that moving between them does not resize the box.
+func TestEditorsAndDialogsKeepOneBoxSize(t *testing.T) {
+	long := strings.Repeat("longname", 20)
+	own := ownRegister + `{"id":"b001","kind":"term","name":"` + long + `","summary":"` + strings.Repeat("A very long summary. ", 12) + `","status":"approved"}` + "\n"
+	root := glossaryFixture(t, own)
+	for _, sz := range [][2]int{{130, 38}, {100, 30}, {80, 24}, {60, 20}} {
+		for _, name := range []string{"Alpha", long} {
+			next, _ := dialogOn(t, root).Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+			base := walkTo(t, next.(model), "Hierarchy (all terms)", name)
+			sum, _ := press(base, "c")
+			desc, _ := press(base, "d")
+			ren, _ := press(base, "R")
+			review, _ := press(typeName(ren, "Zed"), "enter")
+			rm, _ := press(base, "D")
+			boxes := map[string]string{
+				"description editor": desc.textBox(), "rename name": ren.glossaryDialogBox(),
+				"rename review": review.glossaryDialogBox(), "remove": rm.glossaryDialogBox(),
+			}
+			want := [2]int{lipgloss.Width(sum.textBox()), lipgloss.Height(sum.textBox())}
+			for what, box := range boxes {
+				if got := [2]int{lipgloss.Width(box), lipgloss.Height(box)}; got != want {
+					t.Errorf("%dx%d %.12s…: %s is %v (width, height), the summary editor %v", sz[0], sz[1], name, what, got, want)
+				}
+			}
+			if want[0] > sz[0] || want[1] > sz[1]-4 {
+				t.Errorf("%dx%d: the box %v does not fit the terminal", sz[0], sz[1], want)
+			}
+		}
+	}
+	m := termOn(t, editRoot(t), "Alpha")
+	sum, _ := press(m, "c")
+	assertGolden(t, "glossary-box-summary", withTestRoot(sum))
+	desc, _ := press(m, "d")
+	assertGolden(t, "glossary-box-description", withTestRoot(desc))
+}
+
+// The test builds the CLI adapter once: its completers register in a process-wide table.
+var cliApp = sync.OnceValue(func() *cli.App {
+	app := cli.NewApp()
+	glossarycmd.Register(app)
+	return app
+})
+
+// cliSet runs `okf glossary set <args> --json` against the root, as cmd/okf does, and returns the
+// exit code and the bytes of the data field of the envelope.
+func cliSet(t *testing.T, root string, args ...string) (int, string) {
+	t.Helper()
+	parsed, err := cliApp().Parse(append([]string{"glossary", "set"}, append(args, "--json")...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	code := envelope.Run("glossary set", func() (any, error) { return parsed.Handler(root, parsed.Args) })
+	var doc struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatalf("envelope %q: %v", out.String(), err)
+	}
+	return code, string(doc.Data)
+}
+
+func planBytes(t *testing.T, p *glossary.Plan) string {
+	t.Helper()
+	b, err := pyjson.Marshal(p.Obj())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// cardEdits are the four card fields with one edit each, as the card makes it and as `set` takes it.
+var cardEdits = []struct {
+	field, value string
+	keys         []string // the keys of the edit in the card; a text field types value in the box
+}{
+	{"status", "approved", []string{"s", "down", "enter"}},
+	{"language_neutral", "true", []string{"n", "up", "enter"}},
+	{"summary", "Third letter, changed.", []string{"c"}},
+	{"description", "Some words.", []string{"d"}},
+}
+
+// Criteria 6 and 7: for each card field, the plan the card saves is the plan of `okf glossary set
+// --json --dry-run` for the same edit, byte for byte (a plan with dependent findings and a refusal
+// included), and the card and the CLI leave byte-equal register files.
+func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
+	const term = "demo.trm.gamma#a003"
+	for _, c := range cardEdits {
+		viaCard, viaCLI := editRoot(t), editRoot(t)
+		m := termOn(t, viaCard, "Gamma")
+		r := m.planField(fieldEdit{term, "Gamma", c.field}, c.value)
+		m, _ = press(m, c.keys...)
+		if m.overlay == overlayText {
+			m.text.area.SetValue(c.value)
+			m, _ = press(m, "ctrl+s")
+		}
+		_, data := cliSet(t, viaCLI, term, c.field+"="+c.value, "--dry-run")
+		if got := planBytes(t, r.plan); got != data {
+			t.Errorf("%s: TUI plan\n%s\nCLI plan\n%s", c.field, got, data)
+		}
+		if m.overlay == overlayFieldConfirm {
+			if planBytes(t, m.pending.plan) != data {
+				t.Errorf("%s: the held plan differs from the CLI plan", c.field)
+			}
+			m, _ = press(m, "enter")
+		}
+		if m.overlay != overlayNone {
+			t.Fatalf("%s: overlay %v, the card did not write", c.field, m.overlay)
+		}
+		if code, out := cliSet(t, viaCLI, term, c.field+"="+c.value); code != 0 || !strings.Contains(out, `"applied": true`) {
+			t.Fatalf("%s: CLI exit %d, data %s", c.field, code, out)
+		}
+		if a, b := register(t, viaCard), register(t, viaCLI); a != b {
+			t.Errorf("%s: register files differ:\n%s\n--- CLI\n%s", c.field, a, b)
+		}
+	}
+	root := editRoot(t)
+	set, err := glossary.OpenAll(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := set.PlanSet(term, []string{"summary="}, glossary.NewDependentCheck(root))
+	if code, data := cliSet(t, root, term, "summary=", "--dry-run"); planBytes(t, refused) != data || code == 0 || !refused.Refused() {
+		t.Errorf("refusal: TUI plan\n%s\nCLI plan (exit %d)\n%s", planBytes(t, refused), code, data)
+	}
+}
+
+// The cards of every node, a term that stands under a collection reference among them, wrap and
+// cut to their width: each line is exactly as wide as the pane and holds no newline, at any width.
+func TestGlossaryCardLinesKeepThePaneWidth(t *testing.T) {
+	m := glossaryOn(t, glossaryFixture(t, ownRegister))
+	var open func(n *gnode)
+	open = func(n *gnode) {
+		m.gloss.open[n.key] = true
+		for _, c := range n.children {
+			open(c)
+		}
+	}
+	open(m.gloss.root)
+	m = m.reflowGlossary()
+	for i := range m.gloss.rows {
+		m.gloss.cursor = i
+		for w := 10; w <= 120; w++ {
+			for _, line := range m.glossaryCards(w, 30) {
+				if strings.Contains(line, "\n") || lipgloss.Width(line) != w {
+					t.Fatalf("node %q at width %d: line %q is %d cells wide", m.gloss.focused().label, w, line, lipgloss.Width(line))
+				}
+			}
+		}
+	}
+}
+
+// Leaving the glossary for the search screen, for example by a command of the command center while
+// the query field of the view has the focus, takes the focus from that field.
+func TestToSearchBlursTheGlossaryField(t *testing.T) {
+	m := glossaryOn(t, glossaryFixture(t, ownRegister))
+	m, _ = press(m, "/")
+	if !m.gloss.input.Focused() {
+		t.Fatal("the query field of the view has no focus after /")
+	}
+	if m = m.toSearch(); m.gloss.input.Focused() {
+		t.Error("the field of the glossary view keeps the focus on the search screen")
+	}
+}

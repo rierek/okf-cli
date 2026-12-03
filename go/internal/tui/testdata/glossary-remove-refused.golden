@@ -11,10 +11,10 @@
 ││  -[0m[;m│[0m Nothing is written.                                                                    [;m│[0m[0m   ││
 ││   [0m[;m│[0m - demo.trm.alpha#a001 is used: parent  demo  demo.trm.beta#a002  field parents         [;m│[0m[0m───╯│
 ││   [0m[;m│[0m - demo.trm.alpha#a001 is used: member  demo  demo.col.basics#a006  field members       [;m│[0m[0m───╮│
-││   [0m[;m│[0m - demo.trm.alpha#a001 is used: inherited  demo  demo.col.outer#a007  field members     [;m│[0m[0m   ││
+││   [0m[;m│[0m - demo.trm.alpha#a001 is used: inherited  demo  demo.col.outer#a007  field members     [;m│[0m[0m ▾ ││
 ││   [0m[;m│[0m   (through collection demo.col.basics#a006)                                            [;m│[0m[0m───╯│
 ││▸  [0m[;m│[0m - demo.trm.alpha#a001 is used: block  demo  docs/guide.md:3  field block  (shown       [;m│[0m[0m───╮│
-││   [0m[;m│[0m   by collection demo.col.basics#a006)                                                  [;m│[0m[0m   ││
+││   [0m[;m│[0m   by collection demo.col.basics#a006)                                                  [;m│[0m[0m ▾ ││
 ││   [0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not known, not       [;m│[0m[0m───╯│
 ││   [0m[;m│[0m checked; documents of other roots: only the documents of this root are scanned         [;m│[0m[0m───╮│
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m   ││
@@ -25,6 +25,6 @@
 │╰─────────────────────────────────────╯╭─ Avoid ─────────────────────────────────────────────────╮│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · e edit term · R rename entry · D remove register entry · / query field ·        │
-│b/esc back to search                                                                              │
+│a all registers · s status · n language neutral · c summary · d description · R rename entry ·    │
+│D remove register entry · / query field · b/esc back to search                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

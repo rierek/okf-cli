@@ -19,14 +19,12 @@ import (
 // the text to the editor (m.editText(caller, ...)) and puts the edited text back into the area.
 // caller names the asker in the editor's textEditedMsg; one open box has one caller. The save
 // function runs on the model of the moment, so capture only values (ids, snapshots), not model
-// state. cancel, when set, runs after esc closed the box; the term form returns to itself with it.
-// A task prompt (first line title, rest body) splits the text in its save function.
+// state. // A task prompt (first line title, rest body) splits the text in its save function.
 type textOverlay struct {
 	caller string
 	title  string
 	area   textarea.Model
 	save   func(m model, text string) (model, tea.Cmd)
-	cancel func(m model) (model, tea.Cmd) // optional: runs after esc closed the box
 }
 
 // openText opens the text box; see textOverlay.
@@ -60,11 +58,7 @@ func (m model) keyText(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay, m.text = overlayNone, textOverlay{}
 		return save(m, text)
 	case keybind.Matches(msg, keys.Back):
-		cancel := m.text.cancel
 		m.overlay, m.text = overlayNone, textOverlay{}
-		if cancel != nil {
-			return cancel(m)
-		}
 		return m, nil
 	case keybind.Matches(msg, keys.TextEdit):
 		return m, m.editText(m.text.caller, m.text.area.Value())

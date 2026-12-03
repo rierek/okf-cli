@@ -51,8 +51,10 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.agentsBox(), w, h)
 	case overlayPalette:
 		out = placeOverlay(out, m.paletteBox(), w, h)
-	case overlayTermForm:
-		out = placeOverlay(out, m.termFormBox(), w, h)
+	case overlayValueMenu:
+		out = placeOverlay(out, m.valueMenuBox(), w, h)
+	case overlayFieldConfirm:
+		out = placeOverlay(out, m.fieldConfirmBox(), w, h)
 	case overlayGlossary:
 		out = placeOverlay(out, m.glossaryDialogBox(), w, h)
 	}

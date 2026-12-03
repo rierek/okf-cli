@@ -97,25 +97,32 @@ func (m model) glossaryCards(w, h int) []string {
 	}
 	inner := max(w, 8) - 4
 	head, rows, before, desc, after := m.nodeCards(n, inner)
+	hot := m.cardKeys(n)
 	out := strings.Split(m.headCard(n, head, w), "\n")
 	for _, r := range rows {
-		out = append(out, rowCards(r, w)...)
+		out = append(out, rowCards(r, hot, w)...)
 	}
 	for _, c := range before {
-		out = append(out, strings.Split(panelBox(c.label, strings.Join(c.lines, "\n"), w), "\n")...)
+		out = append(out, c.box(hot[c.label], w)...)
 	}
 	var tail []string
 	for _, c := range after {
-		tail = append(tail, strings.Split(panelBox(c.label, strings.Join(c.lines, "\n"), w), "\n")...)
+		tail = append(tail, c.box(hot[c.label], w)...)
 	}
 	if desc != nil {
 		// cut only when the other cards fit: else the pane scrolls anyway and the text stays whole
 		if rest := h - len(out) - len(tail) - 2; rest >= 1 {
 			desc.lines = cutLines(desc.lines, rest, inner)
 		}
-		out = append(out, strings.Split(panelBox(desc.label, strings.Join(desc.lines, "\n"), w), "\n")...)
+		out = append(out, desc.box(hot[desc.label], w)...)
 	}
 	return append(out, tail...)
+}
+
+// box is the card in w cells as lines; its height follows its content, so a key goes into the top
+// border (R5).
+func (c card) box(key string, w int) []string {
+	return strings.Split(panelBoxWith(boxTopBorderHotkey(c.label, key, max(w, 8), cardFrame()), "", strings.Join(c.lines, "\n"), w), "\n")
 }
 
 // cutLines keeps at most n lines (n ≥ 1); a cut text ends in "…" within w cells.
@@ -142,18 +149,18 @@ func (m model) headCard(n *gnode, handle string, w int) string {
 	}
 	const label = "Name · Handle"
 	if kind := badgeKind(n); kind != "" {
-		return panelBoxWith(boxTopBorderBadge(label, kindBadge(kind), w, cardFrame()), content, w)
+		return panelBoxWith(boxTopBorderBadge(label, kindBadge(kind), w, cardFrame()), "", content, w)
 	}
 	return panelBox(label, content, w)
 }
 
 // rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
-// one per line.
-func rowCards(cells []gridCell, w int) []string {
+// one per line. keys maps the label of an editable cell to its key.
+func rowCards(cells []gridCell, keys map[string]string, w int) []string {
 	if w < cardStackW {
 		var out []string
 		for _, c := range cells {
-			out = append(out, strings.Split(panelBox(c.label, truncate(c.value, max(w, 8)-4), w), "\n")...)
+			out = append(out, strings.Split(cellCard(c, keys[c.label], w), "\n")...)
 		}
 		return out
 	}
@@ -163,9 +170,22 @@ func rowCards(cells []gridCell, w int) []string {
 		if i > 0 {
 			boxes = append(boxes, " \n \n ")
 		}
-		boxes = append(boxes, panelBox(c.label, truncate(c.value, widths[i]-4), widths[i]))
+		boxes = append(boxes, cellCard(c, keys[c.label], widths[i]))
 	}
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
+}
+
+// cellCard is one single-line card of a row in w cells. An editable cell has a fixed height, so its
+// key goes into the bottom border (R5), and a dropdown arrow ▾ ends its value line.
+func cellCard(c gridCell, key string, w int) string {
+	w = max(w, 8)
+	if key == "" {
+		return panelBox(c.label, truncate(c.value, w-4), w)
+	}
+	val := truncate(c.value, w-6)
+	content := val + strings.Repeat(" ", max(w-6-ansi.StringWidth(val), 0)) + " " + theme.Chevron.Render("▾")
+	frame := cardFrame()
+	return panelBoxWith(boxTopBorder(c.label, w, frame), boxBottomBorder(key, w, frame), content, w)
 }
 
 // textCard is a card of wrapped text; no text shows as a dash.

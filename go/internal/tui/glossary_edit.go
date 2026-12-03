@@ -1,0 +1,244 @@
+// Card editing of the glossary view: each editable card of an own term carries a key in its frame
+// (s Status, n Language-neutral, c Summary, d Description). Status and Language-neutral open a value
+// menu, Summary and Description the text box (overlayText). Every choice saves at once as one `set`
+// with that one field, through Set.PlanSet and Plan.Apply, the two calls `okf glossary set` makes.
+// A plan that breaks something in another register waits in a confirmation box (enter writes
+// anyway, esc discards); warnings of the own register become the notice of the write.
+
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	keybind "github.com/charmbracelet/bubbles/key"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+)
+
+// cardField is one editable card: its label, its key and the field of `set` it changes.
+type cardField struct {
+	label, key, field string
+	binding           keybind.Binding
+}
+
+// cardFields are the editable cards of an own term.
+func cardFields() []cardField {
+	return []cardField{
+		{"Status", "s", "status", keys.GlossaryStatus},
+		{"Language-neutral", "n", "language_neutral", keys.GlossaryNeutral},
+		{"Summary", "c", "summary", keys.GlossarySummary},
+		{"Description", "d", "description", keys.GlossaryDescription},
+	}
+}
+
+// editable reports whether node n is a term of the own register, the only node with card keys.
+func (m model) editable(n *gnode) bool {
+	return n != nil && n.kind == nodeTerm && n.ref == nil && n.rec != nil && n.rec.Kind == glossary.KindTerm && n.reg == m.gloss.set.Own
+}
+
+// cardKeys maps the label of each editable card of node n to its key; nil for a node without keys.
+func (m model) cardKeys(n *gnode) map[string]string {
+	if !m.editable(n) {
+		return nil
+	}
+	out := map[string]string{}
+	for _, f := range cardFields() {
+		out[f.label] = f.key
+	}
+	return out
+}
+
+// keyCard opens the editor of the card whose key msg is, on the node under the cursor; ok is false
+// for any other key or a node without keys.
+func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
+	n := m.gloss.focused()
+	if !m.editable(n) {
+		return m, nil, false
+	}
+	for _, f := range cardFields() {
+		if !keybind.Matches(msg, f.binding) {
+			continue
+		}
+		edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
+		switch f.field {
+		case "status":
+			next := m.openValueMenu(edit, "Status", []string{glossary.StatusDraft, glossary.StatusApproved}, n.rec.Status)
+			return next, nil, true
+		case "language_neutral":
+			next := m.openValueMenu(edit, "Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral))
+			return next, nil, true
+		}
+		was := n.rec.Summary
+		if f.field == "description" {
+			was = n.rec.Description
+		}
+		next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
+			// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
+			if text == strings.ReplaceAll(was, "\t", "    ") {
+				return m, nil
+			}
+			next, cmd := m.saveField(edit, text)
+			return next.(model), cmd
+		})
+		return next, cmd, true
+	}
+	return m, nil, false
+}
+
+// fieldEdit names one field of one own term: the query of the plan, the name of the notice.
+type fieldEdit struct{ term, name, field string }
+
+// valueMenu is the state of overlayValueMenu: the choices of one field, the cursor on one of them.
+type valueMenu struct {
+	edit    fieldEdit
+	title   string
+	options []string
+	current string
+	cursor  int
+}
+
+func (m model) openValueMenu(edit fieldEdit, title string, options []string, current string) model {
+	vm := valueMenu{edit: edit, title: title, options: options, current: current}
+	for i, o := range options {
+		if o == current {
+			vm.cursor = i
+		}
+	}
+	m.overlay, m.vmenu = overlayValueMenu, vm
+	return m
+}
+
+// keyValueMenu handles a key while the value menu is open (full capture): up and down move, enter
+// saves the choice at once, esc closes without a change.
+func (m model) keyValueMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	vm := m.vmenu
+	switch {
+	case keybind.Matches(msg, keys.Up):
+		m.vmenu.cursor = max(vm.cursor-1, 0)
+	case keybind.Matches(msg, keys.Down):
+		m.vmenu.cursor = min(vm.cursor+1, len(vm.options)-1)
+	case keybind.Matches(msg, keys.Open):
+		m.overlay, m.vmenu = overlayNone, valueMenu{}
+		return m.saveField(vm.edit, vm.options[vm.cursor]) // the current value plans no change
+	case keybind.Matches(msg, keys.Back):
+		m.overlay, m.vmenu = overlayNone, valueMenu{}
+	}
+	return m, nil
+}
+
+// valueMenuBox is the value menu: one row per choice, the current one marked.
+func (m model) valueMenuBox() string {
+	vm := m.vmenu
+	rows := make([]string, len(vm.options))
+	for i, o := range vm.options {
+		row := "  " + o
+		if i == vm.cursor {
+			row = theme.Accent.Render("▸ ") + theme.Header.Render(o)
+		}
+		if o == vm.current {
+			row += theme.Muted.Render(" (current)")
+		}
+		rows[i] = row
+	}
+	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), "enter: save   esc: cancel", clampModalWidth(32, m.width), theme.Mauve)
+}
+
+// formResult is the plan of one field save.
+type formResult struct {
+	edit fieldEdit
+	plan *glossary.Plan
+}
+
+// findings are the non-blocking findings of the plan that hold the write (dependent, or of no kind:
+// the check fails closed), or with hold false the others: the notice of a write.
+func (r *formResult) findings(hold bool) []string {
+	var out []string
+	for _, f := range r.plan.Findings {
+		holds := f.Kind == glossary.FindingDependent || f.Kind == glossary.FindingUnknown
+		if !f.Blocks && holds == hold {
+			out = append(out, f.Message)
+		}
+	}
+	return out
+}
+
+func (r *formResult) held() bool { return !r.plan.Refused() && len(r.findings(true)) > 0 }
+
+// planField plans `set <term> <field>=<value>`, the plan the CLI makes.
+func (m model) planField(edit fieldEdit, value string) *formResult {
+	return &formResult{edit, m.gloss.set.PlanSet(edit.term, []string{edit.field + "=" + value}, glossary.NewDependentCheck(m.root))}
+}
+
+// saveField saves one field: a refusal is an error notice; a plan that breaks something in another
+// register waits in the confirmation box; any other plan is written at once.
+func (m model) saveField(edit fieldEdit, value string) (tea.Model, tea.Cmd) {
+	r := m.planField(edit, value)
+	switch {
+	case r.plan.Refused():
+		return m.showToast(toastError, "Refused, nothing written", r.plan.RefusalText(), true)
+	case len(r.plan.Changes) == 0:
+		return m.showToast(toastInfo, "No change", "The register already holds this value.", false)
+	case r.held():
+		m.overlay, m.pending = overlayFieldConfirm, r
+		return m, nil
+	}
+	return m.writeField(r)
+}
+
+// keyFieldConfirm handles a key while the confirmation box is open: enter writes, esc discards.
+func (m model) keyFieldConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	r := m.pending
+	switch {
+	case keybind.Matches(msg, keys.Open):
+		m.overlay, m.pending = overlayNone, nil
+		return m.writeField(r)
+	case keybind.Matches(msg, keys.Back):
+		m.overlay, m.pending = overlayNone, nil
+		return m.showToast(toastInfo, "Discarded", "Nothing written.", false)
+	}
+	return m, nil
+}
+
+// fieldConfirmBox lists what the held plan breaks in other registers; findings beyond the box end
+// in a count.
+func (m model) fieldConfirmBox() string {
+	w := m.stableWidth() - 4
+	var lines []string
+	for _, f := range m.pending.findings(true) {
+		for i, l := range strings.Split(wrapText(f, w-2), "\n") {
+			lead := "• "
+			if i > 0 {
+				lead = "  "
+			}
+			lines = append(lines, lead+l)
+		}
+	}
+	if rows := m.stableRows(); len(lines) > rows {
+		more := len(lines) - rows + 1
+		lines = append(lines[:rows-1], theme.Muted.Render(fmt.Sprintf("… %d more lines", more)))
+	}
+	footer := theme.Accent.Render("enter") + theme.Dim.Render(": write anyway   ") + theme.Accent.Render("esc") + theme.Dim.Render(": discard")
+	title := lipgloss.NewStyle().Foreground(theme.Yellow).Render("Changes in other registers: " + m.pending.edit.field + " of " + m.pending.edit.name)
+	return m.stableBox(title, strings.Join(lines, "\n"), footer, theme.Yellow)
+}
+
+// writeField applies the plan and shows the register again. The findings that hold no write, those
+// of the own register and what the check could not look at, become the notice of the write.
+func (m model) writeField(r *formResult) (tea.Model, tea.Cmd) {
+	if err := r.plan.Apply(m.root); err != nil {
+		return m.showToast(toastError, "Not written", err.Error(), true)
+	}
+	set, err := glossary.OpenAll(m.root)
+	if err != nil {
+		return m.showToast(toastError, "Glossary not read", err.Error(), true)
+	}
+	m = m.showGlossary(set)
+	if notices := r.findings(false); len(notices) > 0 {
+		return m.showToast(toastWarn, "Written with a warning", strings.Join(notices, "\n"), true)
+	}
+	return m.showToast(toastInfo, "Written", r.edit.name+": "+r.edit.field+" changed", false)
+}
