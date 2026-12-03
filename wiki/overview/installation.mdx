@@ -14,14 +14,10 @@ Pick one channel:
 <Tabs>
   <TabItem label="Homebrew">
     ```bash title="Terminal"
-    brew install okf-cli
+    brew install rierek/tap/okf-cli
     ```
 
-    The formula builds `okf` from source with `just go-build`. `go` and `just` are build dependencies, and the formula has no runtime dependency. The keg also holds the agent skill.
-
-    :::caution
-    The formula in the repository declares only `head`: it has no `url`, `version` or `sha256`. With that copy a plain `brew install okf-cli` has no stable version. Use `brew install --HEAD okf-cli`. Whether the tap copy differs is not visible from the repository. See [71rn] in [Known limitations](/okf-cli/known-limitations/).
-    :::
+    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`.
   </TabItem>
   <TabItem label="Release binary">
     A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.
@@ -42,6 +38,15 @@ Pick one channel:
     :::caution
     Nothing in the repository states that the macOS binaries are signed or notarised [c0mc]. The release workflow does not run a built binary before upload [dqq5]. Run `okf --help` on the downloaded file before you rely on it.
     :::
+  </TabItem>
+  <TabItem label="go install">
+    You need Go 1.26 or newer.
+
+    ```bash title="Terminal"
+    go install github.com/rierek/okf-cli/go/cmd/okf@latest
+    ```
+
+    This installs the lone binary into `$(go env GOPATH)/bin`, without the agent skill. The skill steps of `okf install` stay `BLOCKED`.
   </TabItem>
   <TabItem label="Build from source">
     You need Go 1.26 or newer and [`just`](https://github.com/casey/just). The build is pure Go: no cgo, no C compiler.

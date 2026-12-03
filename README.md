@@ -16,13 +16,19 @@ Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge ba
 ## Install
 
 ```bash
-brew install xRiErOS/tap/okf-cli   # builds from source; needs go and just
-okf --version                      # okf-cli 0.3.0 (OKF spec 0.3)
+brew install rierek/tap/okf-cli   # prebuilt binary and agent skill, no toolchain
+okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
+okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
 
-Other channels: a release binary for macOS and Linux (`amd64`, `arm64`) with provenance, or a source build; see [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build and no `go install` path.
+Other channels:
 
-The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`.
+- `go install github.com/rierek/okf-cli/go/cmd/okf@latest` (Go 1.26 or newer, without the agent skill).
+- Release binaries for macOS and Linux (`amd64`, `arm64`) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
+
+See [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build.
+
+The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
 
 ## Quick start
 
