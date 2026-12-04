@@ -186,11 +186,13 @@ func (m model) hasQueryOrFilter() bool {
 func (m model) escBack() (tea.Model, tea.Cmd) {
 	switch m.escStep() {
 	case escClearInput:
-		return m.clearQuery().setFocus(focusList)
+		m, run := m.clearQuery()
+		next, focus := m.setFocus(focusList)
+		return next, tea.Batch(run, focus)
 	case escFocusList:
 		return m.setFocus(focusList)
 	case escClear:
-		return m.clearQueryAndFilters(), nil
+		return m.clearQueryAndFilters()
 	case escLeave:
 		if m.screen == screenGlossary {
 			return m.jumpBack()
@@ -203,24 +205,27 @@ func (m model) escBack() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// clearQuery empties the query of the screen and shows what the empty query leaves.
-func (m model) clearQuery() model {
+// clearQuery empties the query of the screen and shows what the empty query leaves: the glossary
+// tree unfiltered, the search the snapshot or, under filters, their concepts.
+func (m model) clearQuery() (model, tea.Cmd) {
 	if m.screen == screenGlossary {
 		m.gloss.input.SetValue("")
 		m.gloss.f.query = ""
-		return m.rebuildGlossary()
+		return m.rebuildGlossary(), nil
 	}
-	return m.dropSearch()
+	m.query.SetValue("")
+	m.search.typed++ // a live search still pending is obsolete
+	return m.runSearch("", false)
 }
 
 // clearQueryAndFilters drops the query and every filter of the screen, the root of the search
 // excepted, and shows the result.
-func (m model) clearQueryAndFilters() model {
+func (m model) clearQueryAndFilters() (tea.Model, tea.Cmd) {
 	if m.screen == screenGlossary {
 		m.gloss.input.SetValue("")
 		m.gloss.f = gFilter{}
-		return m.rebuildGlossary()
+		return m.rebuildGlossary(), nil
 	}
 	m.filters.selected = [filterFieldCount][]string{}
-	return m.dropSearch()
+	return m.clearQuery()
 }

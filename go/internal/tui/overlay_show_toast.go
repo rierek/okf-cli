@@ -99,10 +99,10 @@ func (m model) dismissToast() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// escDismissesToast reports whether esc clears a sticky toast now: only outside a text input,
-// where esc already has a meaning.
+// escDismissesToast reports whether esc clears a sticky toast now: only outside a text input and
+// when esc has no step left to take (KEY-28).
 func (m model) escDismissesToast() bool {
-	return m.toast != nil && m.toast.sticky && !m.inInput()
+	return m.toast != nil && m.toast.sticky && !m.inInput() && m.escStep() == escNone
 }
 
 func toastKindColor(k toastKind) lipgloss.Color {
@@ -160,7 +160,7 @@ func (m model) toastBox() string {
 	if t.context != "" {
 		body += "\n" + theme.Dim.Render(wrapText(t.context, innerW))
 	}
-	if t.sticky {
+	if m.escDismissesToast() {
 		body += "\n" + theme.Dim.Render("esc: dismiss")
 	}
 	return modalBox(body, outerW-2, col)

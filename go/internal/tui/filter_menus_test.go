@@ -36,7 +36,7 @@ func modelOn(t *testing.T, root string, w, h int) model {
 	t.Helper()
 	t.Setenv("VOYAGE_API_KEY", "")
 	next, _ := newModel(root, defaultSettings(), nil).Update(tea.WindowSizeMsg{Width: w, Height: h})
-	return next.(model)
+	return withSnapshot(t, next.(model))
 }
 
 // openMenu opens the value menu of field from the list.
@@ -106,7 +106,7 @@ func TestFilterMenuSlashNarrowsTheList(t *testing.T) {
 	if got := m.filters.visible(); !slices.Equal(got, []string{"zebra-tag"}) {
 		t.Errorf("tags matching zbra = %v, want [zebra-tag]", got)
 	}
-	view := m.View()
+	view := m.filterMenuBox() // the screen behind shows the tags of the focused hit
 	if lineWith(view, "/ zbra") == "" || lineWith(view, "zebra-tag") == "" || strings.Contains(view, "food") {
 		t.Errorf("the menu shows no query line or does not list only the matches:\n%s", view)
 	}

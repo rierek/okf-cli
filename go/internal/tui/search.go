@@ -3,6 +3,7 @@ package tui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
@@ -17,16 +18,21 @@ import (
 // searchLimit is the number of hits one search lists (SPEC D6). The list scrolls client-side.
 const searchLimit = 50
 
+// liveSearchDelay is the pause in typing after which the query field searches (SRC-1).
+const liveSearchDelay = 150 * time.Millisecond
+
 // searchState is the search of the screen: the running search and the hits of the last finished one.
 type searchState struct {
 	seq     int // generation of the newest search; an answer of an older one is dropped
+	typed   int // generation of the query field's text; a live-search tick of an older one is dropped
 	running bool
 	asked   string // the query of the newest search, started or finished; a filter change reruns it
 	spinner spinner.Model
 
-	ran    bool   // a search has finished: an empty list means "no hits", not "no search yet"
+	ran    bool   // a search has answered: an empty list means "no hits", not "still reading"
 	query  string // the query the hits answer
 	hits   []find.Hit
+	total  int      // the hits the query and the filters select; hits holds the first searchLimit of them
 	ids    []string // fileID of every hit, in order: the identity the buffer matches on
 	cursor int
 
@@ -34,12 +40,49 @@ type searchState struct {
 	detailScroll int                 // rows the detail pane is scrolled down
 }
 
-// searchDoneMsg is the answer of the search of generation seq.
+// snapshot is every concept of a root's search scope, listed once: the answer of an empty query
+// and the source of the menu values and of the Tags and Types views.
+type snapshot struct {
+	root   string
+	hits   []find.Hit
+	loaded bool
+}
+
+// snapshotMsg is the answer of loadSnapshot.
+type snapshotMsg struct {
+	root string
+	hits []find.Hit
+	err  error
+}
+
+// liveSearchMsg fires liveSearchDelay after the query field changed to query.
+type liveSearchMsg struct {
+	typed int
+	query string
+}
+
+// searchDoneMsg is the answer of the search of generation seq; total is the number of hits the
+// query and the filters select, result.Hits at most searchLimit of them.
 type searchDoneMsg struct {
 	seq    int
 	query  string
 	result *find.Result
+	total  int
 	err    error
+}
+
+// loadSnapshot lists the concepts of root off the UI loop.
+func loadSnapshot(root string) tea.Cmd {
+	return func() tea.Msg {
+		hits, err := find.List(root, nil)
+		return snapshotMsg{root: root, hits: hits, err: err}
+	}
+}
+
+// capHits is the first searchLimit of hits, and the number of hits there are.
+func capHits(hits []find.Hit) ([]find.Hit, int) {
+	n := min(len(hits), searchLimit)
+	return hits[:n:n], len(hits)
 }
 
 func newSearchState() searchState {
@@ -81,34 +124,54 @@ func (s searchState) focused() *find.Hit {
 	return &s.hits[s.cursor]
 }
 
-// startSearch runs the query field's text as a search. A blank query starts nothing. Focus moves
-// to the list; `/` brings it back to the query field.
+// startSearch runs the query field's text as a search with the full ranking, the hybrid search
+// when a semantic index exists; a blank query lists the concepts. Focus moves to the list; `/`
+// brings it back to the query field.
 func (m model) startSearch() (model, tea.Cmd) {
-	query := strings.TrimSpace(m.query.Value())
-	if query == "" {
-		return m, nil
-	}
+	m.search.typed++ // a live search still pending is obsolete
 	m = m.focusBody()
 	m.query.Blur()
-	return m.runSearch(query)
+	return m.runSearch(strings.TrimSpace(m.query.Value()), false)
 }
 
-// runSearch searches query with the chosen filters off the UI loop, so the program keeps reacting
-// to keys while it runs. The filter expression is compiled by the same facade `okf find --where`
-// uses; a compile failure comes back as the search's error.
-func (m model) runSearch(query string) (model, tea.Cmd) {
+// runSearch lists the hits of query under the chosen filters. A blank query without a filter is
+// the snapshot, shown at once. Any other search runs off the UI loop, so the program keeps
+// reacting to keys while it runs: lexical searches the lexical index only, the typing search;
+// otherwise the semantic index joins when there is one. The filter expression is compiled by the
+// same facade `okf find --where` uses; a compile failure comes back as the search's error.
+func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	m.search.seq++
+	m.search.asked = query
+	expr := m.filters.expression()
+	if query == "" && expr == nil {
+		m.search.running = false
+		if !m.snap.loaded {
+			m.search.ran, m.search.query = false, ""
+			return m.showHits(nil, 0), nil
+		}
+		hits, total := capHits(m.snap.hits)
+		m.search.ran, m.search.query = true, ""
+		return m.showHits(hits, total), nil
+	}
 	wasRunning := m.search.running
 	m.search.running = true
-	m.search.asked = query
-	seq, root, expr := m.search.seq, m.root, m.filters.expression()
+	seq, root := m.search.seq, m.root
 	run := func() tea.Msg {
 		filters, err := find.Compile(root, expr, false)
 		if err != nil {
 			return searchDoneMsg{seq: seq, query: query, err: err}
 		}
-		result, err := find.Search(root, find.Options{Query: query, Limit: searchLimit, Filters: filters})
-		return searchDoneMsg{seq: seq, query: query, result: result, err: err}
+		if query == "" {
+			all, err := find.List(root, filters)
+			hits, total := capHits(all)
+			return searchDoneMsg{seq: seq, query: query, result: &find.Result{Hits: hits}, total: total, err: err}
+		}
+		result, err := find.Search(root, find.Options{Query: query, Limit: searchLimit, Filters: filters, Lexical: lexical})
+		total := 0
+		if result != nil {
+			total = len(result.Hits)
+		}
+		return searchDoneMsg{seq: seq, query: query, result: result, total: total, err: err}
 	}
 	if wasRunning { // the spinner already ticks
 		return m, run
@@ -116,13 +179,50 @@ func (m model) runSearch(query string) (model, tea.Cmd) {
 	return m, tea.Batch(run, m.search.spinner.Tick)
 }
 
-// dropSearch empties the query field and forgets the query and its hits; an answer still in
-// flight is dropped.
-func (m model) dropSearch() model {
-	m.query.SetValue("")
-	seq := m.search.seq + 1
+// showHits makes hits the list, the cursor on the first.
+func (m model) showHits(hits []find.Hit, total int) model {
+	m.search.hits, m.search.total, m.search.cursor = hits, total, 0
+	m.search.ids = hitIDs(hits)
+	return m.focusHit()
+}
+
+// handleLiveSearch runs the text of the query field lexically once typing paused: the hybrid
+// search waits for enter, as it calls the embedding endpoint.
+func (m model) handleLiveSearch(msg liveSearchMsg) (model, tea.Cmd) {
+	if msg.typed != m.search.typed {
+		return m, nil
+	}
+	return m.runSearch(msg.query, true)
+}
+
+// handleSnapshot keeps the listed concepts of the active root and, while no query or filter is
+// set, lists them. The menu values are read again from the new snapshot. A failure keeps the old
+// snapshot and shows an error toast.
+func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
+	if msg.root != m.root {
+		return m, nil
+	}
+	if msg.err != nil {
+		if !m.snap.loaded { // nothing will fill the list: stop saying it is being read
+			m.search.ran = true
+		}
+		return m.showToast(toastError, "Reading the catalogue failed", msg.err.Error(), false)
+	}
+	m.snap = snapshot{root: msg.root, hits: msg.hits, loaded: true}
+	m.filters.loaded = false
+	if m.search.asked == "" && !m.filters.active() {
+		m, _ = m.runSearch("", false)
+	}
+	return m, nil
+}
+
+// resetSearch forgets the query, the hits and the running search of the old root; the generations
+// go on, so an answer or a tick of the old root is dropped.
+func (m model) resetSearch() model {
+	seq, typed := m.search.seq+1, m.search.typed+1
 	m.search = newSearchState()
-	m.search.seq = seq
+	m.search.seq, m.search.typed = seq, typed
+	m.query.SetValue("")
 	return m
 }
 
@@ -137,9 +237,7 @@ func (m model) handleSearchDone(msg searchDoneMsg) (model, tea.Cmd) {
 		return m.showToast(toastError, "Search failed", msg.err.Error(), false)
 	}
 	m.search.ran, m.search.query = true, msg.query
-	m.search.hits, m.search.cursor = msg.result.Hits, 0
-	m.search.ids = hitIDs(m.search.hits)
-	m = m.focusHit()
+	m = m.showHits(msg.result.Hits, msg.total)
 	var w []string // the ranking note is not shown, any other warning once per session
 	for _, text := range msg.result.Warnings {
 		if text != find.NoteSemanticOwns && !m.warned[text] {

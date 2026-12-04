@@ -8,8 +8,8 @@
 ││ …catalogue ▾ │ │ ([0m[;m│[0m   clear: filters                                   X   [;m│[0m[0m ▾ │ │ (any)     ▾ ││
 │╰──────────────╯ ╰──[0m[;m│[0m   copy: buffer                                     y   [;m│[0m[0m───╯ ╰─────────────╯│
 │╭─ Results ─────────[0m[;m│[0m   edit: hit                                        e   [;m│[0m[0m───────────────────╮│
-││No search yet.     [0m[;m│[0m   focus: filters                                   f   [;m│[0m[0m                   ││
-││Type a query, press[0m[;m│[0m   focus: query                                     /   [;m│[0m[0m                   ││
+││Reading the catalog[0m[;m│[0m   focus: filters                                   f   [;m│[0m[0m                   ││
+││                   [0m[;m│[0m   focus: query                                     /   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   go: first hit                                    g   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   go: last hit                                     G   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   help                                             ?   [;m│[0m[0m                   ││

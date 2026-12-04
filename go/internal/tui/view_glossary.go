@@ -46,16 +46,6 @@ type grow struct {
 	depth int
 }
 
-// openGlossary reads the register of the root in process and shows the glossary view. A read error
-// stays a toast and the screen stays.
-func (m model) openGlossary() (tea.Model, tea.Cmd) {
-	set, err := glossary.OpenAll(m.root)
-	if err != nil {
-		return m.showToast(toastError, "Glossary not read", err.Error(), true)
-	}
-	return m.showGlossary(set), nil
-}
-
 // showGlossary shows the glossary view on the set.
 func (m model) showGlossary(set *glossary.Set) model {
 	m.gloss.set = set
@@ -192,14 +182,12 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
-// applies the text as the query of the tree, tab and shift+tab step the focus ring; every other
-// key goes to the field.
+// keyGlossaryQuery handles a key while the query field of the glossary view has the focus: every
+// change of the text filters the tree at once, enter moves the focus to the tree, tab and
+// shift+tab step the focus ring; every other key goes to the field.
 func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Run):
-		m.gloss.f.query = strings.TrimSpace(m.gloss.input.Value())
-		m = m.rebuildGlossary()
 		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
@@ -208,6 +196,11 @@ func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	var cmd tea.Cmd
 	m.gloss.input, cmd = m.gloss.input.Update(msg)
+	if query := strings.TrimSpace(m.gloss.input.Value()); query != m.gloss.f.query {
+		m.gloss.f.query = query
+		m = m.rebuildGlossary()
+		m.gloss.cursor = 0
+	}
 	return m, cmd
 }
 

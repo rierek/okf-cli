@@ -5,6 +5,8 @@ package tui
 
 import (
 	"slices"
+	"strings"
+	"time"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
@@ -14,7 +16,7 @@ import (
 
 // Init starts the blink of the focused query field.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.checkIndexes(), rememberStartRoot(m.root))
+	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.root), rememberStartRoot(m.root))
 }
 
 // Update routes a message to its handler.
@@ -39,6 +41,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleSemanticPlan(msg)
 	case searchDoneMsg:
 		return m.handleSearchDone(msg)
+	case snapshotMsg:
+		return m.handleSnapshot(msg)
+	case liveSearchMsg:
+		return m.handleLiveSearch(msg)
 	case fileEditedMsg:
 		return m.handleFileEdited(msg)
 	case textEditedMsg:
@@ -211,8 +217,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// keyQuery handles a key while the query field has the focus: enter runs the search, tab and
-// shift+tab step the focus ring; every other key goes to the field. Typing never starts a search.
+// keyQuery handles a key while the query field has the focus: enter runs the full search, tab and
+// shift+tab step the focus ring; every other key goes to the field, and a changed text starts a
+// lexical search once typing paused for liveSearchDelay.
 func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.screen == screenGlossary {
 		return m.keyGlossaryQuery(msg)
@@ -225,9 +232,16 @@ func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Run):
 		return m.startSearch()
 	}
+	before := m.query.Value()
 	var cmd tea.Cmd
 	m.query, cmd = m.query.Update(msg)
-	return m, cmd
+	if m.query.Value() == before {
+		return m, cmd
+	}
+	m.search.typed++
+	typed, query := m.search.typed, strings.TrimSpace(m.query.Value())
+	tick := tea.Tick(liveSearchDelay, func(time.Time) tea.Msg { return liveSearchMsg{typed, query} })
+	return m, tea.Batch(cmd, tick)
 }
 
 // setFocus moves the focus to target and focuses or blurs the query field with it.

@@ -269,6 +269,7 @@ func TestStickyToastTimers(t *testing.T) {
 		t.Error("the timer of the replaced sticky toast cleared the newer toast")
 	}
 	m, _ = m.showToast(toastError, "failed", "", true)
+	m.focus = focusList // esc takes the toast only outside the query field
 	if !strings.Contains(m.toastBox(), "esc: dismiss") {
 		t.Error("a sticky toast shows the dismiss hint")
 	}

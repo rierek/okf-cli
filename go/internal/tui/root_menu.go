@@ -194,41 +194,19 @@ func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// enterRoot makes root the active root: the index dots are rechecked, the list of the old root is
-// dropped, filter values that the new root does not hold are dropped (a toast names them), and the
-// newest query runs again on the new root.
+// enterRoot makes root the active root: the index dots are rechecked, and the query, the filters,
+// the glossary filter, the list of the old root and the toast are dropped (SRC-27). The concepts
+// of the new root are read into the snapshot, which lists them.
 func (m model) enterRoot(root string) (model, tea.Cmd) {
-	query, running := m.search.asked, m.search.running
 	m, check := m.setRoot(root)
-	seq, spin := m.search.seq, m.search.spinner
-	m.search = newSearchState()
-	m.search.seq = seq // a late answer of the old root keeps being dropped
-	// a running search keeps its spinner: a new one would drop the ticks of the running chain
-	m.search.running, m.search.spinner = running, spin
-	cmds := []tea.Cmd{check}
-
+	m = m.resetSearch()
+	m.snap = snapshot{}
+	m.filters.selected = [filterFieldCount][]string{}
 	m.filters.loaded = false
-	var notice []string
-	if m.filters.active() {
-		var toast tea.Cmd
-		if m, toast = m.ensureOptions(); m.filters.loaded {
-			m, notice = m.dropMissing()
-		} else { // the new root's values are unknown: the old root's choices do not carry over
-			m.filters.selected = [filterFieldCount][]string{}
-			cmds = append(cmds, toast)
-		}
-	}
-	if len(notice) > 0 {
-		var toast tea.Cmd
-		m, toast = m.showToast(toastInfo, "Filters not in this root are dropped", strings.Join(notice, " · "), false)
-		cmds = append(cmds, toast)
-	}
-	if query != "" {
-		var run tea.Cmd
-		m, run = m.runSearch(query)
-		cmds = append(cmds, run)
-	}
-	return m, tea.Batch(cmds...)
+	m.gloss.input.SetValue("")
+	m.gloss.f = gFilter{}
+	m.toast = nil
+	return m, tea.Batch(check, loadSnapshot(root))
 }
 
 // rootMenuBox renders the root menu; a long path shows its tail. The query line shows once `/`

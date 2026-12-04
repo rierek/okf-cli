@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/where"
 )
 
@@ -173,8 +174,8 @@ func TestStatusTierAndTagFilter(t *testing.T) {
 	}
 }
 
-// US 2, criterion 3: another root reruns the current query there and shows in the header.
-func TestOtherRootRerunsTheQueryAndShowsInTheHeader(t *testing.T) {
+// Another root shows in the header, drops the query and lists the concepts of the new root.
+func TestOtherRootDropsTheQueryAndShowsInTheHeader(t *testing.T) {
 	stateHome(t)
 	m := onFixture(t, 250, 40)
 	other := fixtureRoot(t)
@@ -190,36 +191,34 @@ func TestOtherRootRerunsTheQueryAndShowsInTheHeader(t *testing.T) {
 	if !strings.Contains(strings.SplitN(next.View(), "\n", 3)[1], other) {
 		t.Errorf("the header does not show the new root %q:\n%s", other, next.View())
 	}
+	if next.query.Value() != "" || next.search.asked != "" || len(next.search.hits) != 0 {
+		t.Errorf("query %q asked %q hits %d; want the query and the old list dropped", next.query.Value(), next.search.asked, len(next.search.hits))
+	}
 	next = settle(t, next, cmd)
-	want := cliPaths(t, other, "deploy")
-	if got := hitPaths(next); !slices.Equal(got, want) || slices.Equal(got, before) {
-		t.Errorf("hits on the new root = %v, want %v (not the old root's %v)", got, want, before)
+	all, err := find.List(other, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := capHits(all)
+	if got := hitPaths(next); !slices.Equal(got, pathsOf(want)) || slices.Equal(got, before) {
+		t.Errorf("hits on the new root = %v, want its concepts %v (not the old root's %v)", got, pathsOf(want), before)
 	}
 }
 
-// A root switch drops the list of the old root even when no query ran there.
-func TestRootSwitchWithoutQueryRunsNothing(t *testing.T) {
+// A root switch while a search runs drops the search: its answer lists nothing and no indicator stays.
+func TestRootSwitchDuringASearchDropsIt(t *testing.T) {
 	stateHome(t)
 	m := onFixture(t, 250, 40)
-	next, cmd := switchTo(t, m, fixtureRoot(t))
-	next = settle(t, next, cmd)
-	if next.search.running || next.search.ran || len(next.search.hits) != 0 {
-		t.Errorf("a root switch without a query started a search: %+v", next.search)
-	}
-}
-
-// A root switch while a search runs keeps the running indicator ticking.
-func TestRootSwitchDuringASearchKeepsTheSpinner(t *testing.T) {
-	stateHome(t)
-	m := onFixture(t, 250, 40)
-	running, _ := press(m, "deploy", "enter")
+	running, answer := press(m, "deploy", "enter")
 	if !running.search.running {
 		t.Fatal("no search runs")
 	}
-	tick := running.search.spinner.Tick()
 	next, _ := switchTo(t, running, fixtureRoot(t))
-	if _, cmd := next.Update(tick); cmd == nil {
-		t.Error("the tick chain of the running search ends at the root switch: the spinner freezes")
+	if next.search.running {
+		t.Error("the indicator of the old root's search stays")
+	}
+	if got := settle(t, next, answer); len(got.search.hits) != 0 || got.search.ran {
+		t.Errorf("the old root's answer reached the list: %+v", got.search)
 	}
 }
 
@@ -358,32 +357,13 @@ func TestMenusListOnlyValuesOfTheActiveRoot(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(other, "recipes")); err != nil {
 		t.Fatal(err)
 	}
-	next, _ := switchTo(t, m, other)
+	next, load := switchTo(t, m, other)
+	next = settle(t, next, load)
 	if got := open(next, fieldBundle); slices.Contains(got, "recipes") || !slices.Contains(got, "handbook") {
 		t.Errorf("bundles of the other root = %v, want no recipes", got)
 	}
 	if got := open(next, fieldTag); slices.Contains(got, "food") || !slices.Contains(got, "ops") {
 		t.Errorf("tags of the other root = %v, want no food", got)
-	}
-}
-
-// A filter value the new root does not hold is dropped, and the toast names it.
-func TestRootSwitchDropsFilterValuesMissingThere(t *testing.T) {
-	stateHome(t)
-	m := onFixture(t, 250, 40)
-	other := fixtureRoot(t)
-	if err := os.RemoveAll(filepath.Join(other, "recipes")); err != nil {
-		t.Fatal(err)
-	}
-	_, done := search(t, m, "the")
-	done, _ = choose(t, done, fieldBundle, "recipes", "handbook")
-	done, _ = choose(t, done, fieldType, "Runbook")
-	next, _ := switchTo(t, done, other)
-	if got, want := next.filters.exprText(), "path ~ handbook/ and type = Runbook"; got != want {
-		t.Errorf("expression on the new root = %q, want %q", got, want)
-	}
-	if next.toast == nil || !strings.Contains(next.toast.context, "bundle recipes") || strings.Contains(next.toast.context, "handbook") {
-		t.Errorf("toast = %+v, want one naming only the dropped bundle recipes", next.toast)
 	}
 }
 

@@ -23,9 +23,14 @@ import (
 // searchQueries are queries with several hits on the fixture catalogue, in lexical mode.
 var searchQueries = []string{"deploy", "security", "the", "ops incident", "recipe"}
 
-// onFixture is a start model on a copy of the fixture catalogue, sized w×h. The Voyage key is
-// off, so no search reaches the network.
+// onFixture is a start model on a copy of the fixture catalogue, sized w×h, with the snapshot read
+// as Init's command does. The Voyage key is off, so no search reaches the network.
 func onFixture(t *testing.T, w, h int) model {
+	return withSnapshot(t, unreadFixture(t, w, h))
+}
+
+// unreadFixture is onFixture before the snapshot has arrived.
+func unreadFixture(t *testing.T, w, h int) model {
 	t.Helper()
 	t.Setenv("VOYAGE_API_KEY", "")
 	next, _ := newModel(fixtureRoot(t), defaultSettings(), nil).Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -132,17 +137,6 @@ func TestEnterListsTheHitsOfOkfFind(t *testing.T) {
 	}
 	if len(cliPaths(t, m.root, "deploy")) < 2 {
 		t.Fatal("fixture gives fewer than two hits for deploy: the order proves nothing")
-	}
-}
-
-// Criterion 9: typing never starts a search.
-func TestTypingStartsNoSearch(t *testing.T) {
-	m, cmd := press(onFixture(t, 100, 30), "deploy", " ", "ops")
-	if m.search.running || m.search.seq != 0 || m.search.ran {
-		t.Errorf("search state after typing = %+v, want none started", m.search)
-	}
-	if got := settle(t, m, cmd); got.search.ran || len(got.search.hits) != 0 {
-		t.Errorf("typing produced hits: %+v", got.search)
 	}
 }
 
@@ -387,14 +381,18 @@ func TestOlderAnswerIsDropped(t *testing.T) {
 	}
 }
 
-// A blank query starts nothing.
-func TestBlankQueryStartsNoSearch(t *testing.T) {
-	m, cmd := press(onFixture(t, 100, 30), " ", "enter")
-	if m.search.running || cmd != nil && m.search.seq != 0 {
-		t.Errorf("blank query: search = %+v", m.search)
+// A blank query lists the snapshot at once, in title order, and starts no search.
+func TestBlankQueryListsTheSnapshot(t *testing.T) {
+	m := withSnapshot(t, onFixture(t, 100, 30))
+	m, cmd := press(m, " ", "enter")
+	if m.search.running || cmd != nil || !m.search.ran {
+		t.Errorf("blank query: search = %+v, cmd %v; want the snapshot listed with nothing running", m.search, cmd != nil)
 	}
-	if m.focus != focusQuery {
-		t.Errorf("focus = %v, want the query field", m.focus)
+	if want, _ := capHits(m.snap.hits); !slices.Equal(hitPaths(m), pathsOf(want)) || m.search.total != len(m.snap.hits) {
+		t.Errorf("list %v total %d, want the snapshot %v of %d", hitPaths(m), m.search.total, pathsOf(want), len(m.snap.hits))
+	}
+	if m.focus != focusList {
+		t.Errorf("focus = %v, want the list", m.focus)
 	}
 }
 
@@ -564,7 +562,11 @@ func TestEntryCarriesTheLifecycleOfTheHit(t *testing.T) {
 
 // The status menu lists the spec values, then every other value the root holds, raw.
 func TestStatusMenuListsTheValuesOfTheRoot(t *testing.T) {
-	opts, err := loadOptions(fixtureRoot(t))
+	all, err := find.List(fixtureRoot(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts, err := loadOptions(fixtureRoot(t), all)
 	if err != nil {
 		t.Fatal(err)
 	}

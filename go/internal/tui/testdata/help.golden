@@ -8,8 +8,8 @@
 ││ …catalogue[0m[;m│[0m   G          last                                                      [;m│[0m[0many)     ▾ ││
 │╰───────────[0m[;m│[0m   pgup       page up                                                   [;m│[0m[0m───────────╯│
 │╭─ Results ─[0m[;m│[0m   pgdn       page down                                                 [;m│[0m[0m───────────╮│
-││No search y[0m[;m│[0m   tab        next focus                                                [;m│[0m[0m           ││
-││Type a quer[0m[;m│[0m   shift+tab  previous focus                                            [;m│[0m[0m           ││
+││Reading the[0m[;m│[0m   tab        next focus                                                [;m│[0m[0m           ││
+││           [0m[;m│[0m   shift+tab  previous focus                                            [;m│[0m[0m           ││
 ││           [0m[;m│[0m   /          query field                                               [;m│[0m[0m           ││
 ││           [0m[;m│[0m   enter      search                                                    [;m│[0m[0m           ││
 ││           [0m[;m│[0m   esc        back                                                      [;m│[0m[0m           ││

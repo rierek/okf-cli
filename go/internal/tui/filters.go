@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -66,9 +67,10 @@ func (f filterState) active() bool {
 }
 
 // loadOptions reads the values the menus of root offer: its search bundles, its registered types,
-// the tags its concepts use, and the spec status values, the other status values it holds, and the fixed tier values. A value the where grammar
-// cannot express (one that holds both quote kinds) is left out.
-func loadOptions(root string) (opts [filterFieldCount][]string, err error) {
+// the tags and the status values the concepts of hits (the snapshot) use, the spec status values
+// first, and the fixed tier values. A value the where grammar cannot express (one that holds both
+// quote kinds) is left out.
+func loadOptions(root string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
 	searchBundles, err := catalogue.ListSearchBundles(root, false)
 	if err != nil {
 		return opts, err
@@ -78,13 +80,18 @@ func loadOptions(root string) (opts [filterFieldCount][]string, err error) {
 	if err != nil {
 		return opts, err
 	}
-	tags, statuses, err := catalogue.TagsAndStatuses(root)
-	if err != nil {
-		return opts, err
+	tags, statuses := map[string]bool{}, map[string]bool{}
+	for _, h := range hits {
+		for _, tag := range h.Tags {
+			tags[tag] = true
+		}
+		if h.Status != "" {
+			statuses[h.Status] = true
+		}
 	}
 	opts[fieldBundle] = expressible(bundles)
 	opts[fieldType] = expressible(sortedKeys(types))
-	opts[fieldTag] = expressible(tags.Sorted())
+	opts[fieldTag] = expressible(sortedKeys(tags))
 	opts[fieldStatus], opts[fieldTier] = expressible(statusOptions(statuses)), tierValues
 	return opts, nil
 }
@@ -116,12 +123,16 @@ func expressible(values []string) []string {
 }
 
 // ensureOptions loads the menu values of the active root once; a failure is an error toast and the
-// menus stay empty until the next try.
+// menus stay empty until the next try. Before the snapshot is read it shows an info toast and
+// loads nothing.
 func (m model) ensureOptions() (model, tea.Cmd) {
 	if m.filters.loaded {
 		return m, nil
 	}
-	opts, err := loadOptions(m.root)
+	if !m.snap.loaded {
+		return m.showToast(toastInfo, "Reading the catalogue…", "", false)
+	}
+	opts, err := loadOptions(m.root, m.snap.hits)
 	if err != nil {
 		return m.showToast(toastError, "Reading the filter values failed", err.Error(), false)
 	}
@@ -200,22 +211,6 @@ func (f filterState) exprText() string {
 	return ""
 }
 
-// dropMissing keeps the chosen values that the options of the active root hold and reports the
-// ones it dropped as `field value`.
-func (m model) dropMissing() (model, []string) {
-	var dropped []string
-	for field := fieldBundle; field < filterFieldCount; field++ {
-		before := m.filters.selected[field]
-		m.filters = m.filters.reselect(field, "")
-		for _, v := range before {
-			if !slices.Contains(m.filters.selected[field], v) {
-				dropped = append(dropped, strings.ToLower(filterLabels[field])+" "+v)
-			}
-		}
-	}
-	return m, dropped
-}
-
 // clearFilters drops every chosen value but keeps the root, and reruns the search.
 func (m model) clearFilters() (model, tea.Cmd) {
 	if !m.filters.active() {
@@ -225,13 +220,9 @@ func (m model) clearFilters() (model, tea.Cmd) {
 	return m.rerun()
 }
 
-// rerun runs the newest query again, with the current filters. Nothing happens before the first
-// search.
+// rerun runs the newest query again, with the current filters.
 func (m model) rerun() (model, tea.Cmd) {
-	if m.search.asked == "" {
-		return m, nil
-	}
-	return m.runSearch(m.search.asked)
+	return m.runSearch(m.search.asked, false)
 }
 
 // keyFilterBar handles a key while the filter bar has the focus: left and right (h, l) move

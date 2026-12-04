@@ -59,6 +59,7 @@ type model struct {
 	focus  focusTarget
 	query  textinput.Model
 	search searchState
+	snap   snapshot // every concept of the root's search scope
 	layout layoutMode
 
 	screen    screenKind

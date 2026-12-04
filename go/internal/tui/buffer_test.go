@@ -607,14 +607,20 @@ func TestBufferSurvivesRootSwitchThroughRootMenu(t *testing.T) {
 
 	m, cmd = switchTo(t, m, first)
 	m = settle(t, m, cmd)
-	if len(m.search.hits) == 0 || !m.buffered(0) || len(m.buf.entries) != 1 {
-		t.Errorf("back on the first root: buffered(0) = %v, entries = %d", m.buffered(0), len(m.buf.entries))
+	marked := 0
+	for i := range m.search.hits {
+		if m.buffered(i) {
+			marked++
+		}
+	}
+	if marked != 1 || len(m.buf.entries) != 1 {
+		t.Errorf("back on the first root: %d marked hits, entries = %d; want the buffered file marked once", marked, len(m.buf.entries))
 	}
 }
 
 // space and n with an empty result list, before and after a search without hits, do nothing.
 func TestBufferKeysWithoutHitsDoNothing(t *testing.T) {
-	fresh, _ := press(onFixture(t, 100, 30), "esc") // focus on the list, no search yet
+	fresh, _ := press(unreadFixture(t, 100, 30), "esc") // focus on the list, no search yet
 	_, noHits := search(t, onFixture(t, 100, 30), "zzzzqqqq")
 	if len(noHits.search.hits) != 0 || !noHits.search.ran {
 		t.Fatalf("hits for the nonsense query: %v", hitPaths(noHits))

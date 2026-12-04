@@ -266,7 +266,7 @@ func TestDeletedFileKeepsRowAndToasts(t *testing.T) {
 
 // `e` does nothing without a hit, inside the query field, and under an overlay.
 func TestEditKeyOnlyOnFocusedHit(t *testing.T) {
-	m := onFixture(t, 100, 30)
+	m := unreadFixture(t, 100, 30)
 	if _, cmd := press(m, "esc", "e"); cmd != nil {
 		t.Error("e without hits started a command")
 	}

@@ -65,12 +65,19 @@ func (m model) viewBody(innerH int) string {
 // listPane is the result list: one row per hit, or a line that says why there is none.
 func (m model) listPane(outerW, innerH int) string {
 	s := m.search
+	title := "Results"
+	if s.total > len(s.hits) {
+		title = fmt.Sprintf("Results · %d of %d", len(s.hits), s.total)
+	}
 	if len(s.hits) == 0 {
-		rows := []string{theme.Muted.Render("No search yet."), theme.Muted.Render("Type a query, press enter.")}
-		if s.ran {
-			rows = []string{theme.Muted.Render(fmt.Sprintf("No hits for %q.", s.query))}
+		text := "Reading the catalogue…"
+		switch {
+		case s.ran && s.query != "":
+			text = fmt.Sprintf("No hits for %q.", s.query)
+		case s.ran:
+			text = "No concepts match."
 		}
-		return renderPane(pane{rows: rows}, "Results", outerW-2, innerH, m.focus == focusList)
+		return renderPane(pane{rows: []string{theme.Muted.Render(text)}}, title, outerW-2, innerH, m.focus == focusList)
 	}
 	rowW := max(outerW-6, 1) // border, the cursor mark, and the margin renderPane keeps
 	rows := make([]string, len(s.hits))
@@ -78,7 +85,7 @@ func (m model) listPane(outerW, innerH int) string {
 		rows[i] = listRow(bufferMark(m.buffered(i)), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, s.cursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, s.cursor), cursor: s.cursor - start, isList: true}, "Results", outerW-2, innerH, m.focus == focusList)
+	return renderPane(pane{rows: windowAround(rows, innerH, s.cursor), cursor: s.cursor - start, isList: true}, title, outerW-2, innerH, m.focus == focusList)
 }
 
 // bufferMark is the two-cell mark of a list row that is in the buffer.
