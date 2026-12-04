@@ -43,7 +43,7 @@ type keyMap struct {
 	Help    keybind.Binding // ?: help overlay, outside text input
 	Quit    keybind.Binding // q: quit, after a confirm dialog
 	QuitNow keybind.Binding // ctrl+c: quit at once, from every state (handled first in handleKey)
-	Refresh keybind.Binding // r: choose an index to refresh (outside text inputs)
+	Refresh keybind.Binding // r: refresh both indexes (outside text inputs)
 
 	Copy         keybind.Binding // y: copy the export of the buffer to the clipboard
 	Send         keybind.Binding // A: hand the buffer to an agent pane, else the clipboard

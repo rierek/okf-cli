@@ -20,7 +20,7 @@ func (m model) View() string {
 	if m.screen == screenBuffer {
 		screen = m.viewBuffer(w, h)
 	}
-	if m.screen == screenTypes || m.screen == screenTags {
+	if m.isFacet() {
 		screen = m.viewCatalogue(w, h)
 	}
 	if m.screen == screenGlossary {
@@ -36,8 +36,6 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.helpBox(), w, h)
 	case overlayConfirm:
 		out = placeOverlay(out, m.confirmBox(), w, h)
-	case overlayRefresh:
-		out = placeOverlay(out, m.refreshBox(), w, h)
 	case overlayText:
 		out = placeOverlay(out, m.textBox(), w, h)
 	case overlayFilterMenu:
@@ -63,10 +61,16 @@ func (m model) footerBindings() []keybind.Binding {
 	if m.screen == screenGlossary {
 		return m.glossaryFooter()
 	}
-	if m.screen == screenTypes || m.screen == screenTags {
+	if m.isFacet() {
+		body, rows := m.focus == focusList || m.focus == focusDetail, len(m.facet().rows)
 		return pick([]binding{
 			{keys.ToastDismiss, m.escDismissesToast()},
-			{keys.Down, m.catalogueLen() > 0},
+			{relabel(keys.Run, "list"), m.inInput()},
+			{keys.FacetApply, body && rows > 0},
+			{keys.Down, body && rows > 0},
+			{keys.LayoutNext, body},
+			{keys.Search, !m.inInput()},
+			{keys.FocusIn, len(m.focusStops()) > 1},
 			{keys.Back, m.escStep() != escNone},
 		})
 	}
@@ -162,12 +166,15 @@ func (m model) chrome(w, h int) (head, foot string, avail int) {
 // focus. While a search runs the indicator stands at the right end of the text row.
 func (m model) queryBox(outerW int) string {
 	inner := outerW - 2
-	if m.screen == screenGlossary {
+	switch m.screen {
+	case screenGlossary:
 		m.query = m.gloss.input
+	case screenTags, screenTypes:
+		m.query = m.facet().input
 	}
 	m.query.Width = max(inner-lipgloss.Width(m.query.Prompt)-1, 1)
 	row := m.query.View()
-	if m.search.running && m.screen != screenGlossary {
+	if m.search.running && m.screen == screenSearch {
 		indicator := m.search.spinner.View() + " searching"
 		m.query.Width = max(m.query.Width-lipgloss.Width(indicator)-1, 1)
 		row = m.query.View() + " " + indicator

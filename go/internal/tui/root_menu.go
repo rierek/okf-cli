@@ -206,6 +206,12 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 	m.gloss.input.SetValue("")
 	m.gloss.f = gFilter{}
 	m.toast = nil
+	m.tags, m.types = newCatalogueView(), newCatalogueView()
+	if m.isFacet() { // the open view lists the values of the new root
+		var view tea.Cmd
+		m, view = m.showView(m.screen)
+		return m, tea.Batch(check, loadSnapshot(root), view)
+	}
 	return m, tea.Batch(check, loadSnapshot(root))
 }
 

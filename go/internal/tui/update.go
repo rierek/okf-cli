@@ -107,8 +107,6 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyConfirm(msg)
 	case overlayHelp:
 		return m.keyHelp(msg)
-	case overlayRefresh:
-		return m.keyRefresh(msg)
 	case overlayText:
 		return m.keyText(msg)
 	case overlayFilterMenu:
@@ -145,9 +143,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Copy):
 		return m.copyBuffer()
 	case keybind.Matches(msg, keys.Refresh):
-		m.overlay = overlayRefresh
-		m.refreshKeyVar = missingKeyVar() // read once per opening, not per frame
-		return m, nil
+		return m.startRefresh()
 	case keybind.Matches(msg, keys.Filter) && m.screen == screenSearch:
 		m.filters.field = fieldRoot
 		return m.setFocus(focusFilter)
@@ -159,11 +155,11 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.FilterClear) && m.screen == screenGlossary:
 		m.gloss.f.show, m.gloss.f.allRegisters = showAll, false
 		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.FocusIn) && m.hasLayout():
+	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
-	case keybind.Matches(msg, keys.FocusOut) && m.hasLayout():
+	case keybind.Matches(msg, keys.FocusOut):
 		return m.stepFocus(-1)
-	case keybind.Matches(msg, keys.Search) && (m.screen == screenSearch || m.screen == screenGlossary):
+	case keybind.Matches(msg, keys.Search) && m.screen != screenBuffer:
 		return m.setFocus(focusQuery)
 	}
 	if next, ok := m.keyLayout(msg); ok {
@@ -175,7 +171,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.screen == screenBuffer {
 		return m.keyBuffer(msg)
 	}
-	if m.screen == screenTypes || m.screen == screenTags {
+	if m.isFacet() {
 		return m.keyCatalogue(msg)
 	}
 	if m.screen == screenGlossary {
@@ -224,6 +220,9 @@ func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.screen == screenGlossary {
 		return m.keyGlossaryQuery(msg)
 	}
+	if m.isFacet() {
+		return m.keyFacetQuery(msg)
+	}
 	switch {
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
@@ -250,13 +249,17 @@ func (m model) setFocus(target focusTarget) (tea.Model, tea.Cmd) {
 	if target == focusList { // the list gives way to the detail pane while the layout hides it
 		m = m.focusBody()
 	}
-	m.query.Blur()
-	m.gloss.input.Blur()
+	m = m.blurInputs()
 	if target != focusQuery {
 		return m, nil
 	}
-	if m.screen == screenGlossary {
+	switch m.screen {
+	case screenGlossary:
 		return m, m.gloss.input.Focus()
+	case screenTags:
+		return m, m.tags.input.Focus()
+	case screenTypes:
+		return m, m.types.input.Focus()
 	}
 	return m, m.query.Focus()
 }
@@ -272,11 +275,14 @@ type focusStop struct {
 // unless the layout hides it, the preview. Glossary: the query field, Show, Registers while Show
 // is All (the only choice it acts on), the tree unless the layout hides it, then each card field
 // of the node under the cursor (KEY-24), or the Details pane itself when the node has none.
-// Buffer: the list unless the layout hides it, the preview.
+// Buffer: the list unless the layout hides it, the preview. Tags and types: the filter field, the
+// list unless the layout hides it, the preview.
 func (m model) focusStops() []focusStop {
 	var stops []focusStop
 	switch m.screen {
 	case screenBuffer:
+	case screenTags, screenTypes:
+		stops = append(stops, focusStop{focusQuery, 0})
 	case screenGlossary:
 		stops = append(stops, focusStop{focusQuery, 0}, focusStop{focusFilter, glossShowField})
 		if m.gloss.f.show == showAll {

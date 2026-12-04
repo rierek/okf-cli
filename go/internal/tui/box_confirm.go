@@ -58,7 +58,11 @@ func (m model) keyConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		return m.runConfirm(kind)
 	case keybind.Matches(msg, keys.Cancel):
+		kind := m.confirm.kind
 		m.overlay = overlayNone
+		if kind == confirmSemanticRefresh {
+			return m.showToast(toastInfo, "Semantic refresh skipped", "", false)
+		}
 	}
 	return m, nil
 }

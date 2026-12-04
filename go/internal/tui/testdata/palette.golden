@@ -17,7 +17,7 @@
 ││                   [0m[;m│[0m   open: entry in its project                       O   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   previous: layout                                 V   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   quit                                             q   [;m│[0m[0m                   ││
-││                   [0m[;m│[0m   refresh: index                                   r   [;m│[0m[0m                   ││
+││                   [0m[;m│[0m   refresh: indexes                                 r   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   remove: entry                                    x   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   remove: register entry                           D   [;m│[0m[0m                   ││
 ││                   [0m[;m│[0m   rename: entry                                    R   [;m│[0m[0m                   ││

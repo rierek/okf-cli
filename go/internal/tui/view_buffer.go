@@ -162,7 +162,7 @@ func (m model) bufferPreviewRows(w int) []string {
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.
 func (m model) bufferPreview(outerW, innerH int) string {
-	return previewPane(m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
+	return previewPane("Preview", m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // bufferNote shows the note of the entry under the cursor, or says there is none.

@@ -220,6 +220,24 @@ func (m model) clearFilters() (model, tea.Cmd) {
 	return m.rerun()
 }
 
+// applyFacet makes v the only chosen value of field f, the other fields keep their choice, and
+// shows the search with it: a click on a tag or a type of the tags and types views. A value the
+// filter menu does not offer (a type TYPES.md does not list) cannot be a filter and stays a
+// warning on the view.
+func (m model) applyFacet(f filterField, v string) (model, tea.Cmd) {
+	next, toast := m.ensureOptions()
+	if !next.filters.loaded {
+		return next, toast
+	}
+	next.filters.selected[f] = nil
+	next.filters = next.filters.reselect(f, v)
+	if !slices.Contains(next.filters.selected[f], v) {
+		return next.showToast(toastWarn, "Cannot filter by "+v, "", false)
+	}
+	next, _ = next.showView(screenSearch)
+	return next.rerun()
+}
+
 // rerun runs the newest query again, with the current filters.
 func (m model) rerun() (model, tea.Cmd) {
 	return m.runSearch(m.search.asked, false)

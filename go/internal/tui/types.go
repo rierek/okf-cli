@@ -25,7 +25,6 @@ const (
 	overlayNone overlayKind = iota
 	overlayHelp
 	overlayConfirm
-	overlayRefresh
 	overlayText
 	overlayFilterMenu   // value menu of the focused filter field
 	overlayRoot         // root menu
@@ -50,9 +49,8 @@ const (
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
 // and small structs; Update returns the changed copy.
 type model struct {
-	refreshKeyVar string // variable the semantic endpoint lacks, read when the refresh dialog opens
-	root          string // active catalogue root, absolute
-	settings      Settings
+	root     string // active catalogue root, absolute
+	settings Settings
 
 	width, height int
 
@@ -78,7 +76,8 @@ type model struct {
 	text    textOverlay    // box of overlayText
 	agents  agentPicker    // state of overlayAgents
 	palette paletteState   // state of overlayPalette
-	cat     catalogueView  // data and cursor of screenTypes and screenTags
+	tags    catalogueView  // state of screenTags
+	types   catalogueView  // state of screenTypes
 	gloss   glossaryView   // data and cursor of screenGlossary
 	gdlg    glossaryDialog // state of overlayGlossary
 
@@ -103,7 +102,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.PromptStyle = theme.Accent
 	q.PlaceholderStyle = theme.Muted
 	q.Focus()
-	m := model{gloss: glossaryView{input: newGlossaryInput()}, root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), warned: map[string]bool{}}
+	m := model{gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

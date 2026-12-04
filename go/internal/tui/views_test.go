@@ -18,11 +18,9 @@ func TestViewKeysSwitchFromEveryView(t *testing.T) {
 	base := onFixture(t, 100, 30)
 	for _, from := range viewKeys {
 		src, _ := base.showView(from.screen)
-		if src.hasLayout() {
-			src, _ = press(src, "tab") // the list is focused: tab reaches the preview
-			if src.focus != focusDetail {
-				t.Fatalf("%v: tab: focus %v, want the preview", from.screen, src.focus)
-			}
+		src, _ = press(src, "tab") // the list is focused: tab reaches the preview
+		if src.focus != focusDetail {
+			t.Fatalf("%v: tab: focus %v, want the preview", from.screen, src.focus)
 		}
 		for _, to := range viewKeys {
 			got, _ := press(src, to.key)
@@ -50,7 +48,7 @@ func TestViewKeysKeepTheLayout(t *testing.T) {
 	for _, to := range []struct {
 		key   string
 		focus focusTarget
-	}{{"L", focusDetail}, {"B", focusDetail}, {"T", focusList}, {"S", focusDetail}} {
+	}{{"L", focusDetail}, {"B", focusDetail}, {"T", focusDetail}, {"Y", focusDetail}, {"S", focusDetail}} {
 		if m, _ = press(m, to.key); m.layout != layoutDetail || m.focus != to.focus {
 			t.Errorf("key %s: layout %d focus %v, want detail layout and focus %v", to.key, m.layout, m.focus, to.focus)
 		}

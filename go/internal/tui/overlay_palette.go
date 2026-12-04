@@ -84,7 +84,7 @@ func paletteCommands() []command {
 		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},
 		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }},
 		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }},
-		{"refresh: index", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Refresh) }},
+		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }},
 		{"help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }},
 		{"quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.openConfirm(quitDialog), nil }},
 	}
@@ -109,8 +109,7 @@ func keyOf(b keybind.Binding) tea.KeyMsg {
 func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
 	if m.screen == screenSearch || m.focus == focusQuery || m.focus == focusFilter {
 		m = m.focusBody()
-		m.query.Blur()
-		m.gloss.input.Blur()
+		m = m.blurInputs()
 	}
 	return m.handleKey(keyOf(b))
 }

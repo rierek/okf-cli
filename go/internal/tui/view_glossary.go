@@ -255,7 +255,7 @@ func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			m.gloss.scroll = scroll
 			return m, nil, true
 		}
-		if !m.listShown() && (keybind.Matches(msg, keys.NodeToggle) || keybind.Matches(msg, keys.NodeOpen) || keybind.Matches(msg, keys.NodeClose)) {
+		if !m.layout.hasList() && (keybind.Matches(msg, keys.NodeToggle) || keybind.Matches(msg, keys.NodeOpen) || keybind.Matches(msg, keys.NodeClose)) {
 			return m, nil, true
 		}
 		return m, nil, false

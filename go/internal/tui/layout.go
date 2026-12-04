@@ -34,19 +34,12 @@ func (l layoutMode) widths(innerW int) (listW, detailW int) {
 	return splitWidths(innerW)
 }
 
-// hasLayout reports whether the screen follows the layout ring and has a focus ring: the types
-// and tags views keep their one pane until they get a preview.
-func (m model) hasLayout() bool { return m.screen != screenTypes && m.screen != screenTags }
-
-// listShown reports whether the list pane of the screen is on screen.
-func (m model) listShown() bool { return !m.hasLayout() || m.layout.hasList() }
-
 // focusBody puts the focus on the list, or on the detail pane while the layout hides the list. In
 // the glossary the detail focus lands on the first card field of the node, or on the pane itself
 // when the node has none.
 func (m model) focusBody() model {
 	m.focus = focusList
-	if m.listShown() {
+	if m.layout.hasList() {
 		return m
 	}
 	m.focus = focusDetail
@@ -73,7 +66,7 @@ func (m model) setLayout(l layoutMode) model {
 // keyLayout steps the layout ring on `v` and `V`, wrapping at both ends. The keys are text in a
 // text input and inert in the filter bar. ok is false for any other key.
 func (m model) keyLayout(msg tea.KeyMsg) (next model, ok bool) {
-	if !m.hasLayout() || m.focus == focusQuery || m.focus == focusFilter {
+	if m.focus == focusQuery || m.focus == focusFilter {
 		return m, false
 	}
 	switch {
@@ -100,10 +93,12 @@ func (m model) showView(s screenKind) (model, tea.Cmd) {
 		if set, err = glossary.OpenAll(m.root); err == nil {
 			return m.showGlossary(set), nil
 		}
-	case screenTags:
-		m, err = m.loadTags()
-	case screenTypes:
-		m, err = m.loadTypes()
+	case screenTags, screenTypes:
+		next := m
+		next.screen = s // the facet is the view that opens
+		if next, err = next.loadFacet(); err == nil {
+			m = next
+		}
 	case screenBuffer:
 		m.bufCursor = min(m.bufCursor, max(len(m.buf.entries)-1, 0))
 	}
@@ -111,9 +106,7 @@ func (m model) showView(s screenKind) (model, tea.Cmd) {
 		return m.showToast(toastError, screenTitles[s]+" not read", err.Error(), true)
 	}
 	m.screen = s
-	m.query.Blur()
-	m.gloss.input.Blur()
-	m = m.focusBody()
+	m = m.blurInputs().focusBody()
 	if s == screenBuffer {
 		m = m.focusBuffer()
 	}
@@ -161,7 +154,7 @@ func (m model) escStep() escAction {
 	switch {
 	case m.focus == focusQuery:
 		return escClearInput
-	case m.focus == focusFilter, m.focus == focusDetail && m.listShown():
+	case m.focus == focusFilter, m.focus == focusDetail && m.layout.hasList():
 		return escFocusList
 	case m.hasQueryOrFilter():
 		return escClear
@@ -178,6 +171,8 @@ func (m model) hasQueryOrFilter() bool {
 		return m.query.Value() != "" || m.search.asked != "" || m.filters.active()
 	case screenGlossary:
 		return m.gloss.input.Value() != "" || m.gloss.f != gFilter{}
+	case screenTags, screenTypes:
+		return m.facet().input.Value() != ""
 	}
 	return false
 }
@@ -208,6 +203,9 @@ func (m model) escBack() (tea.Model, tea.Cmd) {
 // clearQuery empties the query of the screen and shows what the empty query leaves: the glossary
 // tree unfiltered, the search the snapshot or, under filters, their concepts.
 func (m model) clearQuery() (model, tea.Cmd) {
+	if m.isFacet() {
+		return m.clearFacetInput(), nil
+	}
 	if m.screen == screenGlossary {
 		m.gloss.input.SetValue("")
 		m.gloss.f.query = ""
@@ -221,6 +219,9 @@ func (m model) clearQuery() (model, tea.Cmd) {
 // clearQueryAndFilters drops the query and every filter of the screen, the root of the search
 // excepted, and shows the result.
 func (m model) clearQueryAndFilters() (tea.Model, tea.Cmd) {
+	if m.isFacet() {
+		return m.clearQuery()
+	}
 	if m.screen == screenGlossary {
 		m.gloss.input.SetValue("")
 		m.gloss.f = gFilter{}

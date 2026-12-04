@@ -122,14 +122,14 @@ func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 
 // detailPane shows the focused hit, scrolled by the user.
 func (m model) detailPane(outerW, innerH int) string {
-	return previewPane(m.detailRows(max(outerW-4, 1)), m.search.detailScroll, outerW, innerH, m.focus == focusDetail)
+	return previewPane("Preview", m.detailRows(max(outerW-4, 1)), m.search.detailScroll, outerW, innerH, m.focus == focusDetail)
 }
 
-// previewPane is a preview pane of outer width outerW: rows scrolled down by scroll, at most the
+// previewPane is a preview pane titled title, of outer width outerW: rows scrolled down by scroll, at most the
 // rows that leave the last page full.
-func previewPane(rows []string, scroll, outerW, innerH int, focused bool) string {
+func previewPane(title string, rows []string, scroll, outerW, innerH int, focused bool) string {
 	scroll = min(scroll, max(len(rows)-innerH, 0))
-	return renderPane(pane{rows: rows[scroll:]}, "Preview", outerW-2, innerH, focused)
+	return renderPane(pane{rows: rows[scroll:]}, title, outerW-2, innerH, focused)
 }
 
 // scrollKey applies pgdn or pgup to scroll, a preview of nRows rows in a pane of innerH rows: a

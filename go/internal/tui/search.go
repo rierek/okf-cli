@@ -210,6 +210,9 @@ func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 	}
 	m.snap = snapshot{root: msg.root, hits: msg.hits, loaded: true}
 	m.filters.loaded = false
+	if m.isFacet() {
+		m = m.rebuildFacet()
+	}
 	if m.search.asked == "" && !m.filters.active() {
 		m, _ = m.runSearch("", false)
 	}

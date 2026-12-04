@@ -1,0 +1,30 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│> /srv/catalogue: Types         lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
+││/ filter                                                                                        ││
+│╰────────────────────────────────────────────────────────────────────────────────────────────────╯│
+│╭─ Types · 8 ─────────────────────────╮╭─ Concepts · Concept ────────────────────────────────────╮│
+││▸ Concept  4  An explained idea      ││description An explained idea                            ││
+││  Context  3  A curated reading list ││                                                         ││
+││  Guide    1  Step-by-step instructi…││  Glossary                           Concept · handbook  ││
+││  Runbook  2  Operational procedure  ││  Handbook overview                  Concept · handbook  ││
+││  Rule     2  A binding statement    ││  Recipes overview                    Concept · recipes  ││
+││  Recipe   7  Food preparation       ││  Retired tool [deprecated]          Concept · handbook  ││
+││  Note     4  Loose observation      ││                                                         ││
+││  Gadget   1  (not in TYPES.md)      ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+││                                     ││                                                         ││
+│╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│enter filter search · ↓/j down · v next layout · / query field · tab next focus · esc back        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

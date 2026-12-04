@@ -161,7 +161,7 @@ func TestLexicalDotFollowsTheIndex(t *testing.T) {
 		t.Fatalf("before the build: %v, want red", m.lexical.state)
 	}
 	m = settleIndex(m, checkIndex(root, indexLexical))
-	m, cmd := m.startLexical()
+	m, cmd := m.startLexical(false)
 	m = settleIndex(m, cmd)
 	if m.lexical.state != indexCurrent {
 		t.Fatalf("after the build: %v, want green", m.lexical.state)
@@ -180,13 +180,9 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	withFake(t, false)
 	root := fixtureRoot(t)
 	m := leaveField(started(t, root))
-	m, _ = press(m, "r")
-	if m.overlay != overlayRefresh {
-		t.Fatal("r opens the refresh dialog outside the query field")
-	}
-	m, cmd := press(m, "l")
-	if m.overlay != overlayNone || cmd == nil || !m.lexical.busy {
-		t.Fatalf("l starts the lexical refresh at once: overlay %v busy %v", m.overlay, m.lexical.busy)
+	m, cmd := press(m, "r")
+	if cmd == nil || !m.lexical.busy {
+		t.Fatalf("r starts the refresh at once: busy %v", m.lexical.busy)
 	}
 	if m.lexical.state != indexAbsent {
 		t.Error("the dot keeps its colour while the build runs")
@@ -201,8 +197,8 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".fts", "fts.sqlite")); err != nil {
 		t.Errorf("no FTS index written: %v", err)
 	}
-	if m.toast == nil || m.toast.kind != toastInfo {
-		t.Errorf("toast = %+v, want an info toast", m.toast)
+	if m.toast == nil || m.toast.kind != toastWarn {
+		t.Errorf("toast = %+v, want the sticky skip warning (no key)", m.toast)
 	}
 }
 
@@ -224,8 +220,7 @@ func TestSemanticRefreshAsksThenEmbeds(t *testing.T) {
 	if m.semantic.state != indexAbsent {
 		t.Fatalf("semantic dot = %v, want red: key set, no store", m.semantic.state)
 	}
-	m, _ = press(m, "r")
-	m, cmd := press(m, "s")
+	m, cmd := press(m, "r")
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayConfirm || m.confirm.kind != confirmSemanticRefresh {
 		t.Fatalf("overlay = %v, want the semantic confirm dialog", m.overlay)
@@ -241,6 +236,9 @@ func TestSemanticRefreshAsksThenEmbeds(t *testing.T) {
 	c, _ := press(m, "n")
 	if calls, _ := fake.seen(); calls != 0 || c.overlay != overlayNone {
 		t.Fatalf("cancel: %d calls, overlay %v", calls, c.overlay)
+	}
+	if c.toast == nil || c.toast.title != "Semantic refresh skipped" {
+		t.Errorf("cancel toast = %+v", c.toast)
 	}
 	m, cmd = press(m, "enter")
 	m = settleIndex(m, cmd)
@@ -297,7 +295,7 @@ func TestLexicalRefreshFailureKeepsTheDot(t *testing.T) {
 	}
 	m := started(t, root)
 	before := m.lexical.state
-	m, cmd := m.startLexical()
+	m, cmd := m.startLexical(false)
 	m = settleIndex(m, cmd)
 	if m.lexical.state != before || m.lexical.busy {
 		t.Errorf("state %v busy %v, want the old colour %v and idle", m.lexical.state, m.lexical.busy, before)
@@ -314,9 +312,10 @@ func TestSemanticWithoutConfiguredKey(t *testing.T) {
 	writeUserConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"test-model\"\nkey_env = \"OKF_TEST_EMBED_KEY\"\n")
 	t.Setenv("OKF_TEST_EMBED_KEY", "")
 	m := leaveField(started(t, fixtureRoot(t)))
-	m, _ = press(m, "r")
-	if v := m.View(); !strings.Contains(v, "OKF_TEST_EMBED_KEY") || strings.Contains(v, "VOYAGE_API_KEY") {
-		t.Errorf("the dialog must name OKF_TEST_EMBED_KEY only:\n%s", v)
+	m, cmd := press(m, "r")
+	m = settleIndex(m, cmd)
+	if m.toast == nil || !strings.Contains(m.toast.context, "OKF_TEST_EMBED_KEY") || strings.Contains(m.toast.context, "VOYAGE_API_KEY") {
+		t.Errorf("the toast must name OKF_TEST_EMBED_KEY only: %+v", m.toast)
 	}
 }
 
@@ -337,17 +336,16 @@ func TestSemanticWithoutKey(t *testing.T) {
 	if m.semantic.state != indexUnknown {
 		t.Errorf("semantic dot = %v, want grey", m.semantic.state)
 	}
-	m, _ = press(m, "r")
-	if !strings.Contains(m.View(), "VOYAGE_API_KEY") {
-		t.Error("the dialog does not name the missing key")
-	}
-	m, cmd := press(m, "s")
+	m, cmd := press(m, "r")
 	m = settleIndex(m, cmd)
-	if m.overlay != overlayNone || m.semantic.busy {
-		t.Errorf("the refresh ran: overlay %v busy %v", m.overlay, m.semantic.busy)
+	if m.overlay != overlayNone || m.semantic.busy || m.lexical.busy {
+		t.Errorf("the chain went on: overlay %v busy %v", m.overlay, m.semantic.busy)
 	}
-	if m.toast == nil || !strings.Contains(m.toast.context, "VOYAGE_API_KEY") {
-		t.Errorf("toast = %+v, want one naming VOYAGE_API_KEY", m.toast)
+	if m.toast == nil || !m.toast.sticky || m.toast.kind != toastWarn || !strings.Contains(m.toast.context, "Semantic skipped: VOYAGE_API_KEY") {
+		t.Errorf("toast = %+v, want the sticky warning naming VOYAGE_API_KEY", m.toast)
+	}
+	if _, err := os.Stat(filepath.Join(m.root, ".fts", "fts.sqlite")); err != nil {
+		t.Errorf("lexical index not rebuilt: %v", err)
 	}
 	if calls, _ := fake.seen(); calls != 0 {
 		t.Errorf("%d embedding calls without a key", calls)
@@ -359,7 +357,7 @@ func TestRootSwitchRechecks(t *testing.T) {
 	withFake(t, true)
 	a, b := fixtureRoot(t), fixtureRoot(t)
 	m := started(t, a)
-	m, cmd := m.startLexical()
+	m, cmd := m.startLexical(false)
 	m = settleIndex(m, cmd)
 	if m.lexical.state != indexCurrent {
 		t.Fatalf("root A lexical = %v, want green", m.lexical.state)
@@ -388,7 +386,7 @@ func TestRootMenuSwitchRechecksTheDots(t *testing.T) {
 	stateHome(t)
 	a, b := fixtureRoot(t), fixtureRoot(t)
 	m := started(t, a)
-	m, cmd := m.startLexical()
+	m, cmd := m.startLexical(false)
 	m = settleIndex(m, cmd)
 	if m.lexical.state != indexCurrent {
 		t.Fatalf("root A lexical = %v, want green", m.lexical.state)
@@ -402,13 +400,6 @@ func TestRootMenuSwitchRechecksTheDots(t *testing.T) {
 	}
 }
 
-func TestRefreshDialogGolden(t *testing.T) {
-	withFake(t, false)
-	m := leaveField(sized(t, nil))
-	m, _ = press(m, "r")
-	assertGolden(t, "refresh_dialog", m)
-}
-
 // A second refresh of an index that is still being refreshed does not start; a toast says why.
 func TestRefreshWhileBusyDoesNotStartAgain(t *testing.T) {
 	withFake(t, true)
@@ -420,8 +411,8 @@ func TestRefreshWhileBusyDoesNotStartAgain(t *testing.T) {
 			t.Errorf("%s: toast = %+v, want the busy warning", title, m.toast)
 		}
 	}
-	m, lex := m.startLexical()
-	again, _ := m.startLexical()
+	m, lex := m.startLexical(false)
+	again, _ := m.startLexical(false)
 	busy(again, "lexical")
 	m = settleIndex(m, lex)
 
@@ -440,13 +431,12 @@ func TestSemanticRefreshNothingToEmbed(t *testing.T) {
 	m := started(t, root)
 	m, cmd := m.startSemantic()
 	m = leaveField(settleIndex(m, cmd))
-	m, _ = press(m, "r")
-	m, cmd = press(m, "s")
+	m, cmd = press(m, "r")
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayNone {
 		t.Errorf("overlay = %v, want none: nothing to embed", m.overlay)
 	}
-	if m.toast == nil || !strings.Contains(m.toast.title, "current") {
+	if m.toast == nil || m.toast.title != "Indexes current" {
 		t.Errorf("toast = %+v, want one saying the index is current", m.toast)
 	}
 }
@@ -456,7 +446,7 @@ func TestRefreshOfAnOldRootIsDropped(t *testing.T) {
 	withFake(t, true)
 	a, b := fixtureRoot(t), fixtureRoot(t)
 	m := started(t, a)
-	m, lex := m.startLexical()
+	m, lex := m.startLexical(false)
 	m, plan := m.startSemanticPlan()
 	m, _ = m.setRoot(b)
 	m = settleIndex(m, tea.Batch(lex, plan))
@@ -508,13 +498,13 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 	}
 
 	m := started(t, root)
-	m, build := m.startLexical()
+	m, build := m.startLexical(false)
 	next, _ := m.Update(indexCheckedMsg{root: root, kind: indexLexical, state: indexAbsent})
 	m = next.(model)
 	if !m.lexical.busy {
 		t.Fatal("a check result cleared the busy mark of the running build")
 	}
-	again, againCmd := m.startLexical()
+	again, againCmd := m.startLexical(false)
 	if againCmd != nil || !strings.Contains(again.toast.title, "busy") {
 		t.Fatal("a second build started while the first one runs")
 	}
