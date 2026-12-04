@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	longBundle = "an-extremely-long-bundle-name-that-certainly-exceeds-the-old-forty-four-column-modal"
+	longBundle = "an-extremely-long-bundle-name-beyond-the-forty-four-column-modal"
 	longTag    = "a-really-long-tag-name-for-wrapping-checks-in-the-menu-box-yes-very-long"
 )
 

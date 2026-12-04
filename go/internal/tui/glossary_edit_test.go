@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -42,6 +43,46 @@ func termOn(t *testing.T, root, name string) model {
 	return walkTo(t, m, "Hierarchy (all terms)", name)
 }
 
+// settleWrite runs the commands cmd stands for and feeds the answer of the register write back to
+// Update; other answers (toast timers) are dropped. Without a write it returns m after a second.
+func settleWrite(m model, cmd tea.Cmd) model {
+	msgs := make(chan tea.Msg, 16)
+	var run func(tea.Cmd)
+	run = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		go func() {
+			msg := c()
+			if batch, ok := msg.(tea.BatchMsg); ok {
+				for _, b := range batch {
+					run(b)
+				}
+			} else {
+				msgs <- msg
+			}
+		}()
+	}
+	run(cmd)
+	for {
+		select {
+		case msg := <-msgs:
+			if _, ok := msg.(registerWrittenMsg); ok {
+				next, _ := m.Update(msg)
+				return next.(model)
+			}
+		case <-time.After(time.Second):
+			return m
+		}
+	}
+}
+
+// pressWrite presses the keys and feeds the answer of the write the last key starts.
+func pressWrite(m model, names ...string) model {
+	m, cmd := press(m, names...)
+	return settleWrite(m, cmd)
+}
+
 // editText opens the text box with key k, puts text into it and saves.
 func editText(t *testing.T, m model, k, text string) model {
 	t.Helper()
@@ -50,8 +91,7 @@ func editText(t *testing.T, m model, k, text string) model {
 		t.Fatalf("%s opens overlay %v, want the text box", k, m.overlay)
 	}
 	m.text.area.SetValue(text)
-	m, _ = press(m, "enter")
-	return m
+	return pressWrite(m, "enter")
 }
 
 func register(t *testing.T, root string) string {
@@ -86,8 +126,8 @@ func TestCardKeysSaveEachFieldAtOnce(t *testing.T) {
 		name, want string
 		edit       func(model) model
 	}{
-		{"status", `"status": "approved"`, func(m model) model { m, _ = press(m, "s", "down", "enter"); return m }},
-		{"language-neutral", `"language_neutral": true`, func(m model) model { m, _ = press(m, "n", "up", "enter"); return m }},
+		{"status", `"status": "approved"`, func(m model) model { return pressWrite(m, "s", "down", "enter") }},
+		{"language-neutral", `"language_neutral": true`, func(m model) model { return pressWrite(m, "n", "up", "enter") }},
 		{"summary", `"summary": "A new summary."`, func(m model) model { return editText(t, m, "c", "A new summary.") }},
 		{"description", `"description": "A new description."`, func(m model) model { return editText(t, m, "d", "A new description.") }},
 	} {
@@ -214,12 +254,12 @@ func withTestRoot(m model) model {
 func TestCardSaveThatBreaksAnotherRegisterAsksFirst(t *testing.T) {
 	root := editRoot(t)
 	before := register(t, root)
-	m, _ := press(termOn(t, root, "Gamma"), "s", "down", "enter") // draft to approved
+	m := pressWrite(termOn(t, root, "Gamma"), "s", "down", "enter") // draft to approved
 	if m.overlay != overlayFieldConfirm || register(t, root) != before {
 		t.Fatalf("overlay %v, register changed %v: want the confirmation box", m.overlay, register(t, root) != before)
 	}
 	box := strings.Join(strings.Fields(ansi.Strip(m.fieldConfirmBox())), " ")
-	for _, want := range []string{"Changes in other registers", "dependent register ext", "enter: write anyway", "esc: discard"} {
+	for _, want := range []string{"Changes in other registers", "dependent register ext", "enter/y write anyway", "esc/n discard"} {
 		if !strings.Contains(box, want) {
 			t.Errorf("box lacks %q:\n%s", want, box)
 		}
@@ -232,7 +272,7 @@ func TestCardSaveThatBreaksAnotherRegisterAsksFirst(t *testing.T) {
 	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
 		t.Errorf("esc: overlay %v, register changed %v", esc.overlay, register(t, root) != before)
 	}
-	m, _ = press(m, "enter")
+	m = pressWrite(m, "enter")
 	if got := changedLines(t, before, register(t, root)); m.overlay != overlayNone || len(got) != 1 || !strings.Contains(got[0], `"status": "approved"`) {
 		t.Fatalf("enter: overlay %v, changed %q", m.overlay, got)
 	}
@@ -408,7 +448,7 @@ func TestDescriptionCardEditsTheTextWithItsBreaks(t *testing.T) {
 		t.Errorf("untouched save: overlay %v, register changed", same.overlay)
 	}
 	m.text.area.SetValue("Changed one.\nChanged two.")
-	if m, _ = press(m, "enter"); descriptionOf(t, root) != "Changed one.\nChanged two." {
+	if m = pressWrite(m, "enter"); descriptionOf(t, root) != "Changed one.\nChanged two." {
 		t.Errorf("description %q", descriptionOf(t, root))
 	}
 }
@@ -514,10 +554,14 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 		viaCard, viaCLI := editRoot(t), editRoot(t)
 		m := termOn(t, viaCard, "Gamma")
 		r := m.planField(fieldEdit{term, "Gamma", c.field}, c.value)
-		m, _ = press(m, c.keys...)
+		if slices.Contains(c.keys, "enter") { // a menu choice writes at once
+			m = pressWrite(m, c.keys...)
+		} else {
+			m, _ = press(m, c.keys...)
+		}
 		if m.overlay == overlayText {
 			m.text.area.SetValue(cmp.Or(c.text, c.value))
-			m, _ = press(m, "enter")
+			m = pressWrite(m, "enter")
 		}
 		_, data := cliGlossary(t, viaCLI, "set", term, c.field+"="+c.value, "--dry-run")
 		if got := planBytes(t, r.plans[0]); got != data {
@@ -527,7 +571,7 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 			if planBytes(t, m.pending.plans[0]) != data {
 				t.Errorf("%s: the held plan differs from the CLI plan", c.field)
 			}
-			m, _ = press(m, "enter")
+			m = pressWrite(m, "enter")
 		}
 		if m.overlay != overlayNone {
 			t.Fatalf("%s: overlay %v, the card did not write", c.field, m.overlay)
@@ -573,7 +617,7 @@ func TestCollectionsLineEditorEqualsUnassignAndAssign(t *testing.T) {
 		}
 	}
 	m.text.area.SetValue(outer)
-	if m, _ = press(m, "enter"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
+	if m = pressWrite(m, "enter"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
 		t.Fatalf("overlay %v, toast %+v: want written", m.overlay, m.toast)
 	}
 	if a, b := register(t, viaCard), register(t, viaCLI); a != b {
@@ -603,7 +647,7 @@ func TestCollectionsLineEditorWritesAllOrNothing(t *testing.T) {
 		node = walkTo(t, node, append([]string{"Hierarchy (all terms)"}, strings.Split(name, "/")...)...)
 		m, _ := press(node, "o")
 		m.text.area.SetValue(lines)
-		m, _ = press(m, "enter")
+		m = pressWrite(m, "enter")
 		return m
 	}
 	if m := save("Alpha", "Nope"); m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "nothing written") || register(t, root) != before {
@@ -619,7 +663,7 @@ func TestCollectionsLineEditorWritesAllOrNothing(t *testing.T) {
 	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
 		t.Fatalf("esc at the box of step 2: register changed %v", register(t, root) != before)
 	}
-	m, _ = press(m, "enter")
+	m = pressWrite(m, "enter")
 	if got := changedLines(t, before, register(t, root)); len(got) != 2 || !strings.Contains(got[0], `"a002"`) || !strings.Contains(got[1], `"a002"`) {
 		t.Fatalf("enter: changed %q, want Outer and Solo with Beta", got)
 	}
@@ -641,7 +685,7 @@ func TestParentsLineEditorKeepsTermReferenceAndCursor(t *testing.T) {
 		t.Fatalf("parents of Delta: lines %q", got)
 	}
 	m.text.area.SetValue("ext.trm.shared#e001\nAlpha")
-	if m, _ = press(m, "enter"); m.toast == nil || m.toast.kind != toastInfo {
+	if m = pressWrite(m, "enter"); m.toast == nil || m.toast.kind != toastInfo {
 		t.Fatalf("toast %+v, want written", m.toast)
 	}
 	if !strings.Contains(register(t, root), `"parents": ["a005", "a001"]`) {
@@ -652,7 +696,7 @@ func TestParentsLineEditorKeepsTermReferenceAndCursor(t *testing.T) {
 	}
 	g, _ := press(termOn(t, root, "Gamma"), "p") // Gamma moves below Alpha: its node key changes
 	g.text.area.SetValue("Alpha")
-	if g, _ = press(g, "enter"); g.gloss.focused() == nil || g.gloss.focused().label != "Gamma" {
+	if g = pressWrite(g, "enter"); g.gloss.focused() == nil || g.gloss.focused().label != "Gamma" {
 		t.Errorf("cursor on %v after Gamma got a parent, want Gamma", g.gloss.focused())
 	}
 }
@@ -723,7 +767,7 @@ func TestDroppingAParentUsedElsewhereAsksFirst(t *testing.T) {
 	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
 		t.Errorf("esc: overlay %v, register changed %v", esc.overlay, register(t, root) != before)
 	}
-	m, _ = press(m, "enter")
+	m = pressWrite(m, "enter")
 	if got := changedLines(t, before, register(t, root)); len(got) != 1 || strings.Contains(got[0], `"parents"`) {
 		t.Fatalf("enter: changed %q, want Beta without parents", got)
 	}
@@ -764,5 +808,75 @@ func TestToSearchBlursTheGlossaryField(t *testing.T) {
 	}
 	if m, _ = m.showView(screenSearch); m.gloss.input.Focused() {
 		t.Error("the field of the glossary view keeps the focus on the search screen")
+	}
+}
+
+// The write runs as a command: the key changes nothing on disk, the answer does (ARC-12).
+func TestCardWriteRunsAsACommand(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	m, _ := press(termOn(t, root, "Alpha"), "c")
+	m.text.area.SetValue("A new summary.")
+	m, cmd := press(m, "enter")
+	if cmd == nil || register(t, root) != before {
+		t.Fatalf("after the key: cmd %v, register changed %v; want a command and no write yet", cmd != nil, register(t, root) != before)
+	}
+	m = settleWrite(m, cmd)
+	if register(t, root) == before || m.toast == nil || m.toast.title != "Written" {
+		t.Errorf("after the answer: register changed %v, toast %+v", register(t, root) != before, m.toast)
+	}
+}
+
+// A text the core refuses, and a text whose write fails, come back in the box (FRM-39): nothing is
+// written, the toast says why, and the typed text is still there to fix.
+func TestCardTextSurvivesARefusalAndAFailedWrite(t *testing.T) {
+	root := editRoot(t)
+	before := register(t, root)
+	refused, _ := press(termOn(t, root, "Alpha"), "p")
+	refused.text.area.SetValue("no such parent")
+	refused, _ = press(refused, "enter")
+	if refused.overlay != overlayText || refused.text.area.Value() != "no such parent" || register(t, root) != before ||
+		refused.toast == nil || refused.toast.kind != toastError {
+		t.Fatalf("refused: overlay %v, text %q, toast %+v; want the box back with the text", refused.overlay, refused.text.area.Value(), refused.toast)
+	}
+
+	m, _ := press(termOn(t, root, "Alpha"), "c")
+	m.text.area.SetValue("A summary that is lost on a failed write.")
+	m, cmd := press(m, "enter")
+	changed := before + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
+	if err := os.WriteFile(filepath.Join(root, "register.jsonl"), []byte(changed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = settleWrite(m, cmd) // the plan was made on the old register: the core stops the write
+	if register(t, root) != changed || m.toast == nil || m.toast.title != "Not written" {
+		t.Fatalf("failed write: register kept %v, toast %+v", register(t, root) == changed, m.toast)
+	}
+	if m.overlay != overlayText || m.text.area.Value() != "A summary that is lost on a failed write." {
+		t.Errorf("overlay %v, text %q: want the box back with the text", m.overlay, m.text.area.Value())
+	}
+}
+
+// An answer that arrives after another overlay opened leaves that overlay alone, and an answer of
+// a root that is no longer the active one touches neither the tree nor the screen's boxes.
+func TestRegisterAnswerNeverOverrunsTheScreen(t *testing.T) {
+	root := editRoot(t)
+	m := termOn(t, root, "Alpha")
+	set := m.gloss.set
+	reopened := false
+	w := registerWrite{root: root, retry: func(m model) (model, tea.Cmd) { reopened = true; return m, nil }}
+	failed := registerWrittenMsg{registerWrite: w, err: os.ErrPermission, set: set}
+
+	help, _ := press(m, "?")
+	next, _ := help.Update(failed)
+	if reopened || next.(model).overlay != overlayHelp {
+		t.Errorf("answer under the help: reopened %v, overlay %v; want the help kept", reopened, next.(model).overlay)
+	}
+
+	elsewhere := failed
+	elsewhere.root, elsewhere.set = "/elsewhere", &glossary.Set{} // a tree of another root must not be shown
+	next, _ = m.Update(elsewhere)
+	got := next.(model)
+	if reopened || got.overlay != overlayNone || got.gloss.set != set || got.toast == nil || !strings.Contains(got.toast.context, "/elsewhere") {
+		t.Errorf("answer of another root: reopened %v, overlay %v, tree kept %v, toast %+v", reopened, got.overlay, got.gloss.set == set, got.toast)
 	}
 }

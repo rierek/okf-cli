@@ -175,7 +175,7 @@ func (m model) keyPalette(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // of them when the terminal is short. The key of a command stands dimmed at the right.
 func (m model) paletteBox() string {
 	items := m.palFiltered()
-	w := clampModalWidth(56, m.width)
+	w := m.modalWidth(modalMedium)
 	var b strings.Builder
 	b.WriteString(theme.Accent.Render("> ") + m.palette.query + "▏\n")
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w-4)) + "\n")
@@ -196,5 +196,6 @@ func (m model) paletteBox() string {
 		}
 		return name + pad + theme.Dim.Render(hint)
 	}))
-	return modalPanel("Command center", b.String(), "type: filter · ↑↓: select · enter: run · esc: close", w, theme.Mauve)
+	footer := theme.Dim.Render("type to filter") + " · " + renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.ShowDetail, "run"), relabel(keys.Back, "close")})
+	return modalPanel("Command center", b.String(), footer, w, theme.Mauve)
 }

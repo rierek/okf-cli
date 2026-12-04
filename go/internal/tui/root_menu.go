@@ -51,6 +51,11 @@ func validateRoot(input string) (string, error) {
 // file.
 type rootRememberedMsg struct{ err error }
 
+// rememberRootCmd writes root to the state file off the UI loop; the answer is rootRememberedMsg.
+func rememberRootCmd(root string) tea.Cmd {
+	return func() tea.Msg { return rootRememberedMsg{err: rememberRoot(root)} }
+}
+
 // rememberStartRoot remembers the root the TUI started on for later sessions, off the UI loop. A
 // root that fails validateRoot (no directory, no catalogue marker) is not remembered, so the menu
 // never offers a root the user could not switch to.
@@ -60,7 +65,7 @@ func rememberStartRoot(root string) tea.Cmd {
 		if err != nil {
 			return nil
 		}
-		return rootRememberedMsg{err: rememberRoot(valid)}
+		return rememberRootCmd(valid)()
 	}
 }
 
@@ -183,15 +188,11 @@ func (m model) pickRoot(input string) (tea.Model, tea.Cmd) {
 	return m.switchRoot(root)
 }
 
-// switchRoot makes root the active root (enterRoot) and remembers it for later sessions.
+// switchRoot makes root the active root (enterRoot) and remembers it for later sessions, off the
+// UI loop; a state file that cannot be written shows as a toast (handleRootRemembered).
 func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
 	m, cmd := m.enterRoot(root)
-	if err := rememberRoot(root); err != nil {
-		var toast tea.Cmd
-		m, toast = m.showToast(toastWarn, "Could not remember the root", err.Error(), false)
-		cmd = tea.Batch(cmd, toast)
-	}
-	return m, cmd
+	return m, tea.Batch(cmd, rememberRootCmd(root))
 }
 
 // enterRoot makes root the active root: the index dots are rechecked, and the query, the filters,
@@ -220,7 +221,7 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 // is pressed or a query stands.
 func (m model) rootMenuBox() string {
 	rm := m.rootMenu
-	w := clampModalWidth(72, m.width)
+	w := m.modalWidth(modalMedium)
 	const active = " (active)"
 	roots := rm.visible()
 	rows := make([]string, 0, len(roots)+2)
@@ -244,13 +245,15 @@ func (m model) rootMenuBox() string {
 	}
 	rm.input.Width = max(w-2-len(rm.input.Prompt)-4, 8)
 	rows = append(rows, cursor+rm.input.View())
-	hint := "↑/↓ choose · enter/space switch · / search · esc"
+	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Search, "search"), relabel(keys.Back, "close")})
 	if rm.search.typing {
-		hint = "type to search · enter done · esc clear"
+		footer = theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
-	head := theme.Muted.Render(hint)
+	_, h := m.size()
+	rows = windowAround(rows, max(3, h-9), rm.cursor) // FRM-14: the box fits the terminal
+	body := strings.Join(rows, "\n")
 	if rm.search.shown() {
-		head += "\n" + rm.search.line()
+		body = rm.search.line() + "\n" + body
 	}
-	return modalPanel("Root", head+"\n"+strings.Join(rows, "\n"), "", w, theme.Mauve)
+	return modalPanel("Root", body, footer, w, theme.Mauve)
 }

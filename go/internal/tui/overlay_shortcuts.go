@@ -59,14 +59,14 @@ func filterHelpEntries(es []helpEntry, term string) []helpEntry {
 }
 
 // helpWidth is the box width; helpHeight the number of content rows that fit the terminal (box =
-// rows + border 2 + title + search line + footer, one row margin). 0 means no limit (terminal
-// size unknown).
-func (m model) helpWidth() int { return clampModalWidth(72, m.width) }
+// rows + border 2 + title + search line + footer of up to two rows, one row margin). 0 means no
+// limit (terminal size unknown).
+func (m model) helpWidth() int { return m.modalWidth(modalMedium) }
 func (m model) helpHeight() int {
 	if m.height <= 0 {
 		return 0
 	}
-	return max(3, m.height-6)
+	return max(3, m.height-7)
 }
 
 // helpLines renders the filtered content, one string per row: group headers only for groups with
@@ -107,13 +107,13 @@ func (m model) helpLines() []string {
 // helpBox is the help overlay: a scrollable, searchable list of every binding.
 func (m model) helpBox() string {
 	lines := m.helpLines()
-	footer := "/: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close"
+	footer := renderBindings([]keybind.Binding{relabel(keys.Search, "search"), relabel(keys.Up, "scroll"), keys.PageUp, keys.PageDown, relabel(keys.Back, "close")})
 	if m.help.searching {
-		footer = "type to search · enter: done · esc: clear"
+		footer = theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
 	if h := m.helpHeight(); h > 0 && len(lines) > h {
 		off := min(max(m.help.scroll, 0), len(lines)-h)
-		footer += fmt.Sprintf(" · %d-%d/%d", off+1, off+h, len(lines))
+		footer += " · " + theme.Dim.Render(fmt.Sprintf("%d–%d/%d", off+1, off+h, len(lines))) // en dash: the wrap never breaks the range
 		lines = lines[off : off+h]
 	}
 	search := theme.Dim.Render("press / to search")

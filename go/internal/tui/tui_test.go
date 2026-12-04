@@ -244,34 +244,47 @@ func TestToastExpiry(t *testing.T) {
 	}
 }
 
-// A newer toast replaces a sticky one with its own generation; the timer of the sticky toast
-// must not clear the newer toast. A sticky toast expires after 15 seconds.
-func TestStickyToastTimers(t *testing.T) {
-	if toastDuration(toastError, true) != 15*time.Second || toastDuration(toastError, false) != 8*time.Second {
-		t.Error("sticky lasts 15s, a plain error toast keeps 8s")
-	}
+// A sticky toast has no timer. A newer toast replaces it with its own generation; a timer of the
+// replaced toast must not clear the newer one.
+func TestStickyToastHasNoTimer(t *testing.T) {
 	m := sized(t, nil)
 	m, cmd := m.showToast(toastError, "failed", "", true)
-	if cmd == nil {
-		t.Fatal("a sticky toast sets a timer")
+	if cmd != nil {
+		t.Fatal("a sticky toast sets no timer")
 	}
 	stickySeq := m.toast.seq
-	gone, _ := m.handleToastExpired(toastExpiredMsg{seq: stickySeq})
-	if gone.(model).toast != nil {
-		t.Error("the sticky toast did not expire")
-	}
-	m, _ = m.showToast(toastInfo, "next", "", false)
-	if m.toast.seq == stickySeq {
-		t.Fatal("the newer toast inherited the sticky generation")
+	m, cmd = m.showToast(toastInfo, "next", "", false)
+	if cmd == nil || m.toast.seq == stickySeq {
+		t.Fatalf("the newer toast needs its own generation and timer (seq %d, sticky %d)", m.toast.seq, stickySeq)
 	}
 	next, _ := m.handleToastExpired(toastExpiredMsg{seq: stickySeq})
 	if next.(model).toast == nil {
-		t.Error("the timer of the replaced sticky toast cleared the newer toast")
+		t.Error("a timer of the replaced sticky toast cleared the newer toast")
 	}
 	m, _ = m.showToast(toastError, "failed", "", true)
 	m.focus = focusList // esc takes the toast only outside the query field
-	if !strings.Contains(m.toastBox(), "esc: dismiss") {
+	if !strings.Contains(m.toastBox(), "dismiss") {
 		t.Error("a sticky toast shows the dismiss hint")
+	}
+}
+
+// A second plain toast inside the debounce window replaces the first in place; the window is
+// read from the model clock.
+func TestToastDebounceReadsTheModelClock(t *testing.T) {
+	m := sized(t, nil)
+	now := time.Unix(1000, 0)
+	m.now = func() time.Time { return now }
+	m, _ = m.showToast(toastInfo, "a", "", false)
+	seq := m.toast.seq
+	now = now.Add(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastInfo, "b", "", false)
+	if cmd != nil || m.toast.seq != seq || m.toast.title != "b" {
+		t.Errorf("inside the window the toast is replaced in place: cmd %v, toast %+v", cmd != nil, m.toast)
+	}
+	now = now.Add(toastDebounceWindow)
+	m, cmd = m.showToast(toastInfo, "c", "", false)
+	if cmd == nil || m.toast.seq == seq {
+		t.Errorf("outside the window the toast starts a new generation: cmd %v, toast %+v", cmd != nil, m.toast)
 	}
 }
 

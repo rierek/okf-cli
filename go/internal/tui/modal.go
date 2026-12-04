@@ -38,14 +38,14 @@ func modalBox(inner string, width int, border lipgloss.Color) string {
 		Render(rebaseBg(inner))
 }
 
-// modalPanel builds a standard modal: header title, body and an optional dim footer, inside
-// modalBox. The body brings its own inner line breaks.
+// modalPanel builds a standard modal: header title, body and an optional footer, inside
+// modalBox. The body brings its own inner line breaks; the footer is pre-rendered (renderBindings).
 func modalPanel(title, body, footer string, width int, border lipgloss.Color) string {
 	var b strings.Builder
 	b.WriteString(theme.Header.Render(title) + "\n")
 	b.WriteString(body)
 	if footer != "" {
-		b.WriteString("\n" + theme.Dim.Render(footer))
+		b.WriteString("\n" + footer)
 	}
 	return modalBox(b.String(), width, border)
 }
@@ -63,9 +63,33 @@ func clampModalWidth(pref, termW int) int {
 	return w
 }
 
-// stableWidth is the width of the text box, the card confirmation box and the glossary dialogs: one box
-// size, so that moving between them does not make the box jump.
-func (m model) stableWidth() int { return clampModalWidth(88, m.width) }
+// modalSize is one of the three box widths: every floating box is small, medium or large, so that
+// the boxes of one kind have one width and moving between them does not make the box jump.
+type modalSize int
+
+const (
+	modalSmall  modalSize = 48 // confirm dialogs and the value menu
+	modalMedium modalSize = 72 // command center, help, root menu, filter menu
+	modalLarge  modalSize = 88 // text box, field confirm, glossary dialogs, agents
+)
+
+// modalWidth is the width of a box of size s on this terminal.
+func (m model) modalWidth(s modalSize) int { return clampModalWidth(int(s), m.width) }
+
+// modalWidthFor is the width of a box that holds need cells of content plus its padding, at most
+// the width of size limit.
+func (m model) modalWidthFor(need int, limit modalSize) int {
+	return clampModalWidth(min(need+2, int(limit)), m.width)
+}
+
+// bodyRows is the number of text rows a stable box shows of n lines: all of them, or one less than
+// the body when they do not fit, which leaves the row for the scroll line.
+func (m model) bodyRows(n int) int {
+	if n > m.stableRows() {
+		return m.stableRows() - 1
+	}
+	return m.stableRows()
+}
 
 // stableRows is the number of body rows of those boxes: 10, fewer on a short terminal (the border,
 // the title and the footer take four rows, the screen around the box four more).
@@ -76,11 +100,11 @@ func (m model) stableRows() int {
 	return min(10, max(m.height-8, 3))
 }
 
-// stableBox frames body in the box of stableWidth and stableRows: a body of fewer lines is padded
+// stableBox frames body in the large box of stableRows: a body of fewer lines is padded
 // to stableRows (callers keep it to at most that many), and the title, the body lines and the
 // footer are cut to the width of the box, so that nothing wraps and the box keeps its size.
 func (m model) stableBox(title, body, footer string, border lipgloss.Color) string {
-	w := m.stableWidth() - 2 // the padding of modalBox
+	w := m.modalWidth(modalLarge) - 2 // the padding of modalBox
 	lines := strings.Split(body, "\n")
 	for len(lines) < m.stableRows() {
 		lines = append(lines, "")
@@ -90,7 +114,7 @@ func (m model) stableBox(title, body, footer string, border lipgloss.Color) stri
 		lines[i] = truncate(l, w)
 	}
 	lines = append(lines, truncate(footer, w))
-	return modalBox(strings.Join(lines, "\n"), m.stableWidth(), border)
+	return modalBox(strings.Join(lines, "\n"), m.modalWidth(modalLarge), border)
 }
 
 // menuList renders a selection list with a ▸ cursor (Accent) before the active entry. render(i,

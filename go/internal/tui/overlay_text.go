@@ -45,9 +45,9 @@ func (m model) openText(caller, title, initial string, save func(model, string) 
 	return m, cmd
 }
 
-// textWidth is the width of the text box content; the box (stableWidth) is two cells wider for its
+// textWidth is the width of the text box content; the large box is two cells wider for its
 // padding.
-func (m model) textWidth() int { return m.stableWidth() - 2 }
+func (m model) textWidth() int { return m.modalWidth(modalLarge) - 2 }
 
 // textHeight is the number of text rows of the box.
 func (m model) textHeight() int { return m.stableRows() }

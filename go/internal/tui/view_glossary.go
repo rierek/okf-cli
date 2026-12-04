@@ -216,21 +216,18 @@ func (m model) keyGlossaryFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.gloss.ffield = glossRegistersField
 		}
 	case keybind.Matches(msg, keys.Open) && m.gloss.ffield == glossShowField:
-		return m.openValueMenu("Show", showLabels[:], showLabels[m.gloss.f.show], applyHint, func(m model, c string) (tea.Model, tea.Cmd) {
+		return m.openValueMenu("Show", showLabels[:], showLabels[m.gloss.f.show], "apply", func(m model, c string) (tea.Model, tea.Cmd) {
 			m.gloss.f.show = showFilter(slices.Index(showLabels[:], c))
 			return m.rebuildGlossary(), nil
 		}), nil
 	case keybind.Matches(msg, keys.Open):
-		return m.openValueMenu("Registers", registerLabels, registerLabels[boolIndex(m.gloss.f.allRegisters)], applyHint, func(m model, c string) (tea.Model, tea.Cmd) {
+		return m.openValueMenu("Registers", registerLabels, registerLabels[boolIndex(m.gloss.f.allRegisters)], "apply", func(m model, c string) (tea.Model, tea.Cmd) {
 			m.gloss.f.allRegisters = c == registerLabels[1]
 			return m.rebuildGlossary(), nil
 		}), nil
 	}
 	return m, nil
 }
-
-// applyHint is the hint of a value menu that applies its choice as a filter.
-const applyHint = "enter: apply   esc: cancel"
 
 // boolIndex is 1 for true, 0 for false.
 func boolIndex(b bool) int {

@@ -230,9 +230,14 @@ func TestRootMenuOffersConfiguredAndRememberedRoots(t *testing.T) {
 
 	// Session one switches from the start root to `earlier`.
 	first := onFixture(t, 250, 40)
-	if _, cmd := switchTo(t, first, earlier); cmd == nil {
+	_, cmd := switchTo(t, first, earlier)
+	if cmd == nil {
 		t.Fatal("the switch did nothing")
 	}
+	if st, err := loadState(); err != nil || len(st.Roots) != 0 {
+		t.Fatalf("the switch wrote the state file on the UI loop: %v, %v", st.Roots, err)
+	}
+	settle(t, first, cmd) // the batch writes the state file
 
 	// Session two starts on yet another root and finds both in the menu.
 	startRoot := fixtureRoot(t)

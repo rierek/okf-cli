@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"github.com/charmbracelet/bubbles/textinput"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
@@ -85,6 +87,8 @@ type model struct {
 	vmenu   valueMenu  // state of overlayValueMenu
 	pending *fieldPlan // held plan of overlayFieldConfirm
 
+	fieldScroll int // rows the findings of overlayFieldConfirm are scrolled down
+
 	lexical, semantic indexDot // the two index dots of the header
 
 	warned map[string]bool // search warnings already toasted this session
@@ -92,6 +96,8 @@ type model struct {
 	toast           *toastState
 	toastSeqCounter int
 	handoffBusy     bool // a hand-off resolves or sends off the UI loop
+
+	now func() time.Time // the clock of the toast debounce; a test sets a fake one
 }
 
 // newModel builds the model of the search screen on root: the query field is focused. A non-nil
@@ -103,7 +109,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.PromptStyle = theme.Accent
 	q.PlaceholderStyle = theme.Muted
 	q.Focus()
-	m := model{gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
+	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

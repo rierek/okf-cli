@@ -104,7 +104,7 @@ func TestGlossaryApprovedStatusIsNoStop(t *testing.T) {
 	if pane := ansi.Strip(alpha.glossaryDetail(100, 40)); !strings.Contains(pane, "approved · fixed") {
 		t.Errorf("Status card lacks the note:\n%s", pane)
 	}
-	m, _ := press(draftOn(t), "tab", "enter", "down", "enter")
+	m := pressWrite(draftOn(t), "tab", "enter", "down", "enter")
 	if m.gloss.focused().rec.Status != "approved" {
 		t.Fatalf("status %q after the save", m.gloss.focused().rec.Status)
 	}

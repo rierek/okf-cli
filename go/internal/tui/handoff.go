@@ -230,7 +230,7 @@ func (m model) keyAgents(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // agentsBox renders the picker: agent, status, title and directory per row; blocked agents grey.
 func (m model) agentsBox() string {
 	p := m.agents
-	w := clampModalWidth(100, m.width)
+	w := m.modalWidth(modalLarge)
 	room := w - 4 // padding and the cursor column
 	rows := make([]string, len(p.agents))
 	for i, a := range p.agents {
@@ -248,7 +248,6 @@ func (m model) agentsBox() string {
 		rows[i] = cursor + text
 	}
 	visible := max(min(len(rows), m.height-8), 1)
-	hint := theme.Muted.Render("↑/↓ choose · enter send · esc cancel")
-	body := hint + "\n" + strings.Join(windowAround(rows, visible, p.cursor), "\n")
-	return modalPanel("Send to agent", body, "", w, theme.Mauve)
+	footer := renderBindings([]keybind.Binding{keys.Up, keys.Down, relabel(keys.Run, "send"), relabel(keys.Back, "cancel")})
+	return modalPanel("Send to agent", strings.Join(windowAround(rows, visible, p.cursor), "\n"), footer, w, theme.Mauve)
 }

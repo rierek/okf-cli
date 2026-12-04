@@ -384,27 +384,25 @@ func (f filterState) visible() []string {
 }
 
 // filterMenuBox renders the value menu of the focused field. The box is as wide as the longest
-// option of the field and the longer of the two hints need, up to the terminal width; a longer
+// option of the field and the longer of the two footers need, up to the medium box; a longer
 // option or query line ends in an ellipsis.
 func (m model) filterMenuBox() string {
 	field := m.filters.field
 	opts := m.filters.options[field]
 	visible := m.filters.visible()
-	const (
-		rowChrome  = 2 + 3 + 1 // cursor column, box, space
-		hintIdle   = "enter/space toggle · / search · X clear · esc"
-		hintTyping = "type to search · enter done · esc clear"
-	)
-	hint := hintIdle
+	const rowChrome = 2 + 3 + 1 // cursor column, box, space
+	footerIdle := renderBindings([]keybind.Binding{relabel(keys.Toggle, "toggle"), relabel(keys.Search, "search"), relabel(keys.FilterClear, "clear"), relabel(keys.Back, "close")})
+	footerTyping := theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
+	footer := footerIdle
 	if m.filters.search.typing {
-		hint = hintTyping
+		footer = footerTyping
 	}
-	// Both hints size the box, so it keeps its width when / starts the search.
-	need := max(lipgloss.Width(hintIdle), lipgloss.Width(hintTyping))
+	// Both footers size the box, so it keeps its width when / starts the search.
+	need := max(lipgloss.Width(footerIdle), lipgloss.Width(footerTyping))
 	for _, o := range opts {
 		need = max(need, rowChrome+lipgloss.Width(o))
 	}
-	w := clampModalWidth(need+2, m.width) // two columns of padding
+	w := m.modalWidthFor(need, modalMedium)
 	rows := make([]string, len(visible))
 	for i, o := range visible {
 		box := theme.Dim.Render("[ ]")
@@ -422,7 +420,7 @@ func (m model) filterMenuBox() string {
 		rows = []string{theme.Dim.Render("  no match")}
 	}
 	_, h := m.size()
-	lead := 1 // the hint
+	lead := 1 // the footer
 	if m.filters.search.shown() {
 		lead++
 	}
@@ -431,9 +429,9 @@ func (m model) filterMenuBox() string {
 	if len(visible) > len(rows) {
 		title += fmt.Sprintf(" %d/%d", m.filters.cursor+1, len(visible))
 	}
-	head := theme.Muted.Render(truncate(hint, w-2))
+	body := strings.Join(rows, "\n")
 	if m.filters.search.shown() {
-		head += "\n" + truncate(m.filters.search.line(), w-2)
+		body = truncate(m.filters.search.line(), w-2) + "\n" + body
 	}
-	return modalPanel(title, head+"\n"+strings.Join(rows, "\n"), "", w, theme.Mauve)
+	return modalPanel(title, body, footer, w, theme.Mauve)
 }

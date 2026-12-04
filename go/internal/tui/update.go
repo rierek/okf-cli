@@ -35,6 +35,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleIndexChecked(msg)
 	case rootRememberedMsg:
 		return m.handleRootRemembered(msg)
+	case registerWrittenMsg:
+		return m.handleRegisterWritten(msg)
 	case indexRefreshedMsg:
 		return m.handleIndexRefreshed(msg)
 	case semanticPlanMsg:

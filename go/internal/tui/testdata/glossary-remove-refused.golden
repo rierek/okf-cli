@@ -18,7 +18,7 @@
 ││   [0m[;m│[0m Not checked: registers this host does not map in okf.config.toml: not known, not       [;m│[0m[0m▾ │││
 ││   [0m[;m│[0m checked; documents of other roots: only the documents of this root are scanned         [;m│[0m[0m──╯││
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m──╮││
-││   [0m[;m│[0m esc: close                                                                             [;m│[0m[0m  │││
+││   [0m[;m│[0m esc close                                                                              [;m│[0m[0m  │││
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m──╯││
 ││                                     ││╭─ Avoid ───────────────────────────────────────────────╮││
 ││                                     │││ -                                                     │││

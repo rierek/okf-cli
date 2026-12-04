@@ -18,7 +18,7 @@
 ││   [0m[;m│[0m Warning: dependent registers not checked: registers this host does not map in          [;m│[0m[0m  │││
 ││   [0m[;m│[0m okf.config.toml: not known, not checked; documents of other roots: only the            [;m│[0m[0m──╯││
 ││   [0m[;m│[0m documents of this root are scanned                                                     [;m│[0m[0m──╮││
-││   [0m[;m│[0m enter/y: rename   esc/n: change the name                                               [;m│[0m[0m  │││
+││   [0m[;m│[0m enter/y rename · esc/n change the name                                                 [;m│[0m[0m  │││
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m──╯││
 ││                                     ││╭─ Description ─────────────────────────────────────────╮││
 ││                                     │││ -                                                     │││

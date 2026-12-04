@@ -40,7 +40,7 @@ var quitDialog = confirmDialog{kind: confirmQuit, title: "Quit?", body: "Really 
 func clearBufferDialog(n int) confirmDialog {
 	return confirmDialog{
 		kind: confirmClearBuffer, title: "Clear buffer?", yes: "clear", destructive: true,
-		body: fmt.Sprintf("Remove all %d entries and their notes?", n),
+		body: fmt.Sprintf("Remove all %d entries and their notes?\nThis cannot be undone.", n),
 	}
 }
 
@@ -81,14 +81,14 @@ func (m model) runConfirm(kind confirmKind) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// confirmBox renders the confirm dialog in the small box; a destructive one has the red frame.
 func (m model) confirmBox() string {
 	d := m.confirm
-	hint := theme.Accent.Render("enter/y") + theme.Dim.Render(": "+d.yes+"   ") +
-		theme.Accent.Render("esc/n") + theme.Dim.Render(": cancel")
-	body := "\n" + theme.Dim.Render(d.body) + "\n\n" + hint
+	footer := renderBindings([]keybind.Binding{relabel(keys.Confirm, d.yes), relabel(keys.Cancel, "cancel")})
+	body := "\n" + theme.Dim.Render(d.body) + "\n"
 	if !d.destructive {
-		return modalPanel(d.title, body, "", 40, theme.Mauve)
+		return modalPanel(d.title, body, footer, m.modalWidth(modalSmall), theme.Mauve)
 	}
 	title := lipgloss.NewStyle().Foreground(theme.Red).Bold(true).Render(d.title)
-	return modalBox(title+body, clampModalWidth(48, m.width), theme.Red)
+	return modalPanel(title, body, footer, m.modalWidth(modalSmall), theme.Red)
 }

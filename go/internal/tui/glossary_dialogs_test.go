@@ -101,7 +101,7 @@ func TestRenameDialogShowsPlanThenWritesWhatTheCoreWrites(t *testing.T) {
 		}
 	}
 
-	m, _ = press(m, "enter")
+	m = pressWrite(m, "enter")
 	if m.overlay != overlayNone {
 		t.Fatalf("overlay = %v after confirm, want none", m.overlay)
 	}
@@ -216,8 +216,8 @@ func TestDialogDriftReloadsTheTree(t *testing.T) {
 	path := filepath.Join(root, "register.jsonl")
 	added := readText(t, root, "register.jsonl") + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
 	write(t, path, added)
-	m, _ = press(m, "enter")
-	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "Nothing written") {
+	m = pressWrite(m, "enter")
+	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "Not written") {
 		t.Fatalf("toast = %+v, want the error that nothing was written", m.toast)
 	}
 	if got := readText(t, root, "register.jsonl"); got != added {
@@ -250,7 +250,7 @@ func TestRemoveUnusedTermAsksFirst(t *testing.T) {
 		t.Fatalf("esc: overlay = %v or the register changed", m.overlay)
 	}
 
-	m, _ = press(m, "D", "enter")
+	m = pressWrite(m, "D", "enter")
 	plan, err := glossary.PlanRemoveAt(core, "Gamma")
 	if err != nil || plan.Refused() {
 		t.Fatalf("core plan: %v, refused: %v", err, plan.Refused())
@@ -444,7 +444,28 @@ func TestRenameDialogShowsTheEndOfALongName(t *testing.T) {
 	if !strings.Contains(box, "END") {
 		t.Errorf("the end of the name is not visible:\n%s", box)
 	}
-	if lipgloss.Width(box) != m.stableWidth()+2 {
-		t.Errorf("box is %d wide, want %d", lipgloss.Width(box), m.stableWidth()+2)
+	if lipgloss.Width(box) != m.modalWidth(modalLarge)+2 {
+		t.Errorf("box is %d wide, want %d", lipgloss.Width(box), m.modalWidth(modalLarge)+2)
+	}
+}
+
+// A rename that the core stops at the write comes back as the name field with the typed name.
+func TestFailedRenameWriteKeepsTheTypedName(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Basics")
+	m, _ = press(m, "R")
+	m, _ = press(typeName(m, "Fundamentals"), "enter")
+	if m.gdlg.stage != stageReview {
+		t.Fatalf("stage = %v, want the review", m.gdlg.stage)
+	}
+	m, cmd := press(m, "enter")
+	added := readText(t, root, "register.jsonl") + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
+	write(t, filepath.Join(root, "register.jsonl"), added)
+	m = settleWrite(m, cmd)
+	if m.toast == nil || m.toast.title != "Not written" || readText(t, root, "register.jsonl") != added {
+		t.Fatalf("toast = %+v, register kept %v", m.toast, readText(t, root, "register.jsonl") == added)
+	}
+	if m.overlay != overlayGlossary || m.gdlg.stage != stageName || m.gdlg.input.Value() != "Fundamentals" || !m.gdlg.input.Focused() {
+		t.Errorf("overlay %v, stage %v, name %q: want the focused name field with the typed name", m.overlay, m.gdlg.stage, m.gdlg.input.Value())
 	}
 }

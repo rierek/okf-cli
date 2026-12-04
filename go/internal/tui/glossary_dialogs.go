@@ -216,35 +216,34 @@ func (m model) keyGlossaryDialog(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if d.remove {
 			return m.closeGlossaryDialog(), nil
 		}
-		m.gdlg = glossaryDialog{title: d.title, query: d.query, shown: d.shown, input: d.input} // back to the name
+		m.gdlg = d.nameStage()
 		return m, m.gdlg.input.Focus()
 	}
 	return m, nil
 }
 
-// applyGlossaryDialog writes the plan of the review with the plan's own Apply, then reads the
-// register again so that the tree shows what is on disk.
+// nameStage is the rename dialog back at its name field, with the name as typed.
+func (d glossaryDialog) nameStage() glossaryDialog {
+	return glossaryDialog{title: d.title, query: d.query, shown: d.shown, input: d.input}
+}
+
+// applyGlossaryDialog starts the write of the plan of the review with the plan's own Apply, off the
+// UI loop (handleRegisterWritten reads the register again so that the tree shows what is on disk).
+// A failed rename opens the name field again with the typed name.
 func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 	d := m.gdlg
-	var err error
-	var done string
+	w := registerWrite{root: m.root}
 	if d.remove {
-		err, done = d.rmPlan.Apply(m.root), "Removed "+d.rmPlan.Target()
+		w.steps, w.done = []func(string) error{d.rmPlan.Apply}, "Removed "+d.rmPlan.Target()
 	} else {
-		err, done = d.rename.Apply(m.root), fmt.Sprintf("Renamed %s to %s", d.rename.OldHandle, d.rename.NewHandle)
+		w.steps, w.done = []func(string) error{d.rename.Apply}, fmt.Sprintf("Renamed %s to %s", d.rename.OldHandle, d.rename.NewHandle)
+		w.retry = func(m model) (model, tea.Cmd) {
+			m.overlay, m.gdlg = overlayGlossary, d.nameStage()
+			focus := m.gdlg.input.Focus()
+			return m, focus
+		}
 	}
-	m = m.closeGlossaryDialog()
-	set, readErr := glossary.OpenAll(m.root) // after a write and after a drift alike, the tree shows the disk
-	if readErr == nil {
-		m = m.reloadGlossary(set)
-	}
-	switch {
-	case err != nil:
-		return m.showToast(toastError, "Nothing written", err.Error(), true)
-	case readErr != nil:
-		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
-	}
-	return m.showToast(toastInfo, done, "", false)
+	return m.closeGlossaryDialog(), writeRegisterCmd(w)
 }
 
 // reloadGlossary shows the tree of set; the cursor stays on its node. When the node is gone (its
@@ -339,7 +338,7 @@ func (m model) dialogLines() []string {
 		if strings.HasPrefix(r, "- ") { // a wrapped place hangs under its text
 			indent = "  "
 		}
-		for i, l := range strings.Split(wrapText(r, m.stableWidth()-4-len(indent)), "\n") {
+		for i, l := range strings.Split(wrapText(r, m.modalWidth(modalLarge)-4-len(indent)), "\n") {
 			if i > 0 {
 				l = indent + l
 			}
@@ -349,31 +348,25 @@ func (m model) dialogLines() []string {
 	return lines
 }
 
-// dialogRows is the number of rows of text the box shows at once: the body of the stable box, less
-// the scroll line when the text is longer than the body.
-func (m model) dialogRows() int {
-	if len(m.dialogLines()) > m.stableRows() {
-		return m.stableRows() - 1
-	}
-	return m.stableRows()
-}
+// dialogRows is the number of rows of text the box shows at once (bodyRows).
+func (m model) dialogRows() int { return m.bodyRows(len(m.dialogLines())) }
 
 const nameLabel = "New name: "
 
 // nameWidth is the width of the name field: the box less its label and the cursor. The field needs
 // it while it is edited, not only when it is drawn: only then does the end of a long name scroll
 // into view.
-func (m model) nameWidth() int { return m.stableWidth() - 2 - len(nameLabel) - 1 }
+func (m model) nameWidth() int { return m.modalWidth(modalLarge) - 2 - len(nameLabel) - 1 }
 
 // glossaryDialogBox is the glossary dialog.
 func (m model) glossaryDialogBox() string {
 	d := m.gdlg
-	hint := func(key, what string) string { return theme.Accent.Render(key) + theme.Dim.Render(": "+what+"   ") }
+	bindings := func(bs ...keybind.Binding) string { return renderBindings(bs) }
 	if d.stage == stageName {
 		in := d.input
 		in.Width = m.nameWidth()
 		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
-		return m.stableBox(d.title, body, hint("enter", "show the plan")+hint("esc", "cancel"), theme.Mauve)
+		return m.stableBox(d.title, body, bindings(relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")), theme.Mauve)
 	}
 	lines := m.dialogLines()
 	rows := m.dialogRows()
@@ -390,13 +383,13 @@ func (m model) glossaryDialogBox() string {
 	var footer string
 	switch {
 	case d.stage == stageRefused && d.remove:
-		footer = hint("esc", "close")
+		footer = bindings(relabel(keys.Back, "close"))
 	case d.stage == stageRefused:
-		footer = hint("esc", "change the name")
+		footer = bindings(relabel(keys.Back, "change the name"))
 	case d.remove:
-		footer = hint("enter/y", "remove") + hint("esc/n", "cancel")
+		footer = bindings(relabel(keys.Confirm, "remove"), relabel(keys.Cancel, "cancel"))
 	default:
-		footer = hint("enter/y", "rename") + hint("esc/n", "change the name")
+		footer = bindings(relabel(keys.Confirm, "rename"), relabel(keys.Cancel, "change the name"))
 	}
 	title := d.title
 	if d.stage == stageRefused {

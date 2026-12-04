@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -15,8 +16,8 @@ import (
 )
 
 // The toast is a colour-coded box in the top-right corner. There is one slot, no stack: a new
-// toast replaces the old one. It disappears after a kind-specific time; a sticky toast lasts 15
-// seconds and esc dismisses it earlier. A toast never blocks the keyboard.
+// toast replaces the old one. It disappears after a kind-specific time; a sticky toast has no timer
+// and stays until esc dismisses it or another toast replaces it. A toast never blocks the keyboard.
 
 type toastKind int
 
@@ -40,8 +41,8 @@ type toastState struct {
 // toastExpiredMsg ends the auto-dismiss timer of toast generation seq.
 type toastExpiredMsg struct{ seq int }
 
-func toastTimeout(seq int, kind toastKind, sticky bool) tea.Cmd {
-	return tea.Tick(toastDuration(kind, sticky), func(time.Time) tea.Msg {
+func toastTimeout(seq int, kind toastKind) tea.Cmd {
+	return tea.Tick(toastDuration(kind), func(time.Time) tea.Msg {
 		return toastExpiredMsg{seq}
 	})
 }
@@ -50,14 +51,8 @@ func toastTimeout(seq int, kind toastKind, sticky bool) tea.Cmd {
 // replaces its content in place instead of starting a new generation and a new timer.
 const toastDebounceWindow = 300 * time.Millisecond
 
-// stickyToastDuration is how long a sticky toast stays when esc does not dismiss it first.
-const stickyToastDuration = 15 * time.Second
-
-// toastDuration returns the auto-dismiss duration of a toast.
-func toastDuration(kind toastKind, sticky bool) time.Duration {
-	if sticky {
-		return stickyToastDuration
-	}
+// toastDuration returns the auto-dismiss duration of a plain toast.
+func toastDuration(kind toastKind) time.Duration {
 	switch kind {
 	case toastError:
 		return 8 * time.Second
@@ -69,10 +64,10 @@ func toastDuration(kind toastKind, sticky bool) time.Duration {
 }
 
 // showToast fills the toast slot and returns the timer command, or nil for a debounced
-// replacement. A sticky toast never takes part in the debounce: it always gets its own generation
-// and its own timer, so no older timer can end it early.
+// replacement or a sticky toast, which has no timer. A sticky toast never takes part in the
+// debounce: it always gets its own generation, so no older timer can end it.
 func (m model) showToast(kind toastKind, title, context string, sticky bool) (model, tea.Cmd) {
-	now := time.Now()
+	now := m.now()
 	if m.toast != nil && !sticky && !m.toast.sticky && now.Sub(m.toast.setAt) < toastDebounceWindow {
 		t := *m.toast
 		t.kind, t.title, t.context, t.setAt = kind, title, context, now
@@ -82,7 +77,10 @@ func (m model) showToast(kind toastKind, title, context string, sticky bool) (mo
 	m.toastSeqCounter++
 	seq := m.toastSeqCounter
 	m.toast = &toastState{kind: kind, title: title, context: context, seq: seq, sticky: sticky, setAt: now}
-	return m, toastTimeout(seq, kind, sticky)
+	if sticky {
+		return m, nil
+	}
+	return m, toastTimeout(seq, kind)
 }
 
 // handleToastExpired clears the toast when the expired generation is still the current one.
@@ -161,7 +159,7 @@ func (m model) toastBox() string {
 		body += "\n" + theme.Dim.Render(wrapText(t.context, innerW))
 	}
 	if m.escDismissesToast() {
-		body += "\n" + theme.Dim.Render("esc: dismiss")
+		body += "\n" + renderBindings([]keybind.Binding{keys.ToastDismiss})
 	}
 	return modalBox(body, outerW-2, col)
 }
