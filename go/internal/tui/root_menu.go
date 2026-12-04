@@ -201,6 +201,7 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 	m, check := m.setRoot(root)
 	m = m.resetSearch()
 	m.snap = snapshot{}
+	m, load := m.reloadSnapshot()
 	m.filters.selected = [filterFieldCount][]string{}
 	m.filters.loaded = false
 	m.gloss.input.SetValue("")
@@ -210,9 +211,9 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 	if m.isFacet() { // the open view lists the values of the new root
 		var view tea.Cmd
 		m, view = m.showView(m.screen)
-		return m, tea.Batch(check, loadSnapshot(root), view)
+		return m, tea.Batch(check, load, view)
 	}
-	return m, tea.Batch(check, loadSnapshot(root))
+	return m, tea.Batch(check, load)
 }
 
 // rootMenuBox renders the root menu; a long path shows its tail. The query line shows once `/`

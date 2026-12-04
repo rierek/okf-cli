@@ -72,6 +72,8 @@ func (m model) listPane(outerW, innerH int) string {
 	if len(s.hits) == 0 {
 		text := "Reading the catalogue…"
 		switch {
+		case m.snap.err != nil && !m.snap.loaded:
+			text = "Catalogue not read."
 		case s.ran && s.query != "":
 			text = fmt.Sprintf("No hits for %q.", s.query)
 		case s.ran:

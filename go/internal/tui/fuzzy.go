@@ -22,42 +22,33 @@ func fuzzyMatch(query, target string) bool {
 // query stands for any run of characters and `?` for any one. An empty query matches everything.
 // The filters of the Tags and Types views and of the glossary tree use it; the menus and the
 // palette keep the subsequence match of fuzzyMatch.
+//
+// It matches `*query*` in one pass: on a mismatch it backtracks to the last `*` only, so the time
+// is O(len(query)·len(text)) however many `*` the query holds.
 func entryMatch(query, text string) bool {
-	q, t := []rune(strings.ToLower(query)), []rune(strings.ToLower(text))
-	for start := 0; start <= len(t); start++ {
-		if wildcardPrefix(q, t[start:]) {
+	p := append(append([]rune{'*'}, []rune(strings.ToLower(query))...), '*')
+	t := []rune(strings.ToLower(text))
+	pi, ti, star, mark := 0, 0, -1, 0 // star: the last `*` of p; mark: the text position it covers up to
+	for ti < len(t) {
+		if pi == len(p) { // the closing `*` is reached: it covers the rest of the text
 			return true
 		}
-	}
-	return false
-}
-
-// wildcardPrefix reports whether pattern q matches a prefix of t. ponytail: backtracking, which is
-// quadratic per `*` in the worst case; a query is a few words.
-func wildcardPrefix(q, t []rune) bool {
-	for i, c := range q {
-		switch c {
-		case '*':
-			rest := q[i+1:]
-			for ; ; t = t[1:] {
-				if wildcardPrefix(rest, t) {
-					return true
-				}
-				if len(t) == 0 {
-					return false
-				}
-			}
-		case '?':
-			if len(t) == 0 {
-				return false
-			}
-			t = t[1:]
+		switch {
+		case p[pi] == '*':
+			star, mark = pi, ti
+			pi++
+		case p[pi] == '?' || p[pi] == t[ti]:
+			pi++
+			ti++
+		case star >= 0:
+			mark++
+			pi, ti = star+1, mark
 		default:
-			if len(t) == 0 || t[0] != c {
-				return false
-			}
-			t = t[1:]
+			return false
 		}
 	}
-	return true
+	for pi < len(p) && p[pi] == '*' {
+		pi++
+	}
+	return pi == len(p)
 }

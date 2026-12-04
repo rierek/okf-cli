@@ -12,6 +12,7 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/find"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
+	"nas/volume1/data/git/okf-tools/go/internal/pytext"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
@@ -32,7 +33,7 @@ type searchState struct {
 	ran    bool   // a search has answered: an empty list means "no hits", not "still reading"
 	query  string // the query the hits answer
 	hits   []find.Hit
-	total  int      // the hits the query and the filters select; hits holds the first searchLimit of them
+	total  int      // the hits the query and the filters select (a query search: at most searchLimit, as find.Search cuts); hits holds the first searchLimit of them
 	ids    []string // fileID of every hit, in order: the identity the buffer matches on
 	cursor int
 
@@ -46,10 +47,12 @@ type snapshot struct {
 	root   string
 	hits   []find.Hit
 	loaded bool
+	err    error // the newest read failed; set while no snapshot is loaded
 }
 
-// snapshotMsg is the answer of loadSnapshot.
+// snapshotMsg is the answer of the snapshot read of generation seq.
 type snapshotMsg struct {
+	seq  int
 	root string
 	hits []find.Hit
 	err  error
@@ -71,12 +74,18 @@ type searchDoneMsg struct {
 	err    error
 }
 
-// loadSnapshot lists the concepts of root off the UI loop.
-func loadSnapshot(root string) tea.Cmd {
+// loadSnapshot lists the concepts of root off the UI loop; seq is the generation it answers.
+func loadSnapshot(root string, seq int) tea.Cmd {
 	return func() tea.Msg {
 		hits, err := find.List(root, nil)
-		return snapshotMsg{root: root, hits: hits, err: err}
+		return snapshotMsg{seq: seq, root: root, hits: hits, err: err}
 	}
+}
+
+// reloadSnapshot starts a new snapshot read; the answer of an older read is dropped.
+func (m model) reloadSnapshot() (model, tea.Cmd) {
+	m.snapSeq++
+	return m, loadSnapshot(m.root, m.snapSeq)
 }
 
 // capHits is the first searchLimit of hits, and the number of hits there are.
@@ -187,24 +196,26 @@ func (m model) showHits(hits []find.Hit, total int) model {
 }
 
 // handleLiveSearch runs the text of the query field lexically once typing paused: the hybrid
-// search waits for enter, as it calls the embedding endpoint.
+// search waits for enter, as it calls the embedding endpoint. A text that is the query of the
+// newest search already starts nothing.
 func (m model) handleLiveSearch(msg liveSearchMsg) (model, tea.Cmd) {
-	if msg.typed != m.search.typed {
+	if msg.typed != m.search.typed || msg.query == m.search.asked {
 		return m, nil
 	}
 	return m.runSearch(msg.query, true)
 }
 
 // handleSnapshot keeps the listed concepts of the active root and, while no query or filter is
-// set, lists them. The menu values are read again from the new snapshot. A failure keeps the old
-// snapshot and shows an error toast.
+// set, lists them with the cursor and the detail scroll on the hit they were on. The menu values
+// are read again from the new snapshot. A failure keeps the old snapshot, if any, and shows an
+// error toast; an answer of an older read is dropped.
 func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
-	if msg.root != m.root {
+	if msg.seq != m.snapSeq || msg.root != m.root {
 		return m, nil
 	}
 	if msg.err != nil {
-		if !m.snap.loaded { // nothing will fill the list: stop saying it is being read
-			m.search.ran = true
+		if !m.snap.loaded {
+			m.snap.err = msg.err
 		}
 		return m.showToast(toastError, "Reading the catalogue failed", msg.err.Error(), false)
 	}
@@ -213,10 +224,21 @@ func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 	if m.isFacet() {
 		m = m.rebuildFacet()
 	}
-	if m.search.asked == "" && !m.filters.active() {
-		m, _ = m.runSearch("", false)
+	if m.search.asked != "" || m.filters.active() {
+		return m, nil
 	}
-	return m, nil
+	var at string
+	if h := m.search.focused(); h != nil {
+		at = h.Abs
+	}
+	scroll := m.search.detailScroll
+	m, cmd := m.runSearch("", false)
+	if i := slices.IndexFunc(m.search.hits, func(h find.Hit) bool { return h.Abs == at }); i >= 0 && at != "" {
+		m.search.cursor = i
+		m = m.focusHit()
+		m.search.detailScroll = scroll
+	}
+	return m, cmd
 }
 
 // resetSearch forgets the query, the hits and the running search of the old root; the generations
@@ -334,8 +356,10 @@ func (m model) keyPreview(msg tea.KeyMsg) model {
 
 // handleFileEdited shows an editor failure as an error toast, and reads the edited hit again from
 // disk: description, tags, type, snippet and headings. The list order, the cursor and the detail
-// scroll stay; a file gone or unreadable keeps the old row and says so in a toast.
+// scroll stay; a file gone or unreadable keeps the old row and says so in a toast. The snapshot
+// takes the edit too, so the empty query, the filters and the Tags and Types views show it.
 func (m model) handleFileEdited(msg fileEditedMsg) (model, tea.Cmd) {
+	m = m.reloadInSnapshot(msg.path)
 	i := slices.IndexFunc(m.search.hits, func(h find.Hit) bool { return h.Abs == msg.path })
 	var reloadErr error
 	if i >= 0 {
@@ -359,4 +383,28 @@ func (m model) handleFileEdited(msg fileEditedMsg) (model, tea.Cmd) {
 		return m.showToast(toastError, "Hit not reloaded", reloadErr.Error(), false)
 	}
 	return m, nil
+}
+
+// reloadInSnapshot reads the concept at abs again into the snapshot, which stays in title order,
+// and drops the menu values built from the old one. A concept it cannot read keeps its old entry.
+func (m model) reloadInSnapshot(abs string) model {
+	i := slices.IndexFunc(m.snap.hits, func(h find.Hit) bool { return h.Abs == abs })
+	if i < 0 {
+		return m
+	}
+	fresh, err := find.Reload(m.root, m.snap.hits[i], "")
+	if err != nil {
+		return m
+	}
+	hits := slices.Clone(m.snap.hits) // the list of earlier copies of the model aliases the old slice
+	hits[i] = fresh
+	slices.SortStableFunc(hits, func(a, b find.Hit) int {
+		return strings.Compare(pytext.Casefold(a.Title), pytext.Casefold(b.Title))
+	})
+	m.snap.hits = hits
+	m.filters.loaded = false
+	if m.isFacet() {
+		m = m.rebuildFacet()
+	}
+	return m
 }

@@ -285,6 +285,8 @@ func (m model) facetList(outerW, innerH int) string {
 func (m model) facetEmptyText() string {
 	v := m.facet()
 	switch {
+	case m.snap.err != nil && !m.snap.loaded:
+		return "Catalogue not read."
 	case !m.snap.loaded:
 		return "Reading the catalogue…"
 	case strings.TrimSpace(v.input.Value()) != "":

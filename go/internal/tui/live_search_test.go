@@ -1,9 +1,12 @@
 package tui
 
 import (
+	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -13,7 +16,7 @@ import (
 // withSnapshot feeds m the snapshot of its root, as Init's command does.
 func withSnapshot(t *testing.T, m model) model {
 	t.Helper()
-	next, _ := m.Update(loadSnapshot(m.root)())
+	next, _ := m.Update(loadSnapshot(m.root, m.snapSeq)())
 	return next.(model)
 }
 
@@ -202,7 +205,7 @@ func TestRootSwitchClearsQueryAndFilters(t *testing.T) {
 	if got := settle(t, m, cmd); len(got.search.hits) != 0 {
 		t.Error("the answer of the old root's search listed hits")
 	}
-	if next, _ := m.Update(snapshotMsg{root: oldRoot, hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
+	if next, _ := m.Update(snapshotMsg{seq: m.snapSeq, root: oldRoot, hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
 		t.Error("the snapshot of the old root was kept")
 	}
 	m = settle(t, m, load)
@@ -254,5 +257,100 @@ func TestGlossaryQueryFiltersLive(t *testing.T) {
 	}
 	if got := childLabels(lastChild(m.gloss.root)); m.gloss.f.query != "" || !slices.Equal(got, all) || len(all) < 2 {
 		t.Errorf("emptied: query %q children %q, want %q", m.gloss.f.query, got, all)
+	}
+}
+
+// Many `*` in a query take linear time, not exponential: this one took seconds with backtracking
+// over every `*`.
+func TestEntryMatchManyStarsIsFast(t *testing.T) {
+	text := strings.Repeat("a", 200)
+	start := time.Now()
+	if entryMatch("*a*a*a*a*a*a*a*a*a*a*b", text) || !entryMatch("*a*a*a*a*a*a*a*a*a*a*", text) {
+		t.Error("wrong answer for a query of many stars")
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("took %v", d)
+	}
+}
+
+// An edit reaches the snapshot: after the edit, esc lists the edited title, and the tag menu offers
+// the new tag.
+func TestEditedHitReachesTheSnapshot(t *testing.T) {
+	m := onFixture(t, 120, 30)
+	_, m = search(t, m, "deploy")
+	hit := *m.search.focused()
+	page := "---\ntype: Runbook\ntitle: Zzz edited title\ndescription: edited\ntags:\n  - newtag\n---\n\n# Zzz\n"
+	if err := os.WriteFile(hit.Abs, []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = feed(m, fileEditedMsg{path: hit.Abs})
+	m, _ = press(m, "esc")
+	i := slices.IndexFunc(m.search.hits, func(h find.Hit) bool { return h.Abs == hit.Abs })
+	if m.search.asked != "" || i < 0 || m.search.hits[i].Title != "Zzz edited title" {
+		t.Fatalf("after esc: asked %q, index %d; want the snapshot listing the edited concept", m.search.asked, i)
+	}
+	if i != len(m.search.hits)-1 && len(m.snap.hits) <= searchLimit && m.search.hits[len(m.search.hits)-1].Abs != hit.Abs {
+		t.Errorf("the edited title %q is not in title order: it stands at %d of %d", "Zzz edited title", i, len(m.search.hits))
+	}
+	m, _ = m.ensureOptions()
+	if !slices.Contains(m.filters.options[fieldTag], "newtag") {
+		t.Errorf("tag menu %v lacks the new tag", m.filters.options[fieldTag])
+	}
+}
+
+// A snapshot reload (after `r`) keeps the cursor on the hit it was on, and its detail scroll.
+func TestSnapshotReloadKeepsTheCursor(t *testing.T) {
+	m := onFixture(t, 120, 30)
+	m, _ = press(m, "esc", "j", "j", "j")
+	at, scroll := m.search.focused().Abs, 2
+	m.search.detailScroll = scroll
+	m, load := m.reloadSnapshot()
+	m = settle(t, m, load)
+	if h := m.search.focused(); h == nil || h.Abs != at || m.search.cursor != 3 || m.search.detailScroll != scroll {
+		t.Errorf("cursor %d scroll %d on %v; want the cursor on %s, scroll %d", m.search.cursor, m.search.detailScroll, h, at, scroll)
+	}
+}
+
+// Two reads of one root cannot overtake each other: the answer of the older is dropped.
+func TestOlderSnapshotAnswerIsDropped(t *testing.T) {
+	m := onFixture(t, 120, 30)
+	m, first := m.reloadSnapshot()
+	m, second := m.reloadSnapshot()
+	m = settle(t, m, second)
+	want := len(m.snap.hits)
+	m.snap.hits = m.snap.hits[:1]
+	if m = settle(t, m, first); len(m.snap.hits) != 1 || want <= 1 {
+		t.Errorf("the older read replaced the snapshot: %d hits, want it kept at 1 (of %d)", len(m.snap.hits), want)
+	}
+}
+
+// A failed first read says so in the list and in the menus, not "Reading the catalogue…" forever.
+func TestSnapshotFailureShowsTheErrorState(t *testing.T) {
+	m := unreadFixture(t, 120, 30)
+	m = feed(m, snapshotMsg{seq: m.snapSeq, root: m.root, err: errors.New("boom")})
+	if m.toast == nil || m.toast.title != "Reading the catalogue failed" {
+		t.Fatalf("toast %+v", m.toast)
+	}
+	if out := m.View(); !strings.Contains(out, "Catalogue not read.") || strings.Contains(out, "Reading the catalogue…") {
+		t.Errorf("list text after the failure:\n%s", out)
+	}
+	m.focus, m.filters.field = focusFilter, fieldTag
+	m, _ = press(m, "enter")
+	if m.overlay != overlayNone || m.toast == nil || m.toast.title != "Catalogue not read" {
+		t.Errorf("overlay %v toast %+v; want no menu and the error toast", m.overlay, m.toast)
+	}
+	m, load := m.reloadSnapshot()
+	if m = settle(t, m, load); !m.snap.loaded || m.snap.err != nil {
+		t.Errorf("the next read does not recover: %+v", m.snap.err)
+	}
+}
+
+// A live tick for the text the newest search answers already starts nothing.
+func TestLiveTickOfTheAskedQueryStartsNothing(t *testing.T) {
+	_, m := search(t, onFixture(t, 120, 30), "deploy")
+	seq := m.search.seq
+	next, cmd := m.Update(liveSearchMsg{typed: m.search.typed, query: "deploy"})
+	if cmd != nil || next.(model).search.seq != seq {
+		t.Error("a tick of the asked query started a search")
 	}
 }

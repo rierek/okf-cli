@@ -191,12 +191,9 @@ func (m model) startLexical(chain bool) (model, tea.Cmd) {
 	return m, tea.Batch(toast, run)
 }
 
-// startSemanticPlan counts the concepts to embed; the confirm dialog follows. Without the key the
-// configured endpoint needs, nothing runs and the toast names the variable.
+// startSemanticPlan counts the concepts to embed; the confirm dialog follows. The caller has
+// checked that the key of the configured endpoint is set.
 func (m model) startSemanticPlan() (model, tea.Cmd) {
-	if v := missingKeyVar(); v != "" {
-		return m.showToast(toastWarn, "Semantic refresh unavailable", v+" is not set", false)
-	}
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)
 	}
@@ -268,7 +265,9 @@ func (m model) handleIndexRefreshed(msg indexRefreshedMsg) (tea.Model, tea.Cmd) 
 	m.dot(msg.kind).busy, m.dot(msg.kind).checking = false, true
 	cmds := []tea.Cmd{toast, checkIndex(msg.root, msg.kind)}
 	if msg.kind == indexLexical {
-		cmds = append(cmds, loadSnapshot(msg.root))
+		var load tea.Cmd
+		m, load = m.reloadSnapshot()
+		cmds = append(cmds, load)
 		if msg.chain {
 			if v := missingKeyVar(); v != "" {
 				m, toast = m.showToast(toastWarn, "Lexical index rebuilt", "Semantic skipped: "+v+" is not set", true)

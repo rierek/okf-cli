@@ -197,8 +197,12 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".fts", "fts.sqlite")); err != nil {
 		t.Errorf("no FTS index written: %v", err)
 	}
-	if m.toast == nil || m.toast.kind != toastWarn {
+	if m.toast == nil || m.toast.kind != toastWarn || !m.toast.sticky ||
+		m.toast.title != "Lexical index rebuilt" || !strings.Contains(m.toast.context, "is not set") {
 		t.Errorf("toast = %+v, want the sticky skip warning (no key)", m.toast)
+	}
+	if m.overlay != overlayNone {
+		t.Error("without a key no confirm opens")
 	}
 }
 

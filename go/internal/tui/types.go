@@ -54,11 +54,12 @@ type model struct {
 
 	width, height int
 
-	focus  focusTarget
-	query  textinput.Model
-	search searchState
-	snap   snapshot // every concept of the root's search scope
-	layout layoutMode
+	focus   focusTarget
+	query   textinput.Model
+	search  searchState
+	snap    snapshot // every concept of the root's search scope
+	snapSeq int      // generation of the newest snapshot read; an answer of an older one is dropped
+	layout  layoutMode
 
 	screen    screenKind
 	buf       buffer // the session buffer: kept across searches, filter changes and root changes
@@ -102,7 +103,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.PromptStyle = theme.Accent
 	q.PlaceholderStyle = theme.Muted
 	q.Focus()
-	m := model{gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), warned: map[string]bool{}}
+	m := model{gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

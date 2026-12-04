@@ -130,6 +130,9 @@ func (m model) ensureOptions() (model, tea.Cmd) {
 		return m, nil
 	}
 	if !m.snap.loaded {
+		if m.snap.err != nil {
+			return m.showToast(toastError, "Catalogue not read", m.snap.err.Error(), false)
+		}
 		return m.showToast(toastInfo, "Reading the catalogue…", "", false)
 	}
 	opts, err := loadOptions(m.root, m.snap.hits)
