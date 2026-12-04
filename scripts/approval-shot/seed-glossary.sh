@@ -20,3 +20,24 @@ cp "$demo"/bundle/*.md "$kc/glossary-demo/"
 [[ -f $kc/.okf.toml ]] || : > "$kc/.okf.toml"
 cat "$demo/okf-toml.append" >> "$kc/.okf.toml"
 echo "glossary demo in $kc: scope demo, published tem and softarch, bundle glossary-demo"
+
+# Project part: three project roots (demo, tem, softarch) whose registers declare each other, so `O` can jump from a
+# foreign term into its source project. XDG_CONFIG_HOME of the project demo points at $proj/config, so the TUI
+# settings of the PO (theme) do not apply there.
+proj=${2:-$HOME/.cache/okft-projects}
+for p in demo tem softarch config; do rm -rf "${proj:?}/$p"; done
+mkdir -p "$proj"/{demo,tem,softarch}/.glossary "$proj/config/okf"
+printf '[register]\nscope = "demo"\nfile = ".glossary/demo.jsonl"\ninclude = ["tem", "softarch"]\n' > "$proj/demo/.okf.toml"
+cp "$demo/registers/demo.jsonl" "$demo/registers/demo.schema.toml" "$proj/demo/.glossary/"
+mkdir -p "$proj/demo/glossary-demo" && cp "$demo"/bundle/*.md "$proj/demo/glossary-demo/"
+printf '[register]\nscope = "tem"\nfile = ".glossary/tem.jsonl"\ninclude = ["demo"]\n' > "$proj/tem/.okf.toml"
+cp "$demo/registers/published/tem.jsonl" "$proj/tem/.glossary/tem.jsonl"
+printf '[register]\nscope = "softarch"\nfile = ".glossary/softarch.jsonl"\n' > "$proj/softarch/.okf.toml"
+cp "$demo/registers/published/softarch.jsonl" "$proj/softarch/.glossary/softarch.jsonl"
+printf '[registers]\ndemo = "%s"\ntem = "%s"\nsoftarch = "%s"\n' "$proj/demo/.glossary/demo.jsonl" "$proj/tem/.glossary/tem.jsonl" "$proj/softarch/.glossary/softarch.jsonl" > "$proj/config/okf/config.toml"
+wt=$(cd "$here/../.." && pwd)
+(cd "$wt/go" && go build -o bin/okft ./cmd/okf)
+# the bundle copy carries a block of the register; render it so the project demo validates
+XDG_CONFIG_HOME=$proj/config "$wt/go/bin/okft" --root "$proj/demo" glossary update >/dev/null
+echo "Catalogue demo: okft tui"
+echo "Project demo (jump with O; TUI defaults, XDG_CONFIG_HOME is redirected): XDG_CONFIG_HOME=$proj/config $wt/go/bin/okft --root $proj/demo tui"

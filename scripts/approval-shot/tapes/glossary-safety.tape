@@ -35,7 +35,7 @@ Type "okft glossary show b2c3"
 Sleep 600ms
 Enter
 Sleep 2s
-Type "tail -n 2 .glossary/demo.jsonl"
+Type "grep removed .glossary/demo.jsonl"
 Sleep 600ms
 Enter
 Sleep 2s
