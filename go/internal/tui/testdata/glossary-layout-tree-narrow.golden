@@ -22,7 +22,8 @@
 ││                                 ││╰───────────────────────────────────────────────────────────────────────────────╯││
 ││                                 ││╭─ Description ───────────────────────────────────────────────────────── (d) ───╮││
 ││                                 │││ Alpha opens the alphabet. It stands for the beginning in many phrases, and it │││
-││                                 │││ names the first version of a program before beta. The letter came from the…   │││
+││                                 │││ names the first version of a program before beta. The letter came from the    │││
+││                                 │││ Phoenician aleph.                                                             │││
 ││                                 ││╰───────────────────────────────────────────────────────────────────────────────╯││
 ││                                 ││╭─ Relations ─────────────────────────────────────────────────────── (p) (o) ───╮││
 ││                                 │││ Parents      -                                                                │││
@@ -35,6 +36,5 @@
 ││                                 ││╰───────────────────────────────────────────────────────────────────────────────╯││
 │╰─────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│tab next focus · enter/space open or close node · f filter bar · / query field · R rename entry · v/V layout ·        │
-│b/esc back to search                                                                                                  │
+│tab next focus · enter/space open or close node · f filter bar · / query field · R rename entry · b/esc back to search│
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
