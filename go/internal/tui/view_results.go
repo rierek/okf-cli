@@ -14,25 +14,6 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// layoutMode is what the body of the search screen shows; `v` steps through the modes.
-type layoutMode int
-
-const (
-	layoutSplit  layoutMode = iota // result list at the left, detail pane at the right
-	layoutList                     // result list at full width
-	layoutDetail                   // detail pane of the focused hit at full width
-	layoutCount
-)
-
-func (m model) nextLayout(back bool) model {
-	step := layoutMode(1)
-	if back {
-		step = layoutCount - 1
-	}
-	m.layout = (m.layout + step) % layoutCount
-	return m
-}
-
 // size is the terminal size, with the fallback View draws at before the first size message.
 func (m model) size() (w, h int) {
 	w, h = m.width, m.height
@@ -49,17 +30,9 @@ func (m model) size() (w, h int) {
 // inner height of both.
 func (m model) geometry() (listW, detailW, innerH int) {
 	w, h := m.size()
-	innerW := w - 2
 	_, _, avail := m.chrome(w, h)
-	innerH = max(avail-2, 1)
-	switch m.layout {
-	case layoutList:
-		return innerW, 0, innerH
-	case layoutDetail:
-		return 0, innerW, innerH
-	}
-	listW, detailW = splitWidths(innerW)
-	return listW, detailW, innerH
+	listW, detailW = m.layout.widths(w - 2)
+	return listW, detailW, max(avail-2, 1)
 }
 
 // splitWidths splits innerW cells between a list pane and a preview pane.
@@ -142,14 +115,14 @@ func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 
 // detailPane shows the focused hit, scrolled by the user.
 func (m model) detailPane(outerW, innerH int) string {
-	return previewPane(m.detailRows(max(outerW-4, 1)), m.search.detailScroll, outerW, innerH)
+	return previewPane(m.detailRows(max(outerW-4, 1)), m.search.detailScroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // previewPane is a preview pane of outer width outerW: rows scrolled down by scroll, at most the
 // rows that leave the last page full.
-func previewPane(rows []string, scroll, outerW, innerH int) string {
+func previewPane(rows []string, scroll, outerW, innerH int, focused bool) string {
 	scroll = min(scroll, max(len(rows)-innerH, 0))
-	return renderPane(pane{rows: rows[scroll:]}, "Preview", outerW-2, innerH, false)
+	return renderPane(pane{rows: rows[scroll:]}, "Preview", outerW-2, innerH, focused)
 }
 
 // scrollKey applies pgdn or pgup to scroll, a preview of nRows rows in a pane of innerH rows: a
@@ -161,6 +134,24 @@ func scrollKey(msg tea.KeyMsg, scroll, nRows, innerH int) (next int, ok bool) {
 		return min(scroll+page, max(nRows-innerH, 0)), true
 	case keybind.Matches(msg, keys.PageUp):
 		return max(scroll-page, 0), true
+	}
+	return scroll, false
+}
+
+// lineScrollKey applies the cursor keys to scroll while a preview has the focus: up and down move
+// one line, first and last jump to the ends, all kept inside the rows. ok is false for any other
+// key.
+func lineScrollKey(msg tea.KeyMsg, scroll, nRows, innerH int) (next int, ok bool) {
+	last := max(nRows-innerH, 0)
+	switch {
+	case keybind.Matches(msg, keys.Down):
+		return min(scroll+1, last), true
+	case keybind.Matches(msg, keys.Up):
+		return max(scroll-1, 0), true
+	case keybind.Matches(msg, keys.Bottom):
+		return last, true
+	case keybind.Matches(msg, keys.Top):
+		return 0, true
 	}
 	return scroll, false
 }

@@ -398,21 +398,23 @@ func TestBlankQueryStartsNoSearch(t *testing.T) {
 	}
 }
 
-// v steps through split, list and detail layouts and wraps; V steps back.
+// v steps through split, detail and wide layouts and wraps; V steps back. The list shows unless the
+// layout is detail only; the preview shows in every layout, and the focus is never on a hidden pane.
 func TestLayoutCycle(t *testing.T) {
 	_, m := search(t, onFixture(t, 200, 40), "deploy")
 	for _, step := range []struct {
 		key    string
 		layout layoutMode
-	}{{"v", layoutList}, {"v", layoutDetail}, {"v", layoutSplit}, {"V", layoutDetail}} {
+		focus  focusTarget
+	}{{"v", layoutDetail, focusDetail}, {"v", layoutWide, focusDetail}, {"v", layoutSplit, focusDetail}, {"V", layoutWide, focusDetail}} {
 		m, _ = press(m, step.key)
-		if m.layout != step.layout {
-			t.Fatalf("after %s: layout = %v, want %v", step.key, m.layout, step.layout)
+		if m.layout != step.layout || m.focus != step.focus {
+			t.Fatalf("after %s: layout = %v, focus = %v, want %v, %v", step.key, m.layout, m.focus, step.layout, step.focus)
 		}
 		out := m.View()
-		hasDetail := strings.Contains(out, "provenance")
-		hasList := strings.Contains(out, "▸ ")
-		if hasDetail != (step.layout != layoutList) || hasList != (step.layout != layoutDetail) {
+		hasDetail := strings.Contains(out, "Preview")
+		hasList := strings.Contains(out, "Results")
+		if !hasDetail || hasList != (step.layout != layoutDetail) {
 			t.Errorf("layout %v: detail shown = %v, list shown = %v:\n%s", step.layout, hasDetail, hasList, out)
 		}
 	}

@@ -148,14 +148,17 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.FilterClear) && m.screen == screenGlossary:
 		m.gloss.f.show, m.gloss.f.allRegisters = showAll, false
 		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.FocusIn) && (m.screen == screenSearch || m.screen == screenGlossary):
+	case keybind.Matches(msg, keys.FocusIn) && m.hasFocusRing():
 		return m.stepFocus(1)
-	case keybind.Matches(msg, keys.FocusOut) && (m.screen == screenSearch || m.screen == screenGlossary):
+	case keybind.Matches(msg, keys.FocusOut) && m.hasFocusRing():
 		return m.stepFocus(-1)
 	case keybind.Matches(msg, keys.Search) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.setFocus(focusQuery)
 	case keybind.Matches(msg, keys.Back) && m.escDismissesToast():
 		return m.dismissToast()
+	}
+	if next, ok := m.keyLayout(msg); ok {
+		return next, nil
 	}
 	if m.screen == screenBuffer {
 		return m.keyBuffer(msg)
@@ -183,7 +186,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.focus == focusFilter {
 		return m.keyFilterBar(msg)
 	}
-	if m.focus == focusList {
+	if m.focus == focusList || m.focus == focusDetail {
 		if keybind.Matches(msg, keys.Edit) && m.search.focused() != nil {
 			return m, m.openInEditor(m.search.focused().Abs)
 		}
@@ -192,6 +195,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if next, cmd, ok := m.keyBufferHit(msg); ok {
 			return next, cmd
+		}
+		if m.focus == focusDetail {
+			return m.keyPreview(msg), nil
 		}
 		next, _ := m.keyList(msg)
 		return next, nil
@@ -223,6 +229,9 @@ func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // setFocus moves the focus to target and focuses or blurs the query field with it.
 func (m model) setFocus(target focusTarget) (tea.Model, tea.Cmd) {
 	m.focus = target
+	if target == focusList { // the list gives way to the detail pane while the layout hides it
+		m = m.focusBody()
+	}
 	m.query.Blur()
 	m.gloss.input.Blur()
 	if target != focusQuery {
@@ -241,23 +250,37 @@ type focusStop struct {
 	index  int
 }
 
-// focusStops is the tab order of the screen: the query field, each filter field, the list; in the
-// glossary then each card field of the node under the cursor (KEY-24). Registers is a stop only
-// while Show is All, the only choice it acts on.
+// hasFocusRing reports whether the screen has a focus ring: every screen but the types and tags
+// views.
+func (m model) hasFocusRing() bool { return m.hasLayout() }
+
+// focusStops is the tab order of the screen. Search: the query field, each filter field, the list
+// unless the layout hides it, the preview. Glossary: the query field, Show, Registers while Show
+// is All (the only choice it acts on), the tree unless the layout hides it, then each card field
+// of the node under the cursor (KEY-24), or the Details pane itself when the node has none.
+// Buffer: the list unless the layout hides it, the preview.
 func (m model) focusStops() []focusStop {
-	stops := []focusStop{{focusQuery, 0}}
-	if m.screen != screenGlossary {
+	var stops []focusStop
+	switch m.screen {
+	case screenBuffer:
+	case screenGlossary:
+		stops = append(stops, focusStop{focusQuery, 0}, focusStop{focusFilter, glossShowField})
+		if m.gloss.f.show == showAll {
+			stops = append(stops, focusStop{focusFilter, glossRegistersField})
+		}
+	default:
+		stops = append(stops, focusStop{focusQuery, 0})
 		for i := range int(filterFieldCount) {
 			stops = append(stops, focusStop{focusFilter, i})
 		}
-		return append(stops, focusStop{focusList, 0})
 	}
-	stops = append(stops, focusStop{focusFilter, glossShowField})
-	if m.gloss.f.show == showAll {
-		stops = append(stops, focusStop{focusFilter, glossRegistersField})
+	if m.layout.hasList() {
+		stops = append(stops, focusStop{focusList, 0})
 	}
-	stops = append(stops, focusStop{focusList, 0})
-	for i := range m.detailFields() {
+	if m.screen != screenGlossary {
+		return append(stops, focusStop{focusDetail, 0})
+	}
+	for i := range max(len(m.detailFields()), 1) {
 		stops = append(stops, focusStop{focusDetail, i})
 	}
 	return stops
@@ -271,8 +294,8 @@ func (m model) focusIndex() int {
 		cur.index = m.gloss.ffield
 	case m.focus == focusFilter:
 		cur.index = int(m.filters.field)
-	case m.focus == focusDetail:
-		cur.index = slices.Index(m.detailFields(), m.gloss.field)
+	case m.focus == focusDetail && m.screen == screenGlossary:
+		cur.index = max(slices.Index(m.detailFields(), m.gloss.field), 0)
 	}
 	return max(slices.Index(m.focusStops(), cur), 0)
 }
@@ -288,8 +311,11 @@ func (m model) stepFocus(delta int) (tea.Model, tea.Cmd) {
 		m.gloss.ffield = s.index
 	case s.target == focusFilter:
 		m.filters.field = filterField(s.index)
-	case s.target == focusDetail:
-		m.gloss.field = m.detailFields()[s.index]
+	case s.target == focusDetail && m.screen == screenGlossary:
+		m.gloss.field = ""
+		if fields := m.detailFields(); len(fields) > 0 {
+			m.gloss.field = fields[s.index]
+		}
 		m = m.revealField()
 	}
 	return m.setFocus(s.target)

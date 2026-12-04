@@ -10,12 +10,12 @@
 │╭─ Glossary · demo ────────────────────────────────────────────────────────╮╭─ Details ──────────────────────────────╮│
 ││  - demo                                                                  ││╭─ Name · Handle ─────────────  term  ─╮││
 ││    - Basics                                                              │││ Alpha with a rather long name that … │││
-││▸     + Alpha with a rather long name that the narrow tree must cut       │││ demo.trm.alpha-with-a-rather-long-n… │││
+││      + Alpha with a rather long name that the narrow tree must cut       │││ demo.trm.alpha-with-a-rather-long-n… │││
 ││      + Shared                                                            ││╰──────────────────────────────────────╯││
 ││    + Outer                                                               ││╭─ Status ─────────────────────────────╮││
 ││    + Extcol                                                              │││ approved                             │││
 ││    + Hierarchy (all terms)                                               ││╰───────────────── approved · fixed ───╯││
-││                                                                          ││╭─ Language-neutral ───────────────────╮││
+││                                                                          ││╭─ ▸ Language-neutral ─────────────────╮││
 ││                                                                          │││ yes                                ▾ │││
 ││                                                                          ││╰────────────────────────────── (n) ───╯││
 ││                                                                          ││╭─ Aliases ────────────────────────────╮││
@@ -33,8 +33,8 @@
 ││                                                                          │││ for the beginning in many phrases,   │││
 ││                                                                          │││ and it names the first version of a  │││
 ││                                                                          │││ program before beta. The letter came │││
+││                                                                          │││ from the Phoenician aleph.           │││
 │╰──────────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · v next layout · enter open or close node · R rename entry · tab next focus · shift+tab previous focus ·    │
-│/ query field · f filter bar · esc back                                                                               │
+│enter edit field · tab next focus · esc back                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

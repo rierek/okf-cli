@@ -48,8 +48,8 @@ func paletteCommands() []command {
 		{"edit: hit", k.Edit, func(m model) (tea.Model, tea.Cmd) { return m.pressOnHit(k.Edit) }},
 		{"go: first hit", k.Top, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Top) }},
 		{"go: last hit", k.Bottom, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Bottom) }},
-		{"next: layout", k.LayoutNext, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(false), nil }},
-		{"previous: layout", k.LayoutPrev, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(true), nil }},
+		{"next: layout", k.LayoutNext, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutNext) }},
+		{"previous: layout", k.LayoutPrev, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutPrev) }},
 		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().startSearch() }},
 		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().setFocus(focusQuery) }},
 		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.Filter) }},
@@ -91,34 +91,29 @@ func keyOf(b keybind.Binding) tea.KeyMsg {
 	}
 }
 
-// press sends the key of b through handleKey, the way the user presses it: the result list has
-// the focus on the search screen, where the list keys act.
+// press sends the key of b through handleKey, the way the user presses it: the body has the focus
+// where a text input or the filter bar would take the key, and on the search screen, where the
+// list keys act.
 func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
-	if m.screen == screenSearch {
-		m.focus = focusList
+	if m.screen == screenSearch || m.focus == focusQuery || m.focus == focusFilter {
+		m = m.focusBody()
 		m.query.Blur()
+		m.gloss.input.Blur()
 	}
 	return m.handleKey(keyOf(b))
 }
 
-// toSearch leaves the buffer, types and tags views for the search screen.
+// toSearch leaves the buffer, types, tags and glossary views for the search screen.
 func (m model) toSearch() model {
 	if m.screen == screenGlossary { // the field of the view loses the focus with the view
 		m.focus = focusList
 		m.gloss.input.Blur()
 	}
 	m.screen = screenSearch
-	return m
-}
-
-// stepLayout steps the layout ring of the glossary view in that view, else of the search screen.
-func (m model) stepLayout(back bool) model {
-	if m.screen == screenGlossary {
-		m.gloss.layout = m.gloss.layout.next(back)
-		m.gloss.scroll = 0
-		return m
+	if m.focus == focusList { // the list may be hidden by the layout
+		m = m.focusBody()
 	}
-	return m.toSearch().nextLayout(back)
+	return m
 }
 
 // pressOnHit presses b on the focused hit of the search screen; without a hit it only says so.
@@ -138,10 +133,10 @@ func (m model) pressInBuffer(name string, b keybind.Binding) (tea.Model, tea.Cmd
 	return m.press(b)
 }
 
-// openBuffer is the b key and view: buffer: it shows the buffer view.
+// openBuffer is the view: buffer command and the B key: it shows the buffer view.
 func (m model) openBuffer() model {
 	m.screen = screenBuffer
-	m.focus = focusList
+	m = m.focusBody()
 	m.query.Blur()
 	m.bufCursor = min(m.bufCursor, max(len(m.buf.entries)-1, 0))
 	return m.focusBuffer()

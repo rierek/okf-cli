@@ -29,9 +29,8 @@ type glossaryView struct {
 	rows   []grow          // the visible nodes, top down
 	cursor int
 	scroll int         // rows the detail pane is scrolled down
-	layout glossLayout // how tree and cards share the body; v and V step through the ring
 	ffield int         // the focused filter field: glossShowField or glossRegistersField
-	field  string      // the focused card field (cardField.field) while the Details pane has the focus
+	field  string      // the focused card field (cardField.field) while the Details pane has the focus; "" for the pane itself
 	back   []glossBack // the views before each jump into a source project (O), newest last
 }
 
@@ -65,7 +64,7 @@ func (m model) showGlossary(set *glossary.Set) model {
 	}
 	m = m.rebuildGlossary()
 	m.screen = screenGlossary
-	m.focus = focusList
+	m = m.focusBody()
 	m.query.Blur()
 	m.gloss.input.SetValue(m.gloss.f.query)
 	m.gloss.input.Blur()
@@ -179,10 +178,6 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openRemoveDialog()
 	case keybind.Matches(msg, keys.BufferToggle):
 		return m.glossaryBufferToggle()
-	case keybind.Matches(msg, keys.LayoutNext):
-		return m.stepLayout(false), nil
-	case keybind.Matches(msg, keys.LayoutPrev):
-		return m.stepLayout(true), nil
 	default:
 		if next, cmd, ok := m.keyCard(msg); ok {
 			return next, cmd
@@ -259,16 +254,28 @@ func boolIndex(b bool) int {
 	return 0
 }
 
-// keyGlossaryDetail handles a key while a card field of the Details pane has the focus: the arrows
+// keyGlossaryDetail handles a key while the Details pane has the focus. On a card field the arrows
 // move between the fields in the order of the cards (no wrap), enter opens the field as its card key
-// does, esc gives the focus back to the tree, space does nothing. ok is false for every other key,
-// which then acts as in the tree (the card keys among them).
+// does, esc gives the focus back to the tree, space does nothing. On a node without card fields the
+// cursor keys scroll the pane. ok is false for every other key, which then acts as in the tree (the
+// card keys among them), and for esc while the layout hides the tree.
 func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	n := m.gloss.focused()
 	grid := m.detailGrid(n)
-	if len(grid) == 0 || keybind.Matches(msg, keys.Back) {
+	if keybind.Matches(msg, keys.Back) {
+		if !m.listShown() {
+			return m, nil, false
+		}
 		next, cmd := m.setFocus(focusList)
 		return next, cmd, true
+	}
+	if len(grid) == 0 {
+		cw, ch := m.glossaryDetailSize()
+		if scroll, ok := lineScrollKey(msg, m.gloss.scroll, len(m.glossaryCards(cw, ch)), ch); ok {
+			m.gloss.scroll = scroll
+			return m, nil, true
+		}
+		return m, nil, false
 	}
 	r, c := 0, 0
 	for i, row := range grid {
@@ -303,21 +310,20 @@ func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 }
 
 // fixDetailFocus keeps the focus of the Details pane on a field the node under the cursor has: the
-// first one when the focused field is gone (an approved term has no Status field), the tree when
-// the node has none.
+// first one when the focused field is gone (an approved term has no Status field), the pane itself
+// when the node has none.
 func (m model) fixDetailFocus() model {
 	if m.focus != focusDetail {
 		return m
 	}
 	fields := m.detailFields()
-	if slices.Contains(fields, m.gloss.field) {
-		return m
+	switch {
+	case slices.Contains(fields, m.gloss.field):
+	case len(fields) == 0:
+		m.gloss.field = ""
+	default:
+		m.gloss.field = fields[0]
 	}
-	if len(fields) == 0 {
-		next, _ := m.setFocus(focusList)
-		return next.(model)
-	}
-	m.gloss.field = fields[0]
 	return m
 }
 
@@ -383,7 +389,7 @@ func (m model) viewGlossary(w, h int) string {
 	innerW := w - 2
 	head, foot, avail := m.chrome(w, h)
 	div := theme.Dim.Render(strings.Repeat("─", innerW))
-	lw, dw := m.gloss.layout.widths(innerW)
+	lw, dw := m.layout.widths(innerW)
 	innerH := max(avail-2, 1)
 	body := m.glossaryDetail(dw, innerH)
 	if lw > 0 {
@@ -399,7 +405,7 @@ func (m model) viewGlossary(w, h int) string {
 func (m model) glossaryDetailSize() (cardsW, cardsH int) {
 	w, h := m.size()
 	_, _, avail := m.chrome(w, h)
-	_, dw := m.gloss.layout.widths(w - 2)
+	_, dw := m.layout.widths(w - 2)
 	return dw - 2, max(avail-2, 1)
 }
 

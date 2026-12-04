@@ -59,7 +59,7 @@ func (m model) jumpToSource() (tea.Model, tea.Cmd) {
 	m, cmd := m.enterRoot(root)
 	m.gloss.f = gFilter{}
 	m.gloss.open = map[string]bool{"root": true}
-	m = m.showGlossary(set).landOn(set.Own.Scope, id)
+	m = m.showGlossary(set).landOn(set.Own.Scope, id).fixDetailFocus()
 	m, toast := m.showToast(toastInfo, "Opened project "+set.Own.Scope, keys.Back.Help().Key+": back to "+from, false)
 	return m, tea.Batch(cmd, toast)
 }
@@ -82,5 +82,6 @@ func (m model) jumpBack() (tea.Model, tea.Cmd) {
 	if i := slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n.key == b.key }); i >= 0 {
 		m.gloss.cursor = i
 	}
+	m = m.fixDetailFocus()
 	return m, cmd
 }

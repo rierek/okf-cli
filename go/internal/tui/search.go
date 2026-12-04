@@ -88,7 +88,7 @@ func (m model) startSearch() (model, tea.Cmd) {
 	if query == "" {
 		return m, nil
 	}
-	m.focus = focusList
+	m = m.focusBody()
 	m.query.Blur()
 	return m.runSearch(query)
 }
@@ -204,12 +204,21 @@ func (m model) keyList(msg tea.KeyMsg) (model, bool) {
 		return m.moveCursor(0), true
 	case keybind.Matches(msg, keys.Bottom):
 		return m.moveCursor(len(m.search.hits) - 1), true
-	case keybind.Matches(msg, keys.LayoutNext):
-		return m.nextLayout(false), true
-	case keybind.Matches(msg, keys.LayoutPrev):
-		return m.nextLayout(true), true
 	}
 	return m, false
+}
+
+// keyPreview handles the keys of the focused preview: pgup and pgdn scroll a page, the cursor keys
+// a line.
+func (m model) keyPreview(msg tea.KeyMsg) model {
+	_, _, innerH := m.geometry()
+	n := len(m.detailRows(m.detailTextWidth()))
+	if scroll, ok := scrollKey(msg, m.search.detailScroll, n, innerH); ok {
+		m.search.detailScroll = scroll
+	} else if scroll, ok := lineScrollKey(msg, m.search.detailScroll, n, innerH); ok {
+		m.search.detailScroll = scroll
+	}
+	return m
 }
 
 // handleFileEdited shows an editor failure as an error toast, and reads the edited hit again from

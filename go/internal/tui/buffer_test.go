@@ -306,15 +306,16 @@ func TestBufferViewRemovesOneEntry(t *testing.T) {
 	}
 }
 
-// The buffer view keeps the list focus: / and tab do not move it to the hidden query field. A
-// cursor left behind by entries removed on the search screen is pulled back into the list.
+// The buffer view keeps the list focus: / does not move it to the hidden query field, and tab walks
+// list and preview only. A cursor left behind by entries removed on the search screen is pulled
+// back into the list.
 func TestBufferViewKeepsFocusAndCursor(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = addHits(t, m, 0, 1, 2)
 	m, _ = press(m, "B")
-	for _, k := range []string{"/", "tab", "shift+tab"} {
-		if next, _ := press(m, k); next.screen != screenBuffer || next.focus != focusList {
-			t.Errorf("%s in the buffer view: screen %v, focus %v", k, next.screen, next.focus)
+	for k, want := range map[string]focusTarget{"/": focusList, "tab": focusDetail, "shift+tab": focusDetail} {
+		if next, _ := press(m, k); next.screen != screenBuffer || next.focus != want {
+			t.Errorf("%s in the buffer view: screen %v, focus %v, want %v", k, next.screen, next.focus, want)
 		}
 	}
 	m, _ = press(m, "G", "esc")

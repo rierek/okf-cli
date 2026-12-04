@@ -132,7 +132,7 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(m, "quit"); n.overlay != overlayConfirm {
 		t.Errorf("quit: overlay = %v, want the confirm dialog", n.overlay)
 	}
-	if n := pickCmd(m, "next: layout"); n.layout != layoutList {
+	if n := pickCmd(m, "next: layout"); n.layout != layoutDetail {
 		t.Errorf("next: layout = %v", n.layout)
 	}
 	if n := pickCmd(m, "go: last hit"); n.search.cursor != len(n.search.hits)-1 {

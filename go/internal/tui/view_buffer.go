@@ -51,6 +51,15 @@ func (m model) openNote(e bufferEntry) (model, tea.Cmd) {
 func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	n := len(m.buf.entries)
 	cursor := m.bufCursor
+	w, h := m.size()
+	_, previewW, topH, _ := m.bufferLayout(w, h)
+	previewRows := len(m.bufferPreviewRows(max(previewW-4, 1)))
+	if m.focus == focusDetail { // the cursor keys scroll the preview
+		if scroll, ok := lineScrollKey(msg, m.bufScroll, previewRows, topH); ok {
+			m.bufScroll = scroll
+			return m, nil
+		}
+	}
 	switch {
 	case keybind.Matches(msg, keys.Back):
 		m.screen = screenSearch
@@ -63,9 +72,7 @@ func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Bottom):
 		m.bufCursor = max(n-1, 0)
 	case keybind.Matches(msg, keys.PageDown), keybind.Matches(msg, keys.PageUp):
-		w, h := m.size()
-		_, previewW, topH, _ := m.bufferLayout(w, h)
-		m.bufScroll, _ = scrollKey(msg, m.bufScroll, len(m.bufferPreviewRows(max(previewW-4, 1))), topH)
+		m.bufScroll, _ = scrollKey(msg, m.bufScroll, previewRows, topH)
 	case keybind.Matches(msg, keys.BufferDrop) && n > 0:
 		m.buf = m.buf.remove(m.bufCursor)
 		m.bufCursor = min(m.bufCursor, max(n-2, 0))
@@ -95,7 +102,7 @@ func (m model) bufferLayout(w, h int) (listW, previewW, topH, noteH int) {
 	if avail >= 2*bufferNoteRows {
 		noteOuter = bufferNoteRows
 	}
-	listW, previewW = splitWidths(w - 2)
+	listW, previewW = m.layout.widths(w - 2)
 	return listW, previewW, max(avail-noteOuter-2, 1), max(noteOuter-2, 0)
 }
 
@@ -107,7 +114,10 @@ func (m model) viewBuffer(w, h int) string {
 	div := theme.Dim.Render(strings.Repeat("─", innerW))
 	listW, previewW, topH, noteH := m.bufferLayout(w, h)
 
-	body := lipgloss.JoinHorizontal(lipgloss.Top, m.bufferList(listW, topH), m.bufferPreview(previewW, topH))
+	body := m.bufferPreview(previewW, topH)
+	if listW > 0 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.bufferList(listW, topH), body)
+	}
 	if noteH > 0 {
 		body += "\n" + m.bufferNote(innerW, noteH)
 	}
@@ -130,7 +140,7 @@ func (m model) bufferList(outerW, innerH int) string {
 	es := m.buf.entries
 	if len(es) == 0 {
 		rows := []string{theme.Muted.Render("The buffer is empty."), theme.Muted.Render("Press space on a hit to add it.")}
-		return renderPane(pane{rows: rows}, "Buffer", outerW-2, innerH, true)
+		return renderPane(pane{rows: rows}, "Buffer", outerW-2, innerH, m.focus == focusList)
 	}
 	rowW := max(outerW-6, 1)
 	rows := make([]string, len(es))
@@ -142,7 +152,7 @@ func (m model) bufferList(outerW, innerH int) string {
 		rows[i] = listRow(mark, e.Title, e.Type, e.Bundle, e.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, m.bufCursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, m.bufCursor), cursor: m.bufCursor - start, isList: true}, "Buffer", outerW-2, innerH, true)
+	return renderPane(pane{rows: windowAround(rows, innerH, m.bufCursor), cursor: m.bufCursor - start, isList: true}, "Buffer", outerW-2, innerH, m.focus == focusList)
 }
 
 // bufferPreviewRows are the rows of the preview of the entry under the cursor at text width w:
@@ -156,7 +166,7 @@ func (m model) bufferPreviewRows(w int) []string {
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.
 func (m model) bufferPreview(outerW, innerH int) string {
-	return previewPane(m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH)
+	return previewPane(m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // bufferNote shows the note of the entry under the cursor, or says there is none.

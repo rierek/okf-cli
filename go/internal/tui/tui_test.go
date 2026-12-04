@@ -63,12 +63,20 @@ func TestFocusRing(t *testing.T) {
 		t.Fatalf("tab behind the last field: focus = %v; want the list", m.focus)
 	}
 	m, _ = press(m, "tab")
+	if m.focus != focusDetail {
+		t.Fatalf("tab behind the list: focus = %v; want the preview", m.focus)
+	}
+	m, _ = press(m, "tab")
 	if m.focus != focusQuery {
 		t.Fatalf("tab wraps: focus = %v; want the query field", m.focus)
 	}
 	m, _ = press(m, "shift+tab")
+	if m.focus != focusDetail {
+		t.Fatalf("shift+tab wraps back: focus = %v; want the preview", m.focus)
+	}
+	m, _ = press(m, "shift+tab")
 	if m.focus != focusList {
-		t.Fatalf("shift+tab wraps back: focus = %v; want the list", m.focus)
+		t.Fatalf("shift+tab behind the preview: focus = %v; want the list", m.focus)
 	}
 	m, _ = press(m, "shift+tab")
 	if m.focus != focusFilter || m.filters.field != filterFieldCount-1 {

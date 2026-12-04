@@ -94,8 +94,8 @@ func TestGlossaryRegistersFilterOnlyUnderAll(t *testing.T) {
 	}
 }
 
-// tab in the query field of the glossary view steps to the filter bar, shift+tab back to the tree
-// (the root has no card fields).
+// tab in the query field of the glossary view steps to the filter bar, shift+tab wraps to the
+// Details pane (the root has no card fields: the pane itself is the stop).
 func TestGlossaryTabLeavesQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/")
 	if m.focus != focusQuery {
@@ -104,8 +104,8 @@ func TestGlossaryTabLeavesQuery(t *testing.T) {
 	if next, _ := press(m, "tab"); next.focus != focusFilter || next.gloss.ffield != glossShowField {
 		t.Errorf("after tab: focus %v, field %d", next.focus, next.gloss.ffield)
 	}
-	if next, _ := press(m, "shift+tab"); next.focus != focusList || next.screen != screenGlossary {
-		t.Errorf("after shift+tab: focus %v, screen %v", next.focus, next.screen)
+	if next, _ := press(m, "shift+tab"); next.focus != focusDetail || next.gloss.field != "" || next.screen != screenGlossary {
+		t.Errorf("after shift+tab: focus %v, field %q, screen %v", next.focus, next.gloss.field, next.screen)
 	}
 }
 

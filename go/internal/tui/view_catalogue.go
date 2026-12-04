@@ -67,7 +67,7 @@ func (m model) keyCatalogue(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	last := max(m.catalogueLen()-1, 0)
 	switch {
 	case keybind.Matches(msg, keys.Back):
-		m.screen = screenSearch
+		m = m.toSearch()
 	case keybind.Matches(msg, keys.Up):
 		m.cat.cursor = max(m.cat.cursor-1, 0)
 	case keybind.Matches(msg, keys.Down):

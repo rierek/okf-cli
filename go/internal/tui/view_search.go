@@ -91,7 +91,7 @@ func (m model) footerBindings() []keybind.Binding {
 		{keys.Open, m.focus == focusFilter},
 		{keys.FieldNext, m.focus == focusFilter},
 		{keys.Down, !m.inInput() && len(m.search.hits) > 0},
-		{keys.LayoutNext, !m.inInput()},
+		{keys.LayoutNext, !m.inInput() && m.focus != focusFilter},
 		{keys.Edit, hit},
 		{keys.BufferToggle, hit},
 		{keys.Note, hit},
