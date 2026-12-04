@@ -181,7 +181,7 @@ func hasCmd(m model, name string) bool {
 }
 
 // Criteria 4 and 5: view: types shows name and description of TYPES.md, view: tags the tags with
-// their counts; esc goes back, and the views have no key of their own.
+// their counts; esc goes back, and the views are reached by the view keys T and Y as well.
 func TestTypesAndTagsViews(t *testing.T) {
 	m := onFixture(t, 120, 40)
 	types := pickCmd(m, "view: types")

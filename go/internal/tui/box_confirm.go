@@ -45,7 +45,8 @@ func clearBufferDialog(n int) confirmDialog {
 }
 
 // quit ends the program, unless a register write runs: the program would end in the middle of
-// it. The toast asks to try again afterwards.
+// it. The toast asks to try again afterwards. It serves the quit key q, its confirm dialog and the
+// quit after the handoff; ctrl+c (handleKey) bypasses it and quits at once.
 func (m model) quit() (tea.Model, tea.Cmd) {
 	if m.writing {
 		return m.showToast(toastWarn, "Writing… quit after it finishes", "", false)

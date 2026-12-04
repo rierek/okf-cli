@@ -230,6 +230,24 @@ func TestRKeyTypesInTheQueryField(t *testing.T) {
 	}
 }
 
+// The embed confirm never pops up under typing: a stray enter or y would answer it unseen.
+func TestSemanticConfirmWaitsForAnIdleUI(t *testing.T) {
+	fake := withFake(t, true)
+	m := leaveField(started(t, fixtureRoot(t)))
+	m, cmd := press(m, "r")
+	m, _ = press(m, "/") // back into the query field while the chain runs
+	m = settleIndex(m, cmd)
+	if m.overlay != overlayNone {
+		t.Fatalf("overlay = %v, want none while the query field has the keys", m.overlay)
+	}
+	if m.toast == nil || m.toast.title != "Semantic index incomplete" {
+		t.Errorf("toast = %+v, want the hint to press r", m.toast)
+	}
+	if calls, _ := fake.seen(); calls != 0 {
+		t.Errorf("%d embedding calls without a confirm", calls)
+	}
+}
+
 // The semantic refresh asks before it embeds, naming the number of concepts, and embeds them
 // after the confirmation.
 func TestSemanticRefreshAsksThenEmbeds(t *testing.T) {

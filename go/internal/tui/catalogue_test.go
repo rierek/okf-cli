@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/cursor"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
@@ -305,5 +306,16 @@ func TestFacetGoldens(t *testing.T) {
 		m, _ = m.showView(c.screen)
 		m.root = testRoot // the header shows testRoot, not the temporary directory
 		assertGolden(t, c.name, m)
+	}
+}
+
+// A cursor blink reaches the filter field of the tags and the types view: the field blinks on,
+// and the search field of another screen is not the one that answers.
+func TestFacetFieldGetsTheCursorBlink(t *testing.T) {
+	for _, key := range []string{"T", "Y"} {
+		m, _ := press(facetView(t, key), "/")
+		if _, cmd := m.Update(cursor.Blink()); cmd == nil {
+			t.Errorf("%s: the blink of the focused filter field schedules no next blink", key)
+		}
 	}
 }

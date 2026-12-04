@@ -235,6 +235,12 @@ func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
 	if err != nil {
 		return m.showToast(toastError, "Semantic refresh failed", err.Error(), true)
 	}
+	// The answer arrives while the user works on. A confirm that pops up under typing or over an
+	// open box could be answered by a stray key (and would drop a draft): offer it again with r.
+	if m.overlay != overlayNone || m.focus == focusQuery || m.focus == focusFilter {
+		return m.showToast(toastWarn, "Semantic index incomplete",
+			fmt.Sprintf("%d concept(s) not embedded; press r to review and embed", msg.pending), true)
+	}
 	return m.openConfirm(confirmDialog{
 		kind:  confirmSemanticRefresh,
 		title: "Embed concepts?",

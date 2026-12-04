@@ -357,6 +357,10 @@ func (b *treeBuilder) keep(terms []glossary.ShownTerm) []glossary.ShownTerm {
 
 // keepQuery keeps the terms whose name, alias or summary holds the query (entryMatch), and the
 // ones Set.Lookup finds for it.
+//
+// Deliberate deviation from SRC-7 (SHOULD in the TUI spec): the filtered tree shows no context
+// rows, neither the ancestors nor the siblings of a match; a match whose parent does not match
+// stands at the top level. See D118 and the lif item OKFT-q73e.
 func (b *treeBuilder) keepQuery(terms []glossary.ShownTerm) []glossary.ShownTerm {
 	q := strings.TrimSpace(b.f.query)
 	if q == "" {

@@ -229,8 +229,8 @@ The command center lists only the commands that apply in the current view, so `v
 | `j`/`k`, `g`/`G` | Move the cursor, jump to the first or last row. |
 | `enter` | Open or close the node under the cursor. |
 | `→`/`l`, `←`/`h` | Open the node. Close it; on a leaf or a closed node it does nothing. |
-| `f` | Step the filter `Show`: All, Own only, Referenced only. |
-| `a` | Set or unset the search filter `all registers` (only with `Show: All`). |
+| `f` | Focus the filter bar with the fields `Show` (All, Own only, Referenced only) and `Registers` (all registers, only with `Show: All`). `←`/`→` move between the fields, `enter` opens the value menu, `esc` leaves the bar. |
+| `X` | Reset `Show` and `Registers` to their defaults. |
 | `/` | Focus the query field of the view; it filters live, `esc` clears it, `tab` leaves it. |
 | `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. |
 | `D` | Remove the own entry under the cursor: the plan, then confirm, or the refusal with every place. |

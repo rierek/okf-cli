@@ -111,7 +111,7 @@ func TestLayoutCommands(t *testing.T) {
 	}
 }
 
-// layoutViews are the three views that share the layout ring, each with its list focused.
+// layoutViews are the views that share the layout ring, each with its list focused.
 func layoutViews(t *testing.T) map[string]model {
 	t.Helper()
 	buf := feed(searchedOnFixture(t, "unused"), tea.WindowSizeMsg{Width: 100, Height: 12})

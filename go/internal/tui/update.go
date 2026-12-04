@@ -76,9 +76,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.focus == focusQuery { // cursor blink ticks
 		var cmd tea.Cmd
-		if m.screen == screenGlossary {
+		switch {
+		case m.screen == screenGlossary:
 			m.gloss.input, cmd = m.gloss.input.Update(msg)
-		} else {
+		case m.isFacet():
+			v := m.facet()
+			v.input, cmd = v.input.Update(msg)
+			m = m.withFacet(v)
+		default:
 			m.query, cmd = m.query.Update(msg)
 		}
 		return m, cmd
@@ -102,7 +107,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 //  8. The keys of the view.
 func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if keybind.Matches(msg, keys.QuitNow) {
-		return m.quit()
+		return m, tea.Quit
 	}
 	switch m.overlay {
 	case overlayConfirm:

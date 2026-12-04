@@ -45,7 +45,7 @@ const (
 	screenBuffer                     // the session buffer
 	screenTypes                      // the types of the catalogue and the concepts of each
 	screenTags                       // the tags of the catalogue and the concepts of each
-	screenGlossary                   // the register of the root as a tree, reached from the command center
+	screenGlossary                   // the register of the root as a tree, reached by the view key L or the command center
 )
 
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values

@@ -798,9 +798,9 @@ func TestGlossaryCardLinesKeepThePaneWidth(t *testing.T) {
 	}
 }
 
-// Leaving the glossary for the search screen, for example by a command of the command center while
-// the query field of the view has the focus, takes the focus from that field.
-func TestToSearchBlursTheGlossaryField(t *testing.T) {
+// Switching from the glossary to the search screen with showView, for example by a command of the
+// command center while the query field of the view has the focus, takes the focus from that field.
+func TestShowViewSearchBlursTheGlossaryField(t *testing.T) {
 	m := glossaryOn(t, glossaryFixture(t, ownRegister))
 	m, _ = press(m, "/")
 	if !m.gloss.input.Focused() {
@@ -966,19 +966,18 @@ func TestDialogStaysOpenWhileAWriteRuns(t *testing.T) {
 	}
 }
 
-// Quitting while a write runs is refused, by q and its dialog and by ctrl+c, until the answer came.
+// q and its dialog wait for a running write; ctrl+c is the way out and quits at once.
 func TestQuitWaitsForTheRunningWrite(t *testing.T) {
 	m := sized(t, nil)
 	m.writing = true
-	for _, keys := range [][]string{{"esc", "q"}, {"esc", "q", "enter"}, {"ctrl+c"}} {
+	for _, keys := range [][]string{{"esc", "q"}, {"esc", "q", "enter"}} {
 		next, cmd := press(m, keys...)
 		if quits(cmd) || next.toast == nil || next.toast.title != "Writing… quit after it finishes" || next.toast.kind != toastWarn {
 			t.Errorf("%v: quits %v, toast %+v; want the warning", keys, quits(cmd), next.toast)
 		}
 	}
-	m.writing = false
 	if _, cmd := press(m, "ctrl+c"); !quits(cmd) {
-		t.Error("ctrl+c does not quit after the write")
+		t.Error("ctrl+c must quit at once, also while a write runs")
 	}
 }
 

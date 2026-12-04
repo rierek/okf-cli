@@ -44,8 +44,9 @@ func TestListFilterByTagSortedByTitle(t *testing.T) {
 	}
 }
 
+// Every hit of a Lexical search is lexical. That the endpoint is never called is the test of
+// TestSearchLexicalNeverCallsTheEmbeddingEndpoint: this fixture has no vector store.
 func TestSearchLexicalOnly(t *testing.T) {
-	t.Setenv("VOYAGE_API_KEY", "x")
 	root := fixtureRoot(t)
 	r, err := Search(root, Options{Query: "deploy", Limit: 50, Lexical: true})
 	if err != nil || len(r.Hits) == 0 {

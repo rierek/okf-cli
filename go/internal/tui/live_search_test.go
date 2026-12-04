@@ -107,7 +107,8 @@ func TestEmptyQueryWithTagFilterListsTheTaggedConcepts(t *testing.T) {
 	}
 }
 
-// Typing starts no search at once; after the pause a lexical search runs for the text.
+// Typing starts no search at once; after the pause a search runs for the text and its hits are
+// lexical (that no embedding call is made is tested in the find package).
 func TestTypingSearchesLexicallyAfterThePause(t *testing.T) {
 	m, cmd := press(onFixture(t, 120, 30), "deploy")
 	if cmd == nil || m.search.running || m.search.asked != "" {
