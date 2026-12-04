@@ -39,6 +39,7 @@ type Register struct {
 	File     string
 	Data     []byte
 	Records  []Record
+	Path     string // absolute file a foreign register was read from; empty for the own register
 	Notes    []string
 }
 
