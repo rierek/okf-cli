@@ -62,12 +62,12 @@ func TestGlossaryLayoutTreeAndCardWidths(t *testing.T) {
 	}
 }
 
-// ctrl+d in each layout scrolls to the bottom of the last card: the bound follows the pane width.
+// pgdn in each layout scrolls to the bottom of the last card: the bound follows the pane width.
 func TestGlossaryLayoutScrollBound(t *testing.T) {
 	m := layoutModel(t)
 	for range glossLayoutCount {
 		for range 30 {
-			next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+			next, _ := m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
 			m = next.(model)
 		}
 		cw, ch := m.glossaryDetailSize()

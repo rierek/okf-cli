@@ -477,13 +477,13 @@ func TestGlossaryOpensFromPalette(t *testing.T) {
 	if m.screen != screenGlossary {
 		t.Fatalf("screen = %v after view: glossary", m.screen)
 	}
-	m, _ = press(m, "b")
+	m, _ = press(m, "esc")
 	if m.screen != screenSearch {
-		t.Errorf("screen = %v after b", m.screen)
+		t.Errorf("screen = %v after esc", m.screen)
 	}
 }
 
-// Key handling: right opens, left closes and then goes to the parent, enter toggles.
+// Key handling: right opens, left closes an open node and does nothing on a closed one, enter toggles.
 func TestGlossaryNodeKeys(t *testing.T) {
 	m := glossaryModel(t)
 	m, _ = press(m, "j", "l") // Basics opens
@@ -495,10 +495,10 @@ func TestGlossaryNodeKeys(t *testing.T) {
 		t.Fatalf("rows after close = %q", got)
 	}
 	m, _ = press(m, "h")
-	if m.gloss.cursor != 0 {
-		t.Errorf("cursor = %d, want the parent (root)", m.gloss.cursor)
+	if m.gloss.cursor != 1 || len(labels(m)) != 5 {
+		t.Errorf("cursor = %d, rows %q: h on a closed node must do nothing", m.gloss.cursor, labels(m))
 	}
-	m, _ = press(m, "j", "enter")
+	m, _ = press(m, "enter")
 	if got := labels(m); len(got) != 7 {
 		t.Errorf("rows after enter = %q", got)
 	}

@@ -48,19 +48,17 @@ func paletteCommands() []command {
 		{"edit: hit", k.Edit, func(m model) (tea.Model, tea.Cmd) { return m.pressOnHit(k.Edit) }},
 		{"go: first hit", k.Top, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Top) }},
 		{"go: last hit", k.Bottom, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Bottom) }},
-		{"scroll: detail up", k.DetailUp, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.DetailUp) }},
-		{"scroll: detail down", k.DetailDown, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.DetailDown) }},
-		{"next: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(false), nil }},
-		{"previous: layout", k.Layout, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(true), nil }},
+		{"next: layout", k.LayoutNext, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(false), nil }},
+		{"previous: layout", k.LayoutPrev, func(m model) (tea.Model, tea.Cmd) { return m.stepLayout(true), nil }},
 		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().startSearch() }},
 		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().setFocus(focusQuery) }},
 		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.Filter) }},
 		{"clear: filters", k.FilterClear, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().clearFilters() }},
-		{"view: search", k.BufferBack, func(m model) (tea.Model, tea.Cmd) { return m.toSearch(), nil }},
-		{"view: buffer", k.Buffer, func(m model) (tea.Model, tea.Cmd) { return m.openBuffer(), nil }},
-		{"view: types", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTypes() }},
-		{"view: tags", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openTags() }},
-		{"view: glossary", keybind.Binding{}, func(m model) (tea.Model, tea.Cmd) { return m.openGlossary() }},
+		{"view: search", k.ViewSearch, func(m model) (tea.Model, tea.Cmd) { return m.toSearch(), nil }},
+		{"view: buffer", k.ViewBuffer, func(m model) (tea.Model, tea.Cmd) { return m.openBuffer(), nil }},
+		{"view: types", k.ViewTypes, func(m model) (tea.Model, tea.Cmd) { return m.openTypes() }},
+		{"view: tags", k.ViewTags, func(m model) (tea.Model, tea.Cmd) { return m.openTags() }},
+		{"view: glossary", k.ViewGlossary, func(m model) (tea.Model, tea.Cmd) { return m.openGlossary() }},
 		{"rename: entry", k.GlossaryRename, func(m model) (tea.Model, tea.Cmd) {
 			return m.pressInGlossary("rename: entry", k.GlossaryRename)
 		}},
@@ -70,7 +68,6 @@ func paletteCommands() []command {
 		{"open: entry in its project", k.GlossaryJump, func(m model) (tea.Model, tea.Cmd) {
 			return m.pressInGlossary("open: entry in its project", k.GlossaryJump)
 		}},
-		{"add: block marker", k.GlossaryMarker, func(m model) (tea.Model, tea.Cmd) { return m.pressInGlossary("add: block marker", k.GlossaryMarker) }},
 		{"remove: entry", k.BufferDrop, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("remove: entry", k.BufferDrop) }},
 		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},
 		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }},
@@ -84,13 +81,9 @@ func paletteCommands() []command {
 }
 
 // keyOf is the key message of the first key of b. It covers the keys the commands press: single
-// characters, space, ctrl+u and ctrl+d.
+// characters and space.
 func keyOf(b keybind.Binding) tea.KeyMsg {
 	switch k := b.Keys()[0]; k {
-	case "ctrl+u":
-		return tea.KeyMsg{Type: tea.KeyCtrlU}
-	case "ctrl+d":
-		return tea.KeyMsg{Type: tea.KeyCtrlD}
 	case " ":
 		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 	default:
@@ -170,13 +163,13 @@ func (m model) openPalette() model {
 // keyPalette handles input while the command center is open (full capture).
 func (m model) keyPalette(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case msg.Type == tea.KeyEsc, keybind.Matches(msg, keys.Palette):
+	case keybind.Matches(msg, keys.Back), keybind.Matches(msg, keys.Palette):
 		m.overlay = overlayNone
-	case msg.Type == tea.KeyUp:
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.palette.list.move(-1)
-	case msg.Type == tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.palette.list.move(1)
-	case msg.Type == tea.KeyEnter:
+	case keybind.Matches(msg, keys.ShowDetail):
 		if items := m.palFiltered(); m.palette.list.cursor < len(items) {
 			run := items[m.palette.list.cursor].run
 			m.overlay, m.palette = overlayNone, paletteState{}

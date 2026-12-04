@@ -418,21 +418,21 @@ func TestLayoutCycle(t *testing.T) {
 	}
 }
 
-// ctrl+d and ctrl+u scroll a detail pane taller than the screen; a new cursor position resets it.
+// pgdn and pgup scroll a detail pane taller than the screen; a new cursor position resets it.
 func TestDetailScrolls(t *testing.T) {
 	_, m := search(t, onFixture(t, 100, 12), "deploy")
 	if len(m.detailRows(m.detailTextWidth())) <= 6 {
 		t.Fatal("detail pane fits the small terminal: the test proves nothing")
 	}
-	m, _ = press(m, "ctrl+d")
+	m, _ = press(m, "pgdn")
 	if m.search.detailScroll == 0 {
-		t.Fatal("ctrl+d did not scroll the detail pane")
+		t.Fatal("pgdn did not scroll the detail pane")
 	}
-	m, _ = press(m, "ctrl+u")
+	m, _ = press(m, "pgup")
 	if m.search.detailScroll != 0 {
-		t.Errorf("ctrl+u: scroll = %d, want 0", m.search.detailScroll)
+		t.Errorf("pgup: scroll = %d, want 0", m.search.detailScroll)
 	}
-	m, _ = press(m, "ctrl+d", "j")
+	m, _ = press(m, "pgdn", "j")
 	if m.search.detailScroll != 0 {
 		t.Errorf("a new hit keeps the scroll %d, want 0", m.search.detailScroll)
 	}

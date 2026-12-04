@@ -121,13 +121,12 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if keybind.Matches(msg, keys.Palette) {
 		return m.openPalette(), nil
 	}
-	if keybind.Matches(msg, keys.Send) {
-		return m.send()
-	}
 	if m.focus == focusQuery {
 		return m.keyQuery(msg)
 	}
 	switch {
+	case keybind.Matches(msg, keys.Send):
+		return m.send()
 	case keybind.Matches(msg, keys.Help):
 		return m.openHelp(), nil
 	case keybind.Matches(msg, keys.Quit):

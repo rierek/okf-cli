@@ -14,9 +14,10 @@ import (
 // textOverlay is the state of overlayText, the one multi-line text box of the TUI.
 //
 // Use: call m.openText(caller, title, initial, save) and return its model and command. The box
-// shows title over a text area filled with initial. ctrl+s closes it and calls save with the text
-// (surrounding whitespace trimmed) and the model; esc closes it and drops the text; ctrl+e hands
-// the text to the editor (m.editText(caller, ...)) and puts the edited text back into the area.
+// shows title over a text area filled with initial. enter closes it and calls save with the text
+// (surrounding whitespace trimmed) and the model; ctrl+j or alt+enter starts a new line; esc closes
+// it and drops the text; ctrl+e hands the text to the editor (m.editText(caller, ...)) and puts the
+// edited text back into the area.
 // caller names the asker in the editor's textEditedMsg; one open box has one caller. The save
 // function runs on the model of the moment, so capture only values (ids, snapshots), not model
 // state. A task prompt (first line title, rest body) splits the text in its save function.
@@ -31,6 +32,7 @@ type textOverlay struct {
 func (m model) openText(caller, title, initial string, save func(model, string) (model, tea.Cmd)) (model, tea.Cmd) {
 	a := textarea.New()
 	a.Prompt, a.ShowLineNumbers, a.Placeholder = "", false, "text"
+	a.KeyMap.InsertNewline = keys.TextNewline
 	for _, s := range []*textarea.Style{&a.FocusedStyle, &a.BlurredStyle} {
 		s.CursorLine, s.Text, s.Base = lipgloss.NewStyle(), lipgloss.NewStyle(), lipgloss.NewStyle()
 		s.Placeholder, s.EndOfBuffer = theme.Muted, theme.Muted
@@ -84,8 +86,6 @@ func (m model) handleTextEdited(msg textEditedMsg) (model, tea.Cmd) {
 
 // textBox is the text overlay.
 func (m model) textBox() string {
-	footer := theme.Accent.Render("ctrl+s") + theme.Dim.Render(": save   ") +
-		theme.Accent.Render("ctrl+e") + theme.Dim.Render(": editor   ") +
-		theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
+	footer := renderBindings([]keybind.Binding{keys.TextSave, keys.TextNewline, keys.TextEdit, relabel(keys.Back, "cancel")})
 	return m.stableBox(m.text.title, m.text.area.View(), footer, theme.Mauve)
 }

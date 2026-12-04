@@ -167,19 +167,19 @@ func TestGlossaryDescriptionStaysWholeWhenCardsOverflow(t *testing.T) {
 	}
 }
 
-// ctrl+d scrolls the detail pane to its last card at the width the glossary screen draws, whatever
+// pgdn scrolls the detail pane to its last card at the width the glossary screen draws, whatever
 // layout the search screen left behind.
 func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
 	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
 	m.layout = layoutDetail // geometry's detail pane is the full width: fewer card lines
 	for range 20 {
-		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
 		m = next.(model)
 	}
 	cw, ch := m.glossaryDetailSize()
 	pane := strings.Split(ansi.Strip(m.glossaryDetail(cw+2, ch)), "\n")
 	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Details frame
-		t.Errorf("after ctrl+d the pane ends in %q, not the bottom of the last card", last)
+		t.Errorf("after pgdn the pane ends in %q, not the bottom of the last card", last)
 	}
 }
 

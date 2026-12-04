@@ -138,12 +138,12 @@ func (g glossaryView) focused() *gnode {
 }
 
 // keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the
-// scroll of the detail pane; b or esc leaves.
+// scroll of the detail pane, space puts the entry into the buffer; esc leaves.
 func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	g := m.gloss
 	last := max(len(g.rows)-1, 0)
 	switch {
-	case keybind.Matches(msg, keys.BufferBack):
+	case keybind.Matches(msg, keys.Back):
 		return m.jumpBack()
 	case keybind.Matches(msg, keys.GlossaryJump):
 		return m.jumpToSource()
@@ -173,15 +173,16 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.gloss = g
 			return m.reflowGlossary(), nil
 		}
-		g.cursor = g.parentRow()
 	case keybind.Matches(msg, keys.GlossaryRename):
 		return m.openRenameDialog()
 	case keybind.Matches(msg, keys.GlossaryRemove):
 		return m.openRemoveDialog()
-	case keybind.Matches(msg, keys.GlossaryMarker):
-		return m.addMarker()
-	case keybind.Matches(msg, keys.Layout):
-		return m.stepLayout(msg.String() == "V"), nil
+	case keybind.Matches(msg, keys.BufferToggle):
+		return m.glossaryBufferToggle()
+	case keybind.Matches(msg, keys.LayoutNext):
+		return m.stepLayout(false), nil
+	case keybind.Matches(msg, keys.LayoutPrev):
+		return m.stepLayout(true), nil
 	default:
 		if next, cmd, ok := m.keyCard(msg); ok {
 			return next, cmd
@@ -196,20 +197,6 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	g.scroll = 0
 	m.gloss = g
 	return m, nil
-}
-
-// parentRow is the row of the parent of the row under the cursor; the root is its own parent.
-func (g glossaryView) parentRow() int {
-	if g.cursor >= len(g.rows) {
-		return 0
-	}
-	depth := g.rows[g.cursor].depth
-	for i := g.cursor - 1; i >= 0; i-- {
-		if g.rows[i].depth < depth {
-			return i
-		}
-	}
-	return g.cursor
 }
 
 // keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
@@ -306,7 +293,7 @@ func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			}
 		}
 		return m, nil, true
-	case keybind.Matches(msg, keys.NodeToggle):
+	case keybind.Matches(msg, keys.BufferToggle):
 		return m, nil, true
 	default:
 		return m, nil, false
@@ -336,7 +323,7 @@ func (m model) fixDetailFocus() model {
 
 // glossaryFooter are the key hints of the glossary view, chosen by the focus. In the list the shared
 // keys come in the order of the search footer. The card keys (s n c d i x p o u), NodeClose,
-// GlossaryRemove and GlossaryMarker stay out of it: the cards and the help overlay list them.
+// GlossaryRemove and BufferToggle stay out of it: the cards and the help overlay list them.
 func (m model) glossaryFooter() []keybind.Binding {
 	switch m.focus {
 	case focusQuery:
@@ -351,9 +338,9 @@ func (m model) glossaryFooter() []keybind.Binding {
 	_, _, jump := m.jumpTarget(n)
 	f := m.gloss.f
 	return pick([]binding{
-		{toastDismissHint, m.escDismissesToast()},
+		{keys.ToastDismiss, m.escDismissesToast()},
 		{keys.Down, len(m.gloss.rows) > 0},
-		{keys.Layout, true},
+		{keys.LayoutNext, true},
 		{keys.NodeToggle, n != nil && len(n.children) > 0},
 		{keys.GlossaryJump, jump},
 		{keys.GlossaryRename, m.renamable(n)},
@@ -362,7 +349,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.Search, true},
 		{keys.Filter, true},
 		{keys.FilterClear, f.show != showAll || f.allRegisters},
-		{keys.BufferBack, true},
+		{keys.Back, true},
 	})
 }
 

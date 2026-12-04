@@ -105,7 +105,7 @@ func TestHelpPerView(t *testing.T) {
 		}
 		return out
 	}
-	if g := groups(screenGlossary); g["Search"] || g["Buffer"] {
+	if g := groups(screenGlossary); g["Search"] || g["Buffer entries"] {
 		t.Errorf("glossary help shows %v", g)
 	}
 	if g := groups(screenSearch); g["Glossary"] || g["Cards"] {
@@ -114,10 +114,12 @@ func TestHelpPerView(t *testing.T) {
 	context := map[string]string{
 		keys.Run.Help().Desc: "query", keys.Back.Help().Desc: "field",
 		keys.Confirm.Help().Desc: "dialog", keys.Cancel.Help().Desc: "dialog",
-		keys.TextSave.Help().Desc: "text", keys.TextEdit.Help().Desc: "text",
-		keys.FieldPrev.Help().Desc: "filter", keys.FieldNext.Help().Desc: "filter", keys.Open.Help().Desc: "filter", keys.Toggle.Help().Desc: "filter",
+		keys.TextSave.Help().Desc: "text", keys.TextNewline.Help().Desc: "text", keys.TextEdit.Help().Desc: "text",
+		keys.ArrowUp.Help().Desc: "menu", keys.ArrowDown.Help().Desc: "menu", keys.ShowDetail.Help().Desc: "menu",
+		keys.ToastDismiss.Help().Desc: "toast",
+		keys.FieldPrev.Help().Desc:    "filter", keys.FieldNext.Help().Desc: "filter", keys.Open.Help().Desc: "filter", keys.Toggle.Help().Desc: "filter",
 		keys.CardEdit.Help().Desc: "detail",
-		keys.DetailUp.Help().Desc: "any", keys.DetailDown.Help().Desc: "any", keys.Palette.Help().Desc: "any", keys.QuitNow.Help().Desc: "any", keys.Send.Help().Desc: "any",
+		keys.Palette.Help().Desc:  "any", keys.QuitNow.Help().Desc: "any", keys.Send.Help().Desc: "any",
 	}
 	seen := map[string]string{}
 	for _, g := range keys.helpGroups() {

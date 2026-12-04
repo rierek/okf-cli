@@ -83,10 +83,12 @@ func TestHelpOverlayIsGeneratedFromKeyMap(t *testing.T) {
 	if m.overlay != overlayHelp {
 		t.Fatalf("overlay = %v after ?, want the help", m.overlay)
 	}
-	m.height = 80 // tall enough to show every row
+	m.height = 120 // tall enough to show every row
 	out := m.View()
 	m.screen = screenGlossary
 	out += m.View() // the groups of the glossary show only there
+	m.screen = screenTags
+	out += m.View() // the facet group shows only in the tags and types views
 	for _, g := range keys.helpGroups() {
 		if !strings.Contains(out, g.title) {
 			t.Errorf("help lacks group %q", g.title)

@@ -204,8 +204,10 @@ func (m model) keyList(msg tea.KeyMsg) (model, bool) {
 		return m.moveCursor(0), true
 	case keybind.Matches(msg, keys.Bottom):
 		return m.moveCursor(len(m.search.hits) - 1), true
-	case keybind.Matches(msg, keys.Layout):
-		return m.nextLayout(msg.String() == "V"), true
+	case keybind.Matches(msg, keys.LayoutNext):
+		return m.nextLayout(false), true
+	case keybind.Matches(msg, keys.LayoutPrev):
+		return m.nextLayout(true), true
 	}
 	return m, false
 }

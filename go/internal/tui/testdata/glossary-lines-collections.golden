@@ -18,13 +18,13 @@
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m▾ │││
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m──╯││
 ││   [0m[;m│[0m                                                                                        [;m│[0m[0m──╮││
-││   [0m[;m│[0m ctrl+s: save   ctrl+e: editor   esc: cancel                                            [;m│[0m[0m  │││
+││   [0m[;m│[0m enter save · ctrl+j new line · ctrl+e editor · esc cancel                              [;m│[0m[0m  │││
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m──╯││
 ││                                     ││╭─ Avoid ───────────────────────────────────────────────╮││
 ││                                     │││ Alfa · first                                          │││
 ││                                     ││╰─────────────────────────────────────────────── (x) ───╯││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · v/V layout · enter/space open or close node · R rename entry · tab next focus ·        │
-│shift+tab previous focus · / query field · f filter bar · b/esc back to search                    │
+│↓/j down · v next layout · enter open or close node · R rename entry · tab next focus ·           │
+│shift+tab previous focus · / query field · f filter bar · esc back                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

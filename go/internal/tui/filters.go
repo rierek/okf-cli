@@ -323,23 +323,23 @@ func (s menuSearch) edit(msg tea.KeyMsg) (menuSearch, string, bool) {
 		case keybind.Matches(msg, keys.Search):
 			s.typing = true
 			return s, before, true
-		case msg.Type == tea.KeyEsc && s.query != "":
+		case keybind.Matches(msg, keys.Back) && s.query != "":
 			return menuSearch{}, before, true
 		}
 		return s, before, false
 	}
-	switch msg.Type {
-	case tea.KeyUp, tea.KeyDown, tea.KeyTab, tea.KeyShiftTab:
+	switch {
+	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.FocusOut):
 		return s, before, false
-	case tea.KeyEsc:
+	case keybind.Matches(msg, keys.Back):
 		return menuSearch{}, before, true
-	case tea.KeyEnter:
+	case keybind.Matches(msg, keys.ShowDetail):
 		s.typing = false
-	case tea.KeyBackspace:
+	case msg.Type == tea.KeyBackspace:
 		if r := []rune(s.query); len(r) > 0 {
 			s.query = string(r[:len(r)-1])
 		}
-	case tea.KeyRunes, tea.KeySpace:
+	case msg.Type == tea.KeyRunes, msg.Type == tea.KeySpace:
 		s.query += string(msg.Runes)
 	}
 	return s, before, true

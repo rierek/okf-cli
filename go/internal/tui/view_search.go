@@ -13,9 +13,6 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// toastDismissHint is the footer hint of a sticky toast; the key is handled in handleKey.
-var toastDismissHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "dismiss"))
-
 // View renders the screen, the open overlay over it and the toast over both.
 func (m model) View() string {
 	w, h := m.size()
@@ -68,39 +65,39 @@ func (m model) footerBindings() []keybind.Binding {
 	}
 	if m.screen == screenTypes || m.screen == screenTags {
 		return pick([]binding{
-			{toastDismissHint, m.escDismissesToast()},
+			{keys.ToastDismiss, m.escDismissesToast()},
 			{keys.Down, m.catalogueLen() > 0},
-			{keys.BufferBack, true},
+			{keys.Back, true},
 		})
 	}
 	if m.screen == screenBuffer {
 		n := len(m.buf.entries)
 		return pick([]binding{
-			{toastDismissHint, m.escDismissesToast()},
+			{keys.ToastDismiss, m.escDismissesToast()},
 			{keys.Down, n > 0},
 			{keys.Note, n > 0},
 			{keys.BufferDrop, n > 0},
 			{keys.BufferClear, n > 0},
 			{keys.Send, n > 0},
 			{keys.Copy, n > 0},
-			{keys.BufferBack, true},
+			{keys.Back, true},
 		})
 	}
 	hit := m.focus == focusList && m.search.focused() != nil
 	return pick([]binding{
-		{toastDismissHint, m.escDismissesToast()},
+		{keys.ToastDismiss, m.escDismissesToast()},
 		{keys.Run, m.inInput()},
 		{keys.Back, m.inInput()},
 		{keys.Open, m.focus == focusFilter},
 		{keys.FieldNext, m.focus == focusFilter},
 		{keys.Down, !m.inInput() && len(m.search.hits) > 0},
-		{keys.Layout, !m.inInput()},
+		{keys.LayoutNext, !m.inInput()},
 		{keys.Edit, hit},
 		{keys.BufferToggle, hit},
 		{keys.Note, hit},
 		{keys.Task, hit},
-		{keys.Buffer, m.focus == focusList},
-		{keys.Send, len(m.buf.entries) > 0},
+		{keys.ViewBuffer, m.focus == focusList},
+		{keys.Send, !m.inInput() && len(m.buf.entries) > 0},
 		{keys.Copy, !m.inInput() && len(m.buf.entries) > 0},
 		{keys.FocusIn, len(m.focusStops()) > 1},
 		{keys.FocusOut, len(m.focusStops()) > 1},

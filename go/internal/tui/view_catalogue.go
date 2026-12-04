@@ -62,11 +62,11 @@ func (m model) catalogueLen() int {
 	return len(m.cat.tags)
 }
 
-// keyCatalogue handles the keys of the types and tags views: the cursor, b or esc leaves.
+// keyCatalogue handles the keys of the types and tags views: the cursor, esc leaves.
 func (m model) keyCatalogue(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	last := max(m.catalogueLen()-1, 0)
 	switch {
-	case keybind.Matches(msg, keys.BufferBack):
+	case keybind.Matches(msg, keys.Back):
 		m.screen = screenSearch
 	case keybind.Matches(msg, keys.Up):
 		m.cat.cursor = max(m.cat.cursor-1, 0)

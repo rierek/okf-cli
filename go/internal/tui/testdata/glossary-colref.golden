@@ -25,6 +25,6 @@
 ││                                     ││╰───────────────────────────────────────────────────────╯││
 │╰─────────────────────────────────────╯╰─────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · v/V layout · enter/space open or close node · O open in its project · tab next focus · │
-│shift+tab previous focus · / query field · f filter bar · b/esc back to search                    │
+│↓/j down · v next layout · enter open or close node · O open in its project · tab next focus ·    │
+│shift+tab previous focus · / query field · f filter bar · esc back                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

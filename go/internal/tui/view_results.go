@@ -152,14 +152,14 @@ func previewPane(rows []string, scroll, outerW, innerH int) string {
 	return renderPane(pane{rows: rows[scroll:]}, "Preview", outerW-2, innerH, false)
 }
 
-// scrollKey applies ctrl+d or ctrl+u to scroll, a preview of nRows rows in a pane of innerH rows:
-// half a page, kept inside the rows. ok is false for any other key.
+// scrollKey applies pgdn or pgup to scroll, a preview of nRows rows in a pane of innerH rows: a
+// whole page, kept inside the rows. ok is false for any other key.
 func scrollKey(msg tea.KeyMsg, scroll, nRows, innerH int) (next int, ok bool) {
-	page := max(innerH/2, 1)
+	page := max(innerH, 1)
 	switch {
-	case keybind.Matches(msg, keys.DetailDown):
+	case keybind.Matches(msg, keys.PageDown):
 		return min(scroll+page, max(nRows-innerH, 0)), true
-	case keybind.Matches(msg, keys.DetailUp):
+	case keybind.Matches(msg, keys.PageUp):
 		return max(scroll-page, 0), true
 	}
 	return scroll, false

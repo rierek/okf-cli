@@ -195,9 +195,9 @@ func TestReloadKeepsDetailScroll(t *testing.T) {
 	_, m = search(t, m, "deploy")
 	hit := *m.search.focused()
 	_, _, innerH := m.geometry()
-	m, _ = press(m, "ctrl+d")
+	m, _ = press(m, "pgdn")
 	if m.search.detailScroll == 0 {
-		t.Fatal("ctrl+d did not scroll: the test proves nothing")
+		t.Fatal("pgdn did not scroll: the test proves nothing")
 	}
 	scrolled := m.search.detailScroll
 	same := feed(m, fileEditedMsg{path: hit.Abs})
@@ -205,7 +205,7 @@ func TestReloadKeepsDetailScroll(t *testing.T) {
 		t.Errorf("scroll after an unchanged reload = %d, want %d", same.search.detailScroll, scrolled)
 	}
 	for m.search.detailScroll < len(m.detailRows(m.detailTextWidth()))-innerH {
-		m, _ = press(m, "ctrl+d")
+		m, _ = press(m, "pgdn")
 	}
 	scrolled = m.search.detailScroll
 	short := "---\ntype: Runbook\ntitle: Deploy\ndescription: short\n---\n\n## Only\n"

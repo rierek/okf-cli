@@ -1,9 +1,10 @@
-// The write dialogs of the glossary view: rename, remove and the marker entry. They are an adapter
-// on the core: the plan comes from (*Set).PlanRename and (*Set).PlanRemove, the write is the
-// plan's Apply, the same ones `okf glossary rename` and `okf glossary remove` run. The dialog adds
-// no rule of its own: what the core refuses it shows, what the core plans it lists before the
-// author confirms. The marker entry puts the empty marker pair into the session buffer and offers
-// no document: the author places the pair, `okf glossary update` fills the block.
+// The write dialogs of the glossary view: rename, remove and the buffer entries of the tree. They
+// are an adapter on the core: the plan comes from (*Set).PlanRename and (*Set).PlanRemove, the write
+// is the plan's Apply, the same ones `okf glossary rename` and `okf glossary remove` run. The dialog
+// adds no rule of its own: what the core refuses it shows, what the core plans it lists before the
+// author confirms. The buffer entries put the empty marker pair of a collection, or the pointer of a
+// term, into the session buffer and offer no document: the author places the pair, `okf glossary
+// update` fills the block.
 
 package tui
 
@@ -294,24 +295,40 @@ func entryPath(n *gnode, scope, id string) []*gnode {
 	return nil
 }
 
-// addMarker is the marker key: the collection under the cursor puts its empty marker pair into the
-// buffer. The entry has no file; its export is the pair.
-func (m model) addMarker() (tea.Model, tea.Cmd) {
+// glossaryBufferToggle is the space key of the tree: a collection or collection reference puts its
+// empty marker pair into the buffer, a term puts its pointer; a second press takes the entry out
+// again. The entries have no file; the export is the pair, respectively the pointer. Any other node
+// ignores the key.
+func (m model) glossaryBufferToggle() (tea.Model, tea.Cmd) {
 	n := m.gloss.focused()
-	if n == nil || n.rec == nil || (n.kind != nodeCollection && n.kind != nodeColRef) {
-		return m.showToast(toastWarn, "Marker: no collection selected", "Put the cursor on a collection of this project.", false)
+	if n == nil || n.rec == nil {
+		return m, nil
 	}
-	handle := m.gloss.set.Own.HandleOf(n.rec)
-	e := bufferEntry{
-		id: "glossary-marker:" + handle, Title: n.rec.Name, Type: "glossary block marker",
-		Description: "Place both marker lines in a Markdown document, then run `okf glossary update`: it fills the block.",
-		Export:      glossary.MarkerPair(handle),
+	var e bufferEntry
+	var ptr string
+	switch n.kind {
+	case nodeCollection, nodeColRef:
+		ptr = m.gloss.set.Own.HandleOf(n.rec)
+		e = bufferEntry{
+			id: "glossary-marker:" + ptr, Title: n.rec.Name, Type: "glossary block marker",
+			Description: "Place both marker lines in a Markdown document, then run `okf glossary update`: it fills the block.",
+			Export:      glossary.MarkerPair(ptr),
+		}
+	case nodeTerm:
+		ptr = n.reg.HandleOf(n.rec) + "#" + n.rec.ID
+		e = bufferEntry{
+			id: "glossary-term:" + ptr, Title: n.rec.Name, Type: "glossary term",
+			Description: n.rec.Summary, Export: "`" + ptr + "`\n",
+		}
+	default:
+		return m, nil
 	}
-	if m.buf.has(e.id) {
-		return m.showToast(toastInfo, "Marker already in the buffer", handle, false)
-	}
+	added := !m.buf.has(e.id)
 	m.buf = m.buf.toggle(e)
-	return m.showToast(toastInfo, "Marker in the buffer", handle+": open the buffer (b) to place it", false)
+	if added {
+		return m.showToast(toastInfo, "Added to the buffer", ptr, false)
+	}
+	return m.showToast(toastInfo, "Removed from the buffer", ptr, false)
 }
 
 // dialogLines are the rows of the dialog wrapped to the box.

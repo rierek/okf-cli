@@ -22,8 +22,9 @@ func pickCmd(m model, filter string) model {
 // a dialog, a menu, the text box, the focus ring or as a cursor step; help, footer and command
 // center cannot drift apart.
 func TestPaletteCoversKeyMap(t *testing.T) {
-	notCommands := []string{"Up", "Down", "FocusIn", "FocusOut", "Palette", "Back", "Confirm", "Cancel", "QuitNow",
-		"FieldPrev", "FieldNext", "Open", "Toggle", "TextSave", "TextEdit",
+	notCommands := []string{"Up", "Down", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "FocusIn", "FocusOut",
+		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
+		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
 		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
 		"GlossaryStatus", "GlossaryNeutral", "GlossarySummary", "GlossaryDescription",
 		"GlossaryAliases", "GlossaryAvoid", "GlossaryParents", "GlossaryCollections", "GlossaryReferences"}
@@ -54,7 +55,7 @@ func TestPaletteCoversKeyMap(t *testing.T) {
 // The keys the commands press match their binding.
 func TestKeyOfMatchesBinding(t *testing.T) {
 	for _, b := range []keybind.Binding{keys.Note, keys.Task, keys.BufferToggle, keys.Edit, keys.Top, keys.Bottom,
-		keys.DetailUp, keys.DetailDown, keys.BufferDrop, keys.BufferClear} {
+		keys.BufferDrop, keys.BufferClear} {
 		if !keybind.Matches(keyOf(b), b) {
 			t.Errorf("keyOf(%v) does not match its binding", b.Keys())
 		}
@@ -77,7 +78,7 @@ func TestCtrlKOpensEverywhere(t *testing.T) {
 	if m, _ = press(m, "ctrl+k"); m.overlay != overlayNone {
 		t.Errorf("second ctrl+k: overlay = %v, want none", m.overlay)
 	}
-	for name, start := range map[string][]string{"list": {"esc"}, "buffer": {"esc", "b"}} {
+	for name, start := range map[string][]string{"list": {"esc"}, "buffer": {"esc", "B"}} {
 		m, _ := press(sized(t, nil), start...)
 		if m, _ = press(m, "ctrl+k"); m.overlay != overlayPalette {
 			t.Errorf("%s: overlay = %v, want the command center", name, m.overlay)

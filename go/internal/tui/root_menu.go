@@ -123,7 +123,7 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	// The path field types every key, but a query that left no root stays editable from it.
-	if !inField || rm.search.typing || (msg.Type == tea.KeyEsc && rm.search.query != "") {
+	if !inField || rm.search.typing || (keybind.Matches(msg, keys.Back) && rm.search.query != "") {
 		if search, before, handled := rm.search.edit(msg); handled {
 			rm.search = search
 			if search.query != before {
@@ -138,10 +138,10 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.overlay = overlayNone
 		return m, nil
-	case msg.Type == tea.KeyUp, msg.Type == tea.KeyShiftTab, !inField && keybind.Matches(msg, keys.Up):
+	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut), !inField && keybind.Matches(msg, keys.Up):
 		move(rm.cursor - 1)
 		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
-	case msg.Type == tea.KeyDown, msg.Type == tea.KeyTab, !inField && keybind.Matches(msg, keys.Down):
+	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), !inField && keybind.Matches(msg, keys.Down):
 		move(rm.cursor + 1)
 		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
 	case keybind.Matches(msg, keys.Open), !inField && msg.String() == " ":

@@ -326,12 +326,12 @@ func TestRemoveRefusalScrollsToTheLastPlace(t *testing.T) {
 	}
 }
 
-// Criteria 5, 7: the marker key puts the pair, and only the pair, into the buffer: no overlay opens
-// and no document is asked for. The export has no path line.
+// Criteria 5, 7: space on a collection puts the pair, and only the pair, into the buffer: no overlay
+// opens and no document is asked for. The export has no path line.
 func TestMarkerEntryPutsThePairIntoTheBuffer(t *testing.T) {
 	root := dialogRoot(t)
 	m := walkTo(t, dialogOn(t, root), "Basics")
-	m, _ = press(m, "m")
+	m, _ = press(m, " ")
 	if m.overlay != overlayNone {
 		t.Fatalf("overlay = %v: the marker entry offers no picker", m.overlay)
 	}
@@ -347,33 +347,59 @@ func TestMarkerEntryPutsThePairIntoTheBuffer(t *testing.T) {
 	if !strings.Contains(out, "\n"+pair) || strings.Contains(out, "@") {
 		t.Errorf("export lacks the pair or names a path:\n%s", out)
 	}
-	m, _ = press(m, "m")
-	if len(m.buf.entries) != 1 {
-		t.Errorf("a second key press added the marker again: %d entries", len(m.buf.entries))
+	m, _ = press(m, " ")
+	if len(m.buf.entries) != 0 {
+		t.Errorf("a second key press left %d entries, want the marker taken out", len(m.buf.entries))
 	}
-	m, _ = press(m, "esc", "b")
+	m, _ = press(m, " ", "esc", "B")
 	if m.screen != screenBuffer {
 		t.Fatalf("screen = %v, want the buffer", m.screen)
 	}
 	goldenOf(t, "glossary-marker-buffer", m)
 }
 
-// The marker key acts on a collection or collection reference of this project only: the root and
-// a term get a toast and no entry.
-func TestMarkerEntryNeedsACollection(t *testing.T) {
+// Space acts on a collection, a collection reference and a term: the root and the hierarchy node
+// ignore it.
+func TestBufferToggleActsOnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
 	for _, c := range []struct {
 		path []string
 		want int
-	}{{nil, 0}, {[]string{"Hierarchy (all terms)", "Alpha"}, 0}, {[]string{"Extcol"}, 1}} {
+	}{{nil, 0}, {[]string{"Hierarchy (all terms)"}, 0}, {[]string{"Hierarchy (all terms)", "Alpha"}, 1}, {[]string{"Extcol"}, 1}} {
 		m := dialogOn(t, root)
 		if c.path != nil {
 			m = walkTo(t, m, c.path...)
 		}
-		m, _ = press(m, "m")
+		m, _ = press(m, " ")
 		if len(m.buf.entries) != c.want || m.overlay != overlayNone {
 			t.Errorf("cursor on %v: %d entries, overlay %v; want %d entries and no overlay", c.path, len(m.buf.entries), m.overlay, c.want)
 		}
+	}
+}
+
+// Space on a term puts it into the buffer as a glossary term with its pointer; a second press takes
+// it out again. The export names the term, its type, the summary and the pointer.
+func TestSpaceOnATermTogglesItInTheBuffer(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Alpha")
+	rec := m.gloss.focused().rec
+	m, _ = press(m, " ")
+	if len(m.buf.entries) != 1 {
+		t.Fatalf("buffer holds %d entries, want the term", len(m.buf.entries))
+	}
+	ptr := "demo.trm.alpha#" + rec.ID
+	e := m.buf.entries[0]
+	if e.Type != "glossary term" || e.Title != "Alpha" || e.Export != "`"+ptr+"`\n" || e.Abs != "" {
+		t.Errorf("entry = %+v, want a glossary term Alpha with pointer %s", e, ptr)
+	}
+	out := exportText(m.buf.Entries())
+	for _, want := range []string{"## Alpha\n", "type: glossary term", rec.Summary, "`" + ptr + "`"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("export lacks %q:\n%s", want, out)
+		}
+	}
+	if m, _ = press(m, " "); len(m.buf.entries) != 0 {
+		t.Errorf("a second press left %d entries, want the term taken out", len(m.buf.entries))
 	}
 }
 
@@ -382,7 +408,7 @@ func TestMarkerEntryNeedsACollection(t *testing.T) {
 func TestMarkerPairIsFilledByUpdate(t *testing.T) {
 	root := dialogRoot(t)
 	m := walkTo(t, dialogOn(t, root), "Basics")
-	m, _ = press(m, "m")
+	m, _ = press(m, " ")
 	pair := m.buf.entries[0].Export
 	write(t, filepath.Join(root, "docs", "placed.md"), "# Placed\n\n"+pair+"\nafter\n")
 

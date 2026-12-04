@@ -103,11 +103,8 @@ func fakeClipboard(t *testing.T) *[]string {
 	return &got
 }
 
-// ctrlS presses ctrl+s, a key the press helper has no name for.
-func ctrlS(m model) (model, tea.Cmd) {
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
-	return next.(model), cmd
-}
+// sendA presses A, the send key.
+func sendA(m model) (model, tea.Cmd) { return press(m, "A") }
 
 // handoffAnswer runs the command cmd stands for: the one answer goes back into the model.
 func handoffAnswer(t *testing.T, m model, cmd tea.Cmd) (model, tea.Cmd) {
@@ -181,7 +178,7 @@ func TestExportLeavesMissingFieldsOut(t *testing.T) {
 	}
 }
 
-// Criterion 2: the pane under the popup runs an agent: ctrl+s writes the export there without
+// Criterion 2: the pane under the popup runs an agent: A writes the export there without
 // Enter, focuses the pane and exits. It works on the buffer screen too.
 func TestCtrlSSendsToTheAgentUnderThePopup(t *testing.T) {
 	for _, screen := range []string{"search", "buffer"} {
@@ -190,12 +187,12 @@ func TestCtrlSSendsToTheAgentUnderThePopup(t *testing.T) {
 			clipboard := fakeClipboard(t)
 			m := buffered(t)
 			if screen == "buffer" {
-				m, _ = press(m, "b")
+				m, _ = press(m, "B")
 			}
 			want := strings.TrimRight(exportText(m.buf.Entries()), "\n")
-			m, cmd := ctrlS(m)
+			m, cmd := sendA(m)
 			if cmd == nil {
-				t.Fatalf("ctrl+s ran nothing:\n%s", m.View())
+				t.Fatalf("A ran nothing:\n%s", m.View())
 			}
 			if m.overlay != overlayNone {
 				t.Errorf("the picker opened for an agent pane")
@@ -221,7 +218,7 @@ func TestCtrlSSendsToTheAgentUnderThePopup(t *testing.T) {
 // first, each with agent, status, title and directory. Nothing is sent yet.
 func TestCtrlSOpensThePickerWithTheCurrentWorkspaceFirst(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	if m.overlay != overlayAgents {
 		t.Fatalf("overlay = %v, want the agent picker:\n%s", m.overlay, m.View())
@@ -248,7 +245,7 @@ func TestCtrlSOpensThePickerWithTheCurrentWorkspaceFirst(t *testing.T) {
 // exits. The cursor starts on the first agent that can be chosen.
 func TestPickingAnAgentSendsToIt(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	if m.agents.cursor != 1 {
 		t.Fatalf("cursor = %d, want 1: the first agent is blocked", m.agents.cursor)
@@ -274,7 +271,7 @@ func TestPickingAnAgentSendsToIt(t *testing.T) {
 // Esc closes the picker and sends nothing.
 func TestPickerEscSendsNothing(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	m, cmd = press(m, "esc")
 	if m.overlay != overlayNone || cmd != nil || len(f.writes(t)) != 0 {
@@ -288,7 +285,7 @@ func TestBlockedAgentIsGreyAndNotSentTo(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	var blocked, free string
 	for _, l := range strings.Split(m.View(), "\n") {
@@ -320,7 +317,7 @@ func TestBlockedAgentIsGreyAndNotSentTo(t *testing.T) {
 
 	blockedPane := strings.Replace(agentPane, `"working"`, `"blocked"`, 1)
 	fakeHerdr(t, blockedPane, listed)
-	m, cmd = ctrlS(buffered(t))
+	m, cmd = sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	if m.overlay != overlayAgents {
 		t.Errorf("a blocked agent under the popup got the text:\n%s", m.View())
@@ -349,9 +346,9 @@ func TestNoAgentCopiesToTheClipboard(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
 			clipboard := fakeClipboard(t)
-			m, _ := press(buffered(t), "/") // from the query field, where ctrl+s types nothing
+			m := buffered(t)
 			want := exportText(m.buf.Entries())
-			m, cmd := ctrlS(m)
+			m, cmd := sendA(m)
 			m, follow := handoffAnswer(t, m, cmd)
 			if quits(follow) {
 				t.Error("the TUI exited")
@@ -376,7 +373,7 @@ func TestYCopiesTheExport(t *testing.T) {
 	for _, screen := range []string{"search", "buffer"} {
 		m := buffered(t)
 		if screen == "buffer" {
-			m, _ = press(m, "b")
+			m, _ = press(m, "B")
 		}
 		*clipboard = nil
 		m, cmd := press(m, "y")
@@ -393,11 +390,11 @@ func TestYCopiesTheExport(t *testing.T) {
 	}
 }
 
-// y types in the query field.
+// y and A type in the query field.
 func TestYTypesInTheQueryField(t *testing.T) {
 	clipboard := fakeClipboard(t)
-	m, _ := press(buffered(t), "/", "y")
-	if !strings.HasSuffix(m.query.Value(), "y") || len(*clipboard) != 0 {
+	m, _ := press(buffered(t), "/", "y", "A")
+	if !strings.HasSuffix(m.query.Value(), "yA") || len(*clipboard) != 0 || m.handoffBusy {
 		t.Errorf("query = %q, clipboard = %q", m.query.Value(), *clipboard)
 	}
 }
@@ -406,12 +403,12 @@ func TestYTypesInTheQueryField(t *testing.T) {
 func TestEmptyBufferSendsNothing(t *testing.T) {
 	f := fakeHerdr(t, agentPane, listed)
 	clipboard := fakeClipboard(t)
-	for _, k := range []string{"ctrl+s", "y"} {
+	for _, k := range []string{"A", "y"} {
 		m := searchedOnFixture(t, "unused")
 		if k == "y" {
 			m, _ = press(m, k)
 		} else {
-			m, _ = ctrlS(m)
+			m, _ = sendA(m)
 		}
 		if m.toast == nil || !strings.Contains(m.toast.title, "empty") || m.handoffBusy {
 			t.Errorf("%s: toast = %+v, busy = %v", k, m.toast, m.handoffBusy)
@@ -426,7 +423,7 @@ func TestEmptyBufferSendsNothing(t *testing.T) {
 func TestFailedSendStaysOpen(t *testing.T) {
 	f := fakeHerdr(t, agentPane, listed)
 	f.fail(t)
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, follow := handoffAnswer(t, m, cmd)
 	if quits(follow) {
 		t.Error("the TUI exited after a failed send")
@@ -439,13 +436,12 @@ func TestFailedSendStaysOpen(t *testing.T) {
 	}
 }
 
-// The text box captures ctrl+s first: it saves the note and hands nothing off.
-func TestCtrlSInTheTextBoxSavesTheNote(t *testing.T) {
+// The text box captures every key: A types, enter saves the note, nothing is handed off.
+func TestEnterInTheTextBoxSavesTheNote(t *testing.T) {
 	f := fakeHerdr(t, agentPane, listed)
 	m := addHits(t, searchedOnFixture(t, "unused"), 0)
-	m, _ = press(m, "n", "hello")
-	m, _ = ctrlS(m)
-	if m.overlay != overlayNone || m.buf.entries[0].Note != "hello" || len(f.calls(t)) != 0 {
+	m, _ = press(m, "n", "hello ", "A", "enter")
+	if m.overlay != overlayNone || m.buf.entries[0].Note != "hello A" || len(f.calls(t)) != 0 {
 		t.Errorf("overlay = %v, note = %q, herdr calls = %q", m.overlay, m.buf.entries[0].Note, f.calls(t))
 	}
 }
@@ -456,7 +452,7 @@ func TestOwnPaneIsAskedWithoutAnActivePane(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
 	t.Setenv("HERDR_ACTIVE_PANE_ID", "")
 	t.Setenv("HERDR_PANE_ID", "wA:p9")
-	m, cmd := ctrlS(buffered(t))
+	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	calls := f.calls(t)
 	if m.overlay != overlayAgents || len(calls) < 1 || fmt.Sprint(calls[0]) != "[pane get wA:p9]" {
@@ -464,13 +460,13 @@ func TestOwnPaneIsAskedWithoutAnActivePane(t *testing.T) {
 	}
 }
 
-// A second ctrl+s while the first resolves starts nothing; the answer frees the key again.
-func TestSecondCtrlSWhileResolvingIsIgnored(t *testing.T) {
+// A second A while the first resolves starts nothing; the answer frees the key again.
+func TestSecondSendWhileResolvingIsIgnored(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
-	m, cmd := ctrlS(buffered(t))
-	m, again := ctrlS(m)
+	m, cmd := sendA(buffered(t))
+	m, again := sendA(m)
 	if again != nil || m.toast != nil {
-		t.Errorf("second ctrl+s: cmd = %v, toast = %+v", again != nil, m.toast)
+		t.Errorf("second send: cmd = %v, toast = %+v", again != nil, m.toast)
 	}
 	m, _ = handoffAnswer(t, m, cmd)
 	if m.handoffBusy || m.overlay != overlayAgents {
@@ -478,13 +474,5 @@ func TestSecondCtrlSWhileResolvingIsIgnored(t *testing.T) {
 	}
 	if n := len(f.calls(t)); n != 2 { // one pane get, one agent list
 		t.Errorf("herdr calls = %q, want one resolution", f.calls(t))
-	}
-}
-
-// ctrl+s sends from the query field too, so the footer names it there once the buffer has entries.
-func TestFooterNamesCtrlSInTheQueryField(t *testing.T) {
-	m, _ := press(buffered(t), "/")
-	if !strings.Contains(m.View(), "ctrl+s") {
-		t.Errorf("footer lacks ctrl+s in the query field:\n%s", m.View())
 	}
 }

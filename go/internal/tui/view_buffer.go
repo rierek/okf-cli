@@ -18,10 +18,10 @@ const noteCaller = "note"
 const noteMark = "✎ "
 
 // keyBufferHit handles the buffer keys of the focused hit on the search screen: space adds or
-// removes it, n writes its note, b opens the buffer view. ok is false for a key it does not own.
+// removes it, n writes its note, B opens the buffer view. ok is false for a key it does not own.
 func (m model) keyBufferHit(msg tea.KeyMsg) (next model, cmd tea.Cmd, ok bool) {
 	switch {
-	case keybind.Matches(msg, keys.Buffer):
+	case keybind.Matches(msg, keys.ViewBuffer):
 		return m.openBuffer(), nil, true
 	case keybind.Matches(msg, keys.BufferToggle) && m.search.focused() != nil:
 		m.buf = m.buf.toggle(entryOf(*m.search.focused()))
@@ -46,13 +46,13 @@ func (m model) openNote(e bufferEntry) (model, tea.Cmd) {
 	})
 }
 
-// keyBuffer handles the keys of the buffer view: the cursor, x removes the entry, c clears the
-// buffer after a confirm dialog, n writes the note, b or esc leaves the view.
+// keyBuffer handles the keys of the buffer view: the cursor, x removes the entry, C clears the
+// buffer after a confirm dialog, n writes the note, esc leaves the view.
 func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	n := len(m.buf.entries)
 	cursor := m.bufCursor
 	switch {
-	case keybind.Matches(msg, keys.BufferBack):
+	case keybind.Matches(msg, keys.Back):
 		m.screen = screenSearch
 	case keybind.Matches(msg, keys.Up):
 		m.bufCursor = max(m.bufCursor-1, 0)
@@ -62,7 +62,7 @@ func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.bufCursor = 0
 	case keybind.Matches(msg, keys.Bottom):
 		m.bufCursor = max(n-1, 0)
-	case keybind.Matches(msg, keys.DetailDown), keybind.Matches(msg, keys.DetailUp):
+	case keybind.Matches(msg, keys.PageDown), keybind.Matches(msg, keys.PageUp):
 		w, h := m.size()
 		_, previewW, topH, _ := m.bufferLayout(w, h)
 		m.bufScroll, _ = scrollKey(msg, m.bufScroll, len(m.bufferPreviewRows(max(previewW-4, 1))), topH)

@@ -50,7 +50,7 @@ func editText(t *testing.T, m model, k, text string) model {
 		t.Fatalf("%s opens overlay %v, want the text box", k, m.overlay)
 	}
 	m.text.area.SetValue(text)
-	m, _ = press(m, "ctrl+s")
+	m, _ = press(m, "enter")
 	return m
 }
 
@@ -404,11 +404,11 @@ func TestDescriptionCardEditsTheTextWithItsBreaks(t *testing.T) {
 	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
 		t.Errorf("esc: overlay %v, register changed", esc.overlay)
 	}
-	if same, _ := press(m, "ctrl+s"); same.overlay != overlayNone || register(t, root) != before {
+	if same, _ := press(m, "enter"); same.overlay != overlayNone || register(t, root) != before {
 		t.Errorf("untouched save: overlay %v, register changed", same.overlay)
 	}
 	m.text.area.SetValue("Changed one.\nChanged two.")
-	if m, _ = press(m, "ctrl+s"); descriptionOf(t, root) != "Changed one.\nChanged two." {
+	if m, _ = press(m, "enter"); descriptionOf(t, root) != "Changed one.\nChanged two." {
 		t.Errorf("description %q", descriptionOf(t, root))
 	}
 }
@@ -517,7 +517,7 @@ func TestCardPlanAndRegisterEqualTheCLI(t *testing.T) {
 		m, _ = press(m, c.keys...)
 		if m.overlay == overlayText {
 			m.text.area.SetValue(cmp.Or(c.text, c.value))
-			m, _ = press(m, "ctrl+s")
+			m, _ = press(m, "enter")
 		}
 		_, data := cliGlossary(t, viaCLI, "set", term, c.field+"="+c.value, "--dry-run")
 		if got := planBytes(t, r.plans[0]); got != data {
@@ -573,7 +573,7 @@ func TestCollectionsLineEditorEqualsUnassignAndAssign(t *testing.T) {
 		}
 	}
 	m.text.area.SetValue(outer)
-	if m, _ = press(m, "ctrl+s"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
+	if m, _ = press(m, "enter"); m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo {
 		t.Fatalf("overlay %v, toast %+v: want written", m.overlay, m.toast)
 	}
 	if a, b := register(t, viaCard), register(t, viaCLI); a != b {
@@ -603,7 +603,7 @@ func TestCollectionsLineEditorWritesAllOrNothing(t *testing.T) {
 		node = walkTo(t, node, append([]string{"Hierarchy (all terms)"}, strings.Split(name, "/")...)...)
 		m, _ := press(node, "o")
 		m.text.area.SetValue(lines)
-		m, _ = press(m, "ctrl+s")
+		m, _ = press(m, "enter")
 		return m
 	}
 	if m := save("Alpha", "Nope"); m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "nothing written") || register(t, root) != before {
@@ -641,7 +641,7 @@ func TestParentsLineEditorKeepsTermReferenceAndCursor(t *testing.T) {
 		t.Fatalf("parents of Delta: lines %q", got)
 	}
 	m.text.area.SetValue("ext.trm.shared#e001\nAlpha")
-	if m, _ = press(m, "ctrl+s"); m.toast == nil || m.toast.kind != toastInfo {
+	if m, _ = press(m, "enter"); m.toast == nil || m.toast.kind != toastInfo {
 		t.Fatalf("toast %+v, want written", m.toast)
 	}
 	if !strings.Contains(register(t, root), `"parents": ["a005", "a001"]`) {
@@ -652,7 +652,7 @@ func TestParentsLineEditorKeepsTermReferenceAndCursor(t *testing.T) {
 	}
 	g, _ := press(termOn(t, root, "Gamma"), "p") // Gamma moves below Alpha: its node key changes
 	g.text.area.SetValue("Alpha")
-	if g, _ = press(g, "ctrl+s"); g.gloss.focused() == nil || g.gloss.focused().label != "Gamma" {
+	if g, _ = press(g, "enter"); g.gloss.focused() == nil || g.gloss.focused().label != "Gamma" {
 		t.Errorf("cursor on %v after Gamma got a parent, want Gamma", g.gloss.focused())
 	}
 }
@@ -672,7 +672,7 @@ func TestLineEditorOpensOneValuePerLine(t *testing.T) {
 			t.Fatalf("%s: overlay %v, lines %q, want %q", key, m.overlay, m.text.area.Value(), want)
 		}
 		m.text.area.SetValue("\n" + strings.ReplaceAll(want, "\n", "  \n\n ") + "\n")
-		if next, _ := press(m, "ctrl+s"); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
+		if next, _ := press(m, "enter"); next.overlay != overlayNone || next.toast != nil || register(t, root) != before {
 			t.Errorf("%s unchanged: overlay %v, toast %+v, register changed %v", key, next.overlay, next.toast, register(t, root) != before)
 		}
 		m.text.area.SetValue("Changed")
@@ -695,7 +695,7 @@ func TestLineEditorOpensOneValuePerLine(t *testing.T) {
 
 	refs, _ := press(alpha, "u")
 	refs.text.area.SetValue("nonsense=x")
-	if m, _ := press(refs, "ctrl+s"); m.toast == nil || m.toast.kind != toastError || register(t, root) != before {
+	if m, _ := press(refs, "enter"); m.toast == nil || m.toast.kind != toastError || register(t, root) != before {
 		t.Errorf("refused reference: toast %+v, register changed %v", m.toast, register(t, root) != before)
 	}
 	nodes := []model{termOn(t, root, "Shared"), walkTo(t, glossaryOn(t, root), "Basics"), walkTo(t, glossaryOn(t, root), "Extcol", "Brought")}
@@ -717,7 +717,7 @@ func TestDroppingAParentUsedElsewhereAsksFirst(t *testing.T) {
 	before := register(t, root)
 	m, _ := press(walkTo(t, termOn(t, root, "Alpha"), "Hierarchy (all terms)", "Alpha", "Beta"), "p")
 	m.text.area.SetValue("")
-	if m, _ = press(m, "ctrl+s"); m.overlay != overlayFieldConfirm || register(t, root) != before {
+	if m, _ = press(m, "enter"); m.overlay != overlayFieldConfirm || register(t, root) != before {
 		t.Fatalf("overlay %v, register changed %v: want the confirmation box", m.overlay, register(t, root) != before)
 	}
 	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {

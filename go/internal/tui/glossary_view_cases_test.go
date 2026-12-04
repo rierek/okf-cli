@@ -258,7 +258,7 @@ func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	m, _ = press(m, "kubernetes")
 	next, _ := m.openGlossary()
 	m = next.(model)
-	m, _ = press(m, "/", "third", "enter", "b")
+	m, _ = press(m, "/", "third", "enter", "esc")
 	if m.screen != screenSearch || m.query.Value() != "kubernetes" {
 		t.Errorf("screen %v, search query %q", m.screen, m.query.Value())
 	}
@@ -325,7 +325,7 @@ func TestGlossaryLeavingByPaletteReleasesTheField(t *testing.T) {
 func TestGlossaryReopenDropsUnappliedText(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := glossaryOn(t, root)
-	m, _ = press(m, "/", "draft text", "tab", "b")
+	m, _ = press(m, "/", "draft text", "tab", "esc", "esc")
 	next, _ := m.openGlossary()
 	m = next.(model)
 	if m.gloss.input.Value() != "" {

@@ -4,27 +4,27 @@
 │╭─ Query ───[0m[;m│[0m Navigation                                                             [;m│[0m[0m───────────╮│
 ││/ query    [0m[;m│[0m   ↑/k        up                                                        [;m│[0m[0m           ││
 │╰───────────[0m[;m│[0m   ↓/j        down                                                      [;m│[0m[0m───────────╯│
-│╭─ Root ────[0m[;m│[0m   g          first hit                                                 [;m│[0m[0mTier ──────╮│
-││ …catalogue[0m[;m│[0m   G          last hit                                                  [;m│[0m[0many)     ▾ ││
-│╰───────────[0m[;m│[0m   tab        next focus                                                [;m│[0m[0m───────────╯│
-│╭─ Results ─[0m[;m│[0m   shift+tab  previous focus                                            [;m│[0m[0m───────────╮│
-││No search y[0m[;m│[0m   /          query field                                               [;m│[0m[0m           ││
-││Type a quer[0m[;m│[0m   enter      search                                                    [;m│[0m[0m           ││
+│╭─ Root ────[0m[;m│[0m   g          first                                                     [;m│[0m[0mTier ──────╮│
+││ …catalogue[0m[;m│[0m   G          last                                                      [;m│[0m[0many)     ▾ ││
+│╰───────────[0m[;m│[0m   pgup       page up                                                   [;m│[0m[0m───────────╯│
+│╭─ Results ─[0m[;m│[0m   pgdn       page down                                                 [;m│[0m[0m───────────╮│
+││No search y[0m[;m│[0m   tab        next focus                                                [;m│[0m[0m           ││
+││Type a quer[0m[;m│[0m   shift+tab  previous focus                                            [;m│[0m[0m           ││
+││           [0m[;m│[0m   /          query field                                               [;m│[0m[0m           ││
+││           [0m[;m│[0m   enter      search                                                    [;m│[0m[0m           ││
 ││           [0m[;m│[0m   esc        back                                                      [;m│[0m[0m           ││
-││           [0m[;m│[0m   v/V        layout                                                    [;m│[0m[0m           ││
-││           [0m[;m│[0m   b/esc      back to search                                            [;m│[0m[0m           ││
+││           [0m[;m│[0m   v          next layout                                               [;m│[0m[0m           ││
+││           [0m[;m│[0m   V          previous layout                                           [;m│[0m[0m           ││
 ││           [0m[;m│[0m                                                                        [;m│[0m[0m           ││
-││           [0m[;m│[0m Detail                                                                 [;m│[0m[0m           ││
-││           [0m[;m│[0m   ctrl+u     detail up                                                 [;m│[0m[0m           ││
-││           [0m[;m│[0m   ctrl+d     detail down                                               [;m│[0m[0m           ││
+││           [0m[;m│[0m Views                                                                  [;m│[0m[0m           ││
+││           [0m[;m│[0m   S          search                                                    [;m│[0m[0m           ││
+││           [0m[;m│[0m   L          glossary                                                  [;m│[0m[0m           ││
+││           [0m[;m│[0m   T          tags                                                      [;m│[0m[0m           ││
+││           [0m[;m│[0m   Y          types                                                     [;m│[0m[0m           ││
+││           [0m[;m│[0m   B          buffer                                                    [;m│[0m[0m           ││
 ││           [0m[;m│[0m                                                                        [;m│[0m[0m           ││
-││           [0m[;m│[0m Search                                                                 [;m│[0m[0m           ││
-││           [0m[;m│[0m   e          edit hit                                                  [;m│[0m[0m           ││
-││           [0m[;m│[0m   t          maintenance task                                          [;m│[0m[0m           ││
-││           [0m[;m│[0m                                                                        [;m│[0m[0m           ││
-││           [0m[;m│[0m Buffer                                                                 [;m│[0m[0m           ││
-│╰───────────[0m[;m│[0m   space      add/remove hit                                            [;m│[0m[0m───────────╯│
-│────────────[0m[;m│[0m   n          note                                                      [;m│[0m[0m────────────│
-│v/V layout ·[0m[;m│[0m /: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close · 1-24/54           [;m│[0m[0mfilter bar ·│
-│r refresh in[0m[;m╰────────────────────────────────────────────────────────────────────────╯[0m[0m            │
+│╰───────────[0m[;m│[0m Search                                                                 [;m│[0m[0m───────────╯│
+│────────────[0m[;m│[0m   e          edit hit                                                  [;m│[0m[0m────────────│
+│v next layou[0m[;m│[0m /: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close · 1-24/67           [;m│[0m[0m            │
+│f filter bar[0m[;m╰────────────────────────────────────────────────────────────────────────╯[0m[0m            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -18,10 +18,9 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// The hand-off (SPEC D13, D14, US 6): ctrl+s sends the export of the buffer to an agent pane, y
-// copies it. Both keys work on the search screen and the buffer screen, outside an overlay; the
-// text box captures ctrl+s first (it saves there). ctrl+s also works inside the query field,
-// where it types nothing. An empty buffer sends and copies nothing.
+// The hand-off (SPEC D13, D14, US 6): A sends the export of the buffer to an agent pane, y copies
+// it. Both keys work in every view outside an overlay and outside a text field, where they type.
+// An empty buffer sends and copies nothing.
 //
 // herdr is called as a subprocess, off the UI loop, with the export as one argv element (no
 // shell). Its CLI answers `{"id":…,"result":…}` on stdout; an error is `{"id":…,"error":{…}}` on
@@ -101,7 +100,7 @@ func copyExport(text, title string) tea.Msg {
 	return copiedMsg{title: title, err: copyToClipboard(text)}
 }
 
-// resolveHandoff decides the target of ctrl+s (SPEC D14): the pane under the popup when it runs a
+// resolveHandoff decides the target of A (SPEC D14): the pane under the popup when it runs a
 // sendable agent, else the picker of the agents herdr lists, else the clipboard. The pane under
 // the popup is HERDR_ACTIVE_PANE_ID; a TUI in a plain herdr pane has only HERDR_PANE_ID, its own
 // pane, which runs no agent. Without either variable the TUI runs outside herdr.
@@ -145,7 +144,7 @@ func boolRank(b bool) int {
 	return 0
 }
 
-// send is ctrl+s: it resolves the target off the UI loop. An empty buffer only shows a toast; a
+// send is A: it resolves the target off the UI loop. An empty buffer only shows a toast; a
 // second press while the first is resolving is ignored.
 func (m model) send() (tea.Model, tea.Cmd) {
 	if len(m.buf.entries) == 0 {
