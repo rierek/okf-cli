@@ -335,7 +335,7 @@ func (m model) fixDetailFocus() model {
 }
 
 // glossaryFooter are the key hints of the glossary view, one line, chosen by the focus. The card
-// keys (s n c d i x p o u), Down, NodeClose, Layout, GlossaryRemove and GlossaryMarker stay out of it: the cards
+// keys (s n c d i x p o u), Down, NodeClose, Search, Layout, GlossaryRemove and GlossaryMarker stay out of it: the cards
 // and the help overlay list them.
 func (m model) glossaryFooter() []keybind.Binding {
 	switch m.focus {
@@ -354,7 +354,6 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.FocusIn, len(m.focusStops()) > 1},
 		{keys.NodeToggle, n != nil && len(n.children) > 0},
 		{keys.Filter, true},
-		{keys.Search, true},
 		{keys.GlossaryJump, jump},
 		{keys.GlossaryRename, m.renamable(n)},
 		{keys.BufferBack, true},

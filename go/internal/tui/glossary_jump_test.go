@@ -83,6 +83,13 @@ func TestGlossaryFooterOneLine(t *testing.T) {
 	if w := lipgloss.Width(renderBindings(m.glossaryFooter())); w > 100 {
 		t.Errorf("footer is %d wide, want at most 100: %s", w, renderBindings(m.glossaryFooter()))
 	}
+	// Every row of the tree, nodes with children included.
+	for i := range m.gloss.rows {
+		m.gloss.cursor = i
+		if w := lipgloss.Width(renderBindings(m.glossaryFooter())); w > 100 {
+			t.Errorf("row %d: footer is %d wide, want at most 100: %s", i, w, renderBindings(m.glossaryFooter()))
+		}
+	}
 }
 
 // Verification 10: the help of each view leaves out the groups of the other view, and in the glossary
