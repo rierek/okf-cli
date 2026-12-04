@@ -9,11 +9,11 @@ Sleep 2s
 Type "t"
 Sleep 1s
 Type "Review the deploy runbook"
-Enter
+Ctrl+J
 Type "The rollback step is outdated."
 Sleep 1s
 Screenshot box
-Ctrl+S
+Enter
 Sleep 2s
 Type "q"
 Sleep 1s

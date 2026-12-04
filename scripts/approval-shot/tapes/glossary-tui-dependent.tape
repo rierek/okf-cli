@@ -1,4 +1,4 @@
-# Approve a draft term in the TUI form: the second ctrl+s writes after the preview of what it changes in the project tem.
+# Approve a draft term in the TUI form: the second enter writes after the preview of what it changes in the project tem.
 # seed: glossary
 Sleep 800ms
 Type "okft tui"
@@ -35,9 +35,9 @@ Sleep 1500ms
 Type "approved"
 Sleep 2s
 Screenshot status
-Ctrl+S
+Enter
 Sleep 2s
 Screenshot preview
-Ctrl+S
+Enter
 Sleep 2s
 Screenshot written
