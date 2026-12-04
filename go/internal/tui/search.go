@@ -222,7 +222,7 @@ func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 	m.snap = snapshot{root: msg.root, hits: msg.hits, loaded: true}
 	m.filters.loaded = false
 	if m.isFacet() {
-		m = m.rebuildFacet()
+		m = m.refreshFacet()
 	}
 	if m.search.asked != "" || m.filters.active() {
 		return m, nil
@@ -404,7 +404,7 @@ func (m model) reloadInSnapshot(abs string) model {
 	m.snap.hits = hits
 	m.filters.loaded = false
 	if m.isFacet() {
-		m = m.rebuildFacet()
+		m = m.refreshFacet()
 	}
 	return m
 }

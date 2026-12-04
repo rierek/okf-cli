@@ -66,9 +66,9 @@ func (f filterState) active() bool {
 	return false
 }
 
-// loadOptions reads the values the menus of root offer: its search bundles, its registered types,
-// the tags and the status values the concepts of hits (the snapshot) use, the spec status values
-// first, and the fixed tier values. A value the where grammar cannot express (one that holds both
+// loadOptions reads the values the menus of root offer: its search bundles, the types TYPES.md
+// registers and the concepts of hits (the snapshot) use, the tags and the status values the
+// concepts use, the spec status values first, and the fixed tier values. A value the where grammar cannot express (one that holds both
 // quote kinds) is left out.
 func loadOptions(root string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
 	searchBundles, err := catalogue.ListSearchBundles(root, false)
@@ -76,12 +76,18 @@ func loadOptions(root string, hits []find.Hit) (opts [filterFieldCount][]string,
 		return opts, err
 	}
 	bundles := catalogue.BundleNames(searchBundles)
-	types, err := catalogue.LoadTypes(root, "")
+	registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
 	if err != nil {
 		return opts, err
 	}
-	tags, statuses := map[string]bool{}, map[string]bool{}
+	types, tags, statuses := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for t := range registered {
+		types[t] = true
+	}
 	for _, h := range hits {
+		if h.Type != "" {
+			types[h.Type] = true
+		}
 		for _, tag := range h.Tags {
 			tags[tag] = true
 		}
@@ -225,18 +231,20 @@ func (m model) clearFilters() (model, tea.Cmd) {
 
 // applyFacet makes v the only chosen value of field f, the other fields keep their choice, and
 // shows the search with it: a click on a tag or a type of the tags and types views. A value the
-// filter menu does not offer (a type TYPES.md does not list) cannot be a filter and stays a
+// filter menu does not offer (one the where grammar cannot express) cannot be a filter and stays a
 // warning on the view.
 func (m model) applyFacet(f filterField, v string) (model, tea.Cmd) {
 	next, toast := m.ensureOptions()
 	if !next.filters.loaded {
 		return next, toast
 	}
-	next.filters.selected[f] = nil
-	next.filters = next.filters.reselect(f, v)
-	if !slices.Contains(next.filters.selected[f], v) {
+	chosen := next.filters // checked on a copy: a refused value leaves the choice as it was
+	chosen.selected[f] = nil
+	chosen = chosen.reselect(f, v)
+	if !slices.Contains(chosen.selected[f], v) {
 		return next.showToast(toastWarn, "Cannot filter by "+v, "", false)
 	}
+	next.filters = chosen
 	next, _ = next.showView(screenSearch)
 	return next.rerun()
 }

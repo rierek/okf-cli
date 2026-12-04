@@ -1,9 +1,13 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"nas/volume1/data/git/okf-tools/go/internal/find"
 )
@@ -146,12 +150,93 @@ func TestFacetApplyKeepsOtherFields(t *testing.T) {
 	}
 }
 
-// A type TYPES.md does not list cannot be a filter: a warning, the view stays, the filters stay.
-func TestFacetApplyRefusesAValueTheMenuLacks(t *testing.T) {
+// A value the where grammar cannot express (it holds both quote kinds) cannot be a filter: a
+// warning, the view stays, and the earlier choice of the field stays as it was.
+func TestFacetApplyRefusalKeepsTheSelection(t *testing.T) {
 	m := facetView(t, "Y")
-	next, _ := m.applyFacet(fieldType, "not-a-registered-type")
-	if next.screen != screenTypes || next.toast == nil || next.filters.active() {
-		t.Errorf("screen %v, toast %+v, filters active %v; want the types view, a warning and no filter", next.screen, next.toast, next.filters.active())
+	m, _ = m.ensureOptions()
+	m.filters.selected[fieldType] = []string{"Recipe"}
+	next, _ := m.applyFacet(fieldType, `a"b'c`)
+	if next.screen != screenTypes || next.toast == nil {
+		t.Errorf("screen %v, toast %+v; want the types view and a warning", next.screen, next.toast)
+	}
+	if got := next.filters.selected[fieldType]; !slices.Equal(got, []string{"Recipe"}) {
+		t.Errorf("type filter %v, want [Recipe] kept", got)
+	}
+}
+
+// A type the concepts use and TYPES.md does not list is a filter value like a tag, and so is any
+// type when TYPES.md is missing.
+func TestFacetApplyTypeOutsideTypesMd(t *testing.T) {
+	m := facetView(t, "Y")
+	next, _ := m.applyFacet(fieldType, "Gadget")
+	if next.screen != screenSearch || !slices.Equal(next.filters.selected[fieldType], []string{"Gadget"}) {
+		t.Errorf("TYPES.md without Gadget: screen %v, chosen %v", next.screen, next.filters.selected[fieldType])
+	}
+
+	root := fixtureRoot(t)
+	if err := os.Remove(filepath.Join(root, "TYPES.md")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VOYAGE_API_KEY", "")
+	sizedModel, _ := newModel(root, defaultSettings(), nil).Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	bare, _ := press(withSnapshot(t, sizedModel.(model)), "esc", "Y")
+	if out := bare.View(); !strings.Contains(out, "(missing: TYPES.md)") || !strings.Contains(out, "Recipe") {
+		t.Errorf("without TYPES.md the list lacks the note or the used types:\n%s", out)
+	}
+	done, cmd := press(bare, "enter")
+	done = settle(t, done, cmd)
+	want := bare.facet().rows[0].name
+	if done.screen != screenSearch || !slices.Equal(done.filters.selected[fieldType], []string{want}) || len(done.search.hits) == 0 {
+		t.Errorf("without TYPES.md: screen %v, chosen %v, %d hits; want the search filtered by %s", done.screen, done.filters.selected[fieldType], len(done.search.hits), want)
+	}
+}
+
+// The filter field of the types view also matches the description.
+func TestTypesFilterMatchesTheDescription(t *testing.T) {
+	m, _ := press(facetView(t, "Y"), "/", "p", "r", "e", "p", "a", "r", "a", "t", "i", "o", "n")
+	got := rowNames(m)
+	if !slices.Contains(got, "Recipe") || slices.Contains(got, "Note") {
+		t.Errorf("rows %v for \"preparation\", want Recipe (Food preparation) and not Note", got)
+	}
+}
+
+// A new snapshot keeps the cursor on the value it was on, not on the index.
+func TestFacetCursorFollowsItsValueAcrossASnapshot(t *testing.T) {
+	m, _ := press(facetView(t, "T"), "j")
+	name := m.facet().rows[1].name
+	hits := slices.Clone(m.snap.hits)
+	extra := m.snap.hits[m.facet().rows[1].hits[0]]
+	for range len(m.facet().rows[0].hits) {
+		hits = append(hits, extra) // the tag now outranks the first
+	}
+	next, _ := m.Update(snapshotMsg{seq: m.snapSeq, root: m.root, hits: hits})
+	got := next.(model).facet()
+	if got.rows[got.cursor].name != name || got.cursor != 0 {
+		t.Errorf("cursor %d on %q, want 0 on %q", got.cursor, got.rows[got.cursor].name, name)
+	}
+}
+
+// The preview scroll starts at the top again when the layout changes.
+func TestLayoutChangeResetsFacetScroll(t *testing.T) {
+	m := facetView(t, "T")
+	m.tags.scroll, m.types.scroll = 3, 3
+	m, _ = press(m, "v")
+	if m.tags.scroll != 0 || m.types.scroll != 0 {
+		t.Errorf("scroll %d and %d after v, want 0", m.tags.scroll, m.types.scroll)
+	}
+}
+
+// The preview marks the concepts that are in the buffer.
+func TestFacetPreviewMarksBufferedConcepts(t *testing.T) {
+	m := facetView(t, "T")
+	h := m.snap.hits[m.facet().rows[0].hits[0]]
+	if strings.Contains(m.View(), "◆") {
+		t.Fatal("a mark before anything is buffered")
+	}
+	m.buf = m.buf.toggle(entryOf(h))
+	if !strings.Contains(m.View(), "◆ "+h.Title) {
+		t.Errorf("the preview lacks the buffer mark on %q:\n%s", h.Title, m.View())
 	}
 }
 

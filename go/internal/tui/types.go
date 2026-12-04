@@ -41,8 +41,8 @@ type screenKind int
 const (
 	screenSearch   screenKind = iota // query field, result list, detail pane
 	screenBuffer                     // the session buffer
-	screenTypes                      // the catalogue's types, reached from the command center
-	screenTags                       // the catalogue's tags, reached from the command center
+	screenTypes                      // the types of the catalogue and the concepts of each
+	screenTags                       // the tags of the catalogue and the concepts of each
 	screenGlossary                   // the register of the root as a tree, reached from the command center
 )
 

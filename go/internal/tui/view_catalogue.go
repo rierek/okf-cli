@@ -31,6 +31,15 @@ type facetRow struct {
 	hits       []int
 }
 
+// matchText is the text the filter field matches: the name of a tag, the name and the description
+// of a type.
+func (r facetRow) matchText(s screenKind) string {
+	if s == screenTypes {
+		return r.name + " " + r.desc
+	}
+	return r.name
+}
+
 // catalogueView is the state of the tags view or of the types view: the filter field, the rows
 // it leaves, the cursor over them and the scroll of the preview.
 type catalogueView struct {
@@ -137,7 +146,7 @@ func (m model) rebuildFacet() model {
 		})
 	}
 	if q := strings.TrimSpace(v.input.Value()); q != "" {
-		rows = slices.DeleteFunc(rows, func(r facetRow) bool { return !entryMatch(q, r.name) })
+		rows = slices.DeleteFunc(rows, func(r facetRow) bool { return !entryMatch(q, r.matchText(m.screen)) })
 	}
 	v.rows = rows
 	v.cursor = min(v.cursor, max(len(rows)-1, 0))
@@ -210,6 +219,24 @@ func (m model) keyFacetQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// refreshFacet builds the rows again after the snapshot changed and keeps the cursor and the
+// preview scroll on the value they were on; a value that is gone puts both at the top.
+func (m model) refreshFacet() model {
+	v := m.facet()
+	name := ""
+	if v.cursor < len(v.rows) {
+		name = v.rows[v.cursor].name
+	}
+	m = m.rebuildFacet()
+	v = m.facet()
+	if i := slices.IndexFunc(v.rows, func(r facetRow) bool { return r.name == name }); i >= 0 && name != "" {
+		v.cursor = i
+	} else {
+		v.cursor, v.scroll = 0, 0
+	}
+	return m.withFacet(v)
+}
+
 // clearFacetPosition puts the cursor on the first row and the preview at its top.
 func (m model) clearFacetPosition() model {
 	v := m.facet()
@@ -262,8 +289,12 @@ func (m model) facetList(outerW, innerH int) string {
 	v := m.facet()
 	title := fmt.Sprintf("%s · %d", screenTitles[m.screen], len(v.rows))
 	focused := m.focus == focusList
+	var note []string // the first row of the types list, no value: it cannot hold the cursor
+	if m.screen == screenTypes && v.typesMissing {
+		note = []string{theme.Dim.Render("(missing: TYPES.md)")}
+	}
 	if len(v.rows) == 0 {
-		return renderPane(pane{rows: []string{theme.Muted.Render(m.facetEmptyText())}}, title, outerW-2, innerH, focused)
+		return renderPane(pane{rows: append(note, theme.Muted.Render(m.facetEmptyText()))}, title, outerW-2, innerH, focused)
 	}
 	nameW, countW := 0, 0
 	for _, r := range v.rows {
@@ -277,8 +308,10 @@ func (m model) facetList(outerW, innerH int) string {
 			rows[i] += "  " + theme.Muted.Render(r.desc)
 		}
 	}
-	start := windowStart(len(rows), innerH, v.cursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, v.cursor), cursor: v.cursor - start, isList: true}, title, outerW-2, innerH, focused)
+	rows = append(note, rows...)
+	at := v.cursor + len(note)
+	start := windowStart(len(rows), innerH, at)
+	return renderPane(pane{rows: windowAround(rows, innerH, at), cursor: at - start, isList: true}, title, outerW-2, innerH, focused)
 }
 
 // facetEmptyText says why the list has no row.
@@ -291,12 +324,8 @@ func (m model) facetEmptyText() string {
 		return "Reading the catalogue…"
 	case strings.TrimSpace(v.input.Value()) != "":
 		return "No " + strings.ToLower(screenTitles[m.screen]) + " match."
-	case m.screen == screenTypes && v.typesMissing:
-		return "(missing: TYPES.md)"
-	case m.screen == screenTypes:
-		return "No types in TYPES.md."
 	}
-	return "No tags found."
+	return "No " + strings.ToLower(screenTitles[m.screen]) + " found."
 }
 
 // facetPreview is the preview pane: the concepts of the value under the cursor.
@@ -320,9 +349,13 @@ func (m model) facetPreviewRows(w int) []string {
 	if m.screen == screenTypes {
 		rows = append(detailField("description", r.desc, w), "")
 	}
+	buffered := map[string]bool{} // the buffer entries of the listed files, by the path of the snapshot
+	for _, e := range m.buf.entries {
+		buffered[e.Abs] = true
+	}
 	for _, i := range r.hits {
 		h := m.snap.hits[i]
-		rows = append(rows, listRow(bufferMark(false), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w))
+		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w))
 	}
 	if len(r.hits) == 0 {
 		rows = append(rows, theme.Muted.Render("(no concept)"))

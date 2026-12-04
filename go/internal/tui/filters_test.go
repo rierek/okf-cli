@@ -346,8 +346,8 @@ func TestMenusListOnlyValuesOfTheActiveRoot(t *testing.T) {
 	if got, want := open(m, fieldBundle), []string{"_ctx", "handbook", "kc-gov", "recipes"}; !slices.Equal(got, want) {
 		t.Errorf("bundles = %v, want %v", got, want)
 	}
-	if got := open(m, fieldType); !slices.Equal(got, []string{"Concept", "Context", "Guide", "Note", "Recipe", "Rule", "Runbook"}) {
-		t.Errorf("types = %v, want the types of TYPES.md", got)
+	if got := open(m, fieldType); !slices.Equal(got, []string{"Concept", "Context", "Gadget", "Guide", "Note", "Recipe", "Rule", "Runbook"}) {
+		t.Errorf("types = %v, want the types of TYPES.md and Gadget, which the concepts use and TYPES.md lacks", got)
 	}
 	if got := open(m, fieldTag); !slices.Contains(got, "food") || !slices.Contains(got, "ops") || slices.Contains(got, "nosuch") {
 		t.Errorf("tags = %v, want the tags the concepts use", got)

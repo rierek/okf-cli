@@ -57,6 +57,7 @@ func (m model) focusBody() model {
 func (m model) setLayout(l layoutMode) model {
 	m.layout = l
 	m.gloss.scroll, m.search.detailScroll, m.bufScroll = 0, 0, 0
+	m.tags.scroll, m.types.scroll = 0, 0
 	if m.focus == focusList {
 		m = m.focusBody()
 	}
