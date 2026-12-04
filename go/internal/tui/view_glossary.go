@@ -183,8 +183,8 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if next, cmd, ok := m.keyCard(msg); ok {
 			return next, cmd
 		}
-		dw, innerH := m.glossaryDetailSize()
-		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(dw, innerH+2)), innerH+2); ok {
+		cw, ch := m.glossaryDetailSize()
+		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(cw, ch)), ch); ok {
 			g.scroll = next
 			m.gloss = g
 		}
@@ -279,13 +279,14 @@ func (m model) viewGlossary(w, h int) string {
 	return outerBorder(content, innerW)
 }
 
-// glossaryDetailSize is the outer width of the detail pane and the inner height of the panes, as
-// viewGlossary splits the screen in the active glossary layout.
-func (m model) glossaryDetailSize() (dw, innerH int) {
+// glossaryDetailSize is the area of the cards inside the Details pane, as viewGlossary splits the
+// screen in the active glossary layout: the pane's outer width less its border, the inner height of
+// the panes.
+func (m model) glossaryDetailSize() (cardsW, cardsH int) {
 	w, h := m.size()
 	_, _, avail := m.chrome(w, h)
-	_, dw = m.gloss.layout.widths(w - 2)
-	return dw, max(avail-2, 1)
+	_, dw := m.gloss.layout.widths(w - 2)
+	return dw - 2, max(avail-2, 1)
 }
 
 // glossaryTree is the tree pane: one row per visible node, indented by depth.
@@ -300,8 +301,9 @@ func (m model) glossaryTree(outerW, innerH int) string {
 	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, "Glossary", outerW-2, innerH, m.focus == focusList)
 }
 
-// treeRow is one row: the indent, "+" or "-" for a node with children, and the label. The kind of
-// the node is the badge of the detail pane, not text in the row.
+// treeRow is one row: the indent, "+" or "-" for a node with children, and the label; a term that
+// belongs to its collection only by inherited membership stands after "↳ ". The kind of the node is
+// the badge of the detail pane, not text in the row.
 func (m model) treeRow(r grow, w int) string {
 	n := r.n
 	mark := "  "
@@ -314,24 +316,32 @@ func (m model) treeRow(r grow, w int) string {
 	label := n.label
 	if n.kind == nodeRoot || n.kind == nodeHierarchy {
 		label = theme.Header.Render(label)
-	} else if n.kind == nodeNote || n.inherited {
+	} else if n.kind == nodeNote {
 		label = theme.Muted.Render(label)
+	}
+	if n.inherited {
+		mark += "↳ "
 	}
 	return truncate(strings.Repeat("  ", r.depth)+mark+label, w)
 }
 
-// glossaryDetail is the detail pane of the node under the cursor: its cards, outerW cells wide and
-// innerH+2 lines high (the height of the tree pane with its border), scrolled by the user.
+// glossaryDetail is the Details pane of the node under the cursor: its cards, scrolled by the user,
+// framed outerW cells wide and innerH+2 lines high (the height of the tree pane with its border). The
+// title names why the node cannot be edited here, if it cannot.
 func (m model) glossaryDetail(outerW, innerH int) string {
-	h := innerH + 2
-	lines := m.glossaryCards(outerW, h)
-	lines = lines[min(m.gloss.scroll, max(len(lines)-h, 0)):]
-	lines = lines[:min(len(lines), h)]
-	blank := strings.Repeat(" ", outerW)
-	for len(lines) < h {
+	w := outerW - 2
+	lines := m.glossaryCards(w, innerH)
+	lines = lines[min(m.gloss.scroll, max(len(lines)-innerH, 0)):]
+	lines = lines[:min(len(lines), innerH)]
+	blank := strings.Repeat(" ", w)
+	for len(lines) < innerH {
 		lines = append(lines, blank)
 	}
-	return strings.Join(lines, "\n")
+	title := "Details"
+	if reason := m.lockReason(m.gloss.focused()); reason != "" {
+		title += valueSep + reason
+	}
+	return titledBox(lines, title, w, theme.Overlay)
 }
 
 // scopesOf are the scopes of registers.

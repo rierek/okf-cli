@@ -67,6 +67,18 @@ func boxBottomBorder(hotkey string, width int, frame lipgloss.Style) string {
 	return frame.Render("╰"+borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╯")
 }
 
+// boxBottomBorderNote is boxBottomBorder with a muted note in place of the hotkey badge, for a card
+// that has no key and says why; a width too narrow for the note gives the plain border.
+func boxBottomBorderNote(note string, width int, frame lipgloss.Style) string {
+	const minRightDashes, minLeftDashes = 3, 1
+	text := theme.Muted.Render(" " + note + " ")
+	fill := width - 2 - lipgloss.Width(text) - minRightDashes
+	if fill < minLeftDashes {
+		return frame.Render("╰" + borderDashes(width-2) + "╯")
+	}
+	return frame.Render("╰"+borderDashes(fill)) + text + frame.Render(borderDashes(minRightDashes)+"╯")
+}
+
 // boxTopBorderHotkey builds the ╭─ label ─…─ (x) ───╮ row at exactly width cells: boxTopBorder with
 // the hotkey on the right, where boxBottomBorder puts it. A box whose height follows its content
 // carries its key here, because its top border stays in view when the pane scrolls (lif bt-oox1).

@@ -84,12 +84,13 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			continue
 		}
 		edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
+		save := func(m model, c string) (tea.Model, tea.Cmd) { return m.saveField(edit, c) }
 		switch f.field {
 		case "status":
-			next := m.openValueMenu(edit, "Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status)
+			next := m.openValueMenu("Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status, saveHint, save)
 			return next, nil, true
 		case "language_neutral":
-			next := m.openValueMenu(edit, "Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral))
+			next := m.openValueMenu("Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral), saveHint, save)
 			return next, nil, true
 		case "summary", "description":
 			was := n.rec.Summary
@@ -248,17 +249,22 @@ func (m model) planMembership(edit fieldEdit, changes []memberChange) *fieldPlan
 // fieldEdit names one field of one own term: the query of the plan, the name of the notice.
 type fieldEdit struct{ term, name, field string }
 
-// valueMenu is the state of overlayValueMenu: the choices of one field, the cursor on one of them.
+// valueMenu is the state of overlayValueMenu: the choices of one value, the cursor on one of them;
+// pick applies a new choice, hint is the footer of the box.
 type valueMenu struct {
-	edit    fieldEdit
+	pick    func(m model, choice string) (tea.Model, tea.Cmd)
+	hint    string
 	title   string
 	options []string
 	current string
 	cursor  int
 }
 
-func (m model) openValueMenu(edit fieldEdit, title string, options []string, current string) model {
-	vm := valueMenu{edit: edit, title: title, options: options, current: current}
+// saveHint is the hint of a value menu that saves its choice.
+const saveHint = "enter: save   esc: cancel"
+
+func (m model) openValueMenu(title string, options []string, current, hint string, pick func(model, string) (tea.Model, tea.Cmd)) model {
+	vm := valueMenu{pick: pick, hint: hint, title: title, options: options, current: current}
 	for i, o := range options {
 		if o == current {
 			vm.cursor = i
@@ -269,7 +275,7 @@ func (m model) openValueMenu(edit fieldEdit, title string, options []string, cur
 }
 
 // keyValueMenu handles a key while the value menu is open (full capture): up and down move, enter
-// saves a new choice at once (enter on the current value only closes), esc closes without a change.
+// applies a new choice at once (enter on the current value only closes), esc closes without a change.
 func (m model) keyValueMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	vm := m.vmenu
 	switch {
@@ -280,7 +286,7 @@ func (m model) keyValueMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Open):
 		m.overlay, m.vmenu = overlayNone, valueMenu{}
 		if choice := vm.options[vm.cursor]; choice != vm.current {
-			return m.saveField(vm.edit, choice)
+			return vm.pick(m, choice)
 		}
 	case keybind.Matches(msg, keys.Back):
 		m.overlay, m.vmenu = overlayNone, valueMenu{}
@@ -302,7 +308,7 @@ func (m model) valueMenuBox() string {
 		}
 		rows[i] = row
 	}
-	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), "enter: save   esc: cancel", clampModalWidth(32, m.width), theme.Mauve)
+	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), vm.hint, clampModalWidth(32, m.width), theme.Mauve)
 }
 
 // fieldPlan is the plan of one field save: one `set`, or for Collections the unassign and assign

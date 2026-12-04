@@ -23,12 +23,6 @@ test: go-test
 go-test:
     go test -C {{go_dir}} ./...
 
-# Abnahmewurzel fuer die Glossar-TUI nach DIR schreiben (relativ zum Aufrufverzeichnis; Term-Verweis, verschachtelte Sammlung, Sammlungsverweis, fremder Term) und den Aufruf ausgeben; die Demo laeuft in mocha, fuer latte `[tui]` mit `theme = "latte"` an DIR/config/okf/config.toml anhaengen
-tui-demo-root DIR:
-    OKFT_DEMO_ROOT={{quote(join(invocation_directory(), DIR))}} go test -C {{go_dir}} ./internal/tui -run '^TestDemoRoot$' -count=1
-    @printf '%s\n' {{quote("XDG_CONFIG_HOME=" + quote(join(invocation_directory(), DIR) + "/config") + " OKFT_ROOT=" + quote(join(invocation_directory(), DIR) + "/own") + " OKFT_DIR=" + quote(justfile_directory()) + " okft tui")}}
-    @printf '%s\n' 'The demo runs mocha. For latte append "[tui]" and theme = "latte" (own line) to DIR/config/okf/config.toml.'
-
 # Go-Binary bauen (statisch, ohne cgo) nach go/bin/okf
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf

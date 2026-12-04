@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
@@ -305,7 +306,7 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	m = m.reflowGlossary()
 	for _, r := range m.gloss.rows {
 		row := m.treeRow(r, 200)
-		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-") != "" {
+		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-↳") != "" {
 			t.Errorf("row %q: want only indent, marker and the name %q", row, r.n.label)
 		}
 	}

@@ -270,7 +270,7 @@ func TestCardSaveHoldsAFindingWithoutAKind(t *testing.T) {
 	}
 }
 
-// Criterion 4 and the write lock: only an own term has card keys; a foreign term, a collection and
+// Criterion 4 and the lock: only an own term has card keys; a foreign term, a collection and
 // the root take none and show none in a frame; the footer offers them on an own term only, and no
 // key renames. (The text cards with c and d sit below the pane at this size: TestCardKeysSitInTheirFrame.)
 func TestCardKeysOnlyOnOwnTerms(t *testing.T) {

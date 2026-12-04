@@ -30,7 +30,7 @@ func kindTone(kind string) string {
 		return "mauve"
 	case "collection":
 		return "blue"
-	case "reference":
+	case "reference", "inher. ref":
 		return "pink"
 	}
 	return "teal" // term
@@ -47,7 +47,12 @@ func badgeKind(n *gnode) string {
 	case nodeColRef:
 		return "reference"
 	case nodeTerm:
-		if n.ref != nil {
+		switch {
+		case n.inherited && n.ref != nil:
+			return "inher. ref"
+		case n.inherited:
+			return "inher. term"
+		case n.ref != nil:
 			return "reference"
 		}
 		return "term"
@@ -82,9 +87,9 @@ func statusText(status string) string {
 	return lipgloss.NewStyle().Foreground(theme.ToneText(tone)).Render(status)
 }
 
-// indirectSuffix marks a membership that is no direct one in the Collections line, in plain text so
+// inheritedSuffix marks a membership that is no direct one in the Collections line, in plain text so
 // that it reads without colour.
-const indirectSuffix = " (indirect)"
+const inheritedSuffix = " (inherited)"
 
 // memberIDs are the IDs under which an own collection lists the term of n: an own term reference to
 // it, and the term itself when it is an own term.
@@ -99,14 +104,14 @@ func (m model) memberIDs(n *gnode) []string {
 	return ids
 }
 
-// indirectMark is indirectSuffix, muted, for a collection (or collection reference) c that holds the
+// inheritedMark is inheritedSuffix, muted, for a collection (or collection reference) c that holds the
 // term only through a nested collection, a parent or a collection reference, "" for a collection that
 // lists one of ids as a member: the memberships the `o` editor of the Collections line changes.
-func indirectMark(c *glossary.Record, ids []string) string {
+func inheritedMark(c *glossary.Record, ids []string) string {
 	if c.Kind == glossary.KindCollection && slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(c.Members, id) }) {
 		return ""
 	}
-	return theme.Muted.Render(indirectSuffix)
+	return theme.Muted.Render(inheritedSuffix)
 }
 
 // card is one card of the pane: its label in the top border and its content lines.
@@ -125,9 +130,10 @@ func (m model) glossaryCards(w, h int) []string {
 	inner := max(w, 8) - 4
 	head, rows, before, desc, after := m.nodeCards(n, inner)
 	hot := m.cardKeys(n)
+	notes := m.cardNotes(n)
 	out := strings.Split(m.headCard(n, head, w), "\n")
 	for _, r := range rows {
-		out = append(out, rowCards(r, hot, w)...)
+		out = append(out, rowCards(r, hot, notes, w)...)
 	}
 	for _, c := range before {
 		out = append(out, c.box(hot, w)...)
@@ -183,12 +189,13 @@ func (m model) headCard(n *gnode, handle string, w int) string {
 }
 
 // rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
-// one per line. keys maps the label of an editable cell to its key.
-func rowCards(cells []gridCell, keys map[string]string, w int) []string {
+// one per line. keys maps the label of an editable cell to its key, notes the label of a locked cell
+// to the muted note that stands in place of its key.
+func rowCards(cells []gridCell, keys, notes map[string]string, w int) []string {
 	if w < cardStackW {
 		var out []string
 		for _, c := range cells {
-			out = append(out, strings.Split(cellCard(c, keys[c.label], w), "\n")...)
+			out = append(out, strings.Split(cellCard(c, keys[c.label], notes[c.label], w), "\n")...)
 		}
 		return out
 	}
@@ -198,7 +205,7 @@ func rowCards(cells []gridCell, keys map[string]string, w int) []string {
 		if i > 0 {
 			boxes = append(boxes, " \n \n ")
 		}
-		boxes = append(boxes, cellCard(c, keys[c.label], widths[i]))
+		boxes = append(boxes, cellCard(c, keys[c.label], notes[c.label], widths[i]))
 	}
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
 }
@@ -207,10 +214,15 @@ func rowCards(cells []gridCell, keys map[string]string, w int) []string {
 var menuCards = []string{"Status", "Language-neutral"}
 
 // cellCard is one single-line card of a row in w cells. An editable cell has a fixed height, so its
-// key goes into the bottom border (R5); a cell with a value menu ends its value line in ▾.
-func cellCard(c gridCell, key string, w int) string {
+// key goes into the bottom border (R5); a cell with a value menu ends its value line in ▾. A locked
+// cell without a key carries note there instead.
+func cellCard(c gridCell, key, note string, w int) string {
 	w = max(w, 8)
 	if key == "" {
+		if note != "" {
+			frame := cardFrame()
+			return panelBoxWith(boxTopBorder(c.label, w, frame), boxBottomBorderNote(note, w, frame), truncate(c.value, w-4), w)
+		}
 		return panelBox(c.label, truncate(c.value, w-4), w)
 	}
 	content := truncate(c.value, w-4)
@@ -325,9 +337,8 @@ func (m model) collectionCards(n *gnode, w int) (string, [][]gridCell, []card, *
 		[]card{listCard("Members", members, w)}
 }
 
-// colRefCards are the cards of a collection reference: the terms it brings, and its origin and write
-// lock from the register the reference finally ends in (Set.CollectionOrigin), not from the text of
-// its target.
+// colRefCards are the cards of a collection reference: the terms it brings, and its origin from the
+// register the reference finally ends in (Set.CollectionOrigin), not from the text of its target.
 func (m model) colRefCards(n *gnode, w int) (string, [][]gridCell, []card, *card, []card) {
 	set := m.gloss.set
 	origin := []field{{"target", nonEmpty(n.rec.Target)}}
@@ -341,18 +352,15 @@ func (m model) colRefCards(n *gnode, w int) (string, [][]gridCell, []card, *card
 		origin = append(origin, field{"origin", []string{"this project"}})
 	default:
 		word, _ := set.Origin(target, true)
-		origin = append(origin,
-			field{"origin", []string{word + valueSep + "project " + reg.Scope}},
-			field{"write lock", []string{"read-only: the collection belongs to project " + reg.Scope + ", change it there"}})
+		origin = append(origin, field{"origin", []string{word + valueSep + "project " + reg.Scope}})
 	}
 	rows := [][]gridCell{{{"Terms", fmt.Sprint(n.count)}}}
 	return set.Own.HandleOf(n.rec) + "#" + n.rec.ID, rows, nil, nil, []card{fieldsCard("Origin", w, origin...)}
 }
 
-// termCards are the cards of a term: status, language-neutral and part of; aliases and avoid; the
-// summary and the description; the relations; the references; for a term of another register its
-// origin and write lock. A term that shows through a term reference heads with `reference to
-// <handle>`.
+// termCards are the cards of a term: status and language-neutral; aliases and avoid; the summary
+// and the description; the relations; the references; for a term of another register its origin.
+// A term that shows through a term reference heads with `reference to <handle>`.
 func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, []card) {
 	set := m.gloss.set
 	rec, reg := n.rec, n.reg
@@ -367,22 +375,17 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 			aliases[i] += " (" + a.Lang + ")"
 		}
 	}
-	var cols, colLines []string
+	var colLines []string
 	ids := m.memberIDs(n)
 	for _, c := range m.gloss.holds[tkey(reg, rec)] {
-		cols = append(cols, c.Name)
-		colLines = append(colLines, c.Name+indirectMark(c, ids))
-	}
-	partOf := "-"
-	if len(cols) > 0 {
-		partOf = fmt.Sprint(len(cols)) + valueSep + cols[0]
+		colLines = append(colLines, c.Name+inheritedMark(c, ids))
 	}
 	neutral := "no"
 	if rec.LanguageNeutral {
 		neutral = "yes"
 	}
 	rows := [][]gridCell{
-		{{"Status", statusText(rec.Status)}, {"Language-neutral", neutral}, {"Part of", partOf}},
+		{{"Status", statusText(rec.Status)}, {"Language-neutral", neutral}},
 		{{"Aliases", orDash(strings.Join(aliases, valueSep))}, {"Avoid", orDash(strings.Join(rec.Avoid, valueSep))}},
 	}
 
@@ -404,10 +407,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	}
 	after := []card{fieldsCard("Relations", w, relations...), listCard(refLabel, refs, w)}
 	if reg != set.Own {
-		origin := []field{
-			{"origin", []string{n.origin + valueSep + "project " + reg.Scope}},
-			{"write lock", []string{"read-only: the term belongs to project " + reg.Scope + ", change it there"}},
-		}
+		origin := []field{{"origin", []string{n.origin + valueSep + "project " + reg.Scope}}}
 		if n.ref != nil {
 			origin = append(origin, field{"via", []string{"term reference " + n.ref.ID + ", reach " + orDash(n.ref.Reach)}})
 		}
@@ -418,4 +418,32 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	}
 	desc := textCard("Description", rec.Description, w)
 	return handle, rows, []card{textCard("Summary", rec.Summary, w)}, &desc, after
+}
+
+// lockReason says why node n cannot be edited here, for the title of the Details pane; "" for a node
+// with nothing to say.
+func (m model) lockReason(n *gnode) string {
+	if n == nil {
+		return ""
+	}
+	switch n.kind {
+	case nodeTerm:
+		if n.reg != m.gloss.set.Own {
+			return "read-only · term of project " + n.reg.Scope
+		}
+	case nodeColRef:
+		return "read-only · collection reference"
+	case nodeCollection:
+		return "members change on each term (" + keys.GlossaryCollections.Help().Key + ")"
+	}
+	return ""
+}
+
+// cardNotes maps the label of a locked card of node n to the note in place of its key: the Status
+// of an own approved term, which `set` cannot move; nil for any other node.
+func (m model) cardNotes(n *gnode) map[string]string {
+	if m.editable(n) && n.rec.Status == glossary.StatusApproved {
+		return map[string]string{"Status": "approved · fixed"}
+	}
+	return nil
 }
