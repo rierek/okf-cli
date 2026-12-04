@@ -366,7 +366,7 @@ func (m model) glossaryDialogBox() string {
 		in := d.input
 		in.Width = m.nameWidth()
 		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
-		return m.stableBox(d.title, body, bindings(relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")), theme.Mauve)
+		return m.stableBox(d.title, body, bindings(relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")), theme.BorderFocus)
 	}
 	lines := m.dialogLines()
 	rows := m.dialogRows()
@@ -376,9 +376,9 @@ func (m model) glossaryDialogBox() string {
 	if len(lines) > m.stableRows() {
 		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
 	}
-	border := theme.Mauve
+	border := theme.BorderFocus
 	if d.remove {
-		border = theme.Red
+		border = theme.Danger
 	}
 	var footer string
 	switch {
@@ -394,17 +394,7 @@ func (m model) glossaryDialogBox() string {
 	title := d.title
 	if d.stage == stageRefused {
 		title += ": refused"
-		border = theme.Red
+		border = theme.Danger
 	}
 	return m.stableBox(title, body, footer, border)
-}
-
-// pressInGlossary presses b in the glossary view, the only place where the key acts; the field of
-// the view gives up the focus first, the way the command center left it.
-func (m model) pressInGlossary(name string, b keybind.Binding) (tea.Model, tea.Cmd) {
-	if m.screen != screenGlossary {
-		return m.showToast(toastWarn, name, "Works in the glossary view, open it with view: glossary.", false)
-	}
-	next, _ := m.setFocus(focusList)
-	return next.(model).press(b)
 }

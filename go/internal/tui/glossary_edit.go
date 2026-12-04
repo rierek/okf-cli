@@ -368,7 +368,7 @@ func (m model) valueMenuBox() string {
 		rows[i] = row
 	}
 	footer := renderBindings([]keybind.Binding{keys.Up, keys.Down, relabel(keys.Open, vm.verb), relabel(keys.Back, "cancel")})
-	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), footer, m.modalWidth(modalSmall), theme.Mauve)
+	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), footer, m.modalWidth(modalSmall), theme.BorderFocus)
 }
 
 // fieldPlan is the plan of one field save: one `set`, or for Collections the unassign and assign
@@ -498,8 +498,8 @@ func (m model) fieldConfirmBox() string {
 		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
 	}
 	footer := renderBindings([]keybind.Binding{relabel(keys.Confirm, "write anyway"), relabel(keys.Cancel, "discard")})
-	title := lipgloss.NewStyle().Foreground(theme.Yellow).Render("Changes in other registers: " + m.pending.edit.field + " of " + m.pending.edit.name)
-	return m.stableBox(title, body, footer, theme.Yellow)
+	title := lipgloss.NewStyle().Foreground(theme.Warn).Render("Changes in other registers: " + m.pending.edit.field + " of " + m.pending.edit.name)
+	return m.stableBox(title, body, footer, theme.Warn)
 }
 
 // writeField starts the write of the plans in order, off the UI loop. The answer is

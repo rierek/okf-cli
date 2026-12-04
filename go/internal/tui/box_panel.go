@@ -13,7 +13,7 @@ import (
 )
 
 // cardFrame is the style of a card border. It is built per call: the theme can change at run time.
-func cardFrame() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Overlay) }
+func cardFrame() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.BorderIdle) }
 
 // panelBox frames pre-rendered multi-line content as a titled box of exactly width cells: the label
 // in the top border, each content line framed by │ … │. content is wrapped to the inner width

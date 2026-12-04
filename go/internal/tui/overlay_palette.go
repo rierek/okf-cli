@@ -23,70 +23,79 @@ type paletteState struct {
 }
 
 // command is one row of the command center: `<verb>: <object>` (or a bare verb), the key that
-// runs the same action (zero for a view that has no key) and the action itself.
+// runs the same action, the action itself and the precondition that lists it (nil: always).
 type command struct {
 	name string
 	key  keybind.Binding
 	run  func(model) (tea.Model, tea.Cmd)
+	when func(model) bool
 }
 
-// paletteCommands lists every action of the key map and every view, sorted by name. An action
-// that a key runs on the focused hit or buffer entry runs by pressing that key; the commands that
-// the other keys of the map own (cursor steps, focus ring, dialogs, text box, filter menus) are
-// not listed, see TestPaletteCoversKeyMap.
+func (m model) onHit() bool      { return m.screen == screenSearch && m.search.focused() != nil }
+func (m model) inBuffer() bool   { return m.screen == screenBuffer }
+func (m model) hasEntries() bool { return m.inBuffer() && len(m.buf.entries) > 0 }
+func (m model) inGlossary() bool { return m.screen == screenGlossary }
+func notIn(s screenKind) func(model) bool {
+	return func(m model) bool { return m.screen != s }
+}
+
+// paletteCommands lists every action of the key map and every view, sorted by name. A command
+// that acts on a hit, a buffer entry or a glossary node is listed only where its key acts; the
+// other keys of the map (cursor steps, focus ring, dialogs, text box, filter menus) have no
+// command, see TestPaletteCoversKeyMap.
 func paletteCommands() []command {
 	k := keys
+	press := func(b keybind.Binding) func(model) (tea.Model, tea.Cmd) {
+		return func(m model) (tea.Model, tea.Cmd) { return m.press(b) }
+	}
+	// inGloss gives the field of the glossary view up the focus first, as the key finds it.
+	inGloss := func(b keybind.Binding) func(model) (tea.Model, tea.Cmd) {
+		return func(m model) (tea.Model, tea.Cmd) {
+			next, _ := m.setFocus(focusList)
+			return next.(model).press(b)
+		}
+	}
+	view := func(name string, b keybind.Binding, s screenKind) command {
+		return command{name, b, func(m model) (tea.Model, tea.Cmd) { return m.showView(s) }, notIn(s)}
+	}
 	cs := []command{
-		{"add: note", k.Note, func(m model) (tea.Model, tea.Cmd) {
-			if m.screen == screenBuffer && len(m.buf.entries) > 0 {
-				return m.press(k.Note)
-			}
-			return m.pressOnHit(k.Note)
-		}},
-		{"add: task", k.Task, func(m model) (tea.Model, tea.Cmd) { return m.pressOnHit(k.Task) }},
-		{"toggle: hit", k.BufferToggle, func(m model) (tea.Model, tea.Cmd) { return m.pressOnHit(k.BufferToggle) }},
-		{"edit: hit", k.Edit, func(m model) (tea.Model, tea.Cmd) { return m.pressOnHit(k.Edit) }},
-		{"go: first hit", k.Top, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Top) }},
-		{"go: last hit", k.Bottom, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Bottom) }},
-		{"next: layout", k.LayoutNext, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutNext) }},
-		{"previous: layout", k.LayoutPrev, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutPrev) }},
+		{"add: note", k.Note, press(k.Note), func(m model) bool { return m.onHit() || m.hasEntries() }},
+		{"add: task", k.Task, press(k.Task), model.onHit},
+		{"toggle: hit", k.BufferToggle, press(k.BufferToggle), model.onHit},
+		{"edit: hit", k.Edit, press(k.Edit), model.onHit},
+		{"next: layout", k.LayoutNext, press(k.LayoutNext), nil},
+		{"previous: layout", k.LayoutPrev, press(k.LayoutPrev), nil},
 		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) {
 			m, _ = m.showView(screenSearch)
 			return m.startSearch()
-		}},
+		}, nil},
 		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) {
 			m, _ = m.showView(screenSearch)
 			return m.setFocus(focusQuery)
-		}},
+		}, nil},
 		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) {
 			m, _ = m.showView(screenSearch)
 			return m.press(k.Filter)
-		}},
+		}, nil},
 		{"clear: filters", k.FilterClear, func(m model) (tea.Model, tea.Cmd) {
 			m, _ = m.showView(screenSearch)
 			return m.clearFilters()
-		}},
-		{"view: search", k.ViewSearch, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenSearch) }},
-		{"view: buffer", k.ViewBuffer, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenBuffer) }},
-		{"view: types", k.ViewTypes, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenTypes) }},
-		{"view: tags", k.ViewTags, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenTags) }},
-		{"view: glossary", k.ViewGlossary, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenGlossary) }},
-		{"rename: entry", k.GlossaryRename, func(m model) (tea.Model, tea.Cmd) {
-			return m.pressInGlossary("rename: entry", k.GlossaryRename)
-		}},
-		{"remove: register entry", k.GlossaryRemove, func(m model) (tea.Model, tea.Cmd) {
-			return m.pressInGlossary("remove: register entry", k.GlossaryRemove)
-		}},
-		{"open: entry in its project", k.GlossaryJump, func(m model) (tea.Model, tea.Cmd) {
-			return m.pressInGlossary("open: entry in its project", k.GlossaryJump)
-		}},
-		{"remove: entry", k.BufferDrop, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("remove: entry", k.BufferDrop) }},
-		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},
-		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }},
-		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }},
-		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }},
-		{"help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }},
-		{"quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.openConfirm(quitDialog), nil }},
+		}, nil},
+		view("view: search", k.ViewSearch, screenSearch),
+		view("view: buffer", k.ViewBuffer, screenBuffer),
+		view("view: types", k.ViewTypes, screenTypes),
+		view("view: tags", k.ViewTags, screenTags),
+		view("view: glossary", k.ViewGlossary, screenGlossary),
+		{"rename: entry", k.GlossaryRename, inGloss(k.GlossaryRename), model.inGlossary},
+		{"remove: register entry", k.GlossaryRemove, inGloss(k.GlossaryRemove), model.inGlossary},
+		{"open: entry in its project", k.GlossaryJump, inGloss(k.GlossaryJump), model.inGlossary},
+		{"remove: entry", k.BufferDrop, press(k.BufferDrop), model.hasEntries},
+		{"clear: buffer", k.BufferClear, press(k.BufferClear), model.hasEntries},
+		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }, nil},
+		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }, nil},
+		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }, nil},
+		{"show: help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }, nil},
+		{"app: quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.openConfirm(quitDialog), nil }, nil},
 	}
 	slices.SortStableFunc(cs, func(a, b command) int { return strings.Compare(a.name, b.name) })
 	return cs
@@ -114,26 +123,11 @@ func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
 	return m.handleKey(keyOf(b))
 }
 
-// pressOnHit presses b on the focused hit of the search screen; without a hit it only says so.
-func (m model) pressOnHit(b keybind.Binding) (tea.Model, tea.Cmd) {
-	m, _ = m.showView(screenSearch)
-	if m.search.focused() == nil {
-		return m.showToast(toastWarn, "No hit under the cursor", "Run a search first.", false)
-	}
-	return m.press(b)
-}
-
-// pressInBuffer presses b in the buffer view, the only place where the key acts.
-func (m model) pressInBuffer(name string, b keybind.Binding) (tea.Model, tea.Cmd) {
-	if m.screen != screenBuffer {
-		return m.showToast(toastWarn, name, "Works in the buffer view, open it with view: buffer.", false)
-	}
-	return m.press(b)
-}
-
 // palFiltered is the commands that match the filter text, in the order of paletteCommands.
 func (m model) palFiltered() []command {
-	return slices.DeleteFunc(paletteCommands(), func(c command) bool { return !fuzzyMatch(m.palette.query, c.name) })
+	return slices.DeleteFunc(paletteCommands(), func(c command) bool {
+		return c.when != nil && !c.when(m) || !fuzzyMatch(m.palette.query, c.name)
+	})
 }
 
 // openPalette opens the command center with an empty filter.
@@ -197,5 +191,5 @@ func (m model) paletteBox() string {
 		return name + pad + theme.Dim.Render(hint)
 	}))
 	footer := theme.Dim.Render("type to filter") + " · " + renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.ShowDetail, "run"), relabel(keys.Back, "close")})
-	return modalPanel("Command center", b.String(), footer, w, theme.Mauve)
+	return modalPanel("Command center", b.String(), footer, w, theme.BorderFocus)
 }

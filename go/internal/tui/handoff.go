@@ -249,5 +249,5 @@ func (m model) agentsBox() string {
 	}
 	visible := max(min(len(rows), m.height-8), 1)
 	footer := renderBindings([]keybind.Binding{keys.Up, keys.Down, relabel(keys.Run, "send"), relabel(keys.Back, "cancel")})
-	return modalPanel("Send to agent", strings.Join(windowAround(rows, visible, p.cursor), "\n"), footer, w, theme.Mauve)
+	return modalPanel("Send to agent", strings.Join(windowAround(rows, visible, p.cursor), "\n"), footer, w, theme.BorderFocus)
 }

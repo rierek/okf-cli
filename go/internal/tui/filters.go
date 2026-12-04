@@ -433,5 +433,5 @@ func (m model) filterMenuBox() string {
 	if m.filters.search.shown() {
 		body = truncate(m.filters.search.line(), w-2) + "\n" + body
 	}
-	return modalPanel(title, body, footer, w, theme.Mauve)
+	return modalPanel(title, body, footer, w, theme.BorderFocus)
 }

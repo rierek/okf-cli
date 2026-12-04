@@ -255,5 +255,5 @@ func (m model) rootMenuBox() string {
 	if rm.search.shown() {
 		body = rm.search.line() + "\n" + body
 	}
-	return modalPanel("Root", body, footer, w, theme.Mauve)
+	return modalPanel("Root", body, footer, w, theme.BorderFocus)
 }

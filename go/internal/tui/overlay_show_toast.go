@@ -106,9 +106,9 @@ func (m model) escDismissesToast() bool {
 func toastKindColor(k toastKind) lipgloss.Color {
 	switch k {
 	case toastError:
-		return theme.Red
+		return theme.Danger
 	case toastWarn:
-		return theme.Yellow
+		return theme.Warn
 	default:
 		return theme.Blue
 	}

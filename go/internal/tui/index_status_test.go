@@ -143,8 +143,8 @@ func TestDotColours(t *testing.T) {
 	for s, want := range map[indexState]string{
 		indexUnknown: string(theme.Overlay),
 		indexCurrent: string(theme.Green),
-		indexStale:   string(theme.Yellow),
-		indexAbsent:  string(theme.Red),
+		indexStale:   string(theme.Warn),
+		indexAbsent:  string(theme.Danger),
 	} {
 		if got := string(s.color()); got != want {
 			t.Errorf("state %d colour = %s, want %s", s, got, want)
@@ -187,7 +187,7 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	if m.lexical.state != indexAbsent {
 		t.Error("the dot keeps its colour while the build runs")
 	}
-	if !strings.Contains(m.View(), "◐") {
+	if !strings.Contains(m.View(), "lexical …") {
 		t.Error("a running refresh is visible in the header")
 	}
 	m = settleIndex(m, cmd)

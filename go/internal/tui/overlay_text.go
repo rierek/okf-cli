@@ -87,5 +87,5 @@ func (m model) handleTextEdited(msg textEditedMsg) (model, tea.Cmd) {
 // textBox is the text overlay.
 func (m model) textBox() string {
 	footer := renderBindings([]keybind.Binding{keys.TextSave, keys.TextNewline, keys.TextEdit, relabel(keys.Back, "cancel")})
-	return m.stableBox(m.text.title, m.text.area.View(), footer, theme.Mauve)
+	return m.stableBox(m.text.title, m.text.area.View(), footer, theme.BorderFocus)
 }

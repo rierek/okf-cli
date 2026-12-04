@@ -1,5 +1,5 @@
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│> /srv/catalogue: Glossary                          lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│> /srv/catalogue: Glossary                          lexical …  semantic …  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮│
 ││/ name, alias, summary, id or handle                                                                                ││
@@ -10,7 +10,7 @@
 │╭─ Glossary · demo ────────────────────────────────────────────────────────╮╭─ Details ──────────────────────────────╮│
 ││  - demo                                                                  ││╭─ Name · Handle ─────────────  term  ─╮││
 ││    - Basics                                                              │││ Alpha with a rather long name that … │││
-││      + Alpha with a rather long name that the narrow tree must cut       │││ demo.trm.alpha-with-a-rather-long-n… │││
+││▸     + Alpha with a rather long name that the narrow tree must cut       │││ demo.trm.alpha-with-a-rather-long-n… │││
 ││      + Shared                                                            ││╰──────────────────────────────────────╯││
 ││    + Outer                                                               ││╭─ Status ─────────────────────────────╮││
 ││    + Extcol                                                              │││ approved                             │││

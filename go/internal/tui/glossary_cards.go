@@ -218,7 +218,7 @@ func (f cardFocus) mark(label string) (string, lipgloss.Style) {
 	if f.sub != "" {
 		label += " › " + f.sub
 	}
-	return label, lipgloss.NewStyle().Foreground(theme.Mauve)
+	return label, lipgloss.NewStyle().Foreground(theme.BorderFocus)
 }
 
 // revealField scrolls the Details pane so that the card of the focused field shows (KEY-26).

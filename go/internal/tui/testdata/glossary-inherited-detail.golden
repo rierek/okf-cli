@@ -1,5 +1,5 @@
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│> /srv/catalogue: Glossary      lexical ◐  semantic ◐  buffer 0  ctrl+k commands · ? help · q quit│
+│> /srv/catalogue: Glossary      lexical …  semantic …  buffer 0  ctrl+k commands · ? help · q quit│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │╭─ Query ────────────────────────────────────────────────────────────────────────────────────────╮│
 ││/ name, alias, summary, id or handle                                                            ││

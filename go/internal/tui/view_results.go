@@ -117,7 +117,7 @@ func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 	title = truncate(title, max(titleW-badgeW, 1))
 	pad := strings.Repeat(" ", max(titleW-badgeW-ansi.StringWidth(title), 0)+2)
 	if deprecated {
-		title += " " + lipgloss.NewStyle().Foreground(theme.Yellow).Render(deprecatedBadge)
+		title += " " + lipgloss.NewStyle().Foreground(theme.Warn).Render(deprecatedBadge)
 	}
 	return mark + title + pad + theme.Muted.Render(meta)
 }

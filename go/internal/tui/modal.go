@@ -26,7 +26,7 @@ func rebaseBg(s string) string {
 }
 
 // modalBox frames pre-rendered content as a floating overlay modal.
-// border is theme.Mauve (default) or theme.Red (destructive dialogs).
+// border is theme.BorderFocus (default) or theme.Danger (destructive dialogs).
 func modalBox(inner string, width int, border lipgloss.Color) string {
 	return lipgloss.NewStyle().
 		Width(width).

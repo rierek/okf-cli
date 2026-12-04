@@ -179,9 +179,9 @@ func (m model) queryBox(outerW int) string {
 		m.query.Width = max(m.query.Width-lipgloss.Width(indicator)-1, 1)
 		row = m.query.View() + " " + indicator
 	}
-	col := theme.Overlay
+	col := theme.BorderIdle
 	if m.focus == focusQuery {
-		col = theme.Teal
+		col = theme.BorderFocus
 	}
 	return titledBox([]string{row}, "Query", inner, col)
 }

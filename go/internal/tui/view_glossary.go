@@ -455,9 +455,9 @@ func (m model) glossaryDetail(outerW, innerH int) string {
 	if reason := m.lockReason(m.gloss.focused()); reason != "" {
 		title += valueSep + reason
 	}
-	col := theme.Overlay
+	col := theme.BorderIdle
 	if m.focus == focusDetail {
-		col = theme.Mauve
+		col = theme.BorderFocus
 	}
 	return titledBox(lines, title, w, col)
 }

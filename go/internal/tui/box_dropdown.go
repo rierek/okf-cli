@@ -105,9 +105,9 @@ func dropdownBox(label, value string, width int, focused, menu bool) string {
 	if width < 8 {
 		width = 8
 	}
-	borderColor := theme.Overlay
+	borderColor := theme.BorderIdle
 	if focused {
-		borderColor = theme.Mauve
+		borderColor = theme.BorderFocus
 	}
 	frame := lipgloss.NewStyle().Foreground(borderColor)
 

@@ -133,7 +133,7 @@ func TestGlossaryFilterBar(t *testing.T) {
 	if m.gloss.f.show != showOwn || len(foreign) > 0 {
 		t.Errorf("show %v lists foreign terms %q", m.gloss.f.show, foreign)
 	}
-	if bar := m.glossaryFilterBar(100); !strings.Contains(bar, peachText().Render("Own only")) || !hasColour(peachText().Render("x"), "38", string(theme.Peach)) {
+	if bar := m.glossaryFilterBar(100); !strings.Contains(bar, peachText().Render("Own only")) || !hasColour(peachText().Render("x"), "38", string(theme.Signal)) {
 		t.Errorf("Own only is not peach: %q", bar)
 	}
 	if all, _ := press(m, "X"); all.gloss.f.show != showAll {

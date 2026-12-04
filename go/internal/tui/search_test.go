@@ -447,7 +447,7 @@ func TestQueryFieldHeaderHintsCommandCenter(t *testing.T) {
 }
 
 // Every pane of the search screen carries its title on the top border; the query field has its own
-// frame, in teal while it has the focus and in the pane border colour otherwise.
+// frame, in focusBorder while it has the focus and in the pane border colour otherwise.
 func TestSearchPanesAreTitledAndQueryFramed(t *testing.T) {
 	m := onFixture(t, 120, 30)
 	prev := lipgloss.ColorProfile()
@@ -457,13 +457,13 @@ func TestSearchPanesAreTitledAndQueryFramed(t *testing.T) {
 	if plain := ansi.Strip(focused); !strings.Contains(plain, "─ Query ") || !strings.Contains(plain, "╭") || !strings.Contains(plain, "╯") {
 		t.Errorf("query field is not a titled rounded box:\n%s", focused)
 	}
-	teal := lipgloss.NewStyle().Foreground(theme.Teal).Render("╭")
-	if !strings.HasPrefix(focused, teal) {
-		t.Errorf("focused query border is not teal: %q", focused)
+	focusBorder := lipgloss.NewStyle().Foreground(theme.BorderFocus).Render("╭")
+	if !strings.HasPrefix(focused, focusBorder) {
+		t.Errorf("focused query border is not BorderFocus: %q", focused)
 	}
 	m, _ = press(m, "esc")
-	if blurred := m.queryBox(118); strings.HasPrefix(blurred, teal) {
-		t.Errorf("unfocused query border is still teal: %q", blurred)
+	if blurred := m.queryBox(118); strings.HasPrefix(blurred, focusBorder) {
+		t.Errorf("unfocused query border is still BorderFocus: %q", blurred)
 	}
 	view := ansi.Strip(m.View())
 	for _, title := range []string{"Query", "Results", "Preview"} {

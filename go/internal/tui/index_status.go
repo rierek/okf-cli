@@ -63,11 +63,24 @@ func (s indexState) color() lipgloss.Color {
 	case indexCurrent:
 		return theme.Green
 	case indexStale:
-		return theme.Yellow
+		return theme.Warn
 	case indexAbsent:
-		return theme.Red
+		return theme.Danger
 	}
 	return theme.Overlay
+}
+
+// glyph is a shape per state, so the state reads without colour (VIS-9).
+func (s indexState) glyph() string {
+	switch s {
+	case indexCurrent:
+		return "●"
+	case indexStale:
+		return "◐"
+	case indexAbsent:
+		return "○"
+	}
+	return "·"
 }
 
 // indexDot is one dot: its state and whether a check or a refresh of that index is running.
@@ -282,13 +295,12 @@ func (m model) handleIndexRefreshed(msg indexRefreshedMsg) (tea.Model, tea.Cmd) 
 	return m, tea.Batch(cmds...)
 }
 
-// dots renders the two labelled dots of the header. A dot of a running check or refresh is half
-// filled.
+// dots renders the two labelled dots of the header. A running check or refresh shows …
 func (m model) dots() string {
 	one := func(k indexKind, d indexDot) string {
-		glyph := "●"
+		glyph := d.state.glyph()
 		if d.busy || d.checking {
-			glyph = "◐"
+			glyph = "…"
 		}
 		return theme.Muted.Render(k.label()) + " " + lipgloss.NewStyle().Foreground(d.state.color()).Render(glyph)
 	}

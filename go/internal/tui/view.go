@@ -66,7 +66,7 @@ func truncate(s string, w int) string {
 func outerBorder(content string, width int) string {
 	return lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(theme.Overlay).
+		BorderForeground(theme.BorderIdle).
 		Width(width).
 		Render(content)
 }

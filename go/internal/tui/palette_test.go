@@ -22,7 +22,7 @@ func pickCmd(m model, filter string) model {
 // a dialog, a menu, the text box, the focus ring or as a cursor step; help, footer and command
 // center cannot drift apart.
 func TestPaletteCoversKeyMap(t *testing.T) {
-	notCommands := []string{"Up", "Down", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
+	notCommands := []string{"Up", "Down", "Top", "Bottom", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
 		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
 		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
 		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
@@ -45,7 +45,7 @@ func TestPaletteCoversKeyMap(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"add: note", "add: task", "view: buffer", "view: types", "view: tags",
-		"refresh: indexes", "copy: buffer", "send: buffer", "help"} {
+		"refresh: indexes", "copy: buffer", "send: buffer", "show: help", "app: quit"} {
 		if !slices.ContainsFunc(paletteCommands(), func(c command) bool { return c.name == want }) {
 			t.Errorf("no command %q", want)
 		}
@@ -71,7 +71,7 @@ func TestCtrlKOpensEverywhere(t *testing.T) {
 	if m.overlay != overlayPalette || m.query.Value() != "keep me" {
 		t.Fatalf("query field: overlay = %v, query = %q", m.overlay, m.query.Value())
 	}
-	if out := m.View(); !strings.Contains(out, "Command center") || !strings.Contains(out, "add: note") {
+	if out := m.View(); !strings.Contains(out, "Command center") || !strings.Contains(out, "view: buffer") {
 		t.Errorf("view lacks the command center:\n%s", out)
 	}
 	assertGolden(t, "palette", m)
@@ -120,7 +120,7 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(m, "add: note"); n.overlay != overlayText {
 		t.Errorf("add: note: overlay = %v, want the text box", n.overlay)
 	}
-	if n := pickCmd(m, "help"); n.overlay != overlayHelp {
+	if n := pickCmd(m, "show: help"); n.overlay != overlayHelp {
 		t.Errorf("help: overlay = %v", n.overlay)
 	}
 	m.lexical = indexDot{}
@@ -130,18 +130,15 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(m, "view: buffer"); n.screen != screenBuffer {
 		t.Errorf("view: buffer: screen = %v", n.screen)
 	}
-	if n := pickCmd(m, "quit"); n.overlay != overlayConfirm {
+	if n := pickCmd(m, "app: quit"); n.overlay != overlayConfirm {
 		t.Errorf("quit: overlay = %v, want the confirm dialog", n.overlay)
 	}
 	if n := pickCmd(m, "next: layout"); n.layout != layoutDetail {
 		t.Errorf("next: layout = %v", n.layout)
 	}
-	if n := pickCmd(m, "go: last hit"); n.search.cursor != len(n.search.hits)-1 {
-		t.Errorf("go: last hit: cursor %d of %d", n.search.cursor, len(n.search.hits))
-	}
-	// Commands of the buffer view say where they work.
-	if n := pickCmd(m, "remove: entry"); n.toast == nil || !strings.Contains(n.toast.context, "buffer view") {
-		t.Errorf("remove: entry outside the buffer view: toast = %+v", n.toast)
+	// Buffer commands are listed only in the buffer view.
+	if n := searchedOnFixture(t, "unused"); hasCmd(n, "remove: entry") || hasCmd(n, "clear: buffer") {
+		t.Error("buffer commands listed outside the buffer view")
 	}
 	b := pickCmd(addHits(t, searchedOnFixture(t, "unused"), 0, 1), "view: buffer")
 	if n := pickCmd(b, "remove: entry"); len(n.buf.entries) != 1 {
@@ -150,10 +147,22 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(b, "clear: buffer"); n.overlay != overlayConfirm {
 		t.Errorf("clear: buffer: overlay = %v, want the confirm dialog", n.overlay)
 	}
-	// A hit command without a hit only says so.
-	if n := pickCmd(sized(t, nil), "edit: hit"); n.toast == nil || n.overlay != overlayNone {
-		t.Errorf("edit: hit without a hit: toast = %+v, overlay = %v", n.toast, n.overlay)
+	// Commands that need a hit, or a view other than the current one, are not listed.
+	if n, _ := press(sized(t, nil), "ctrl+k"); hasCmd(n, "edit: hit") || !hasCmd(n, "view: glossary") {
+		t.Error("search without hits: edit: hit listed or view: glossary missing")
 	}
+	if !hasCmd(m, "edit: hit") {
+		t.Error("edit: hit missing with a hit")
+	}
+	g := pickCmd(m, "view: glossary")
+	if n, _ := press(g, "ctrl+k"); hasCmd(n, "view: glossary") || !hasCmd(n, "rename: entry") {
+		t.Error("glossary view: view: glossary listed or rename: entry missing")
+	}
+}
+
+// hasCmd reports whether the palette of m lists a command.
+func hasCmd(m model, name string) bool {
+	return slices.ContainsFunc(m.palFiltered(), func(c command) bool { return c.name == name })
 }
 
 // Criteria 4 and 5: view: types shows name and description of TYPES.md, view: tags the tags with

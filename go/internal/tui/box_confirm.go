@@ -87,8 +87,8 @@ func (m model) confirmBox() string {
 	footer := renderBindings([]keybind.Binding{relabel(keys.Confirm, d.yes), relabel(keys.Cancel, "cancel")})
 	body := "\n" + theme.Dim.Render(d.body) + "\n"
 	if !d.destructive {
-		return modalPanel(d.title, body, footer, m.modalWidth(modalSmall), theme.Mauve)
+		return modalPanel(d.title, body, footer, m.modalWidth(modalSmall), theme.BorderFocus)
 	}
-	title := lipgloss.NewStyle().Foreground(theme.Red).Bold(true).Render(d.title)
-	return modalPanel(title, body, footer, m.modalWidth(modalSmall), theme.Red)
+	title := lipgloss.NewStyle().Foreground(theme.Danger).Bold(true).Render(d.title)
+	return modalPanel(title, body, footer, m.modalWidth(modalSmall), theme.Danger)
 }

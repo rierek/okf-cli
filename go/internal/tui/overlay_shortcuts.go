@@ -123,7 +123,7 @@ func (m model) helpBox() string {
 	case m.help.query != "":
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.help.query)
 	}
-	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
+	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.BorderFocus)
 }
 
 // openHelp shows the help overlay.
