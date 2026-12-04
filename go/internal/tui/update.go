@@ -81,15 +81,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // handleKey is the key capture order; the first stage that owns the key consumes it:
 //
 //  1. ctrl+c quits at once, from every state.
-//  2. The open overlay (confirm dialog, help, refresh dialog, text box) captures every key.
+//  2. The open overlay (dialogs, help, menus, palette, text box) captures every key, esc among them.
 //  3. ctrl+k opens the command center, also inside a text input.
-//  4. A focused text input takes the text keys; only the keys that must work inside a text field
-//     (esc, tab, shift+tab) are handled before it.
-//  5. The global keys: ? help, q quit dialog, tab and shift+tab focus ring, / query field, esc
-//     dismisses a sticky toast.
-//
-// A later task adds its stages at the matching place: modal editors and forms next to the
-// overlays, screen keys after the global keys.
+//  4. esc takes the step of the esc ladder (escStep): inside out, it empties the query field,
+//     leaves the filter bar or the detail pane, drops the query and the filters, leaves the view;
+//     where none is left, it dismisses a sticky toast.
+//  5. A focused text input takes the text keys; tab and shift+tab step the focus ring before it.
+//  6. The global keys outside a text input: A send, ? help, q quit dialog, y copy the buffer,
+//     r refresh the indexes, f and X filters, tab and shift+tab focus ring, / query field.
+//  7. v and V step the layout, S L T Y B switch the view; both are inert in a text input and in
+//     the filter bar.
+//  8. The keys of the view.
 func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if keybind.Matches(msg, keys.QuitNow) {
 		return m, tea.Quit
@@ -121,6 +123,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if keybind.Matches(msg, keys.Palette) {
 		return m.openPalette(), nil
 	}
+	if keybind.Matches(msg, keys.Back) {
+		return m.escBack()
+	}
 	if m.focus == focusQuery {
 		return m.keyQuery(msg)
 	}
@@ -148,17 +153,18 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.FilterClear) && m.screen == screenGlossary:
 		m.gloss.f.show, m.gloss.f.allRegisters = showAll, false
 		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.FocusIn) && m.hasFocusRing():
+	case keybind.Matches(msg, keys.FocusIn) && m.hasLayout():
 		return m.stepFocus(1)
-	case keybind.Matches(msg, keys.FocusOut) && m.hasFocusRing():
+	case keybind.Matches(msg, keys.FocusOut) && m.hasLayout():
 		return m.stepFocus(-1)
 	case keybind.Matches(msg, keys.Search) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.setFocus(focusQuery)
-	case keybind.Matches(msg, keys.Back) && m.escDismissesToast():
-		return m.dismissToast()
 	}
 	if next, ok := m.keyLayout(msg); ok {
 		return next, nil
+	}
+	if next, cmd, ok := m.keyView(msg); ok {
+		return next, cmd
 	}
 	if m.screen == screenBuffer {
 		return m.keyBuffer(msg)
@@ -205,15 +211,13 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// keyQuery handles a key while the query field has the focus: enter runs the search, esc leaves
-// the field, tab and shift+tab step the focus ring; every other key goes to the field. Typing never starts a search.
+// keyQuery handles a key while the query field has the focus: enter runs the search, tab and
+// shift+tab step the focus ring; every other key goes to the field. Typing never starts a search.
 func (m model) keyQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.screen == screenGlossary {
 		return m.keyGlossaryQuery(msg)
 	}
 	switch {
-	case keybind.Matches(msg, keys.Back):
-		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
 	case keybind.Matches(msg, keys.FocusOut):
@@ -249,10 +253,6 @@ type focusStop struct {
 	target focusTarget
 	index  int
 }
-
-// hasFocusRing reports whether the screen has a focus ring: every screen but the types and tags
-// views.
-func (m model) hasFocusRing() bool { return m.hasLayout() }
 
 // focusStops is the tab order of the screen. Search: the query field, each filter field, the list
 // unless the layout hides it, the preview. Glossary: the query field, Show, Registers while Show

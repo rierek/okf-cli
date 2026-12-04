@@ -445,8 +445,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 	m := newModel(root, defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
 	m = next.(model)
-	next, cmd := m.openGlossary()
-	m = next.(model)
+	m, cmd := m.showView(screenGlossary)
 	if cmd != nil || m.toast != nil || m.screen != screenGlossary {
 		t.Fatalf("open: screen %v, toast %+v", m.screen, m.toast)
 	}
@@ -459,8 +458,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 func TestGlossaryOpenWithoutRegister(t *testing.T) {
 	m := newModel(t.TempDir(), defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
-	next, _ = next.(model).openGlossary()
-	m = next.(model)
+	m, _ = next.(model).showView(screenGlossary)
 	if m.screen != screenGlossary || !strings.Contains(detailText(m), "no register declared") {
 		t.Errorf("screen %v, detail:\n%s", m.screen, detailText(m))
 	}

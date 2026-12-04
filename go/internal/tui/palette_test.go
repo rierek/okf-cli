@@ -22,7 +22,7 @@ func pickCmd(m model, filter string) model {
 // a dialog, a menu, the text box, the focus ring or as a cursor step; help, footer and command
 // center cannot drift apart.
 func TestPaletteCoversKeyMap(t *testing.T) {
-	notCommands := []string{"Up", "Down", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "FocusIn", "FocusOut",
+	notCommands := []string{"Up", "Down", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
 		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
 		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
 		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
@@ -189,7 +189,7 @@ func TestTypesAndTagsViews(t *testing.T) {
 	if rows := strings.Count(out, "\n"); rows != 39 {
 		t.Errorf("tags view is %d rows high, want 40", rows+1)
 	}
-	for _, key := range []string{"t", "T", "y"} { // no key opens either view
+	for _, key := range []string{"t", "y"} { // only the capitals open a view
 		if n, _ := press(m, "esc", key); n.screen != screenSearch {
 			t.Errorf("key %q opened screen %v", key, n.screen)
 		}

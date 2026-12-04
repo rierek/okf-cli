@@ -235,13 +235,10 @@ func (m model) rerun() (model, tea.Cmd) {
 }
 
 // keyFilterBar handles a key while the filter bar has the focus: left and right (h, l) move
-// between the fields, enter opens the menu of the focused field, esc leaves the bar. tab and
-// shift+tab step the focus ring and the global keys act before.
+// between the fields, enter opens the menu of the focused field. tab and shift+tab step the focus
+// ring and the global keys, esc among them, act before.
 func (m model) keyFilterBar(msg tea.KeyMsg) (model, tea.Cmd) {
 	switch {
-	case keybind.Matches(msg, keys.Back):
-		next, _ := m.setFocus(focusList)
-		return next.(model), nil
 	case keybind.Matches(msg, keys.FieldPrev):
 		m.filters.field = max(m.filters.field-1, 0)
 	case keybind.Matches(msg, keys.FieldNext):

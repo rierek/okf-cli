@@ -50,15 +50,27 @@ func paletteCommands() []command {
 		{"go: last hit", k.Bottom, func(m model) (tea.Model, tea.Cmd) { return m.press(k.Bottom) }},
 		{"next: layout", k.LayoutNext, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutNext) }},
 		{"previous: layout", k.LayoutPrev, func(m model) (tea.Model, tea.Cmd) { return m.press(k.LayoutPrev) }},
-		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().startSearch() }},
-		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().setFocus(focusQuery) }},
-		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().press(k.Filter) }},
-		{"clear: filters", k.FilterClear, func(m model) (tea.Model, tea.Cmd) { return m.toSearch().clearFilters() }},
-		{"view: search", k.ViewSearch, func(m model) (tea.Model, tea.Cmd) { return m.toSearch(), nil }},
-		{"view: buffer", k.ViewBuffer, func(m model) (tea.Model, tea.Cmd) { return m.openBuffer(), nil }},
-		{"view: types", k.ViewTypes, func(m model) (tea.Model, tea.Cmd) { return m.openTypes() }},
-		{"view: tags", k.ViewTags, func(m model) (tea.Model, tea.Cmd) { return m.openTags() }},
-		{"view: glossary", k.ViewGlossary, func(m model) (tea.Model, tea.Cmd) { return m.openGlossary() }},
+		{"run: search", k.Run, func(m model) (tea.Model, tea.Cmd) {
+			m, _ = m.showView(screenSearch)
+			return m.startSearch()
+		}},
+		{"focus: query", k.Search, func(m model) (tea.Model, tea.Cmd) {
+			m, _ = m.showView(screenSearch)
+			return m.setFocus(focusQuery)
+		}},
+		{"focus: filters", k.Filter, func(m model) (tea.Model, tea.Cmd) {
+			m, _ = m.showView(screenSearch)
+			return m.press(k.Filter)
+		}},
+		{"clear: filters", k.FilterClear, func(m model) (tea.Model, tea.Cmd) {
+			m, _ = m.showView(screenSearch)
+			return m.clearFilters()
+		}},
+		{"view: search", k.ViewSearch, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenSearch) }},
+		{"view: buffer", k.ViewBuffer, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenBuffer) }},
+		{"view: types", k.ViewTypes, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenTypes) }},
+		{"view: tags", k.ViewTags, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenTags) }},
+		{"view: glossary", k.ViewGlossary, func(m model) (tea.Model, tea.Cmd) { return m.showView(screenGlossary) }},
 		{"rename: entry", k.GlossaryRename, func(m model) (tea.Model, tea.Cmd) {
 			return m.pressInGlossary("rename: entry", k.GlossaryRename)
 		}},
@@ -103,22 +115,9 @@ func (m model) press(b keybind.Binding) (tea.Model, tea.Cmd) {
 	return m.handleKey(keyOf(b))
 }
 
-// toSearch leaves the buffer, types, tags and glossary views for the search screen.
-func (m model) toSearch() model {
-	if m.screen == screenGlossary { // the field of the view loses the focus with the view
-		m.focus = focusList
-		m.gloss.input.Blur()
-	}
-	m.screen = screenSearch
-	if m.focus == focusList { // the list may be hidden by the layout
-		m = m.focusBody()
-	}
-	return m
-}
-
 // pressOnHit presses b on the focused hit of the search screen; without a hit it only says so.
 func (m model) pressOnHit(b keybind.Binding) (tea.Model, tea.Cmd) {
-	m = m.toSearch()
+	m, _ = m.showView(screenSearch)
 	if m.search.focused() == nil {
 		return m.showToast(toastWarn, "No hit under the cursor", "Run a search first.", false)
 	}
@@ -131,15 +130,6 @@ func (m model) pressInBuffer(name string, b keybind.Binding) (tea.Model, tea.Cmd
 		return m.showToast(toastWarn, name, "Works in the buffer view, open it with view: buffer.", false)
 	}
 	return m.press(b)
-}
-
-// openBuffer is the view: buffer command and the B key: it shows the buffer view.
-func (m model) openBuffer() model {
-	m.screen = screenBuffer
-	m = m.focusBody()
-	m.query.Blur()
-	m.bufCursor = min(m.bufCursor, max(len(m.buf.entries)-1, 0))
-	return m.focusBuffer()
 }
 
 // palFiltered is the commands that match the filter text, in the order of paletteCommands.

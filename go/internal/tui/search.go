@@ -116,6 +116,16 @@ func (m model) runSearch(query string) (model, tea.Cmd) {
 	return m, tea.Batch(run, m.search.spinner.Tick)
 }
 
+// dropSearch empties the query field and forgets the query and its hits; an answer still in
+// flight is dropped.
+func (m model) dropSearch() model {
+	m.query.SetValue("")
+	seq := m.search.seq + 1
+	m.search = newSearchState()
+	m.search.seq = seq
+	return m
+}
+
 // handleSearchDone replaces the list with the answer of the newest search, shows the warnings of
 // the ranking as a toast (the ranking note never, any other text once per session) and reports a failure as an error toast.
 func (m model) handleSearchDone(msg searchDoneMsg) (model, tea.Cmd) {

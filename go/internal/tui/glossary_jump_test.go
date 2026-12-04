@@ -115,7 +115,7 @@ func TestHelpPerView(t *testing.T) {
 		keys.Run.Help().Desc: "query", keys.Back.Help().Desc: "field",
 		keys.Confirm.Help().Desc: "dialog", keys.Cancel.Help().Desc: "dialog",
 		keys.TextSave.Help().Desc: "text", keys.TextNewline.Help().Desc: "text", keys.TextEdit.Help().Desc: "text",
-		keys.ArrowUp.Help().Desc: "menu", keys.ArrowDown.Help().Desc: "menu", keys.ShowDetail.Help().Desc: "menu",
+		keys.ArrowUp.Help().Desc: "menu", keys.ArrowDown.Help().Desc: "menu", keys.ShowDetail.Help().Desc: "menu", keys.Pick.Help().Desc: "menu",
 		keys.ToastDismiss.Help().Desc: "toast",
 		keys.FieldPrev.Help().Desc:    "filter", keys.FieldNext.Help().Desc: "filter", keys.Open.Help().Desc: "filter", keys.Toggle.Help().Desc: "filter",
 		keys.CardEdit.Help().Desc: "detail",

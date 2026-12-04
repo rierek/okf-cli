@@ -144,7 +144,7 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), !inField && keybind.Matches(msg, keys.Down):
 		move(rm.cursor + 1)
 		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
-	case keybind.Matches(msg, keys.Open), !inField && msg.String() == " ":
+	case keybind.Matches(msg, keys.Open), !inField && keybind.Matches(msg, keys.Pick):
 		input := rm.input.Value()
 		if !inField {
 			input = roots[rm.cursor]

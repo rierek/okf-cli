@@ -92,7 +92,7 @@ func (m model) rebuildGlossary() model {
 	g.cursor = max(slices.IndexFunc(g.rows, func(r grow) bool { return r.n.key == cur }), 0)
 	g.scroll = 0
 	m.gloss = g
-	return m
+	return m.fixDetailFocus()
 }
 
 // reflowGlossary lists the visible rows again after a node opened or closed.
@@ -137,13 +137,11 @@ func (g glossaryView) focused() *gnode {
 }
 
 // keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the
-// scroll of the detail pane, space puts the entry into the buffer; esc leaves.
+// scroll of the detail pane, space puts the entry into the buffer.
 func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	g := m.gloss
 	last := max(len(g.rows)-1, 0)
 	switch {
-	case keybind.Matches(msg, keys.Back):
-		return m.jumpBack()
 	case keybind.Matches(msg, keys.GlossaryJump):
 		return m.jumpToSource()
 	case keybind.Matches(msg, keys.Up):
@@ -195,16 +193,13 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
-// applies the text as the query of the tree, esc drops text that was never applied, tab and
-// shift+tab step the focus ring; every other key goes to the field.
+// applies the text as the query of the tree, tab and shift+tab step the focus ring; every other
+// key goes to the field.
 func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Run):
 		m.gloss.f.query = strings.TrimSpace(m.gloss.input.Value())
 		m = m.rebuildGlossary()
-		return m.setFocus(focusList)
-	case keybind.Matches(msg, keys.Back):
-		m.gloss.input.SetValue(m.gloss.f.query)
 		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FocusIn):
 		return m.stepFocus(1)
@@ -218,11 +213,9 @@ func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // keyGlossaryFilter handles a key while the filter bar of the glossary view has the focus: left and
 // right move between Show and Registers (Registers only under Show All), enter opens the value menu
-// of the field, esc gives the focus back to the tree.
+// of the field.
 func (m model) keyGlossaryFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case keybind.Matches(msg, keys.Back):
-		return m.setFocus(focusList)
 	case keybind.Matches(msg, keys.FieldPrev):
 		m.gloss.ffield = glossShowField
 	case keybind.Matches(msg, keys.FieldNext):
@@ -256,23 +249,20 @@ func boolIndex(b bool) int {
 
 // keyGlossaryDetail handles a key while the Details pane has the focus. On a card field the arrows
 // move between the fields in the order of the cards (no wrap), enter opens the field as its card key
-// does, esc gives the focus back to the tree, space does nothing. On a node without card fields the
-// cursor keys scroll the pane. ok is false for every other key, which then acts as in the tree (the
-// card keys among them), and for esc while the layout hides the tree.
+// does, g and G jump to the first and last field, space does nothing. On a node without card fields
+// the cursor keys scroll the pane, and while the layout hides the tree the keys that open or close
+// its node do nothing. ok is false for every other key, which then acts as in the tree (the card
+// keys among them).
 func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	n := m.gloss.focused()
 	grid := m.detailGrid(n)
-	if keybind.Matches(msg, keys.Back) {
-		if !m.listShown() {
-			return m, nil, false
-		}
-		next, cmd := m.setFocus(focusList)
-		return next, cmd, true
-	}
 	if len(grid) == 0 {
 		cw, ch := m.glossaryDetailSize()
 		if scroll, ok := lineScrollKey(msg, m.gloss.scroll, len(m.glossaryCards(cw, ch)), ch); ok {
 			m.gloss.scroll = scroll
+			return m, nil, true
+		}
+		if !m.listShown() && (keybind.Matches(msg, keys.NodeToggle) || keybind.Matches(msg, keys.NodeOpen) || keybind.Matches(msg, keys.NodeClose)) {
 			return m, nil, true
 		}
 		return m, nil, false
@@ -288,6 +278,11 @@ func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		r = max(r-1, 0)
 	case keybind.Matches(msg, keys.Down):
 		r = min(r+1, len(grid)-1)
+	case keybind.Matches(msg, keys.Top):
+		r, c = 0, 0
+	case keybind.Matches(msg, keys.Bottom):
+		r = len(grid) - 1
+		c = len(grid[r]) - 1
 	case keybind.Matches(msg, keys.FieldPrev):
 		c = max(c-1, 0)
 	case keybind.Matches(msg, keys.FieldNext):
@@ -338,7 +333,12 @@ func (m model) glossaryFooter() []keybind.Binding {
 		f := m.gloss.f
 		return pick([]binding{{keys.FieldNext, true}, {keys.Open, true}, {keys.FilterClear, f.show != showAll || f.allRegisters}, {keys.Back, true}})
 	case focusDetail:
-		return []keybind.Binding{keys.CardEdit, keys.FocusIn, keys.Back}
+		return pick([]binding{
+			{keys.CardEdit, m.gloss.field != ""},
+			{keys.LayoutNext, true},
+			{keys.FocusIn, len(m.focusStops()) > 1},
+			{keys.Back, m.escStep() != escNone},
+		})
 	}
 	n := m.gloss.focused()
 	_, _, jump := m.jumpTarget(n)
@@ -355,7 +355,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{keys.Search, true},
 		{keys.Filter, true},
 		{keys.FilterClear, f.show != showAll || f.allRegisters},
-		{keys.Back, true},
+		{keys.Back, m.escStep() != escNone},
 	})
 }
 

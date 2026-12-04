@@ -68,7 +68,7 @@ func (m model) jumpToSource() (tea.Model, tea.Cmd) {
 // A root that cannot be read again keeps the stack and shows a toast.
 func (m model) jumpBack() (tea.Model, tea.Cmd) {
 	if len(m.gloss.back) == 0 {
-		return m.toSearch(), nil
+		return m.showView(screenSearch)
 	}
 	b := m.gloss.back[len(m.gloss.back)-1]
 	set, err := glossary.OpenAll(b.root)

@@ -762,7 +762,7 @@ func TestToSearchBlursTheGlossaryField(t *testing.T) {
 	if !m.gloss.input.Focused() {
 		t.Fatal("the query field of the view has no focus after /")
 	}
-	if m = m.toSearch(); m.gloss.input.Focused() {
+	if m, _ = m.showView(screenSearch); m.gloss.input.Focused() {
 		t.Error("the field of the glossary view keeps the focus on the search screen")
 	}
 }

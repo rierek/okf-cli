@@ -127,15 +127,15 @@ func pickFilter(m model, field, steps int) model {
 	return m
 }
 
-// esc in the query field drops text that was never applied.
-func TestGlossaryEscDropsUnappliedQuery(t *testing.T) {
+// esc in the query field empties it and leaves the field, whether the text was applied or not.
+func TestGlossaryEscClearsTheQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/", "third", "esc")
 	if m.gloss.input.Value() != "" || m.focus != focusList {
 		t.Errorf("input %q, focus %v", m.gloss.input.Value(), m.focus)
 	}
 	m, _ = press(glossaryModel(t), "/", "third", "enter", "/", "zz", "esc")
-	if m.gloss.input.Value() != "third" {
-		t.Errorf("esc leaves %q, want the applied query", m.gloss.input.Value())
+	if m.gloss.input.Value() != "" || m.gloss.f.query != "" || m.focus != focusList {
+		t.Errorf("esc leaves input %q, query %q, focus %v; want both empty", m.gloss.input.Value(), m.gloss.f.query, m.focus)
 	}
 }
 
@@ -256,14 +256,14 @@ func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	m := sized(t, nil)
 	m.root = root
 	m, _ = press(m, "kubernetes")
-	next, _ := m.openGlossary()
-	m = next.(model)
-	m, _ = press(m, "/", "third", "enter", "esc")
+	m, _ = m.showView(screenGlossary)
+	m, _ = press(m, "/", "third", "enter")
+	if m.query.Value() != "kubernetes" || m.gloss.f.query != "third" {
+		t.Errorf("search query %q, glossary query %q", m.query.Value(), m.gloss.f.query)
+	}
+	m, _ = press(m, "esc", "esc")
 	if m.screen != screenSearch || m.query.Value() != "kubernetes" {
 		t.Errorf("screen %v, search query %q", m.screen, m.query.Value())
-	}
-	if m.gloss.f.query != "third" {
-		t.Errorf("the glossary query is %q", m.gloss.f.query)
 	}
 }
 
@@ -326,8 +326,7 @@ func TestGlossaryReopenDropsUnappliedText(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := glossaryOn(t, root)
 	m, _ = press(m, "/", "draft text", "tab", "esc", "esc")
-	next, _ := m.openGlossary()
-	m = next.(model)
+	m, _ = m.showView(screenGlossary)
 	if m.gloss.input.Value() != "" {
 		t.Errorf("the field shows %q on reopening, want the applied query", m.gloss.input.Value())
 	}

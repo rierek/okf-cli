@@ -25,33 +25,25 @@ type catalogueView struct {
 	cursor       int
 }
 
-// openTypes reads TYPES.md of the root and shows the types view. A read error stays a toast and
-// the screen stays.
-func (m model) openTypes() (tea.Model, tea.Cmd) {
+// loadTypes reads TYPES.md of the root.
+func (m model) loadTypes() (model, error) {
 	defs, ok, err := info.Types(m.root)
 	if err != nil {
-		return m.showToast(toastError, "Types not read", err.Error(), true)
+		return m, err
 	}
 	m.cat = catalogueView{types: defs, typesMissing: !ok}
-	return m.openCatalogue(screenTypes), nil
+	return m, nil
 }
 
-// openTags counts the tags of the root, most used first, and shows the tags view. ponytail: the
-// scan runs on the UI loop; move it behind a message if a catalogue gets slow to read.
-func (m model) openTags() (tea.Model, tea.Cmd) {
+// loadTags counts the tags of the root, most used first. ponytail: the scan runs on the UI loop;
+// move it behind a message if a catalogue gets slow to read.
+func (m model) loadTags() (model, error) {
 	counts, err := catalogue.AllTags(m.root)
 	if err != nil {
-		return m.showToast(toastError, "Tags not read", err.Error(), true)
+		return m, err
 	}
 	m.cat = catalogueView{tags: counts.Ranked()}
-	return m.openCatalogue(screenTags), nil
-}
-
-func (m model) openCatalogue(s screenKind) model {
-	m.screen = s
-	m.focus = focusList
-	m.query.Blur()
-	return m
+	return m, nil
 }
 
 // catalogueLen is the number of rows of the open types or tags view.
@@ -62,12 +54,10 @@ func (m model) catalogueLen() int {
 	return len(m.cat.tags)
 }
 
-// keyCatalogue handles the keys of the types and tags views: the cursor, esc leaves.
+// keyCatalogue handles the keys of the types and tags views: the cursor.
 func (m model) keyCatalogue(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	last := max(m.catalogueLen()-1, 0)
 	switch {
-	case keybind.Matches(msg, keys.Back):
-		m = m.toSearch()
 	case keybind.Matches(msg, keys.Up):
 		m.cat.cursor = max(m.cat.cursor-1, 0)
 	case keybind.Matches(msg, keys.Down):
