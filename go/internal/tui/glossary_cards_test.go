@@ -55,7 +55,7 @@ func TestGlossaryHeadCardCarriesTheKindBadge(t *testing.T) {
 // heads with `reference to <handle>`, ends with its origin and never reads as owned.
 func TestGlossaryTermCardsOrder(t *testing.T) {
 	m := glossaryModel(t)
-	own := []string{"Name · Handle", "Status", "Language-neutral", "Part of", "Aliases", "Avoid", "Summary", "Description", "Relations", "References"}
+	own := []string{"Name · Handle", "Status", "Language-neutral", "Aliases", "Avoid", "Summary", "Description", "Relations", "References"}
 	if got := cardLabels(walkTo(t, m, "Basics", "Alpha"), 79); !slices.Equal(got, own) {
 		t.Errorf("cards of Alpha = %q, want %q", got, own)
 	}
@@ -86,19 +86,15 @@ func TestGlossaryOtherNodesShowTheirOwnCards(t *testing.T) {
 	}
 }
 
-// Part of is the number of the collections and the first of them; several values in a row card join
-// with " · ", a text card holds one value per line.
+// Several values in a row card join with " · ", a text card holds one value per line.
 func TestGlossaryRowAndTextCardValues(t *testing.T) {
 	m := glossaryOn(t, glossaryFixture(t, cardsRegister))
 	d := detailText(walkTo(t, m, "Basics", "Alpha"))
-	for _, want := range []string{"Part of\n2 · Basics", "Aliases\nAlef (he) · A", "Avoid\nAlfa · first", "Language-neutral\nyes",
+	for _, want := range []string{"Aliases\nAlef (he) · A", "Avoid\nAlfa · first", "Language-neutral\nyes",
 		"Collections Basics\nOuter", "References · 2 (u)\ngreek.alphabet source\nlatin.a see", "Relations (p) (o)\n"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Alpha lacks %q:\n%s", want, d)
 		}
-	}
-	if d := detailText(walkTo(t, m, "Hierarchy (all terms)", "Gamma")); !strings.Contains(d, "Part of\n-") {
-		t.Errorf("a term in no collection is part of something:\n%s", d)
 	}
 }
 
@@ -117,7 +113,7 @@ func TestGlossaryRowCardsStackBelow80Columns(t *testing.T) {
 	if l := statusLine(79); strings.Contains(l, "Language-neutral") {
 		t.Errorf("at 79 columns the row does not stack: %q", l)
 	}
-	if l := statusLine(80); !strings.Contains(l, "Language-neutral") || !strings.Contains(l, "Part of") {
+	if l := statusLine(80); !strings.Contains(l, "Language-neutral") {
 		t.Errorf("at 80 columns the row stacks: %q", l)
 	}
 }
@@ -163,11 +159,11 @@ func TestGlossaryCardGoldens(t *testing.T) {
 // stays whole: the pane scrolls, a cut would only hide text.
 func TestGlossaryDescriptionStaysWholeWhenCardsOverflow(t *testing.T) {
 	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
-	dw, innerH := m.glossaryDetailSize()
-	cards := m.glossaryCards(dw, innerH+2)
+	cw, ch := m.glossaryDetailSize()
+	cards := m.glossaryCards(cw, ch)
 	text := ansi.Strip(strings.Join(cards, "\n"))
-	if len(cards) <= innerH+2 || strings.Contains(text, "…") || !strings.Contains(text, "aleph.") {
-		t.Errorf("%d card lines in a pane of %d; description cut:\n%s", len(cards), innerH+2, text)
+	if len(cards) <= ch || strings.Contains(text, "…") || !strings.Contains(text, "aleph.") {
+		t.Errorf("%d card lines in a pane of %d; description cut:\n%s", len(cards), ch, text)
 	}
 }
 
@@ -180,9 +176,9 @@ func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
 		m = next.(model)
 	}
-	dw, innerH := m.glossaryDetailSize()
-	pane := strings.Split(ansi.Strip(m.glossaryDetail(dw, innerH)), "\n")
-	if last := pane[len(pane)-1]; !strings.HasPrefix(last, "╰") {
+	cw, ch := m.glossaryDetailSize()
+	pane := strings.Split(ansi.Strip(m.glossaryDetail(cw+2, ch)), "\n")
+	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Details frame
 		t.Errorf("after ctrl+d the pane ends in %q, not the bottom of the last card", last)
 	}
 }

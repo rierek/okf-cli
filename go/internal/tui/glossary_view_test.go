@@ -200,7 +200,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("Alpha is a member, not inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"Parents Alpha", "Collections Basics (indirect)\nOuter (indirect)", "membership inherited via Alpha"} {
+	for _, want := range []string{"Parents Alpha", "Collections Basics (inherited)\nOuter (inherited)", "membership inherited via Alpha"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
@@ -219,7 +219,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 }
 
 // The Collections line of the Relations card marks a membership that is not direct with the plain
-// suffix " (indirect)": the nested collection Outer, the collection a parent stands in, the
+// suffix " (inherited)": the nested collection Outer, the collection a parent stands in, the
 // collection reference that brings a foreign term. A collection that lists the term (or an own
 // reference to it) shows bare. The suffix is text, so it reads with no colour.
 func TestGlossaryCollectionsMarkIndirectMemberships(t *testing.T) {
@@ -228,10 +228,10 @@ func TestGlossaryCollectionsMarkIndirectMemberships(t *testing.T) {
 		path []string
 		want string
 	}{
-		{[]string{"Basics", "Alpha"}, "Collections Basics\nOuter (indirect)"},
-		{[]string{"Basics", "Alpha", "Beta"}, "Collections Basics (indirect)\nOuter (indirect)"},
-		{[]string{"Basics", "Shared"}, "Collections Basics\nOuter (indirect)"},
-		{[]string{"Extcol", "Brought"}, "Collections Extcol (indirect)"},
+		{[]string{"Basics", "Alpha"}, "Collections Basics\nOuter (inherited)"},
+		{[]string{"Basics", "Alpha", "Beta"}, "Collections Basics (inherited)\nOuter (inherited)"},
+		{[]string{"Basics", "Shared"}, "Collections Basics\nOuter (inherited)"},
+		{[]string{"Extcol", "Brought"}, "Collections Extcol (inherited)"},
 	} {
 		if d := detailText(walkTo(t, m, c.path...)); !strings.Contains(d, c.want+"\n") {
 			t.Errorf("detail of %v lacks %q:\n%s", c.path, c.want, d)
@@ -261,7 +261,7 @@ func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
 }
 
 // A collection reference stands as a child of the root with the terms its origin collection brings,
-// no foreign draft among them; the detail names the origin project and the write lock.
+// no foreign draft among them; the detail names the origin project, the Details title the lock.
 func TestGlossaryCollectionReference(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Extcol", "Brought")
@@ -281,11 +281,11 @@ func TestGlossaryCollectionReference(t *testing.T) {
 	if d := detailText(m); strings.Contains(d, "via collection") {
 		t.Errorf("an available term has no via line:\n%s", d)
 	}
-	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "stands under collection reference Extcol") {
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || m.lockReason(m.gloss.focused()) != "read-only · term of project ext" || !strings.Contains(d, "stands under collection reference Extcol") {
 		t.Errorf("detail of Brought:\n%s", d)
 	}
 	m = walkTo(t, m, "Extcol")
-	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "Terms\n2") {
+	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || m.lockReason(m.gloss.focused()) != "read-only · collection reference" || !strings.Contains(d, "Terms\n2") {
 		t.Errorf("detail of Extcol:\n%s", d)
 	}
 }
@@ -312,22 +312,25 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	}
 }
 
-// Criterion 9: the detail of a referenced term names its origin project and the write lock; no
-// toast says so.
+// Criterion 9: the detail of a referenced term names its origin project, the title of the Details
+// pane the lock; no toast says so.
 func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Basics", "Shared")
 	d := detailText(m)
-	for _, want := range []string{"origin", "referenced · project ext", "write lock", "read-only", "change it there", "Children Delta"} {
+	for _, want := range []string{"origin", "referenced · project ext", "Children Delta"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
 		}
 	}
+	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Details · read-only · term of project ext") {
+		t.Errorf("Details title lacks the lock:\n%s", pane)
+	}
 	if m.toast != nil {
 		t.Errorf("a toast shows: %+v", m.toast)
 	}
-	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(detailText(own), "write lock") {
-		t.Error("an own term shows a write lock")
+	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(ansi.Strip(own.glossaryDetail(80, 40)), "read-only") {
+		t.Error("an own term shows a lock")
 	}
 }
 
@@ -386,7 +389,7 @@ func TestGlossaryAllRegisters(t *testing.T) {
 		t.Errorf("a term only a collection reference brings is not listed with all registers: %q", got)
 	}
 	m = walkTo(t, m, "Hierarchy (all terms)", "Unref")
-	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") {
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || m.lockReason(m.gloss.focused()) == "" {
 		t.Errorf("detail of Unref:\n%s", d)
 	}
 	m, _ = press(m, "a")

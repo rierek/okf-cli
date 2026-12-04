@@ -33,8 +33,8 @@ func TestGlossaryLayoutRingKeepsSelection(t *testing.T) {
 			t.Fatalf("after %s: layout %d cursor %d, want layout %d cursor %d", step.key, m.gloss.layout, m.gloss.cursor, step.want, cursor)
 		}
 	}
-	if dw, _ := m.glossaryDetailSize(); dw != 118 || strings.Contains(ansi.Strip(m.View()), "╭─ Glossary") {
-		t.Errorf("cards full screen: card pane %d cells of 118, or the tree still shows:\n%s", dw, ansi.Strip(m.View()))
+	if cw, _ := m.glossaryDetailSize(); cw != 116 || strings.Contains(ansi.Strip(m.View()), "╭─ Glossary") {
+		t.Errorf("cards full screen: cards %d cells of 116, or the tree still shows:\n%s", cw, ansi.Strip(m.View()))
 	}
 }
 
@@ -67,10 +67,9 @@ func TestGlossaryLayoutScrollBound(t *testing.T) {
 			next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
 			m = next.(model)
 		}
-		_, innerH := m.glossaryDetailSize()
-		_, dw := m.gloss.layout.widths(118) // the card pane viewGlossary draws at 120 columns
-		cards := m.glossaryCards(dw, innerH+2)
-		if want := max(len(cards)-innerH-2, 0); m.gloss.scroll != want {
+		cw, ch := m.glossaryDetailSize()
+		cards := m.glossaryCards(cw, ch)
+		if want := max(len(cards)-ch, 0); m.gloss.scroll != want {
 			t.Errorf("layout %d: scroll %d, want %d", m.gloss.layout, m.gloss.scroll, want)
 		}
 		m, _ = press(m, "v")

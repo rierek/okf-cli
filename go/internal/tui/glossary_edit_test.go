@@ -308,7 +308,7 @@ func TestCardKeysOnlyOnOwnTerms(t *testing.T) {
 }
 
 // R5: a card of fixed height (Status, Language-neutral) has its key in the bottom border, a card
-// whose height follows its content (Summary, Description) in the top border; Part of has none.
+// whose height follows its content (Summary, Description) in the top border; there is no card Part of.
 func TestCardKeysSitInTheirFrame(t *testing.T) {
 	m := termOn(t, editRoot(t), "Gamma") // a draft: its Status card has a key
 	for _, w := range []int{100, 60} {   // side by side, and stacked below cardStackW
@@ -333,8 +333,8 @@ func TestCardKeysSitInTheirFrame(t *testing.T) {
 			}
 		}
 		for _, l := range lines {
-			if s := ansi.Strip(l); strings.Contains(s, "Part of") && strings.Contains(s, "(") {
-				t.Errorf("width %d: Part of carries a key: %q", w, s)
+			if s := ansi.Strip(l); strings.Contains(s, "Part of") {
+				t.Errorf("width %d: a card Part of shows: %q", w, s)
 			}
 		}
 	}
