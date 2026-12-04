@@ -10,7 +10,7 @@ import (
 )
 
 // longTreeName is a term name wider than the narrow tree and narrower than the wide one at 120 columns.
-const longTreeName = "Alpha with a rather long name"
+const longTreeName = "Alpha with a rather long name that the narrow tree must cut"
 
 // layoutModel is the cards fixture at 120×40 with the cursor on the term with the long name.
 func layoutModel(t *testing.T) model {
@@ -43,7 +43,7 @@ func TestGlossaryLayoutRingKeepsSelection(t *testing.T) {
 func TestGlossaryLayoutTreeAndCardWidths(t *testing.T) {
 	m := layoutModel(t)
 	narrow := ansi.Strip(m.View())
-	if strings.Contains(narrow, "+ "+longTreeName) || !strings.Contains(narrow, "+ Alpha with a rather lo…") {
+	if strings.Contains(narrow, "+ "+longTreeName) || !strings.Contains(narrow, "+ Alpha with a rather lo") || !strings.Contains(narrow, "…") {
 		t.Errorf("narrow tree does not cut the long name with …:\n%s", narrow)
 	}
 	m, _ = press(m, "V")
@@ -54,8 +54,12 @@ func TestGlossaryLayoutTreeAndCardWidths(t *testing.T) {
 		t.Errorf("card pane in the wide-tree layout is %d cells, want a stacking width", dw)
 	}
 	m, _ = press(m, "v")
-	if dw, _ := m.glossaryDetailSize(); dw < cardStackW {
-		t.Errorf("card pane in the narrow-tree layout is %d cells, want rows side by side", dw)
+	if lw, _ := m.gloss.layout.widths(118); lw != func() int { l, _ := splitWidths(118); return l }() {
+		t.Errorf("narrow tree is %d cells, want the width of the search results", lw)
+	}
+	wide, _ := m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	if dw, _ := wide.(model).glossaryDetailSize(); dw < cardStackW {
+		t.Errorf("card pane in the narrow-tree layout at 200 columns is %d cells, want rows side by side", dw)
 	}
 }
 

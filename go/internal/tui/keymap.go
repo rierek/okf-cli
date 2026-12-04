@@ -119,7 +119,7 @@ func newKeyMap() keyMap {
 		Toggle:      keybind.NewBinding(keybind.WithKeys(" ", "x"), keybind.WithHelp("space/x", "toggle value")),
 		FilterClear: keybind.NewBinding(keybind.WithKeys("X"), keybind.WithHelp("X", "clear filters")),
 
-		NodeToggle:          keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "toggle")),
+		NodeToggle:          keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "open or close node")),
 		NodeOpen:            keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "open node")),
 		NodeClose:           keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
 		CardEdit:            keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "edit field")),

@@ -335,7 +335,7 @@ func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	}
 }
 
-// Criterion 10: the filter steps All, Own only, Referenced only and changes the listed terms.
+// Criterion 10: the filter steps All, Own only, Referenced and changes the listed terms.
 func TestGlossaryFilterShow(t *testing.T) {
 	m := glossaryModel(t)
 	termsOf := func(m model) []string {
@@ -361,8 +361,8 @@ func TestGlossaryFilterShow(t *testing.T) {
 		t.Errorf("Own only lists %q", got)
 	}
 	m = pickFilter(m, glossShowField, 1)
-	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced only") {
-		t.Errorf("Referenced only lists %q", got)
+	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced") {
+		t.Errorf("Referenced lists %q", got)
 	}
 	m, _ = press(m, "X")
 	if got := termsOf(m); len(got) != 5 || m.gloss.f.show != showAll {

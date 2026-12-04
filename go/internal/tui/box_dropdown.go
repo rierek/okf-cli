@@ -143,10 +143,11 @@ func gridColWidths(n, width int) []int {
 // gridCell is one column of gridRow.
 type gridCell struct{ label, value string }
 
-// gridRow renders cells as one row of dropdown boxes in exactly width cells; focusedCol is the
-// column with the focus frame, inertCol the column whose menu does not act (no ▾), -1 for none.
-func gridRow(cells []gridCell, width, focusedCol, inertCol int) string {
-	widths := gridColWidths(len(cells), width)
+// gridRow renders cells as the first boxes of a row of cols equal columns spanning width cells, so
+// every screen's filter row has the same box width; focusedCol is the column with the focus frame,
+// inertCol the column whose menu does not act (no ▾), -1 for none.
+func gridRow(cells []gridCell, cols, width, focusedCol, inertCol int) string {
+	widths := gridColWidths(cols, width)
 	var row string
 	for i, c := range cells {
 		box := dropdownBox(c.label, c.value, widths[i], i == focusedCol, i != inertCol)

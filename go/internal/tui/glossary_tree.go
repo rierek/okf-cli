@@ -35,7 +35,7 @@ const (
 	showFilterCount
 )
 
-var showLabels = [showFilterCount]string{"All", "Own only", "Referenced only"}
+var showLabels = [showFilterCount]string{"All", "Own only", "Referenced"}
 
 // gFilter is the filter of the glossary view. allRegisters is the search filter that reaches the
 // terms of the included registers that the own register does not reference.
@@ -343,7 +343,7 @@ func (b *treeBuilder) available(parentKey string, held map[termKey]bool) []*gnod
 	return b.forest(b.keepQuery(out), parentKey, nil)
 }
 
-// keep applies the filter to the terms a node shows: the choice All, Own only or Referenced only,
+// keep applies the filter to the terms a node shows: the choice All, Own only or Referenced,
 // then the query.
 func (b *treeBuilder) keep(terms []glossary.ShownTerm) []glossary.ShownTerm {
 	switch b.f.show {

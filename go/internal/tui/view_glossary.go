@@ -39,7 +39,7 @@ type glossaryView struct {
 const glossShowField, glossRegistersField = 0, 1
 
 // registerLabels are the two choices of the Registers filter: own and referenced registers, or all.
-var registerLabels = []string{"own + referenced", "all registers"}
+var registerLabels = []string{"referenced", "all"}
 
 // grow is one visible row of the tree.
 type grow struct {
@@ -334,9 +334,9 @@ func (m model) fixDetailFocus() model {
 	return m
 }
 
-// glossaryFooter are the key hints of the glossary view, one line, chosen by the focus. The card
-// keys (s n c d i x p o u), Down, NodeClose, Search, Layout, GlossaryRemove and GlossaryMarker stay out of it: the cards
-// and the help overlay list them.
+// glossaryFooter are the key hints of the glossary view, chosen by the focus. In the list the shared
+// keys come in the order of the search footer. The card keys (s n c d i x p o u), NodeClose,
+// GlossaryRemove and GlossaryMarker stay out of it: the cards and the help overlay list them.
 func (m model) glossaryFooter() []keybind.Binding {
 	switch m.focus {
 	case focusQuery:
@@ -349,13 +349,19 @@ func (m model) glossaryFooter() []keybind.Binding {
 	}
 	n := m.gloss.focused()
 	_, _, jump := m.jumpTarget(n)
+	f := m.gloss.f
 	return pick([]binding{
 		{toastDismissHint, m.escDismissesToast()},
-		{keys.FocusIn, len(m.focusStops()) > 1},
+		{keys.Down, len(m.gloss.rows) > 0},
+		{keys.Layout, true},
 		{keys.NodeToggle, n != nil && len(n.children) > 0},
-		{keys.Filter, true},
 		{keys.GlossaryJump, jump},
 		{keys.GlossaryRename, m.renamable(n)},
+		{keys.FocusIn, len(m.focusStops()) > 1},
+		{keys.FocusOut, len(m.focusStops()) > 1},
+		{keys.Search, true},
+		{keys.Filter, true},
+		{keys.FilterClear, f.show != showAll || f.allRegisters},
 		{keys.BufferBack, true},
 	})
 }
@@ -381,7 +387,7 @@ func (m model) glossaryFilterBar(width int) string {
 	return gridRow([]gridCell{
 		{label: "Show", value: tone(f.show != showAll, showLabels[f.show])},
 		{label: "Registers", value: tone(f.show == showAll && f.allRegisters, registerLabels[boolIndex(f.allRegisters)])},
-	}, width, focused, inert)
+	}, int(filterFieldCount), width, focused, inert)
 }
 
 // viewGlossary is the glossary screen: header, query field, filter bar, tree and detail pane,

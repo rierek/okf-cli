@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -77,18 +78,20 @@ func offersJump(m model) bool {
 	return slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.GlossaryJump.Help().Desc })
 }
 
-// Verification 9: the list footer of an own draft fits one line at width 100.
-func TestGlossaryFooterOneLine(t *testing.T) {
+// Verification 9: the list footer of every row fits two lines at width 100, as the search footer does.
+func TestGlossaryFooterTwoLines(t *testing.T) {
 	m := draftOn(t)
-	if w := lipgloss.Width(renderBindings(m.glossaryFooter())); w > 100 {
-		t.Errorf("footer is %d wide, want at most 100: %s", w, renderBindings(m.glossaryFooter()))
+	check := func(label string) {
+		t.Helper()
+		if h := lipgloss.Height(footer(renderBindings(m.glossaryFooter()), 98)); h > 2 {
+			t.Errorf("%s: footer is %d lines at width 100, want at most 2: %s", label, h, renderBindings(m.glossaryFooter()))
+		}
 	}
+	check("draft term")
 	// Every row of the tree, nodes with children included.
 	for i := range m.gloss.rows {
 		m.gloss.cursor = i
-		if w := lipgloss.Width(renderBindings(m.glossaryFooter())); w > 100 {
-			t.Errorf("row %d: footer is %d wide, want at most 100: %s", i, w, renderBindings(m.glossaryFooter()))
-		}
+		check(fmt.Sprintf("row %d", i))
 	}
 }
 

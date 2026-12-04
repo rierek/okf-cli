@@ -1,7 +1,6 @@
 package tui
 
 import (
-
 	"slices"
 	"strings"
 	"testing"
@@ -87,7 +86,7 @@ func TestGlossaryRegistersFilterOnlyUnderAll(t *testing.T) {
 	if m.gloss.f.show != showOwn {
 		t.Fatalf("show = %v", m.gloss.f.show)
 	}
-	for _, step := range []string{"Own only", "Referenced only"} {
+	for _, step := range []string{"Own only", "Referenced"} {
 		if got := childLabels(lastChild(m.gloss.root)); slices.Contains(got, "Unref") {
 			t.Errorf("%s with all registers lists the available term Unref: %q", step, got)
 		}

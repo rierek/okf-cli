@@ -5,7 +5,7 @@ package tui
 type glossLayout int
 
 const (
-	glossTreeNarrow glossLayout = iota // tree about 30 percent, cards wide
+	glossTreeNarrow glossLayout = iota // tree as wide as the search results (splitWidths), cards wide
 	glossCardsFull                     // cards at full width, no tree
 	glossTreeWide                      // tree about 65 percent, cards narrow
 	glossLayoutCount
@@ -28,7 +28,7 @@ func (l glossLayout) widths(innerW int) (treeW, cardsW int) {
 	case glossTreeWide:
 		treeW = innerW * 65 / 100
 	default:
-		treeW = innerW * 30 / 100
+		return splitWidths(innerW)
 	}
 	treeW = min(max(treeW, 16), max(innerW-24, 1))
 	return treeW, innerW - treeW

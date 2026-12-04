@@ -69,5 +69,5 @@ func (m model) filterBar(width int) string {
 	if m.focus == focusFilter {
 		focused = int(m.filters.field)
 	}
-	return gridRow(cells, width, focused, -1)
+	return gridRow(cells, int(filterFieldCount), width, focused, -1)
 }
