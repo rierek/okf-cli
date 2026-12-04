@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	keybind "github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 )
@@ -71,7 +72,7 @@ func TestCtrlKOpensEverywhere(t *testing.T) {
 	if m.overlay != overlayPalette || m.query.Value() != "keep me" {
 		t.Fatalf("query field: overlay = %v, query = %q", m.overlay, m.query.Value())
 	}
-	if out := m.View(); !strings.Contains(out, "Command center") || !strings.Contains(out, "view: buffer") {
+	if out := ansi.Strip(m.View()); !strings.Contains(out, "Command center") || !strings.Contains(out, "view: buffer") {
 		t.Errorf("view lacks the command center:\n%s", out)
 	}
 	assertGolden(t, "palette", m)
@@ -121,7 +122,7 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 		t.Errorf("add: note: overlay = %v, want the text box", n.overlay)
 	}
 	if n := pickCmd(m, "show: help"); n.overlay != overlayHelp {
-		t.Errorf("help: overlay = %v", n.overlay)
+		t.Errorf("show: help: overlay = %v", n.overlay)
 	}
 	m.lexical = indexDot{}
 	if n := pickCmd(m, "refresh: indexes"); !n.lexical.busy {
@@ -131,7 +132,7 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 		t.Errorf("view: buffer: screen = %v", n.screen)
 	}
 	if n := pickCmd(m, "app: quit"); n.overlay != overlayConfirm {
-		t.Errorf("quit: overlay = %v, want the confirm dialog", n.overlay)
+		t.Errorf("app: quit: overlay = %v, want the confirm dialog", n.overlay)
 	}
 	if n := pickCmd(m, "next: layout"); n.layout != layoutDetail {
 		t.Errorf("next: layout = %v", n.layout)
@@ -153,6 +154,20 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	}
 	if !hasCmd(m, "edit: hit") {
 		t.Error("edit: hit missing with a hit")
+	}
+	// Hit commands are absent without a hit; a view command is absent in its own view.
+	empty, _ := press(sized(t, nil), "ctrl+k")
+	for _, name := range []string{"add: task", "add: note", "toggle: hit", "edit: hit", "copy: buffer", "send: buffer"} {
+		if hasCmd(empty, name) {
+			t.Errorf("%s listed in the search view without a hit or a buffered entry", name)
+		}
+	}
+	if n, _ := press(m, "ctrl+k"); hasCmd(n, "view: search") {
+		t.Error("view: search listed in the search view")
+	}
+	// copy and send need buffered entries, in any view.
+	if n, _ := press(addHits(t, searchedOnFixture(t, "unused"), 0), "ctrl+k"); !hasCmd(n, "copy: buffer") || !hasCmd(n, "send: buffer") {
+		t.Error("copy: buffer or send: buffer missing with a buffered entry")
 	}
 	g := pickCmd(m, "view: glossary")
 	if n, _ := press(g, "ctrl+k"); hasCmd(n, "view: glossary") || !hasCmd(n, "rename: entry") {

@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 )
@@ -188,7 +189,7 @@ func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 		if c.path != nil {
 			m = walkTo(t, m, c.path...)
 		}
-		foot := renderBindings(m.glossaryFooter())
+		foot := ansi.Strip(renderBindings(m.glossaryFooter()))
 		for _, k := range []struct {
 			key  string
 			want bool

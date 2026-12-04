@@ -42,13 +42,15 @@ func modalBox(inner string, width int, border lipgloss.Color) string {
 }
 
 // modalPanel builds a standard modal: header title, body and an optional footer, inside
-// modalBox. The body brings its own inner line breaks; the footer is pre-rendered (renderBindings).
+// modalBox. The body brings its own inner line breaks; the footer is pre-rendered (renderBindings)
+// and wrapped here between hints: modalBox's own wrap does not see the spaces behind a colour
+// escape and would cut the footer at the box width.
 func modalPanel(title, body, footer string, width int, border lipgloss.Color) string {
 	var b strings.Builder
 	b.WriteString(theme.Header.Render(title) + "\n")
 	b.WriteString(body)
 	if footer != "" {
-		b.WriteString("\n" + footer)
+		b.WriteString("\n" + wrapText(footer, width-2))
 	}
 	return modalBox(b.String(), width, border)
 }

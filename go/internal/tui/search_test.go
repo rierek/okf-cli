@@ -11,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/cli"
 	"nas/volume1/data/git/okf-tools/go/internal/find"
@@ -122,7 +121,7 @@ func TestEnterListsTheHitsOfOkfFind(t *testing.T) {
 		// The list column of the screen shows the titles in the same order.
 		lw, _, _ := done.geometry()
 		var column []string
-		for _, line := range strings.Split(done.View(), "\n") {
+		for _, line := range strings.Split(ansi.Strip(done.View()), "\n") {
 			column = append(column, line[:min(len(line), lw)])
 		}
 		last := 0
@@ -440,7 +439,7 @@ func TestDetailScrolls(t *testing.T) {
 
 // The header names the command center inside the query field, where ? types.
 func TestQueryFieldHeaderHintsCommandCenter(t *testing.T) {
-	out := strings.ReplaceAll(sized(t, nil).View(), nbsp, " ")
+	out := strings.ReplaceAll(ansi.Strip(sized(t, nil).View()), nbsp, " ")
 	if !strings.Contains(out, "ctrl+k commands · ctrl+c quit now") || !strings.Contains(out, "esc back") {
 		t.Errorf("view lacks the command center or esc hint inside the query field:\n%s", out)
 	}
@@ -450,9 +449,6 @@ func TestQueryFieldHeaderHintsCommandCenter(t *testing.T) {
 // frame, in focusBorder while it has the focus and in the pane border colour otherwise.
 func TestSearchPanesAreTitledAndQueryFramed(t *testing.T) {
 	m := onFixture(t, 120, 30)
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(prev)
 	focused := m.queryBox(118)
 	if plain := ansi.Strip(focused); !strings.Contains(plain, "─ Query ") || !strings.Contains(plain, "╭") || !strings.Contains(plain, "╯") {
 		t.Errorf("query field is not a titled rounded box:\n%s", focused)

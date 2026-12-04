@@ -31,10 +31,11 @@ type command struct {
 	when func(model) bool
 }
 
-func (m model) onHit() bool      { return m.screen == screenSearch && m.search.focused() != nil }
-func (m model) inBuffer() bool   { return m.screen == screenBuffer }
-func (m model) hasEntries() bool { return m.inBuffer() && len(m.buf.entries) > 0 }
-func (m model) inGlossary() bool { return m.screen == screenGlossary }
+func (m model) onHit() bool        { return m.screen == screenSearch && m.search.focused() != nil }
+func (m model) inBuffer() bool     { return m.screen == screenBuffer }
+func (m model) hasEntries() bool   { return m.inBuffer() && m.bufferFilled() }
+func (m model) bufferFilled() bool { return len(m.buf.entries) > 0 }
+func (m model) inGlossary() bool   { return m.screen == screenGlossary }
 func notIn(s screenKind) func(model) bool {
 	return func(m model) bool { return m.screen != s }
 }
@@ -91,8 +92,8 @@ func paletteCommands() []command {
 		{"open: entry in its project", k.GlossaryJump, inGloss(k.GlossaryJump), model.inGlossary},
 		{"remove: entry", k.BufferDrop, press(k.BufferDrop), model.hasEntries},
 		{"clear: buffer", k.BufferClear, press(k.BufferClear), model.hasEntries},
-		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }, nil},
-		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }, nil},
+		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }, model.bufferFilled},
+		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }, model.bufferFilled},
 		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }, nil},
 		{"show: help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }, nil},
 		{"app: quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.askQuit() }, nil},

@@ -61,7 +61,7 @@ const (
 func (s indexState) color() lipgloss.Color {
 	switch s {
 	case indexCurrent:
-		return theme.Green
+		return theme.Ok
 	case indexStale:
 		return theme.Warn
 	case indexAbsent:

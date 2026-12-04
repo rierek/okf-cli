@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // sendKey sends a key of the given type: the keys the press helper has no name for.
@@ -64,14 +65,14 @@ func TestSpaceTogglesHitAndMark(t *testing.T) {
 	if len(added.buf.entries) != 1 || added.buf.entries[0].Abs != m.search.hits[0].Abs {
 		t.Fatalf("buffer after space = %+v, want the focused hit", added.buf.entries)
 	}
-	if got := strings.Count(added.View(), "◆"); got != 1 {
+	if got := strings.Count(ansi.Strip(added.View()), "◆"); got != 1 {
 		t.Errorf("view shows %d marks, want 1:\n%s", got, added.View())
 	}
-	if !strings.Contains(added.header(added.width-2), "buffer 1") {
+	if !strings.Contains(ansi.Strip(added.header(added.width-2)), "buffer 1") {
 		t.Errorf("header lacks the buffer count:\n%s", added.View())
 	}
 	removed, _ := press(added, " ")
-	if len(removed.buf.entries) != 0 || strings.Contains(removed.View(), "◆") || !strings.Contains(removed.header(removed.width-2), "buffer 0") {
+	if len(removed.buf.entries) != 0 || strings.Contains(ansi.Strip(removed.View()), "◆") || !strings.Contains(ansi.Strip(removed.header(removed.width-2)), "buffer 0") {
 		t.Errorf("second space: buffer %+v, view:\n%s", removed.buf.entries, removed.View())
 	}
 	if len(m.buf.entries) != 0 || len(added.buf.entries) != 1 {
@@ -144,7 +145,7 @@ func TestBufferSurvivesSearchesAndRootChange(t *testing.T) {
 	}
 	other := fixtureRoot(t)
 	m, _ = m.setRoot(other)
-	if !strings.Contains(m.header(m.width-2), "buffer 2") {
+	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header lost the count after the root change:\n%s", m.View())
 	}
 	m = research(t, m, "recipe")
@@ -175,7 +176,7 @@ func TestBufferViewListsInInsertionOrder(t *testing.T) {
 
 	m, _ = press(m, "B")
 	m.toast = nil // the ranking warning of the search covers the top right
-	view := m.View()
+	view := ansi.Strip(m.View())
 	if m.screen != screenBuffer || !strings.Contains(view, "> "+m.root+": Buffer") {
 		t.Fatalf("B did not open the buffer view:\n%s", view)
 	}
@@ -221,7 +222,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	m, _ = press(m, "B")
 	m.toast = nil
 	split := func(m model) (above, below string) {
-		lines := strings.Split(m.View(), "\n")
+		lines := strings.Split(ansi.Strip(m.View()), "\n")
 		i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "─ Note ") })
 		if i < 0 {
 			t.Fatalf("no Note pane title:\n%s", m.View())
@@ -280,7 +281,7 @@ func TestBufferPreviewScrolls(t *testing.T) {
 	}
 	m, _ = press(m, "pgup")
 	if m.bufScroll != 0 {
-		t.Errorf("ctrl+u: scroll = %d, want 0", m.bufScroll)
+		t.Errorf("pgup: scroll = %d, want 0", m.bufScroll)
 	}
 	m, _ = press(m, "pgdn", "j")
 	if m.bufScroll != 0 {
@@ -358,7 +359,7 @@ func TestClearBufferConfirmAndCancel(t *testing.T) {
 	}
 	for _, confirm := range []tea.KeyMsg{key("y"), key("enter")} {
 		cleared := feed(m, confirm)
-		if cleared.overlay != overlayNone || len(cleared.buf.entries) != 0 || !strings.Contains(cleared.header(cleared.width-2), "buffer 0") {
+		if cleared.overlay != overlayNone || len(cleared.buf.entries) != 0 || !strings.Contains(ansi.Strip(cleared.header(cleared.width-2)), "buffer 0") {
 			t.Errorf("confirm with %q: overlay %v, buffer %+v", confirm.String(), cleared.overlay, cleared.buf.entries)
 		}
 	}
@@ -572,10 +573,10 @@ func TestBufferSurvivesFilterChange(t *testing.T) {
 	if marked == 0 {
 		t.Fatal("no buffered hit survives the filter: the test proves nothing about the marks")
 	}
-	if got := strings.Count(m.View(), "◆"); got != marked {
+	if got := strings.Count(ansi.Strip(m.View()), "◆"); got != marked {
 		t.Errorf("view shows %d marks, want %d:\n%s", got, marked, m.View())
 	}
-	if !strings.Contains(m.header(m.width-2), "buffer 2") {
+	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header count after the filter change: %s", m.header(m.width-2))
 	}
 }
@@ -601,7 +602,7 @@ func TestBufferSurvivesRootSwitchThroughRootMenu(t *testing.T) {
 	if got := m.buf.Entries(); len(got) != 1 || got[0].id != want[0].id || got[0].Abs != want[0].Abs {
 		t.Errorf("buffer after the root switch = %+v, want %+v", got, want)
 	}
-	if strings.Contains(m.View(), "◆") || !strings.Contains(m.header(m.width-2), "buffer 1") {
+	if strings.Contains(ansi.Strip(m.View()), "◆") || !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 1") {
 		t.Errorf("the other root's files are marked, or the count is gone:\n%s", m.View())
 	}
 

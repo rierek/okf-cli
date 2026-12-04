@@ -19,8 +19,8 @@ type pane struct {
 }
 
 // renderPane draws p in a rounded border of outer width w and inner height h, with title on the top
-// border. The border is Mauve when the pane has focus, Overlay otherwise; a focused list shows its
-// cursor row with "▸ ".
+// border. The border is BorderFocus when the pane has focus, BorderIdle otherwise. A list shows its
+// cursor row with "▸ ", in Accent when focused and in Dim when not.
 func renderPane(p pane, title string, w, h int, focused bool) string {
 	lines := make([]string, 0, h)
 	for i := 0; i < len(p.rows) && len(lines) < h; i++ {

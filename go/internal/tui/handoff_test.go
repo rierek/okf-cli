@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 // herdrFixture is a fake `herdr` on PATH: `pane get` and `agent list` answer from the fixture
@@ -283,8 +281,6 @@ func TestPickerEscSendsNothing(t *testing.T) {
 // picker stays open. A blocked agent under the popup is not sent to either; it lands in the picker.
 func TestBlockedAgentIsGreyAndNotSentTo(t *testing.T) {
 	f := fakeHerdr(t, noAgentPane, listed)
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	m, cmd := sendA(buffered(t))
 	m, _ = handoffAnswer(t, m, cmd)
 	var blocked, free string

@@ -51,8 +51,6 @@ var (
 	Muted = lipgloss.NewStyle()
 	// Chevron is the structural marker of the header.
 	Chevron = lipgloss.NewStyle()
-	// Label is the style of field labels.
-	Label = lipgloss.NewStyle()
 )
 
 // Colour roles: views name a role, never a palette tone (VIS-2).
@@ -62,6 +60,8 @@ var (
 	Warn        lipgloss.Color // warnings and stale states
 	Danger      lipgloss.Color // errors, destructive dialogs and absent states (render bold for text)
 	Signal      lipgloss.Color // attention marks and values that stand out
+	Ok          lipgloss.Color // success and current states
+	Info        lipgloss.Color // notes
 )
 
 func init() { Apply(palettes["mocha"]) }
@@ -95,8 +95,8 @@ func rebuildStyles() {
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
 	Muted = lipgloss.NewStyle().Foreground(Hint)
 	Chevron = lipgloss.NewStyle().Foreground(Peach)
-	Label = BindingDesc
 	BorderFocus, BorderIdle, Warn, Danger, Signal = Mauve, Overlay, Yellow, Red, Peach
+	Ok, Info = Green, Blue
 }
 
 // HexColor matches a #rrggbb accent.

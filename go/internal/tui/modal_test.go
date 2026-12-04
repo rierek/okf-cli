@@ -2,15 +2,18 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
+	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
 // Every floating box is one of the three sizes, on a roomy and on a small terminal alike.
@@ -98,5 +101,30 @@ func TestFieldConfirmScrollsItsFindings(t *testing.T) {
 	m, _ = press(m, "n")
 	if m.overlay != overlayNone || m.pending != nil || m.fieldScroll != 0 {
 		t.Errorf("n: overlay %v, pending %v, scroll %d; want a closed box", m.overlay, m.pending != nil, m.fieldScroll)
+	}
+}
+
+// A footer wider than the box wraps between hints, in colour too: no line ends inside a hint.
+func TestModalFooterWrapsBetweenHints(t *testing.T) {
+	hints := []string{"a first", "b second hint", "c third", "d fourth hint", "e fifth", "f sixth hint"}
+	var bs []keybind.Binding
+	for _, h := range hints {
+		k, desc, _ := strings.Cut(h, " ")
+		bs = append(bs, keybind.NewBinding(keybind.WithKeys(k), keybind.WithHelp(k, desc)))
+	}
+	box := ansi.Strip(modalPanel("T", "body", renderBindings(bs), 30, theme.BorderFocus))
+	lines := strings.Split(box, "\n")
+	foot := lines[3 : len(lines)-1] // top border, title, body, then the footer rows
+	if len(foot) < 2 {
+		t.Fatalf("footer did not wrap:\n%s", box)
+	}
+	for _, l := range foot {
+		l = strings.ReplaceAll(strings.Trim(l, "│ "), nbsp, " ")
+		l = strings.TrimSuffix(l, " ·")
+		for _, piece := range strings.Split(l, " · ") {
+			if !slices.Contains(hints, piece) {
+				t.Errorf("footer line %q holds %q, which is no whole hint:\n%s", l, piece, box)
+			}
+		}
 	}
 }

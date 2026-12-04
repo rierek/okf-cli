@@ -22,9 +22,9 @@ import (
 type toastKind int
 
 const (
-	toastInfo  toastKind = iota // Blue: note, success
-	toastWarn                   // Yellow: warning, not blocking
-	toastError                  // Red: error
+	toastInfo  toastKind = iota // Info: note, success
+	toastWarn                   // Warn: warning, not blocking
+	toastError                  // Danger: error
 )
 
 // toastState is the one toast slot. seq is the generation, drawn from model.toastSeqCounter, which
@@ -110,7 +110,7 @@ func toastKindColor(k toastKind) lipgloss.Color {
 	case toastWarn:
 		return theme.Warn
 	default:
-		return theme.Blue
+		return theme.Info
 	}
 }
 

@@ -5,9 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
@@ -116,8 +114,6 @@ func TestGlossaryApprovedStatusIsNoStop(t *testing.T) {
 // Verification 5: the filter bar takes f, enter and a menu choice: Own only lists no foreign term
 // and shows peach; X resets to All; a is no key any more.
 func TestGlossaryFilterBar(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	m := pickFilter(glossaryModel(t), glossShowField, 1)
 	var foreign []string
 	var walk func(n *gnode)

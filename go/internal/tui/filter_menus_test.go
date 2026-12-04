@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
@@ -72,7 +73,7 @@ func openMenu(t *testing.T, m model, field filterField) model {
 // lineWith is the screen line that holds s, "" when none does.
 func lineWith(view, s string) string {
 	for _, l := range strings.Split(view, "\n") {
-		if strings.Contains(l, s) {
+		if strings.Contains(ansi.Strip(l), s) {
 			return l
 		}
 	}
@@ -138,7 +139,7 @@ func TestFilterMenuSlashNarrowsTheList(t *testing.T) {
 	if got := m.filters.visible(); !slices.Equal(got, []string{"zebra-tag"}) {
 		t.Errorf("tags matching zbra = %v, want [zebra-tag]", got)
 	}
-	view := m.filterMenuBox() // the screen behind shows the tags of the focused hit
+	view := ansi.Strip(m.filterMenuBox()) // the screen behind shows the tags of the focused hit
 	if lineWith(view, "/ zbra") == "" || lineWith(view, "zebra-tag") == "" || strings.Contains(view, "food") {
 		t.Errorf("the menu shows no query line or does not list only the matches:\n%s", view)
 	}
@@ -220,7 +221,7 @@ func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
 	if got := narrowed.rootMenu.visible(); !slices.Equal(got, []string{configured}) {
 		t.Errorf("roots matching the configured one = %v, want only it", got)
 	}
-	if view := narrowed.View(); lineWith(view, "/ "+"zqxv") == "" {
+	if view := ansi.Strip(narrowed.View()); lineWith(view, "/ "+"zqxv") == "" {
 		t.Errorf("the root menu shows no query line:\n%s", view)
 	}
 	narrowed, _ = press(narrowed, "enter", " ")

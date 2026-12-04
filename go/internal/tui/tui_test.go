@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
@@ -18,7 +18,7 @@ func TestStartScreen(t *testing.T) {
 	if m.focus != focusQuery || !m.query.Focused() {
 		t.Fatalf("focus = %v, query focused = %v; want the query field focused", m.focus, m.query.Focused())
 	}
-	out := m.View()
+	out := ansi.Strip(m.View())
 	for _, want := range []string{"> " + testRoot + ": Search", "/ query"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("start view lacks %q:\n%s", want, out)
@@ -189,8 +189,6 @@ func TestOneOverlayAtATime(t *testing.T) {
 
 // A destructive dialog has the red border and title; the plain one does not.
 func TestDestructiveConfirmIsRed(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	red := "38;2;243;139;168" // mocha red #f38ba8
 
 	m := sized(t, nil)

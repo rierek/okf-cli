@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/find"
 )
@@ -231,11 +232,11 @@ func TestLayoutChangeResetsFacetScroll(t *testing.T) {
 func TestFacetPreviewMarksBufferedConcepts(t *testing.T) {
 	m := facetView(t, "T")
 	h := m.snap.hits[m.facet().rows[0].hits[0]]
-	if strings.Contains(m.View(), "◆") {
+	if strings.Contains(ansi.Strip(m.View()), "◆") {
 		t.Fatal("a mark before anything is buffered")
 	}
 	m.buf = m.buf.toggle(entryOf(h))
-	if !strings.Contains(m.View(), "◆ "+h.Title) {
+	if !strings.Contains(ansi.Strip(m.View()), "◆ "+h.Title) {
 		t.Errorf("the preview lacks the buffer mark on %q:\n%s", h.Title, m.View())
 	}
 }

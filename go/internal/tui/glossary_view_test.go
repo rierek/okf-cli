@@ -10,9 +10,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
@@ -152,7 +150,7 @@ func childLabels(n *gnode) []string {
 func detailText(m model) string {
 	var out []string
 	for _, l := range m.glossaryCards(cardStackW-1, 1000) {
-		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(l, " "))
+		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(ansi.Strip(l), " "))
 		if l != "" {
 			out = append(out, l)
 		}
@@ -306,7 +304,7 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	open(m.gloss.root)
 	m = m.reflowGlossary()
 	for _, r := range m.gloss.rows {
-		row := m.treeRow(r, 200)
+		row := ansi.Strip(m.treeRow(r, 200))
 		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-↳") != "" {
 			t.Errorf("row %q: want only indent, marker and the name %q", row, r.n.label)
 		}
@@ -547,8 +545,6 @@ func hasColour(s, ground, hex string) bool {
 // The badge of each kind has a colour of its own, and a status the colour of its status, from the
 // active flavour: on latte too, where the status tones differ from mocha.
 func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	defer func() { p, _ := theme.ByName("mocha"); theme.Apply(p) }()
 	for _, flavour := range []string{"mocha", "latte"} {
 		p, _ := theme.ByName(flavour)

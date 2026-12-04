@@ -10,6 +10,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
@@ -142,12 +143,26 @@ func TestDotsAtStart(t *testing.T) {
 func TestDotColours(t *testing.T) {
 	for s, want := range map[indexState]string{
 		indexUnknown: string(theme.Overlay),
-		indexCurrent: string(theme.Green),
+		indexCurrent: string(theme.Ok),
 		indexStale:   string(theme.Warn),
 		indexAbsent:  string(theme.Danger),
 	} {
 		if got := string(s.color()); got != want {
 			t.Errorf("state %d colour = %s, want %s", s, got, want)
+		}
+	}
+}
+
+// Each state has its own shape, so the dots read without colour.
+func TestDotGlyphs(t *testing.T) {
+	for s, want := range map[indexState]string{
+		indexUnknown: "·",
+		indexCurrent: "●",
+		indexStale:   "◐",
+		indexAbsent:  "○",
+	} {
+		if got := s.glyph(); got != want {
+			t.Errorf("state %d glyph = %q, want %q", s, got, want)
 		}
 	}
 }
@@ -187,7 +202,7 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	if m.lexical.state != indexAbsent {
 		t.Error("the dot keeps its colour while the build runs")
 	}
-	if !strings.Contains(m.View(), "lexical …") {
+	if !strings.Contains(ansi.Strip(m.View()), "lexical …") {
 		t.Error("a running refresh is visible in the header")
 	}
 	m = settleIndex(m, cmd)
