@@ -64,6 +64,7 @@ func fixtureIn(t *testing.T, dir, own string, registers map[string]string, unmap
 	for scope, content := range registers {
 		path := filepath.Join(dir, scope, "register.jsonl")
 		write(t, path, content)
+		write(t, filepath.Join(dir, scope, ".okf.toml"), "[register]\nscope = "+strconv.Quote(scope)+"\nfile = \"register.jsonl\"\n")
 		include = append(include, strconv.Quote(scope))
 		mapping += scope + " = " + strconv.Quote(path) + "\n"
 	}

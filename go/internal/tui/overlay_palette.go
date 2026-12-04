@@ -67,6 +67,9 @@ func paletteCommands() []command {
 		{"remove: register entry", k.GlossaryRemove, func(m model) (tea.Model, tea.Cmd) {
 			return m.pressInGlossary("remove: register entry", k.GlossaryRemove)
 		}},
+		{"open: entry in its project", k.GlossaryJump, func(m model) (tea.Model, tea.Cmd) {
+			return m.pressInGlossary("open: entry in its project", k.GlossaryJump)
+		}},
 		{"add: block marker", k.GlossaryMarker, func(m model) (tea.Model, tea.Cmd) { return m.pressInGlossary("add: block marker", k.GlossaryMarker) }},
 		{"remove: entry", k.BufferDrop, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("remove: entry", k.BufferDrop) }},
 		{"clear: buffer", k.BufferClear, func(m model) (tea.Model, tea.Cmd) { return m.pressInBuffer("clear: buffer", k.BufferClear) }},

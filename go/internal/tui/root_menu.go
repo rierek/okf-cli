@@ -183,10 +183,21 @@ func (m model) pickRoot(input string) (tea.Model, tea.Cmd) {
 	return m.switchRoot(root)
 }
 
-// switchRoot makes root the active root: the index dots are rechecked, the list of the old root is
-// dropped, filter values that the new root does not hold are dropped (a toast names them), and the
-// newest query runs again on the new root. The root is remembered for later sessions.
+// switchRoot makes root the active root (enterRoot) and remembers it for later sessions.
 func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
+	m, cmd := m.enterRoot(root)
+	if err := rememberRoot(root); err != nil {
+		var toast tea.Cmd
+		m, toast = m.showToast(toastWarn, "Could not remember the root", err.Error(), false)
+		cmd = tea.Batch(cmd, toast)
+	}
+	return m, cmd
+}
+
+// enterRoot makes root the active root: the index dots are rechecked, the list of the old root is
+// dropped, filter values that the new root does not hold are dropped (a toast names them), and the
+// newest query runs again on the new root.
+func (m model) enterRoot(root string) (model, tea.Cmd) {
 	query, running := m.search.asked, m.search.running
 	m, check := m.setRoot(root)
 	seq, spin := m.search.seq, m.search.spinner
@@ -210,11 +221,6 @@ func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
 	if len(notice) > 0 {
 		var toast tea.Cmd
 		m, toast = m.showToast(toastInfo, "Filters not in this root are dropped", strings.Join(notice, " · "), false)
-		cmds = append(cmds, toast)
-	}
-	if err := rememberRoot(root); err != nil {
-		var toast tea.Cmd
-		m, toast = m.showToast(toastWarn, "Could not remember the root", err.Error(), false)
 		cmds = append(cmds, toast)
 	}
 	if query != "" {

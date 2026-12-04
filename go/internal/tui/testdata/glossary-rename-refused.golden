@@ -25,6 +25,6 @@
 ││                           ││╰───────────────────────────────────────────────────────── (x) ───╯││
 │╰───────────────────────────╯╰───────────────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f filter bar · R rename entry ·      │
-│D remove register entry · v/V layout · / query field · b/esc back to search                       │
+│tab next focus · enter/space open or close node · f filter bar · / query field · R rename entry · │
+│v/V layout · b/esc back to search                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

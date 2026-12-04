@@ -170,7 +170,8 @@ func TestRenameDialogShowsTheRefusal(t *testing.T) {
 }
 
 // R and D act on entries of the own register: on a foreign term, a term reference and the root they
-// open no dialog, and the footer does not offer them. R takes no collection reference; D does.
+// open no dialog, and the footer does not offer R (D stays out of the one-line footer, in the help
+// only). R takes no collection reference; D does.
 func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
 	for _, c := range []struct {
@@ -192,8 +193,8 @@ func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 			key  string
 			want bool
 		}{{"R", c.rename}, {"D", c.remove}} {
-			if got := strings.Contains(foot, k.key+nbsp); got != k.want {
-				t.Errorf("cursor on %v: footer offers %s = %v, want %v", c.path, k.key, got, k.want)
+			if got := strings.Contains(foot, k.key+nbsp); k.key == "R" && got != k.want {
+				t.Errorf("cursor on %v: footer offers R = %v, want %v", c.path, got, k.want)
 			}
 			next, _ := press(m, k.key)
 			if got := next.overlay == overlayGlossary; got != k.want {

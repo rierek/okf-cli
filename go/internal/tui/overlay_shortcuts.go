@@ -5,6 +5,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -25,10 +26,14 @@ type helpState struct {
 // helpEntry is one row of the help overlay.
 type helpEntry struct{ group, key, desc string }
 
-// helpEntries is the help content, generated from the key map.
-func helpEntries() []helpEntry {
+// helpEntries is the help content of the screen, generated from the key map; groups of other
+// views stay out.
+func helpEntries(screen screenKind) []helpEntry {
 	var out []helpEntry
 	for _, g := range keys.helpGroups() {
+		if g.views != nil && !slices.Contains(g.views, screen) {
+			continue
+		}
 		for _, b := range g.bindings {
 			h := b.Help()
 			out = append(out, helpEntry{g.title, h.Key, h.Desc})
@@ -68,7 +73,7 @@ func (m model) helpHeight() int {
 // matches, a no-match line when nothing matches. The key column is as wide as the widest shown
 // key; long descriptions wrap with a hanging indent.
 func (m model) helpLines() []string {
-	es := filterHelpEntries(helpEntries(), m.help.query)
+	es := filterHelpEntries(helpEntries(m.screen), m.help.query)
 	if len(es) == 0 {
 		return []string{"  " + theme.Dim.Render("No matching key bindings")}
 	}

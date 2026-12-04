@@ -32,6 +32,7 @@ type glossaryView struct {
 	layout glossLayout // how tree and cards share the body; v and V step through the ring
 	ffield int         // the focused filter field: glossShowField or glossRegistersField
 	field  string      // the focused card field (cardField.field) while the Details pane has the focus
+	back   []glossBack // the views before each jump into a source project (O), newest last
 }
 
 // The fields of the glossary filter bar, in screen order.
@@ -143,7 +144,9 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	last := max(len(g.rows)-1, 0)
 	switch {
 	case keybind.Matches(msg, keys.BufferBack):
-		return m.toSearch(), nil
+		return m.jumpBack()
+	case keybind.Matches(msg, keys.GlossaryJump):
+		return m.jumpToSource()
 	case keybind.Matches(msg, keys.Up):
 		g.cursor = max(g.cursor-1, 0)
 	case keybind.Matches(msg, keys.Down):
@@ -331,26 +334,31 @@ func (m model) fixDetailFocus() model {
 	return m
 }
 
-// glossaryFooter are the key hints of the glossary view. The card keys (s n c d i x p o u) stay out
-// of it: they stand in the card frames, and the help overlay lists them.
+// glossaryFooter are the key hints of the glossary view, one line, chosen by the focus. The card
+// keys (s n c d i x p o u), Down, NodeClose, GlossaryRemove and GlossaryMarker stay out of it: the cards and the
+// help overlay list them.
 func (m model) glossaryFooter() []keybind.Binding {
+	switch m.focus {
+	case focusQuery:
+		return []keybind.Binding{keys.Run, keys.Back}
+	case focusFilter:
+		f := m.gloss.f
+		return pick([]binding{{keys.FieldNext, true}, {keys.Open, true}, {keys.FilterClear, f.show != showAll || f.allRegisters}, {keys.Back, true}})
+	case focusDetail:
+		return []keybind.Binding{keys.CardEdit, keys.FocusIn, keys.Back}
+	}
 	n := m.gloss.focused()
+	_, _, jump := m.jumpTarget(n)
 	return pick([]binding{
 		{toastDismissHint, m.escDismissesToast()},
-		{keys.Run, m.inInput()},
-		{keys.Back, m.inInput()},
-		{keys.Open, m.focus == focusFilter},
-		{keys.CardEdit, m.focus == focusDetail},
-		{keys.Down, !m.inInput() && len(m.gloss.rows) > 0},
-		{keys.NodeToggle, !m.inInput() && n != nil && len(n.children) > 0},
-		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
-		{keys.Filter, !m.inInput()},
-		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
-		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
-		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
-		{keys.Layout, !m.inInput()},
-		{keys.Search, !m.inInput()},
-		{keys.BufferBack, !m.inInput()},
+		{keys.FocusIn, len(m.focusStops()) > 1},
+		{keys.NodeToggle, n != nil && len(n.children) > 0},
+		{keys.Filter, true},
+		{keys.Search, true},
+		{keys.GlossaryJump, jump},
+		{keys.GlossaryRename, m.renamable(n)},
+		{keys.Layout, true},
+		{keys.BufferBack, true},
 	})
 }
 
@@ -413,7 +421,11 @@ func (m model) glossaryTree(outerW, innerH int) string {
 		rows[i] = m.treeRow(r, rowW)
 	}
 	start := windowStart(len(rows), innerH, g.cursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, "Glossary", outerW-2, innerH, m.focus == focusList)
+	title := "Glossary"
+	if g.set != nil && g.set.Own.Scope != "" {
+		title += " · " + g.set.Own.Scope // after a jump the title names the project
+	}
+	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, title, outerW-2, innerH, m.focus == focusList)
 }
 
 // treeRow is one row: the indent, "+" or "-" for a node with children, and the label; a term that

@@ -152,8 +152,8 @@ func TestApprovedTermHasNoStatusKey(t *testing.T) {
 		}
 	}
 	var listed []string
-	for _, e := range helpEntries() {
-		if e.group == "Glossary" {
+	for _, e := range helpEntries(screenGlossary) {
+		if e.group == "Cards" {
 			listed = append(listed, e.key)
 		}
 	}

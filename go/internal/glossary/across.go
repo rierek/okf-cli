@@ -155,6 +155,9 @@ func (s *Set) add(scope, path string) {
 		s.skips = append(s.skips, Skip{scope, reason})
 		reg.Schema = nil
 	}
+	if abs, err := filepath.Abs(path); err == nil { // a relative root still finds its project (ProjectRoot)
+		path = abs
+	}
 	reg.Path = path
 	s.Others = append(s.Others, reg)
 }

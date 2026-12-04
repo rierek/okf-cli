@@ -70,6 +70,7 @@ type keyMap struct {
 	GlossaryReferences  keybind.Binding // u: edit the references of the own term under the cursor
 	GlossaryRename      keybind.Binding // R: rename the term or collection under the cursor
 	GlossaryRemove      keybind.Binding // D: remove the entry under the cursor
+	GlossaryJump        keybind.Binding // O: open the foreign entry under the cursor in its own project
 	GlossaryMarker      keybind.Binding // m: put the marker pair of the collection under the cursor into the buffer
 }
 
@@ -133,32 +134,37 @@ func newKeyMap() keyMap {
 		GlossaryReferences:  keybind.NewBinding(keybind.WithKeys("u"), keybind.WithHelp("u", "references")),
 		GlossaryRename:      keybind.NewBinding(keybind.WithKeys("R"), keybind.WithHelp("R", "rename entry")),
 		GlossaryRemove:      keybind.NewBinding(keybind.WithKeys("D"), keybind.WithHelp("D", "remove register entry")),
+		GlossaryJump:        keybind.NewBinding(keybind.WithKeys("O"), keybind.WithHelp("O", "open in its project")),
 		GlossaryMarker:      keybind.NewBinding(keybind.WithKeys("m"), keybind.WithHelp("m", "marker to buffer")),
 	}
 }
 
 var keys = newKeyMap()
 
-// helpGroup is one titled block of the help overlay.
+// helpGroup is one titled block of the help overlay; views names the screens it shows in, nil all.
 type helpGroup struct {
 	title    string
+	views    []screenKind
 	bindings []keybind.Binding
 }
 
 // helpGroups is the structure of the help overlay: every binding of the map appears in exactly
-// one group.
+// one group. Send and Copy act in every view (handleKey), so they stand in Global.
 func (k keyMap) helpGroups() []helpGroup {
+	search, buffer, gloss := []screenKind{screenSearch}, []screenKind{screenSearch, screenBuffer}, []screenKind{screenGlossary}
 	return []helpGroup{
-		{"Navigation", []keybind.Binding{k.Up, k.Down, k.Top, k.Bottom, k.FocusIn, k.FocusOut, k.Search, k.Run, k.Back}},
-		{"Detail", []keybind.Binding{k.DetailUp, k.DetailDown, k.Layout, k.Edit}},
-		{"Buffer", []keybind.Binding{k.BufferToggle, k.Note, k.Buffer, k.BufferDrop, k.BufferClear, k.Send, k.Copy, k.BufferBack, k.TextSave, k.TextEdit}},
-		{"Tasks", []keybind.Binding{k.Task}},
-		{"Dialogs", []keybind.Binding{k.Confirm, k.Cancel}},
-		{"Global", []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow}},
-		{"Index", []keybind.Binding{k.Refresh}},
-		{"Filters", []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
-		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.CardEdit, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
-			k.GlossaryAliases, k.GlossaryAvoid, k.GlossaryParents, k.GlossaryCollections, k.GlossaryReferences, k.GlossaryRename, k.GlossaryRemove, k.GlossaryMarker}},
+		{"Navigation", nil, []keybind.Binding{k.Up, k.Down, k.Top, k.Bottom, k.FocusIn, k.FocusOut, k.Search, k.Run, k.Back, k.Layout, k.BufferBack}},
+		{"Detail", nil, []keybind.Binding{k.DetailUp, k.DetailDown}},
+		{"Search", search, []keybind.Binding{k.Edit, k.Task}},
+		{"Buffer", buffer, []keybind.Binding{k.BufferToggle, k.Note, k.Buffer, k.BufferDrop, k.BufferClear}},
+		{"Text", nil, []keybind.Binding{k.TextSave, k.TextEdit}},
+		{"Dialogs", nil, []keybind.Binding{k.Confirm, k.Cancel}},
+		{"Global", nil, []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow, k.Send, k.Copy}},
+		{"Index", nil, []keybind.Binding{k.Refresh}},
+		{"Filters", nil, []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
+		{"Glossary", gloss, []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryRename, k.GlossaryRemove, k.GlossaryMarker, k.GlossaryJump}},
+		{"Cards", gloss, []keybind.Binding{k.CardEdit, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
+			k.GlossaryAliases, k.GlossaryAvoid, k.GlossaryParents, k.GlossaryCollections, k.GlossaryReferences}},
 	}
 }
 

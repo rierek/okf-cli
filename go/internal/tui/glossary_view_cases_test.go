@@ -1,7 +1,6 @@
 package tui
 
 import (
-	keybind "github.com/charmbracelet/bubbles/key"
 
 	"slices"
 	"strings"
@@ -266,20 +265,6 @@ func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	}
 	if m.gloss.f.query != "third" {
 		t.Errorf("the glossary query is %q", m.gloss.f.query)
-	}
-}
-
-// Closing a node is no key at the root, so the footer does not offer it there.
-func TestGlossaryFooterCloseNotAtRoot(t *testing.T) {
-	m := glossaryModel(t)
-	m.gloss.open["root"] = false
-	m = m.reflowGlossary()
-	if slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.NodeClose.Help().Desc }) {
-		t.Error("the footer offers to close the closed root")
-	}
-	m, _ = press(m, "l", "j")
-	if !slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.NodeClose.Help().Desc }) {
-		t.Error("the footer does not offer to close a node below the root")
 	}
 }
 

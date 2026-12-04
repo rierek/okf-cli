@@ -38,3 +38,23 @@ func TestProjectRoot(t *testing.T) {
 		t.Fatal("no path: want error")
 	}
 }
+
+// A register read under a relative root keeps an absolute path, so ProjectRoot can climb above
+// the working directory.
+func TestSetAddStoresAbsolutePath(t *testing.T) {
+	base := t.TempDir()
+	if err := os.WriteFile(filepath.Join(base, ".okf.toml"), []byte("[published]\next = \"ext.jsonl\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "ext.jsonl"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(base)
+	set, err := OpenAll(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Others) != 1 || !filepath.IsAbs(set.Others[0].Path) {
+		t.Fatalf("Others = %+v, want one register with an absolute path", set.Others)
+	}
+}
