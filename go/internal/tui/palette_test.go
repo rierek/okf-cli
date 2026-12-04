@@ -24,7 +24,7 @@ func pickCmd(m model, filter string) model {
 func TestPaletteCoversKeyMap(t *testing.T) {
 	notCommands := []string{"Up", "Down", "FocusIn", "FocusOut", "Palette", "Back", "Confirm", "Cancel", "QuitNow",
 		"FieldPrev", "FieldNext", "Open", "Toggle", "TextSave", "TextEdit",
-		"NodeToggle", "NodeOpen", "NodeClose", "GlossaryShow", "GlossaryAll",
+		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
 		"GlossaryStatus", "GlossaryNeutral", "GlossarySummary", "GlossaryDescription",
 		"GlossaryAliases", "GlossaryAvoid", "GlossaryParents", "GlossaryCollections", "GlossaryReferences"}
 	id := func(b keybind.Binding) string { return strings.Join(b.Keys(), ",") + "|" + b.Help().Desc }

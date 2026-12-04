@@ -4,6 +4,8 @@
 package tui
 
 import (
+	"slices"
+
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -139,11 +141,17 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Filter) && m.screen == screenSearch:
 		m.filters.field = fieldRoot
 		return m.setFocus(focusFilter)
+	case keybind.Matches(msg, keys.Filter) && m.screen == screenGlossary:
+		m.gloss.ffield = glossShowField
+		return m.setFocus(focusFilter)
 	case keybind.Matches(msg, keys.FilterClear) && m.screen == screenSearch:
 		return m.clearFilters()
-	case keybind.Matches(msg, keys.FocusIn) && m.screen == screenSearch:
+	case keybind.Matches(msg, keys.FilterClear) && m.screen == screenGlossary:
+		m.gloss.f.show, m.gloss.f.allRegisters = showAll, false
+		return m.rebuildGlossary(), nil
+	case keybind.Matches(msg, keys.FocusIn) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.stepFocus(1)
-	case keybind.Matches(msg, keys.FocusOut) && m.screen == screenSearch:
+	case keybind.Matches(msg, keys.FocusOut) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.stepFocus(-1)
 	case keybind.Matches(msg, keys.Search) && (m.screen == screenSearch || m.screen == screenGlossary):
 		return m.setFocus(focusQuery)
@@ -157,6 +165,20 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyCatalogue(msg)
 	}
 	if m.screen == screenGlossary {
+		switch m.focus {
+		case focusFilter:
+			return m.keyGlossaryFilter(msg)
+		case focusDetail:
+			if next, cmd, ok := m.keyGlossaryDetail(msg); ok {
+				return next, cmd
+			}
+			// a key of the tree may move the cursor to a node without the focused field
+			next, cmd := m.keyGlossary(msg)
+			if nm, ok := next.(model); ok {
+				next = nm.fixDetailFocus()
+			}
+			return next, cmd
+		}
 		return m.keyGlossary(msg)
 	}
 	if m.focus == focusFilter {
@@ -213,29 +235,63 @@ func (m model) setFocus(target focusTarget) (tea.Model, tea.Cmd) {
 	return m, m.query.Focus()
 }
 
-// stepFocus moves the focus delta stops along the focus ring, wrapping at both ends. Inside the
-// filter bar a step moves to the next field first and leaves the bar behind its last field; a
-// step into the bar lands on its first (or last) field.
+// focusStop is one stop of the focus ring: a target and, for the filter bar and the Details pane,
+// the field inside it.
+type focusStop struct {
+	target focusTarget
+	index  int
+}
+
+// focusStops is the tab order of the screen: the query field, each filter field, the list; in the
+// glossary then each card field of the node under the cursor (KEY-24). Registers is a stop only
+// while Show is All, the only choice it acts on.
+func (m model) focusStops() []focusStop {
+	stops := []focusStop{{focusQuery, 0}}
+	if m.screen != screenGlossary {
+		for i := range int(filterFieldCount) {
+			stops = append(stops, focusStop{focusFilter, i})
+		}
+		return append(stops, focusStop{focusList, 0})
+	}
+	stops = append(stops, focusStop{focusFilter, glossShowField})
+	if m.gloss.f.show == showAll {
+		stops = append(stops, focusStop{focusFilter, glossRegistersField})
+	}
+	stops = append(stops, focusStop{focusList, 0})
+	for i := range m.detailFields() {
+		stops = append(stops, focusStop{focusDetail, i})
+	}
+	return stops
+}
+
+// focusIndex is the position of the focus in focusStops, 0 for a focus the ring does not hold.
+func (m model) focusIndex() int {
+	cur := focusStop{m.focus, 0}
+	switch {
+	case m.focus == focusFilter && m.screen == screenGlossary:
+		cur.index = m.gloss.ffield
+	case m.focus == focusFilter:
+		cur.index = int(m.filters.field)
+	case m.focus == focusDetail:
+		cur.index = slices.Index(m.detailFields(), m.gloss.field)
+	}
+	return max(slices.Index(m.focusStops(), cur), 0)
+}
+
+// stepFocus moves the focus delta stops along the focus ring, wrapping at both ends; a card field
+// that gets the focus scrolls into view.
 func (m model) stepFocus(delta int) (tea.Model, tea.Cmd) {
-	if m.focus == focusFilter {
-		if f := int(m.filters.field) + delta; f >= 0 && f < int(filterFieldCount) {
-			m.filters.field = filterField(f)
-			return m, nil
-		}
+	stops := m.focusStops()
+	n := len(stops)
+	s := stops[((m.focusIndex()+delta)%n+n)%n]
+	switch {
+	case s.target == focusFilter && m.screen == screenGlossary:
+		m.gloss.ffield = s.index
+	case s.target == focusFilter:
+		m.filters.field = filterField(s.index)
+	case s.target == focusDetail:
+		m.gloss.field = m.detailFields()[s.index]
+		m = m.revealField()
 	}
-	i := 0
-	for j, t := range focusRing {
-		if t == m.focus {
-			i = j
-		}
-	}
-	n := len(focusRing)
-	target := focusRing[((i+delta)%n+n)%n]
-	if target == focusFilter {
-		m.filters.field = fieldRoot
-		if delta < 0 {
-			m.filters.field = filterFieldCount - 1
-		}
-	}
-	return m.setFocus(target)
+	return m.setFocus(s.target)
 }

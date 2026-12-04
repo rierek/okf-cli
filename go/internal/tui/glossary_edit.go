@@ -72,6 +72,37 @@ func (m model) cardKeys(n *gnode) map[string]string {
 	return out
 }
 
+// cardGrid is the field table of the cards of an own term, in screen order: rows top down, fields
+// left to right (FRM-22).
+var cardGrid = [][]string{{"status", "language_neutral"}, {"aliases", "avoid"}, {"summary"}, {"description"},
+	{"parents", "collections"}, {"references"}}
+
+// detailGrid is cardGrid for node n without the fields that do not open on it and without empty
+// rows; nil for a node that is not editable.
+func (m model) detailGrid(n *gnode) [][]string {
+	if !m.editable(n) {
+		return nil
+	}
+	var out [][]string
+	for _, row := range cardGrid {
+		var r []string
+		for _, f := range row {
+			if (cardField{field: f}).opens(n) {
+				r = append(r, f)
+			}
+		}
+		if len(r) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// detailFields are the focusable card fields of the node under the cursor, in tab order.
+func (m model) detailFields() []string {
+	return slices.Concat(m.detailGrid(m.gloss.focused())...)
+}
+
 // keyCard opens the editor of the field whose key msg is, on the node under the cursor; ok is false
 // for any other key or a node without keys.
 func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
@@ -80,57 +111,63 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	for _, f := range cardFields() {
-		if !keybind.Matches(msg, f.binding) || !f.opens(n) {
-			continue
-		}
-		edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
-		save := func(m model, c string) (tea.Model, tea.Cmd) { return m.saveField(edit, c) }
-		switch f.field {
-		case "status":
-			next := m.openValueMenu("Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status, saveHint, save)
-			return next, nil, true
-		case "language_neutral":
-			next := m.openValueMenu("Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral), saveHint, save)
-			return next, nil, true
-		case "summary", "description":
-			was := n.rec.Summary
-			if f.field == "description" {
-				was = n.rec.Description
-			}
-			next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
-				// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
-				if text == strings.ReplaceAll(was, "\t", "    ") {
-					return m, nil
-				}
-				next, cmd := m.saveField(edit, text)
-				return next.(model), cmd
-			})
+		if keybind.Matches(msg, f.binding) && f.opens(n) {
+			next, cmd := m.editField(n, f)
 			return next, cmd, true
 		}
-		was := m.listValues(n.rec, f.field)
-		title := strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + n.rec.Name + " · one per line"
-		if f.field == "collections" {
-			title = "Collections: " + n.rec.Name + " · direct memberships, one per line"
-		}
-		next, cmd := m.openText("card", title, strings.Join(was, "\n"), func(m model, text string) (model, tea.Cmd) {
-			now := lineValues(text)
-			if slices.Equal(now, was) {
-				return m, nil
-			}
-			if f.field == "collections" {
-				changes := m.membershipChanges(n.rec.ID, now)
-				if len(changes) == 0 { // the same collections, in another order or spelling
-					return m, nil
-				}
-				next, cmd := m.savePlan(m.planMembership(edit, changes))
-				return next.(model), cmd
-			}
-			next, cmd := m.saveField(edit, strings.Join(now, ", "))
-			return next.(model), cmd
-		})
-		return next, cmd, true
 	}
 	return m, nil, false
+}
+
+// editField opens the editor of field f of the own term n: the value menu, the text box, or the
+// text box as a line editor. A card key and enter on the focused field both land here.
+func (m model) editField(n *gnode, f cardField) (tea.Model, tea.Cmd) {
+	edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
+	save := func(m model, c string) (tea.Model, tea.Cmd) { return m.saveField(edit, c) }
+	switch f.field {
+	case "status":
+		next := m.openValueMenu("Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status, saveHint, save)
+		return next, nil
+	case "language_neutral":
+		next := m.openValueMenu("Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral), saveHint, save)
+		return next, nil
+	case "summary", "description":
+		was := n.rec.Summary
+		if f.field == "description" {
+			was = n.rec.Description
+		}
+		next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
+			// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
+			if text == strings.ReplaceAll(was, "\t", "    ") {
+				return m, nil
+			}
+			next, cmd := m.saveField(edit, text)
+			return next.(model), cmd
+		})
+		return next, cmd
+	}
+	was := m.listValues(n.rec, f.field)
+	title := strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + n.rec.Name + " · one per line"
+	if f.field == "collections" {
+		title = "Collections: " + n.rec.Name + " · direct memberships, one per line"
+	}
+	next, cmd := m.openText("card", title, strings.Join(was, "\n"), func(m model, text string) (model, tea.Cmd) {
+		now := lineValues(text)
+		if slices.Equal(now, was) {
+			return m, nil
+		}
+		if f.field == "collections" {
+			changes := m.membershipChanges(n.rec.ID, now)
+			if len(changes) == 0 { // the same collections, in another order or spelling
+				return m, nil
+			}
+			next, cmd := m.savePlan(m.planMembership(edit, changes))
+			return next.(model), cmd
+		}
+		next, cmd := m.saveField(edit, strings.Join(now, ", "))
+		return next.(model), cmd
+	})
+	return next, cmd
 }
 
 // listValues are the values of the multi-value field of rec, one per line, each as `set` (or

@@ -26,8 +26,13 @@ func panelBox(label, content string, width int) string {
 // panelBoxWith is panelBox between a given top border and bottom border of width cells; an empty
 // bottom is the plain one.
 func panelBoxWith(top, bot, content string, width int) string {
+	return panelBoxFramed(top, bot, content, width, cardFrame())
+}
+
+// panelBoxFramed is panelBoxWith with its sides (and a plain bottom) in frame, for a card with the
+// focus frame.
+func panelBoxFramed(top, bot, content string, width int, frame lipgloss.Style) string {
 	width = max(width, 8)
-	frame := cardFrame()
 	inner := width - 4
 	lines := strings.Split(content, "\n")
 	for i, l := range lines {

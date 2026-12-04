@@ -30,7 +30,15 @@ type glossaryView struct {
 	cursor int
 	scroll int         // rows the detail pane is scrolled down
 	layout glossLayout // how tree and cards share the body; v and V step through the ring
+	ffield int         // the focused filter field: glossShowField or glossRegistersField
+	field  string      // the focused card field (cardField.field) while the Details pane has the focus
 }
+
+// The fields of the glossary filter bar, in screen order.
+const glossShowField, glossRegistersField = 0, 1
+
+// registerLabels are the two choices of the Registers filter: own and referenced registers, or all.
+var registerLabels = []string{"own + referenced", "all registers"}
 
 // grow is one visible row of the tree.
 type grow struct {
@@ -128,8 +136,8 @@ func (g glossaryView) focused() *gnode {
 	return nil
 }
 
-// keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the two
-// filters, the scroll of the detail pane; b or esc leaves.
+// keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the
+// scroll of the detail pane; b or esc leaves.
 func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	g := m.gloss
 	last := max(len(g.rows)-1, 0)
@@ -163,14 +171,6 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.reflowGlossary(), nil
 		}
 		g.cursor = g.parentRow()
-	case keybind.Matches(msg, keys.GlossaryShow):
-		g.f.show = (g.f.show + 1) % showFilterCount
-		m.gloss = g
-		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.GlossaryAll):
-		g.f.allRegisters = !g.f.allRegisters
-		m.gloss = g
-		return m.rebuildGlossary(), nil
 	case keybind.Matches(msg, keys.GlossaryRename):
 		return m.openRenameDialog()
 	case keybind.Matches(msg, keys.GlossaryRemove):
@@ -211,7 +211,7 @@ func (g glossaryView) parentRow() int {
 
 // keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
 // applies the text as the query of the tree, esc drops text that was never applied, tab and
-// shift+tab leave the field (there is no filter bar to step to); every other key goes to the field.
+// shift+tab step the focus ring; every other key goes to the field.
 func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Run):
@@ -221,12 +221,114 @@ func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.gloss.input.SetValue(m.gloss.f.query)
 		return m.setFocus(focusList)
-	case keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.FocusOut):
-		return m.setFocus(focusList)
+	case keybind.Matches(msg, keys.FocusIn):
+		return m.stepFocus(1)
+	case keybind.Matches(msg, keys.FocusOut):
+		return m.stepFocus(-1)
 	}
 	var cmd tea.Cmd
 	m.gloss.input, cmd = m.gloss.input.Update(msg)
 	return m, cmd
+}
+
+// keyGlossaryFilter handles a key while the filter bar of the glossary view has the focus: left and
+// right move between Show and Registers (Registers only under Show All), enter opens the value menu
+// of the field, esc gives the focus back to the tree.
+func (m model) keyGlossaryFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case keybind.Matches(msg, keys.Back):
+		return m.setFocus(focusList)
+	case keybind.Matches(msg, keys.FieldPrev):
+		m.gloss.ffield = glossShowField
+	case keybind.Matches(msg, keys.FieldNext):
+		if m.gloss.f.show == showAll {
+			m.gloss.ffield = glossRegistersField
+		}
+	case keybind.Matches(msg, keys.Open) && m.gloss.ffield == glossShowField:
+		return m.openValueMenu("Show", showLabels[:], showLabels[m.gloss.f.show], applyHint, func(m model, c string) (tea.Model, tea.Cmd) {
+			m.gloss.f.show = showFilter(slices.Index(showLabels[:], c))
+			return m.rebuildGlossary(), nil
+		}), nil
+	case keybind.Matches(msg, keys.Open):
+		return m.openValueMenu("Registers", registerLabels, registerLabels[boolIndex(m.gloss.f.allRegisters)], applyHint, func(m model, c string) (tea.Model, tea.Cmd) {
+			m.gloss.f.allRegisters = c == registerLabels[1]
+			return m.rebuildGlossary(), nil
+		}), nil
+	}
+	return m, nil
+}
+
+// applyHint is the hint of a value menu that applies its choice as a filter.
+const applyHint = "enter: apply   esc: cancel"
+
+// boolIndex is 1 for true, 0 for false.
+func boolIndex(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// keyGlossaryDetail handles a key while a card field of the Details pane has the focus: the arrows
+// move between the fields in the order of the cards (no wrap), enter opens the field as its card key
+// does, esc gives the focus back to the tree, space does nothing. ok is false for every other key,
+// which then acts as in the tree (the card keys among them).
+func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
+	n := m.gloss.focused()
+	grid := m.detailGrid(n)
+	if len(grid) == 0 || keybind.Matches(msg, keys.Back) {
+		next, cmd := m.setFocus(focusList)
+		return next, cmd, true
+	}
+	r, c := 0, 0
+	for i, row := range grid {
+		if j := slices.Index(row, m.gloss.field); j >= 0 {
+			r, c = i, j
+		}
+	}
+	switch {
+	case keybind.Matches(msg, keys.Up):
+		r = max(r-1, 0)
+	case keybind.Matches(msg, keys.Down):
+		r = min(r+1, len(grid)-1)
+	case keybind.Matches(msg, keys.FieldPrev):
+		c = max(c-1, 0)
+	case keybind.Matches(msg, keys.FieldNext):
+		c++
+	case keybind.Matches(msg, keys.CardEdit):
+		for _, f := range cardFields() {
+			if f.field == m.gloss.field {
+				next, cmd := m.editField(n, f)
+				return next, cmd, true
+			}
+		}
+		return m, nil, true
+	case keybind.Matches(msg, keys.NodeToggle):
+		return m, nil, true
+	default:
+		return m, nil, false
+	}
+	m.gloss.field = grid[r][min(c, len(grid[r])-1)]
+	return m.revealField(), nil, true
+}
+
+// fixDetailFocus keeps the focus of the Details pane on a field the node under the cursor has: the
+// first one when the focused field is gone (an approved term has no Status field), the tree when
+// the node has none.
+func (m model) fixDetailFocus() model {
+	if m.focus != focusDetail {
+		return m
+	}
+	fields := m.detailFields()
+	if slices.Contains(fields, m.gloss.field) {
+		return m
+	}
+	if len(fields) == 0 {
+		next, _ := m.setFocus(focusList)
+		return next.(model)
+	}
+	m.gloss.field = fields[0]
+	return m
 }
 
 // glossaryFooter are the key hints of the glossary view. The card keys (s n c d i x p o u) stay out
@@ -237,11 +339,12 @@ func (m model) glossaryFooter() []keybind.Binding {
 		{toastDismissHint, m.escDismissesToast()},
 		{keys.Run, m.inInput()},
 		{keys.Back, m.inInput()},
+		{keys.Open, m.focus == focusFilter},
+		{keys.CardEdit, m.focus == focusDetail},
 		{keys.Down, !m.inInput() && len(m.gloss.rows) > 0},
 		{keys.NodeToggle, !m.inInput() && n != nil && len(n.children) > 0},
 		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
-		{keys.GlossaryShow, !m.inInput()},
-		{keys.GlossaryAll, !m.inInput()},
+		{keys.Filter, !m.inInput()},
 		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
 		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
 		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
@@ -252,15 +355,27 @@ func (m model) glossaryFooter() []keybind.Binding {
 }
 
 // glossaryFilterBar is the filter bar of the view: the choice of terms and the reach of the search.
+// A value off its default is peach (SRC-24); Registers acts only under Show All, so it is muted and
+// without menu arrow under any other choice.
 func (m model) glossaryFilterBar(width int) string {
-	registers := "own + referenced"
-	if m.gloss.f.allRegisters {
-		registers = "all registers"
+	f := m.gloss.f
+	tone := func(set bool, s string) string {
+		if set {
+			return peachText().Render(s)
+		}
+		return theme.Muted.Render(s)
+	}
+	focused, inert := -1, -1
+	if m.focus == focusFilter {
+		focused = m.gloss.ffield
+	}
+	if f.show != showAll {
+		inert = glossRegistersField
 	}
 	return gridRow([]gridCell{
-		{label: "Show", value: showLabels[m.gloss.f.show]},
-		{label: "Registers", value: registers},
-	}, width, -1)
+		{label: "Show", value: tone(f.show != showAll, showLabels[f.show])},
+		{label: "Registers", value: tone(f.show == showAll && f.allRegisters, registerLabels[boolIndex(f.allRegisters)])},
+	}, width, focused, inert)
 }
 
 // viewGlossary is the glossary screen: header, query field, filter bar, tree and detail pane,
@@ -341,7 +456,11 @@ func (m model) glossaryDetail(outerW, innerH int) string {
 	if reason := m.lockReason(m.gloss.focused()); reason != "" {
 		title += valueSep + reason
 	}
-	return titledBox(lines, title, w, theme.Overlay)
+	col := theme.Overlay
+	if m.focus == focusDetail {
+		col = theme.Mauve
+	}
+	return titledBox(lines, title, w, col)
 }
 
 // scopesOf are the scopes of registers.

@@ -335,7 +335,7 @@ func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 }
 
 // Criterion 10: the filter steps All, Own only, Referenced only and changes the listed terms.
-func TestGlossaryShowFilter(t *testing.T) {
+func TestGlossaryFilterShow(t *testing.T) {
 	m := glossaryModel(t)
 	termsOf := func(m model) []string {
 		var out []string
@@ -355,29 +355,29 @@ func TestGlossaryShowFilter(t *testing.T) {
 	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma", "Shared"}) {
 		t.Fatalf("All lists %q", got)
 	}
-	m, _ = press(m, "f")
+	m = pickFilter(m, glossShowField, 1)
 	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma"}) || !strings.Contains(m.View(), "Own only") {
 		t.Errorf("Own only lists %q", got)
 	}
-	m, _ = press(m, "f")
+	m = pickFilter(m, glossShowField, 1)
 	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced only") {
 		t.Errorf("Referenced only lists %q", got)
 	}
-	m, _ = press(m, "f")
-	if got := termsOf(m); len(got) != 5 {
-		t.Errorf("the filter wraps to All, lists %q", got)
+	m, _ = press(m, "X")
+	if got := termsOf(m); len(got) != 5 || m.gloss.f.show != showAll {
+		t.Errorf("X resets the filter to All, lists %q", got)
 	}
 }
 
 // Criteria 11, 12: foreign unreferenced terms show only with the search filter "all registers",
 // and never a foreign draft.
-func TestGlossaryAllRegisters(t *testing.T) {
+func TestGlossaryFilterRegisters(t *testing.T) {
 	m := glossaryModel(t)
 	hierarchy := func(m model) []string { return childLabels(lastChild(m.gloss.root)) }
 	if got := hierarchy(m); slices.Contains(got, "Unref") {
 		t.Fatalf("Unref shows without the filter: %q", got)
 	}
-	m, _ = press(m, "a")
+	m = pickFilter(m, glossRegistersField, 1)
 	got := hierarchy(m)
 	if !slices.Contains(got, "Unref") {
 		t.Errorf("Unref is not listed with all registers: %q", got)
@@ -392,7 +392,7 @@ func TestGlossaryAllRegisters(t *testing.T) {
 	if d := detailText(m); !strings.Contains(d, "available · project ext") || m.lockReason(m.gloss.focused()) == "" {
 		t.Errorf("detail of Unref:\n%s", d)
 	}
-	m, _ = press(m, "a")
+	m = pickFilter(m, glossRegistersField, -1)
 	if got := hierarchy(m); slices.Contains(got, "Unref") {
 		t.Errorf("Unref stays after the filter is unset: %q", got)
 	}
@@ -521,9 +521,9 @@ func TestGlossaryGoldens(t *testing.T) {
 
 	hier := walkTo(t, m, "Hierarchy (all terms)")
 	hier.gloss.open["root/hierarchy"] = true
-	filtered, _ := press(hier, "f", "f")
+	filtered := pickFilter(hier, glossShowField, 2)
 	assertGolden(t, "glossary-filter-referenced", filtered)
-	all, _ := press(hier, "a")
+	all := pickFilter(hier, glossRegistersField, 1)
 	assertGolden(t, "glossary-all-registers", walkTo(t, all, "Hierarchy (all terms)", "Unref"))
 }
 

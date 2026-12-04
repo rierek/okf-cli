@@ -25,6 +25,6 @@
 ││                           │││ registers  ext                                                  │││
 │╰───────────────────────────╯╰───────────────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · v/V layout · / query field · b/esc back to search                               │
+│↓/j down · enter/space open or close node · ←/h close node · f filter bar · v/V layout ·          │
+│/ query field · b/esc back to search                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

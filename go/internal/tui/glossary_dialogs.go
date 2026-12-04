@@ -249,18 +249,24 @@ func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 // reloadGlossary shows the tree of set; the cursor stays on its node. When the node is gone (its
 // key holds the path, so a parent or membership change moves it), the cursor goes to the first node
 // of the same entry (register and ID), its branch opened, else to the row where the node was.
+// A focused card field the node no longer has gives way (fixDetailFocus).
 func (m model) reloadGlossary(set *glossary.Set) model {
 	was, key, old := m.gloss.cursor, m.gloss.cursorKey(), m.gloss.focused()
 	m.gloss.set = set
 	m = m.rebuildGlossary()
-	if m.gloss.cursorKey() == key {
-		return m
+	if m.gloss.cursorKey() != key {
+		m.gloss.cursor = min(was, max(len(m.gloss.rows)-1, 0))
+		if old != nil && old.rec != nil && old.reg != nil {
+			m = m.landOn(old.reg.Scope, old.rec.ID)
+		}
 	}
-	m.gloss.cursor = min(was, max(len(m.gloss.rows)-1, 0))
-	if old == nil || old.rec == nil || old.reg == nil {
-		return m
-	}
-	path := entryPath(m.gloss.root, old.reg.Scope, old.rec.ID)
+	return m.fixDetailFocus()
+}
+
+// landOn puts the cursor on the first node of the entry with the register scope and the ID, its
+// branch opened; the cursor stays when the tree has no such node.
+func (m model) landOn(scope, id string) model {
+	path := entryPath(m.gloss.root, scope, id)
 	if path == nil {
 		return m
 	}

@@ -7,18 +7,15 @@ import (
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// focusTarget is one stop of the focus ring of the search screen.
+// focusTarget is one target of the focus ring of a screen (focusStops).
 type focusTarget int
 
 const (
 	focusQuery  focusTarget = iota // the query field, a text input
 	focusFilter                    // the filter bar
-	focusList                      // the results pane
+	focusList                      // the results pane, the tree of the glossary
+	focusDetail                    // the card fields of the glossary Details pane
 )
-
-// focusRing is the tab order of the search screen. A later task inserts its targets (detail
-// pane) here.
-var focusRing = []focusTarget{focusQuery, focusFilter, focusList}
 
 // overlayKind names the overlay on top of the screen. There is one overlay at a time; it captures
 // every key until it closes.

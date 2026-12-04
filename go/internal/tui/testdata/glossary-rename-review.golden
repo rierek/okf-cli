@@ -22,9 +22,9 @@
 ││   [0m[;m╰────────────────────────────────────────────────────────────────────────────────────────╯[0m[0m──╯││
 ││                           ││╭─ Description ───────────────────────────────────────────────────╮││
 ││                           │││ -                                                               │││
+││                           ││╰─────────────────────────────────────────────────────────────────╯││
 │╰───────────────────────────╯╰───────────────────────────────────────────────────────────────────╯│
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│↓/j down · enter/space open or close node · ←/h close node · f show: all, own, referenced ·       │
-│a all registers · R rename entry · D remove register entry · m marker to buffer · v/V layout ·    │
-│/ query field · b/esc back to search                                                              │
+│↓/j down · enter/space open or close node · ←/h close node · f filter bar · R rename entry ·      │
+│D remove register entry · m marker to buffer · v/V layout · / query field · b/esc back to search  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

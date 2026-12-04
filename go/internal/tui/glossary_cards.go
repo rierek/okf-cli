@@ -123,40 +123,123 @@ type card struct {
 // glossaryCards are the lines of the cards of the node under the cursor, each exactly w cells wide,
 // for a pane h lines high: the description is cut to the lines the other cards leave.
 func (m model) glossaryCards(w, h int) []string {
+	lines, _ := m.cardLines(w, h)
+	return lines
+}
+
+// cardLines are the lines of glossaryCards and the first line of each card by the name of its label
+// (the label before a count); the cards of a row share the line of the row.
+func (m model) cardLines(w, h int) (lines []string, tops map[string]int) {
 	n := m.gloss.focused()
 	if n == nil {
-		return strings.Split(panelBox("Glossary", theme.Muted.Render("(nothing selected)"), w), "\n")
+		return strings.Split(panelBox("Glossary", theme.Muted.Render("(nothing selected)"), w), "\n"), nil
 	}
 	inner := max(w, 8) - 4
 	head, rows, before, desc, after := m.nodeCards(n, inner)
 	hot := m.cardKeys(n)
 	notes := m.cardNotes(n)
+	focus := m.focusedCard()
+	tops = map[string]int{}
 	out := strings.Split(m.headCard(n, head, w), "\n")
 	for _, r := range rows {
-		out = append(out, rowCards(r, hot, notes, w)...)
+		for i, c := range r {
+			tops[c.label] = len(out)
+			if w < cardStackW { // stacked: one card of three lines below the other
+				tops[c.label] += 3 * i
+			}
+		}
+		out = append(out, rowCards(r, hot, notes, focus, w)...)
+	}
+	add := func(c card, box []string) {
+		tops[cardName(c.label)] = len(out)
+		out = append(out, box...)
 	}
 	for _, c := range before {
-		out = append(out, c.box(hot, w)...)
+		add(c, c.box(hot, focus, w))
 	}
-	var tail []string
-	for _, c := range after {
-		tail = append(tail, c.box(hot, w)...)
+	tail := make([][]string, len(after))
+	tailLen := 0
+	for i, c := range after {
+		tail[i] = c.box(hot, focus, w)
+		tailLen += len(tail[i])
 	}
 	if desc != nil {
 		// cut only when the other cards fit: else the pane scrolls anyway and the text stays whole
-		if rest := h - len(out) - len(tail) - 2; rest >= 1 {
+		if rest := h - len(out) - tailLen - 2; rest >= 1 {
 			desc.lines = cutLines(desc.lines, rest, inner)
 		}
-		out = append(out, desc.box(hot, w)...)
+		add(*desc, desc.box(hot, focus, w))
 	}
-	return append(out, tail...)
+	for i, c := range after {
+		add(c, tail[i])
+	}
+	return out, tops
+}
+
+// cardName is the label of a card before a count (`References · 2`).
+func cardName(label string) string {
+	name, _, _ := strings.Cut(label, valueSep)
+	return name
+}
+
+// cardFocus is the card that holds the focused card field: its label, and for the Relations card,
+// which holds two fields, the name of the field.
+type cardFocus struct{ label, sub string }
+
+// focusedCard is the card of the focused card field; zero while the Details pane has no focus.
+func (m model) focusedCard() cardFocus {
+	if m.focus != focusDetail {
+		return cardFocus{}
+	}
+	return cardOf(m.gloss.field)
+}
+
+// cardOf is the card of the card field named field.
+func cardOf(field string) cardFocus {
+	for _, f := range cardFields() {
+		if f.field == field {
+			c := cardFocus{label: f.label}
+			if f.label == "Relations" {
+				c.sub = strings.ToUpper(f.field[:1]) + f.field[1:]
+			}
+			return c
+		}
+	}
+	return cardFocus{}
+}
+
+// mark is the label a card shows in its top border and the style of its frame: a card with the
+// focus marks its label with ▸ (and names the field of Relations) in the accent frame (VIS-12).
+func (f cardFocus) mark(label string) (string, lipgloss.Style) {
+	if f.label == "" || cardName(label) != f.label {
+		return label, cardFrame()
+	}
+	label = "▸ " + label
+	if f.sub != "" {
+		label += " › " + f.sub
+	}
+	return label, lipgloss.NewStyle().Foreground(theme.Mauve)
+}
+
+// revealField scrolls the Details pane so that the card of the focused field shows (KEY-26).
+func (m model) revealField() model {
+	cw, ch := m.glossaryDetailSize()
+	lines, tops := m.cardLines(cw, ch)
+	top, ok := tops[cardOf(m.gloss.field).label]
+	if !ok {
+		return m
+	}
+	if top < m.gloss.scroll || top > m.gloss.scroll+ch-3 {
+		m.gloss.scroll = min(top, max(len(lines)-ch, 0))
+	}
+	return m
 }
 
 // box is the card in w cells as lines, its keys from hot by the label before a count (`References
 // · 2`); its height follows its content, so the keys go into the top border (R5).
-func (c card) box(hot map[string]string, w int) []string {
-	name, _, _ := strings.Cut(c.label, valueSep)
-	return strings.Split(panelBoxWith(boxTopBorderHotkey(c.label, hot[name], max(w, 8), cardFrame()), "", strings.Join(c.lines, "\n"), w), "\n")
+func (c card) box(hot map[string]string, focus cardFocus, w int) []string {
+	label, frame := focus.mark(c.label)
+	return strings.Split(panelBoxFramed(boxTopBorderHotkey(label, hot[cardName(c.label)], max(w, 8), frame), "", strings.Join(c.lines, "\n"), w, frame), "\n")
 }
 
 // cutLines keeps at most n lines (n ≥ 1); a cut text ends in "…" within w cells.
@@ -191,11 +274,11 @@ func (m model) headCard(n *gnode, handle string, w int) string {
 // rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
 // one per line. keys maps the label of an editable cell to its key, notes the label of a locked cell
 // to the muted note that stands in place of its key.
-func rowCards(cells []gridCell, keys, notes map[string]string, w int) []string {
+func rowCards(cells []gridCell, keys, notes map[string]string, focus cardFocus, w int) []string {
 	if w < cardStackW {
 		var out []string
 		for _, c := range cells {
-			out = append(out, strings.Split(cellCard(c, keys[c.label], notes[c.label], w), "\n")...)
+			out = append(out, strings.Split(cellCard(c, keys[c.label], notes[c.label], focus, w), "\n")...)
 		}
 		return out
 	}
@@ -205,7 +288,7 @@ func rowCards(cells []gridCell, keys, notes map[string]string, w int) []string {
 		if i > 0 {
 			boxes = append(boxes, " \n \n ")
 		}
-		boxes = append(boxes, cellCard(c, keys[c.label], notes[c.label], widths[i]))
+		boxes = append(boxes, cellCard(c, keys[c.label], notes[c.label], focus, widths[i]))
 	}
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
 }
@@ -216,22 +299,22 @@ var menuCards = []string{"Status", "Language-neutral"}
 // cellCard is one single-line card of a row in w cells. An editable cell has a fixed height, so its
 // key goes into the bottom border (R5); a cell with a value menu ends its value line in ▾. A locked
 // cell without a key carries note there instead.
-func cellCard(c gridCell, key, note string, w int) string {
+func cellCard(c gridCell, key, note string, focus cardFocus, w int) string {
 	w = max(w, 8)
+	label, frame := focus.mark(c.label)
 	if key == "" {
+		bot := ""
 		if note != "" {
-			frame := cardFrame()
-			return panelBoxWith(boxTopBorder(c.label, w, frame), boxBottomBorderNote(note, w, frame), truncate(c.value, w-4), w)
+			bot = boxBottomBorderNote(note, w, frame)
 		}
-		return panelBox(c.label, truncate(c.value, w-4), w)
+		return panelBoxFramed(boxTopBorder(label, w, frame), bot, truncate(c.value, w-4), w, frame)
 	}
 	content := truncate(c.value, w-4)
 	if slices.Contains(menuCards, c.label) {
 		val := truncate(c.value, w-6)
 		content = val + strings.Repeat(" ", max(w-6-ansi.StringWidth(val), 0)) + " " + theme.Chevron.Render("▾")
 	}
-	frame := cardFrame()
-	return panelBoxWith(boxTopBorder(c.label, w, frame), boxBottomBorder(key, w, frame), content, w)
+	return panelBoxFramed(boxTopBorder(label, w, frame), boxBottomBorder(key, w, frame), content, w, frame)
 }
 
 // textCard is a card of wrapped text; no text shows as a dash.

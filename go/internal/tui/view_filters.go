@@ -37,11 +37,15 @@ func tail(s string, w int) string {
 	return "…" + string(r)
 }
 
+// peachText is the style of a filter value off its default (SRC-24). It is built per call: the theme
+// can change at run time.
+func peachText() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Peach) }
+
 // filterValue is the text of a value box of w cells: the chosen value, "<first> +N" for several,
 // "(any)" for none.
 func (f filterState) filterValue(field filterField, w int) string {
 	sel := f.selected[field]
-	peach := lipgloss.NewStyle().Foreground(theme.Peach)
+	peach := peachText()
 	switch len(sel) {
 	case 0:
 		return theme.Muted.Render("(any)")
@@ -65,5 +69,5 @@ func (m model) filterBar(width int) string {
 	if m.focus == focusFilter {
 		focused = int(m.filters.field)
 	}
-	return gridRow(cells, width, focused)
+	return gridRow(cells, width, focused, -1)
 }

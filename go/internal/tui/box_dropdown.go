@@ -99,8 +99,9 @@ func boxTopBorderHotkey(label, hotkey string, width int, frame lipgloss.Style) s
 }
 
 // dropdownBox renders the three-line widget in exactly width cells: the label in the top border,
-// the (already styled) value and a ▾ inside. A focused box has the accent frame.
-func dropdownBox(label, value string, width int, focused bool) string {
+// the (already styled) value and, for a box whose value comes from a menu, a ▾ inside. A focused box
+// has the accent frame.
+func dropdownBox(label, value string, width int, focused, menu bool) string {
 	if width < 8 {
 		width = 8
 	}
@@ -113,7 +114,11 @@ func dropdownBox(label, value string, width int, focused bool) string {
 	inner := width - 6
 	val := clampVisible(value, inner)
 	pad := max(inner-lipgloss.Width(val), 0)
-	mid := frame.Render("│") + " " + val + strings.Repeat(" ", pad) + " " + theme.Chevron.Render("▾") + " " + frame.Render("│")
+	arrow := " "
+	if menu {
+		arrow = theme.Chevron.Render("▾")
+	}
+	mid := frame.Render("│") + " " + val + strings.Repeat(" ", pad) + " " + arrow + " " + frame.Render("│")
 	bot := frame.Render("╰") + frame.Render(borderDashes(width-2)) + frame.Render("╯")
 	return boxTopBorder(label, width, frame) + "\n" + mid + "\n" + bot
 }
@@ -139,12 +144,12 @@ func gridColWidths(n, width int) []int {
 type gridCell struct{ label, value string }
 
 // gridRow renders cells as one row of dropdown boxes in exactly width cells; focusedCol is the
-// column with the focus frame, -1 for none.
-func gridRow(cells []gridCell, width, focusedCol int) string {
+// column with the focus frame, inertCol the column whose menu does not act (no ▾), -1 for none.
+func gridRow(cells []gridCell, width, focusedCol, inertCol int) string {
 	widths := gridColWidths(len(cells), width)
 	var row string
 	for i, c := range cells {
-		box := dropdownBox(c.label, c.value, widths[i], i == focusedCol)
+		box := dropdownBox(c.label, c.value, widths[i], i == focusedCol, i != inertCol)
 		if i == 0 {
 			row = box
 			continue

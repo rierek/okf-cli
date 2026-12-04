@@ -58,8 +58,7 @@ type keyMap struct {
 	NodeToggle          keybind.Binding // enter, space: open or close the glossary node under the cursor
 	NodeOpen            keybind.Binding // right, l: open the glossary node
 	NodeClose           keybind.Binding // left, h: close the glossary node, or go to its parent
-	GlossaryShow        keybind.Binding // f: step the glossary filter All, Own only, Referenced only
-	GlossaryAll         keybind.Binding // a: set or unset the search filter "all registers"
+	CardEdit            keybind.Binding // enter: open the focused card field, as its card key does
 	GlossaryStatus      keybind.Binding // s: set the status of the own term under the cursor
 	GlossaryNeutral     keybind.Binding // n: set language-neutral of the own term under the cursor
 	GlossarySummary     keybind.Binding // c: edit the summary of the own term under the cursor
@@ -122,8 +121,7 @@ func newKeyMap() keyMap {
 		NodeToggle:          keybind.NewBinding(keybind.WithKeys("enter", " "), keybind.WithHelp("enter/space", "open or close node")),
 		NodeOpen:            keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "open node")),
 		NodeClose:           keybind.NewBinding(keybind.WithKeys("left", "h"), keybind.WithHelp("←/h", "close node")),
-		GlossaryShow:        keybind.NewBinding(keybind.WithKeys("f"), keybind.WithHelp("f", "show: all, own, referenced")),
-		GlossaryAll:         keybind.NewBinding(keybind.WithKeys("a"), keybind.WithHelp("a", "all registers")),
+		CardEdit:            keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "edit field")),
 		GlossaryStatus:      keybind.NewBinding(keybind.WithKeys("s"), keybind.WithHelp("s", "status (draft term)")),
 		GlossaryNeutral:     keybind.NewBinding(keybind.WithKeys("n"), keybind.WithHelp("n", "language neutral")),
 		GlossarySummary:     keybind.NewBinding(keybind.WithKeys("c"), keybind.WithHelp("c", "summary")),
@@ -159,7 +157,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Global", []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Index", []keybind.Binding{k.Refresh}},
 		{"Filters", []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
-		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryShow, k.GlossaryAll, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
+		{"Glossary", []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.CardEdit, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
 			k.GlossaryAliases, k.GlossaryAvoid, k.GlossaryParents, k.GlossaryCollections, k.GlossaryReferences, k.GlossaryRename, k.GlossaryRemove, k.GlossaryMarker}},
 	}
 }
