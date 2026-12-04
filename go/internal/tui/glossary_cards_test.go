@@ -19,7 +19,7 @@ var cardsRegister = strings.Replace(ownRegister,
 		`"description":"Alpha opens the alphabet. It stands for the beginning in many phrases, and it names the first version of a program before beta. The letter came from the Phoenician aleph.",`+
 		`"references":[{"type":"source","target":"greek.alphabet"},{"type":"see","target":"latin.a"}]}`, 1)
 
-// cardLabels are the labels of the cards in the order they stand, at width w (stacked below 80).
+// cardLabels are the labels of the cards in the order they stand, at width w (stacked below cardStackW).
 func cardLabels(m model, w int) []string {
 	var out []string
 	for _, l := range m.glossaryCards(w, 1000) {
@@ -56,11 +56,11 @@ func TestGlossaryHeadCardCarriesTheKindBadge(t *testing.T) {
 func TestGlossaryTermCardsOrder(t *testing.T) {
 	m := glossaryModel(t)
 	own := []string{"Name · Handle", "Status", "Language-neutral", "Aliases", "Avoid", "Summary", "Description", "Relations", "References"}
-	if got := cardLabels(walkTo(t, m, "Basics", "Alpha"), 79); !slices.Equal(got, own) {
+	if got := cardLabels(walkTo(t, m, "Basics", "Alpha"), cardStackW-1); !slices.Equal(got, own) {
 		t.Errorf("cards of Alpha = %q, want %q", got, own)
 	}
 	ref := walkTo(t, m, "Basics", "Shared")
-	if got := cardLabels(ref, 79); !slices.Equal(got, append(own, "Origin")) {
+	if got := cardLabels(ref, cardStackW-1); !slices.Equal(got, append(own, "Origin")) {
 		t.Errorf("cards of Shared = %q, want %q", got, append(own, "Origin"))
 	}
 	d := detailText(ref)
@@ -80,7 +80,7 @@ func TestGlossaryOtherNodesShowTheirOwnCards(t *testing.T) {
 		{[]string{"Basics"}, []string{"Name · Handle", "Form", "Terms", "Summary", "Description", "Members"}},
 		{[]string{"Extcol"}, []string{"Name · Handle", "Terms", "Origin"}},
 	} {
-		if got := cardLabels(walkTo(t, m, c.path...), 79); !slices.Equal(got, c.want) {
+		if got := cardLabels(walkTo(t, m, c.path...), cardStackW-1); !slices.Equal(got, c.want) {
 			t.Errorf("cards of %v = %q, want %q", c.path, got, c.want)
 		}
 	}
@@ -98,8 +98,8 @@ func TestGlossaryRowAndTextCardValues(t *testing.T) {
 	}
 }
 
-// Below 80 columns the cards of a row stack one per line; from 80 on they stand side by side.
-func TestGlossaryRowCardsStackBelow80Columns(t *testing.T) {
+// Below cardStackW columns the cards of a row stack one per line; from cardStackW on they stand side by side.
+func TestGlossaryRowCardsStackBelowCardStackW(t *testing.T) {
 	m := walkTo(t, glossaryModel(t), "Basics", "Alpha")
 	statusLine := func(w int) string {
 		for _, l := range m.glossaryCards(w, 1000) {
@@ -110,11 +110,11 @@ func TestGlossaryRowCardsStackBelow80Columns(t *testing.T) {
 		t.Fatalf("no Status card at width %d", w)
 		return ""
 	}
-	if l := statusLine(79); strings.Contains(l, "Language-neutral") {
-		t.Errorf("at 79 columns the row does not stack: %q", l)
+	if l := statusLine(cardStackW - 1); strings.Contains(l, "Language-neutral") {
+		t.Errorf("below cardStackW the row does not stack: %q", l)
 	}
-	if l := statusLine(80); !strings.Contains(l, "Language-neutral") {
-		t.Errorf("at 80 columns the row stacks: %q", l)
+	if l := statusLine(cardStackW); !strings.Contains(l, "Language-neutral") {
+		t.Errorf("at cardStackW the row stacks: %q", l)
 	}
 }
 

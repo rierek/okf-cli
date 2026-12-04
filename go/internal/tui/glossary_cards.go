@@ -18,7 +18,7 @@ import (
 )
 
 // cardStackW is the card width below which the cards of a row stack one per line.
-const cardStackW = 80
+const cardStackW = 64
 
 // valueSep joins several values in a row card.
 const valueSep = " · "

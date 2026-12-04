@@ -57,9 +57,8 @@ func TestGlossaryLayoutTreeAndCardWidths(t *testing.T) {
 	if lw, _ := m.gloss.layout.widths(118); lw != func() int { l, _ := splitWidths(118); return l }() {
 		t.Errorf("narrow tree is %d cells, want the width of the search results", lw)
 	}
-	wide, _ := m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	if dw, _ := wide.(model).glossaryDetailSize(); dw < cardStackW {
-		t.Errorf("card pane in the narrow-tree layout at 200 columns is %d cells, want rows side by side", dw)
+	if dw, _ := m.glossaryDetailSize(); dw < cardStackW {
+		t.Errorf("card pane in the narrow-tree layout is %d cells, want rows side by side", dw)
 	}
 }
 

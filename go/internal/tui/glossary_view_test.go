@@ -146,12 +146,12 @@ func childLabels(n *gnode) []string {
 	return out
 }
 
-// detailText is the cards of the detail pane as text at width 79 (the cards of a row stacked): the
+// detailText is the cards of the detail pane as text at width cardStackW-1 (the cards of a row stacked): the
 // frames gone, each line trimmed, runs of blanks (the label column) collapsed to one, empty lines
 // dropped. A card reads as its label line, then its content lines.
 func detailText(m model) string {
 	var out []string
-	for _, l := range m.glossaryCards(79, 1000) {
+	for _, l := range m.glossaryCards(cardStackW-1, 1000) {
 		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(l, " "))
 		if l != "" {
 			out = append(out, l)
