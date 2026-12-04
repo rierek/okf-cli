@@ -95,7 +95,7 @@ func paletteCommands() []command {
 		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }, nil},
 		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }, nil},
 		{"show: help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }, nil},
-		{"app: quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.openConfirm(quitDialog), nil }, nil},
+		{"app: quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.askQuit() }, nil},
 	}
 	slices.SortStableFunc(cs, func(a, b command) int { return strings.Compare(a.name, b.name) })
 	return cs

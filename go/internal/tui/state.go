@@ -7,12 +7,15 @@ package tui
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"nas/volume1/data/git/okf-tools/go/internal/diffs"
 )
 
 // maxRememberedRoots caps the list of roots used before, most recent first.
@@ -33,6 +36,13 @@ func statePath() string {
 	return filepath.Join(base, "okf", "tui.json")
 }
 
+// errCorruptState marks a state file that holds no valid JSON.
+var errCorruptState = errors.New("corrupt state file")
+
+// stateMu serializes the read-modify-write of rememberRoot: two switches in quick succession each
+// run as a command of their own.
+var stateMu sync.Mutex
+
 // loadState reads the state file. A missing file is the empty state; an unreadable or corrupt one
 // is an error that names the path.
 func loadState() (tuiState, error) {
@@ -46,15 +56,19 @@ func loadState() (tuiState, error) {
 	}
 	var s tuiState
 	if err := json.Unmarshal(data, &s); err != nil {
-		return tuiState{}, errors.New(path + ": " + err.Error())
+		return tuiState{}, fmt.Errorf("%w: %s: %w", errCorruptState, path, err)
 	}
 	return s, nil
 }
 
-// rememberRoot puts root at the front of the roots used before.
+// rememberRoot puts root at the front of the roots used before. The file is replaced atomically.
+// A file that holds no valid JSON is the state of a crash or a hand edit and loses its content:
+// remembering starts from the empty state, so a broken file never blocks it for good.
 func rememberRoot(root string) error {
+	stateMu.Lock()
+	defer stateMu.Unlock()
 	s, err := loadState()
-	if err != nil {
+	if err != nil && !errors.Is(err, errCorruptState) {
 		return err
 	}
 	s.Roots = slices.DeleteFunc(s.Roots, func(r string) bool { return r == root })
@@ -70,5 +84,5 @@ func rememberRoot(root string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o644)
+	return diffs.WriteFileVerbatim(path, string(data))
 }

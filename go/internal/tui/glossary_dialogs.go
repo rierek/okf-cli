@@ -205,11 +205,11 @@ func (m model) keyGlossaryDialog(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.gdlg.input, cmd = d.input.Update(msg)
 		return m, cmd
 	}
+	if scroll, ok := m.scrolled(msg, d.scroll, len(m.dialogLines())); ok {
+		m.gdlg.scroll = scroll
+		return m, nil
+	}
 	switch {
-	case keybind.Matches(msg, keys.Up):
-		m.gdlg.scroll = max(d.scroll-1, 0)
-	case keybind.Matches(msg, keys.Down):
-		m.gdlg.scroll = min(d.scroll+1, max(len(m.dialogLines())-m.dialogRows(), 0))
 	case d.stage == stageReview && keybind.Matches(msg, keys.Confirm):
 		return m.applyGlossaryDialog()
 	case keybind.Matches(msg, keys.Cancel), d.stage == stageRefused && keybind.Matches(msg, keys.Confirm):
@@ -229,9 +229,14 @@ func (d glossaryDialog) nameStage() glossaryDialog {
 
 // applyGlossaryDialog starts the write of the plan of the review with the plan's own Apply, off the
 // UI loop (handleRegisterWritten reads the register again so that the tree shows what is on disk).
-// A failed rename opens the name field again with the typed name.
+// A failed rename opens the name field again with the typed name. While another write runs the
+// dialog stays open and nothing is written.
 func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 	d := m.gdlg
+	if m.writing { // the dialog stays: its plan was made on the register the running write changes
+		return m.refuseWrite(nil)
+	}
+	m.writing = true
 	w := registerWrite{root: m.root}
 	if d.remove {
 		w.steps, w.done = []func(string) error{d.rmPlan.Apply}, "Removed "+d.rmPlan.Target()
@@ -348,9 +353,6 @@ func (m model) dialogLines() []string {
 	return lines
 }
 
-// dialogRows is the number of rows of text the box shows at once (bodyRows).
-func (m model) dialogRows() int { return m.bodyRows(len(m.dialogLines())) }
-
 const nameLabel = "New name: "
 
 // nameWidth is the width of the name field: the box less its label and the cursor. The field needs
@@ -361,21 +363,13 @@ func (m model) nameWidth() int { return m.modalWidth(modalLarge) - 2 - len(nameL
 // glossaryDialogBox is the glossary dialog.
 func (m model) glossaryDialogBox() string {
 	d := m.gdlg
-	bindings := func(bs ...keybind.Binding) string { return renderBindings(bs) }
 	if d.stage == stageName {
 		in := d.input
 		in.Width = m.nameWidth()
 		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
-		return m.stableBox(d.title, body, bindings(relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")), theme.BorderFocus)
+		return m.stableBox(d.title, body, renderBindings([]keybind.Binding{relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")}), theme.BorderFocus)
 	}
-	lines := m.dialogLines()
-	rows := m.dialogRows()
-	start := min(d.scroll, max(len(lines)-rows, 0))
-	shown := lines[start:min(start+rows, len(lines))]
-	body := strings.Join(shown, "\n")
-	if len(lines) > m.stableRows() {
-		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
-	}
+	body := m.scrollBody(m.dialogLines(), d.scroll)
 	border := theme.BorderFocus
 	if d.remove {
 		border = theme.Danger
@@ -383,13 +377,13 @@ func (m model) glossaryDialogBox() string {
 	var footer string
 	switch {
 	case d.stage == stageRefused && d.remove:
-		footer = bindings(relabel(keys.Back, "close"))
+		footer = renderBindings([]keybind.Binding{relabel(keys.Back, "close")})
 	case d.stage == stageRefused:
-		footer = bindings(relabel(keys.Back, "change the name"))
+		footer = renderBindings([]keybind.Binding{relabel(keys.Back, "change the name")})
 	case d.remove:
-		footer = bindings(relabel(keys.Confirm, "remove"), relabel(keys.Cancel, "cancel"))
+		footer = renderBindings([]keybind.Binding{relabel(keys.Confirm, "remove"), relabel(keys.Cancel, "cancel")})
 	default:
-		footer = bindings(relabel(keys.Confirm, "rename"), relabel(keys.Cancel, "change the name"))
+		footer = renderBindings([]keybind.Binding{relabel(keys.Confirm, "rename"), relabel(keys.Cancel, "change the name")})
 	}
 	title := d.title
 	if d.stage == stageRefused {

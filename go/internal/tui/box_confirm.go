@@ -36,12 +36,29 @@ type confirmDialog struct {
 // quitDialog is the dialog of `q`.
 var quitDialog = confirmDialog{kind: confirmQuit, title: "Quit?", body: "Really quit okf?", yes: "quit"}
 
-// clearBufferDialog is the red dialog of `c` in the buffer view.
+// clearBufferDialog is the red dialog of `C` in the buffer view.
 func clearBufferDialog(n int) confirmDialog {
 	return confirmDialog{
 		kind: confirmClearBuffer, title: "Clear buffer?", yes: "clear", destructive: true,
 		body: fmt.Sprintf("Remove all %d entries and their notes?\nThis cannot be undone.", n),
 	}
+}
+
+// quit ends the program, unless a register write runs: the program would end in the middle of
+// it. The toast asks to try again afterwards.
+func (m model) quit() (tea.Model, tea.Cmd) {
+	if m.writing {
+		return m.showToast(toastWarn, "Writing… quit after it finishes", "", false)
+	}
+	return m, tea.Quit
+}
+
+// askQuit is the quit key: the confirm dialog, or the toast of quit while a write runs.
+func (m model) askQuit() (tea.Model, tea.Cmd) {
+	if m.writing {
+		return m.quit()
+	}
+	return m.openConfirm(quitDialog), nil
 }
 
 // openConfirm shows d, replacing any other overlay: there is one overlay at a time.
@@ -71,7 +88,7 @@ func (m model) keyConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m model) runConfirm(kind confirmKind) (tea.Model, tea.Cmd) {
 	switch kind {
 	case confirmQuit:
-		return m, tea.Quit
+		return m.quit()
 	case confirmSemanticRefresh:
 		return m.startSemantic()
 	case confirmClearBuffer:

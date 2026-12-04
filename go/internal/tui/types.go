@@ -96,6 +96,7 @@ type model struct {
 	toast           *toastState
 	toastSeqCounter int
 	handoffBusy     bool // a hand-off resolves or sends off the UI loop
+	writing         bool // a register write runs off the UI loop: no second write, no quit
 
 	now func() time.Time // the clock of the toast debounce; a test sets a fake one
 }

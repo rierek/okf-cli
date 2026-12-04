@@ -51,21 +51,16 @@ func validateRoot(input string) (string, error) {
 // file.
 type rootRememberedMsg struct{ err error }
 
-// rememberRootCmd writes root to the state file off the UI loop; the answer is rootRememberedMsg.
+// rememberRootCmd remembers root for later sessions, off the UI loop; the answer is
+// rootRememberedMsg. A root that fails validateRoot (no directory, no catalogue marker) is not
+// remembered and gives no answer, so the menu never offers a root the user could not switch to.
 func rememberRootCmd(root string) tea.Cmd {
-	return func() tea.Msg { return rootRememberedMsg{err: rememberRoot(root)} }
-}
-
-// rememberStartRoot remembers the root the TUI started on for later sessions, off the UI loop. A
-// root that fails validateRoot (no directory, no catalogue marker) is not remembered, so the menu
-// never offers a root the user could not switch to.
-func rememberStartRoot(root string) tea.Cmd {
 	return func() tea.Msg {
 		valid, err := validateRoot(root)
 		if err != nil {
 			return nil
 		}
-		return rememberRootCmd(valid)()
+		return rootRememberedMsg{err: rememberRoot(valid)}
 	}
 }
 

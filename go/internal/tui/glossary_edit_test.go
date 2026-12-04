@@ -660,7 +660,7 @@ func TestCollectionsLineEditorWritesAllOrNothing(t *testing.T) {
 	if m.overlay != overlayFieldConfirm || len(m.pending.plans) != 2 || register(t, root) != before {
 		t.Fatalf("overlay %v, register changed %v: want the box before any write", m.overlay, register(t, root) != before)
 	}
-	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+	if esc, _ := press(m, "esc"); esc.overlay != overlayText || register(t, root) != before {
 		t.Fatalf("esc at the box of step 2: register changed %v", register(t, root) != before)
 	}
 	m = pressWrite(m, "enter")
@@ -764,7 +764,7 @@ func TestDroppingAParentUsedElsewhereAsksFirst(t *testing.T) {
 	if m, _ = press(m, "enter"); m.overlay != overlayFieldConfirm || register(t, root) != before {
 		t.Fatalf("overlay %v, register changed %v: want the confirmation box", m.overlay, register(t, root) != before)
 	}
-	if esc, _ := press(m, "esc"); esc.overlay != overlayNone || register(t, root) != before {
+	if esc, _ := press(m, "esc"); esc.overlay != overlayText || register(t, root) != before {
 		t.Errorf("esc: overlay %v, register changed %v", esc.overlay, register(t, root) != before)
 	}
 	m = pressWrite(m, "enter")
@@ -863,7 +863,7 @@ func TestRegisterAnswerNeverOverrunsTheScreen(t *testing.T) {
 	m := termOn(t, root, "Alpha")
 	set := m.gloss.set
 	reopened := false
-	w := registerWrite{root: root, retry: func(m model) (model, tea.Cmd) { reopened = true; return m, nil }}
+	w := registerWrite{root: root, draft: "Summary text: lost words", retry: func(m model) (model, tea.Cmd) { reopened = true; return m, nil }}
 	failed := registerWrittenMsg{registerWrite: w, err: os.ErrPermission, set: set}
 
 	help, _ := press(m, "?")
@@ -871,12 +871,122 @@ func TestRegisterAnswerNeverOverrunsTheScreen(t *testing.T) {
 	if reopened || next.(model).overlay != overlayHelp {
 		t.Errorf("answer under the help: reopened %v, overlay %v; want the help kept", reopened, next.(model).overlay)
 	}
+	if toast := next.(model).toast; toast == nil || !strings.Contains(toast.context, "lost words") {
+		t.Errorf("toast %+v does not name the text the box could not take back", toast)
+	}
 
 	elsewhere := failed
 	elsewhere.root, elsewhere.set = "/elsewhere", &glossary.Set{} // a tree of another root must not be shown
 	next, _ = m.Update(elsewhere)
 	got := next.(model)
-	if reopened || got.overlay != overlayNone || got.gloss.set != set || got.toast == nil || !strings.Contains(got.toast.context, "/elsewhere") {
+	if reopened || got.overlay != overlayNone || got.gloss.set != set || got.toast == nil || !strings.HasPrefix(got.toast.context, "/elsewhere\n") {
 		t.Errorf("answer of another root: reopened %v, overlay %v, tree kept %v, toast %+v", reopened, got.overlay, got.gloss.set == set, got.toast)
+	}
+}
+
+// esc in the box of a held plan discards it and brings the box of the text back, so the text is not
+// lost (a menu choice has no text and just closes).
+func TestEscInTheFieldConfirmKeepsTheText(t *testing.T) {
+	ext := extRegister + `{"id":"e0f2","kind":"termref","target":"demo.trm.alpha#a001","reach":"subtree"}
+`
+	root := fixture(t, ownRegister, map[string]string{"ext": ext})
+	before := register(t, root)
+	m, _ := press(walkTo(t, termOn(t, root, "Alpha"), "Hierarchy (all terms)", "Alpha", "Beta"), "p")
+	m.text.area.SetValue("") // drops the parent that the register of ext relies on
+	if m, _ = press(m, "enter"); m.overlay != overlayFieldConfirm {
+		t.Fatalf("overlay %v, want the confirmation box", m.overlay)
+	}
+	esc, _ := press(m, "esc")
+	if esc.overlay != overlayText || esc.text.caller != "card" || register(t, root) != before {
+		t.Errorf("overlay %v, register changed %v: want the box of the text back", esc.overlay, register(t, root) != before)
+	}
+}
+
+// One write runs at a time: a second save while the first is in flight is refused, writes nothing
+// and brings its box back with the text; the answer of the first ends the lock.
+func TestSecondSaveWhileAWriteRunsIsRefused(t *testing.T) {
+	root := editRoot(t)
+	m, _ := press(termOn(t, root, "Alpha"), "c")
+	m.text.area.SetValue("First summary.")
+	m, first := press(m, "enter")
+	if !m.writing || first == nil {
+		t.Fatalf("writing %v, cmd %v: want a running write", m.writing, first != nil)
+	}
+	before := register(t, root)
+
+	m, _ = press(m, "d")
+	m.text.area.SetValue("Second description.")
+	m, second := press(m, "enter")
+	if m.toast == nil || m.toast.title != "A write is still running" || m.toast.kind != toastWarn {
+		t.Fatalf("toast %+v, want the warning", m.toast)
+	}
+	if m.overlay != overlayText || m.text.area.Value() != "Second description." {
+		t.Errorf("overlay %v, text %q: want the box back with the text", m.overlay, m.text.area.Value())
+	}
+	if msg := runAll(second); msg != nil || register(t, root) != before {
+		t.Errorf("the refused save ran a command (%v) or wrote", msg)
+	}
+
+	m = settleWrite(m, first)
+	if m.writing || !strings.Contains(register(t, root), "First summary.") || strings.Contains(register(t, root), "Second description.") {
+		t.Errorf("writing %v after the answer, register:\n%s", m.writing, register(t, root))
+	}
+}
+
+// runAll runs cmd and the commands of a batch, and returns the first registerWrittenMsg, else nil.
+func runAll(cmd tea.Cmd) tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		for _, c := range msg {
+			if got := runAll(c); got != nil {
+				return got
+			}
+		}
+	case registerWrittenMsg:
+		return msg
+	}
+	return nil
+}
+
+// The confirmation of a dialog stays open while a write runs; nothing is written.
+func TestDialogStaysOpenWhileAWriteRuns(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Gamma")
+	m, _ = press(m, "D")
+	m.writing = true
+	m, cmd := press(m, "enter")
+	if m.overlay != overlayGlossary || m.gdlg.stage != stageReview || cmd == nil && m.toast == nil {
+		t.Fatalf("overlay %v, stage %v, toast %+v: want the review kept and a warning", m.overlay, m.gdlg.stage, m.toast)
+	}
+	if m.toast.title != "A write is still running" || runAll(cmd) != nil {
+		t.Errorf("toast %+v: want the warning and no write", m.toast)
+	}
+}
+
+// Quitting while a write runs is refused, by q and its dialog and by ctrl+c, until the answer came.
+func TestQuitWaitsForTheRunningWrite(t *testing.T) {
+	m := sized(t, nil)
+	m.writing = true
+	for _, keys := range [][]string{{"esc", "q"}, {"esc", "q", "enter"}, {"ctrl+c"}} {
+		next, cmd := press(m, keys...)
+		if quits(cmd) || next.toast == nil || next.toast.title != "Writing… quit after it finishes" || next.toast.kind != toastWarn {
+			t.Errorf("%v: quits %v, toast %+v; want the warning", keys, quits(cmd), next.toast)
+		}
+	}
+	m.writing = false
+	if _, cmd := press(m, "ctrl+c"); !quits(cmd) {
+		t.Error("ctrl+c does not quit after the write")
+	}
+}
+
+// A term that is gone gives a toast that names the typed text instead of a box on a stale record.
+func TestCardTextOfAVanishedTermIsNamedInTheToast(t *testing.T) {
+	m := termOn(t, editRoot(t), "Alpha")
+	next, _ := m.openCardText("zzzz", cardFields()[2], "my summary")
+	if next.overlay != overlayNone || next.toast == nil || !next.toast.sticky || !strings.Contains(next.toast.context, "my summary") {
+		t.Errorf("overlay %v, toast %+v: want a sticky toast with the text", next.overlay, next.toast)
 	}
 }

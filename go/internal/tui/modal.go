@@ -5,8 +5,11 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
+	keybind "github.com/charmbracelet/bubbles/key"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
@@ -89,6 +92,39 @@ func (m model) bodyRows(n int) int {
 		return m.stableRows() - 1
 	}
 	return m.stableRows()
+}
+
+// scrollBody is the window of lines at scroll, in the rows bodyRows leaves; a body that does not
+// fit ends in the line `↑/↓ rows a-b of n`.
+func (m model) scrollBody(lines []string, scroll int) string {
+	rows := m.bodyRows(len(lines))
+	start := min(scroll, max(len(lines)-rows, 0))
+	shown := lines[start:min(start+rows, len(lines))]
+	body := strings.Join(shown, "\n")
+	if len(lines) > m.stableRows() {
+		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
+	}
+	return body
+}
+
+// scrolled is the scroll position after the key msg moves a window over n lines (↑/↓ one row,
+// pgup/pgdn a page, as scrollBody shows it); ok is false for any other key.
+func (m model) scrolled(msg tea.KeyMsg, scroll, n int) (next int, ok bool) {
+	rows := m.bodyRows(n)
+	var delta int
+	switch {
+	case keybind.Matches(msg, keys.Up):
+		delta = -1
+	case keybind.Matches(msg, keys.Down):
+		delta = 1
+	case keybind.Matches(msg, keys.PageUp):
+		delta = -rows
+	case keybind.Matches(msg, keys.PageDown):
+		delta = rows
+	default:
+		return scroll, false
+	}
+	return min(max(scroll+delta, 0), max(n-rows, 0)), true
 }
 
 // stableRows is the number of body rows of those boxes: 10, fewer on a short terminal (the border,

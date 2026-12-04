@@ -191,7 +191,7 @@ func (m model) handleHandoffSent(msg handoffSentMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		return m.showToast(toastError, "Hand-off failed", msg.err.Error(), true)
 	}
-	return m, tea.Quit
+	return m.quit()
 }
 
 // handleCopied shows the toast of a finished copy.

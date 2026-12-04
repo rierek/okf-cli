@@ -16,7 +16,7 @@ import (
 
 // Init starts the blink of the focused query field.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.root, m.snapSeq), rememberStartRoot(m.root))
+	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.root, m.snapSeq), rememberRootCmd(m.root))
 }
 
 // Update routes a message to its handler.
@@ -102,7 +102,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 //  8. The keys of the view.
 func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if keybind.Matches(msg, keys.QuitNow) {
-		return m, tea.Quit
+		return m.quit()
 	}
 	switch m.overlay {
 	case overlayConfirm:
@@ -141,7 +141,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Help):
 		return m.openHelp(), nil
 	case keybind.Matches(msg, keys.Quit):
-		return m.openConfirm(quitDialog), nil
+		return m.askQuit()
 	case keybind.Matches(msg, keys.Copy):
 		return m.copyBuffer()
 	case keybind.Matches(msg, keys.Refresh):

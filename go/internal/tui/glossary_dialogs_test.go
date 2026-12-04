@@ -312,11 +312,14 @@ func TestRemoveRefusalScrollsToTheLastPlace(t *testing.T) {
 	root := glossaryFixture(t, own.String())
 	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Root")
 	m, _ = press(m, "D")
-	if m.gdlg.stage != stageRefused || len(m.dialogLines()) <= m.dialogRows() {
-		t.Fatalf("stage = %v, %d lines, %d rows: want a refusal longer than the box", m.gdlg.stage, len(m.dialogLines()), m.dialogRows())
+	if m.gdlg.stage != stageRefused || len(m.dialogLines()) <= m.bodyRows(len(m.dialogLines())) {
+		t.Fatalf("stage = %v, %d lines, %d rows: want a refusal longer than the box", m.gdlg.stage, len(m.dialogLines()), m.bodyRows(len(m.dialogLines())))
 	}
 	if strings.Contains(m.View(), "child30") {
 		t.Fatal("the last place shows before any scrolling")
+	}
+	if paged, _ := press(m, "pgdn"); paged.gdlg.scroll != m.bodyRows(len(m.dialogLines())) {
+		t.Errorf("pgdn scrolled to %d, want a page of %d rows", paged.gdlg.scroll, m.bodyRows(len(m.dialogLines())))
 	}
 	for range len(m.dialogLines()) {
 		m, _ = press(m, "j")
