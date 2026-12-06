@@ -221,7 +221,7 @@ func TestLexicalDotFollowsTheIndex(t *testing.T) {
 	if m.lexical.state != indexAbsent {
 		t.Fatalf("before the build: %v, want red", m.lexical.state)
 	}
-	m = settleIndex(m, checkIndex(root, indexLexical))
+	m = settleIndex(m, checkIndex([]string{root}, indexLexical))
 	m, cmd := m.startLexical(false)
 	m = settleIndex(m, cmd)
 	if m.lexical.state != indexCurrent {
@@ -231,7 +231,7 @@ func TestLexicalDotFollowsTheIndex(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "kc-gov", "extra.md"), []byte(extra), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m = settleIndex(m, checkIndex(root, indexLexical))
+	m = settleIndex(m, checkIndex([]string{root}, indexLexical))
 	if m.lexical.state != indexStale {
 		t.Errorf("after a new concept: %v, want yellow", m.lexical.state)
 	}
@@ -347,7 +347,7 @@ func TestSemanticDotPartial(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "kc-gov", "extra.md"), []byte(extra), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m = settleIndex(m, checkIndex(root, indexSemantic))
+	m = settleIndex(m, checkIndex([]string{root}, indexSemantic))
 	if m.semantic.state != indexStale {
 		t.Errorf("one concept unembedded: %v, want yellow", m.semantic.state)
 	}
@@ -445,8 +445,8 @@ func TestRootSwitchRechecks(t *testing.T) {
 	if m.lexical.state != indexCurrent {
 		t.Fatalf("root A lexical = %v, want green", m.lexical.state)
 	}
-	slow := checkIndex(a, indexLexical) // still running when the switch happens
-	m, cmd = m.setRoot(b)
+	slow := checkIndex([]string{a}, indexLexical) // still running when the switch happens
+	m, cmd = m.setRoots([]string{b})
 	if m.root != b || m.lexical.state != indexUnknown || m.semantic.state != indexUnknown {
 		t.Fatalf("the switch keeps the dots of the old root: %+v %+v", m.lexical, m.semantic)
 	}
@@ -531,7 +531,7 @@ func TestRefreshOfAnOldRootIsDropped(t *testing.T) {
 	m := started(t, a)
 	m, lex := m.startLexical(false)
 	m, plan := m.startSemanticPlan()
-	m, _ = m.setRoot(b)
+	m, _ = m.setRoots([]string{b})
 	m = settleIndex(m, tea.Batch(lex, plan))
 	if m.overlay == overlayConfirm {
 		t.Error("the plan of the old root opened the confirm dialog")
@@ -556,7 +556,7 @@ func TestCheckFailureKeepsTheDot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(concept, 0o644) })
-	m = settleIndex(m, checkIndex(root, indexSemantic))
+	m = settleIndex(m, checkIndex([]string{root}, indexSemantic))
 	if m.semantic.state != indexCurrent {
 		t.Errorf("state %v, want the old colour green", m.semantic.state)
 	}
@@ -582,7 +582,7 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 
 	m := started(t, root)
 	m, build := m.startLexical(false)
-	next, _ := m.Update(indexCheckedMsg{root: root, kind: indexLexical, state: indexAbsent})
+	next, _ := m.Update(indexCheckedMsg{roots: root, kind: indexLexical, state: indexAbsent})
 	m = next.(model)
 	if !m.lexical.busy {
 		t.Fatal("a check result cleared the busy mark of the running build")
@@ -597,7 +597,7 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 	}
 
 	m, sem := m.startSemantic()
-	next, _ = m.Update(indexCheckedMsg{root: root, kind: indexSemantic, state: indexAbsent})
+	next, _ = m.Update(indexCheckedMsg{roots: root, kind: indexSemantic, state: indexAbsent})
 	m = next.(model)
 	if !m.semantic.busy {
 		t.Fatal("a check result cleared the busy mark of the running embedding")

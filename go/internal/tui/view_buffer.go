@@ -154,7 +154,8 @@ func (m model) bufferPreviewRows(w int) []string {
 	if m.bufCursor >= len(m.buf.entries) {
 		return []string{theme.Label.Render("(no entry selected)")}
 	}
-	return previewRows(&m.buf.entries[m.bufCursor], w)
+	e := &m.buf.entries[m.bufCursor]
+	return previewRows(e, m.rootCard(e.Abs), w)
 }
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.

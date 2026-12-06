@@ -16,7 +16,7 @@ import (
 func TestGlossaryJumpAndBack(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := glossaryOn(t, root)
-	m.root = root
+	m.root, m.roots = root, []string{root}
 	m.gloss.f.allRegisters = true
 	m = walkTo(t, m.rebuildGlossary(), "Outer", "Basics", "Shared")
 	before := m.gloss.cursorKey()

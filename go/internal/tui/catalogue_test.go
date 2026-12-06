@@ -212,7 +212,7 @@ func TestFacetCursorFollowsItsValueAcrossASnapshot(t *testing.T) {
 	for range len(m.facet().rows[0].hits) {
 		hits = append(hits, extra) // the tag now outranks the first
 	}
-	next, _ := m.Update(snapshotMsg{seq: m.snapSeq, root: m.root, hits: hits})
+	next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: m.root, hits: hits})
 	got := next.(model).facet()
 	if got.rows[got.cursor].name != name || got.cursor != 0 {
 		t.Errorf("cursor %d on %q, want 0 on %q", got.cursor, got.rows[got.cursor].name, name)
@@ -301,10 +301,10 @@ func TestFacetGoldens(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := sized(t, nil)
-		m.root = fixture
-		m.snap = snapshot{root: fixture, hits: hits, loaded: true}
+		m.root, m.roots = fixture, []string{fixture}
+		m.snap = snapshot{hits: hits, loaded: true}
 		m, _ = m.showView(c.screen)
-		m.root = testRoot // the header shows testRoot, not the temporary directory
+		m.root, m.roots = testRoot, []string{testRoot} // the header shows testRoot, not the temporary directory
 		assertGolden(t, c.name, m)
 	}
 }

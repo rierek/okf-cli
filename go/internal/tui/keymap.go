@@ -20,7 +20,7 @@ type keyMap struct {
 	PageUp     keybind.Binding // pgup: scroll a preview up by a page
 	PageDown   keybind.Binding // pgdn: scroll a preview down by a page
 	ShowDetail keybind.Binding // enter: take the row of a menu or the palette
-	Pick       keybind.Binding // space: take the root under the cursor of the root menu
+	Pick       keybind.Binding // space: toggle the root under the cursor of the root menu
 
 	// Focus ring: tab and shift+tab step the focus to the next and previous target.
 	FocusIn  keybind.Binding
@@ -101,7 +101,7 @@ func newKeyMap() keyMap {
 		PageUp:     bind("page up", "pgup", "pgup"),
 		PageDown:   bind("page down", "pgdn", "pgdown"),
 		ShowDetail: bind("open", "enter", "enter"),
-		Pick:       bind("take row", "space", " "),
+		Pick:       bind("toggle row", "space", " "),
 
 		FocusIn:  bind("next focus", "tab", "tab"),
 		FocusOut: bind("previous focus", "shift+tab", "shift+tab"),

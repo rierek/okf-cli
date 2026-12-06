@@ -449,7 +449,7 @@ func TestPreviewShowsTheStalenessState(t *testing.T) {
 // previewRow is the value of the single-line card with the label in the preview, "" when it has
 // none. The preview is drawn narrow enough that the cards of a row stack, one per line.
 func previewRow(e *bufferEntry, label string) string {
-	rows := previewRows(e, cardStackW-1)
+	rows := previewRows(e, "", cardStackW-1)
 	for i, r := range rows {
 		if strings.HasPrefix(ansi.Strip(r), "╭─ "+label+" ") && i+1 < len(rows) {
 			return strings.TrimSpace(strings.Trim(ansi.Strip(rows[i+1]), "│"))
@@ -464,7 +464,7 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 	long := bufferEntry{Title: "T", Bundle: "handbook", Tier: "unverified", VerifiedBeforeChange: true,
 		Status: "deprecated", SupersededBy: "handbook/a/very/long/path/of/the/new/concept.md"}
 	for _, w := range []int{100, 40} {
-		rows := previewRows(&long, w)
+		rows := previewRows(&long, "", w)
 		for _, r := range rows {
 			if got := ansi.StringWidth(r); got != w {
 				t.Errorf("width %d: line %q is %d cells wide", w, ansi.Strip(r), got)
@@ -481,7 +481,7 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 			t.Errorf("width %d: a value is cut:\n%s", w, text)
 		}
 	}
-	plain := ansi.Strip(strings.Join(previewRows(&bufferEntry{Title: "T", Tier: "unverified"}, 100), "\n"))
+	plain := ansi.Strip(strings.Join(previewRows(&bufferEntry{Title: "T", Tier: "unverified"}, "", 100), "\n"))
 	if strings.Contains(plain, "Verified") || strings.Contains(plain, "Superseded") {
 		t.Errorf("a concept without the lifecycle shows its cards:\n%s", plain)
 	}
@@ -507,13 +507,13 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 	cardsOn := func(w int, label string) int {
 		n := 0
-		for _, r := range previewRows(&bufferEntry{Title: "T"}, w) {
+		for _, r := range previewRows(&bufferEntry{Title: "T"}, "", w) {
 			n += strings.Count(ansi.Strip(r), "╭─ "+label+" ")
 		}
 		return n
 	}
 	for _, w := range []int{100, cardStackW, cardStackW - 1} {
-		rows := previewRows(&bufferEntry{Title: "T"}, w)
+		rows := previewRows(&bufferEntry{Title: "T"}, "", w)
 		var tops []string
 		for _, r := range rows {
 			if l := ansi.Strip(r); strings.Count(l, "╭") == 2 {
@@ -527,7 +527,7 @@ func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 			t.Errorf("width %d: cells missing", w)
 		}
 	}
-	if head := ansi.Strip(previewRows(&bufferEntry{Title: "T"}, 80)[1]); !strings.Contains(head, "T · -") {
+	if head := ansi.Strip(previewRows(&bufferEntry{Title: "T"}, "", 80)[1]); !strings.Contains(head, "T · -") {
 		t.Errorf("head card %q lacks the dash for the bundle", head)
 	}
 }
@@ -535,7 +535,7 @@ func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 // A deprecated status shows in the Warn text role, any other status plain.
 func TestPreviewShowsDeprecatedInTheWarnRole(t *testing.T) {
 	warn := func(status string) bool {
-		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, cardStackW-1) {
+		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, "", cardStackW-1) {
 			if strings.Contains(ansi.Strip(r), status) {
 				return strings.Contains(r, theme.WarnText.Render(status))
 			}
@@ -589,7 +589,7 @@ func TestStatusMenuListsTheValuesOfTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts, err := loadOptions(fixtureRoot(t), all)
+	opts, err := loadOptions([]string{fixtureRoot(t)}, all)
 	if err != nil {
 		t.Fatal(err)
 	}

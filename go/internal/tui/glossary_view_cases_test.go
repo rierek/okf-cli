@@ -254,7 +254,7 @@ func TestGlossaryHoldsAgreeWithTheCore(t *testing.T) {
 func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := sized(t, nil)
-	m.root = root
+	m.root, m.roots = root, []string{root}
 	m, _ = press(m, "kubernetes")
 	m, _ = m.showView(screenGlossary)
 	m, _ = press(m, "/", "third", "enter")

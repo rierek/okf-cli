@@ -31,14 +31,14 @@ func dialogRoot(t *testing.T) string {
 func dialogOn(t *testing.T, root string) model {
 	t.Helper()
 	m := glossaryOn(t, root)
-	m.root = root
+	m.root, m.roots = root, []string{root}
 	return m
 }
 
 // goldenOf is assertGolden with the header root of the other glossary goldens, not the temporary one.
 func goldenOf(t *testing.T, name string, m model) {
 	t.Helper()
-	m.root = testRoot
+	m.root, m.roots = testRoot, []string{testRoot}
 	assertGolden(t, name, m)
 }
 

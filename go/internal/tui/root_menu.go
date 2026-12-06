@@ -1,12 +1,13 @@
-// The root menu and the root switch. The menu lists the active root, the configured root and the
-// roots used in earlier sessions (the TUI state file), plus a field for a typed path. A root that
-// is no catalogue is refused with a toast and the active root stays.
+// The root menu and the root switch. The menu lists the selected roots, the configured root and
+// the roots used in earlier sessions (the TUI state file), plus a field for a typed path. One or
+// more roots are selected; a root that is no catalogue is refused with a toast and stays off.
 
 package tui
 
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -18,13 +19,41 @@ import (
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
-// rootMenu is the state of overlayRoot: the roots on offer, the cursor over them and the path
-// field below them (cursor == len(roots)).
+// rootMenu is the state of overlayRoot: the roots on offer, the ones selected, the cursor over
+// them and the path field below them (cursor == len(roots)).
 type rootMenu struct {
-	roots  []string
-	cursor int // over the roots the query leaves, then the path field
-	search menuSearch
-	input  textinput.Model
+	roots    []string
+	selected []string // the roots that are on, in selection order
+	cursor   int      // over the roots the query leaves, then the path field
+	search   menuSearch
+	input    textinput.Model
+}
+
+// rootsKey identifies a selection of roots in the answers of work started for it.
+func rootsKey(roots []string) string { return strings.Join(roots, "\n") }
+
+// rootOf is the root of roots that holds abs, the longest one if they nest; roots[0] when none
+// holds it.
+func rootOf(abs string, roots []string) string {
+	best := roots[0]
+	found := false
+	for _, r := range roots {
+		if strings.HasPrefix(abs, r+string(filepath.Separator)) && (!found || len(r) > len(best)) {
+			best, found = r, true
+		}
+	}
+	return best
+}
+
+// sameRoots reports whether a and b select the same roots in the same order.
+func sameRoots(a, b []string) bool {
+	return slices.EqualFunc(a, b, func(x, y string) bool { return fileID(x) == fileID(y) })
+}
+
+// indexOfRoot is the index of root in roots by identity, -1 if absent.
+func indexOfRoot(roots []string, root string) int {
+	id := fileID(root)
+	return slices.IndexFunc(roots, func(r string) bool { return fileID(r) == id })
 }
 
 // validateRoot resolves a typed or chosen path as the CLI resolves --root (`~` expanded, made
@@ -73,10 +102,11 @@ func (m model) handleRootRemembered(msg rootRememberedMsg) (tea.Model, tea.Cmd) 
 	return m.showToast(toastWarn, "Could not remember the root", msg.err.Error(), true)
 }
 
-// openRootMenu opens the root menu with the cursor on the active root. A configured root or a
-// state file that cannot be read shows as a toast; the menu lists what could be read.
+// openRootMenu opens the root menu with the selected roots on top and the cursor on the first. A
+// configured root or a state file that cannot be read shows as a toast; the menu lists what could
+// be read.
 func (m model) openRootMenu() (model, tea.Cmd) {
-	roots := []string{m.root}
+	roots := slices.Clone(m.roots)
 	var problems []string
 	configured, err := catalogue.ConfiguredRoot()
 	if err != nil {
@@ -86,10 +116,8 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
-	seen := map[string]bool{fileID(m.root): true}
 	for _, r := range append([]string{configured}, state.Roots...) {
-		if r != "" && !seen[fileID(r)] {
-			seen[fileID(r)] = true
+		if r != "" && indexOfRoot(roots, r) < 0 {
 			roots = append(roots, r)
 		}
 	}
@@ -98,7 +126,7 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 	in.PromptStyle = theme.Accent
 	in.Placeholder = "another catalogue"
 	in.PlaceholderStyle = theme.Placeholder
-	m.rootMenu = rootMenu{roots: roots, input: in}
+	m.rootMenu = rootMenu{roots: roots, selected: slices.Clone(m.roots), input: in}
 	m.overlay = overlayRoot
 	if len(problems) > 0 {
 		return m.showToast(toastError, "Reading the known roots failed", strings.Join(problems, "\n"), false)
@@ -107,9 +135,10 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 }
 
 // keyRoot handles input while the root menu is open (full capture): up and down (tab, shift+tab)
-// walk the roots and the path field, enter or space takes the root under the cursor, enter also
-// the typed path, printable keys on a root row type a query that narrows the roots, esc clears a
-// query or else closes. In the path field every other key types, space and / too.
+// walk the roots and the path field, enter or space toggles the root under the cursor, enter in
+// the path field adds the typed path to the roots and selects it, printable keys on a root row
+// type a query that narrows the roots, esc clears a query or else closes and switches to the
+// selection when it changed. In the path field every other key types, space and / too.
 func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	rm := m.rootMenu
 	roots := rm.visible()
@@ -138,18 +167,29 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Back):
 		m.overlay = overlayNone
-		return m, nil
+		if sameRoots(rm.selected, m.roots) {
+			return m, nil
+		}
+		return m.switchRoots(rm.selected)
 	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut):
 		move(rm.cursor - 1)
 	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn):
 		move(rm.cursor + 1)
-	case keybind.Matches(msg, keys.Open), !inField && keybind.Matches(msg, keys.Pick):
-		input := rm.input.Value()
-		if !inField {
-			input = roots[rm.cursor]
+	case inField && keybind.Matches(msg, keys.Open):
+		root, err := validateRoot(rm.input.Value())
+		if err != nil {
+			return m.showToast(toastError, "Root not added", err.Error(), false)
 		}
-		m.rootMenu = rm
-		return m.pickRoot(input)
+		if indexOfRoot(rm.roots, root) < 0 {
+			rm.roots = append(slices.Clone(rm.roots), root)
+		}
+		if indexOfRoot(rm.selected, root) < 0 {
+			rm.selected = append(slices.Clone(rm.selected), root)
+		}
+		rm.input.SetValue("")
+		rm.cursor = len(rm.visible())
+	case keybind.Matches(msg, keys.Open), !inField && keybind.Matches(msg, keys.Pick):
+		return m.toggleRoot(rm, roots[rm.cursor])
 	case inField:
 		var cmd tea.Cmd
 		rm.input, cmd = rm.input.Update(msg)
@@ -157,6 +197,25 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	m.rootMenu = rm
+	return m, nil
+}
+
+// toggleRoot turns root off or on in the menu rm. The only selected root stays on; a root turned
+// on must pass validateRoot and is appended to the selection. A refusal is a toast.
+func (m model) toggleRoot(rm rootMenu, root string) (tea.Model, tea.Cmd) {
+	m.rootMenu = rm
+	if i := indexOfRoot(rm.selected, root); i >= 0 {
+		if len(rm.selected) == 1 {
+			return m.showToast(toastWarn, "One root stays selected", "", false)
+		}
+		m.rootMenu.selected = slices.Delete(slices.Clone(rm.selected), i, i+1)
+		return m, nil
+	}
+	valid, err := validateRoot(root)
+	if err != nil {
+		return m.showToast(toastError, "Root not added", err.Error(), false)
+	}
+	m.rootMenu.selected = append(slices.Clone(rm.selected), valid)
 	return m, nil
 }
 
@@ -168,32 +227,23 @@ func (rm rootMenu) visible() []string {
 	return slices.DeleteFunc(slices.Clone(rm.roots), func(r string) bool { return !fuzzyMatch(rm.search.query, r) })
 }
 
-// pickRoot validates input and makes it the active root. A refused root keeps the menu open, the
-// active root and its search; the error is a toast.
-func (m model) pickRoot(input string) (tea.Model, tea.Cmd) {
-	root, err := validateRoot(input)
-	if err != nil {
-		return m.showToast(toastError, "Root not changed", err.Error(), false)
+// switchRoots makes roots the selected roots (enterRoots) and remembers each for later sessions,
+// off the UI loop; a state file that cannot be written shows as a toast (handleRootRemembered).
+func (m model) switchRoots(roots []string) (tea.Model, tea.Cmd) {
+	m, cmd := m.enterRoots(roots)
+	cmds := []tea.Cmd{cmd}
+	for _, r := range roots {
+		cmds = append(cmds, rememberRootCmd(r))
 	}
-	m.overlay = overlayNone
-	if root == m.root {
-		return m, nil
-	}
-	return m.switchRoot(root)
+	return m, tea.Batch(cmds...)
 }
 
-// switchRoot makes root the active root (enterRoot) and remembers it for later sessions, off the
-// UI loop; a state file that cannot be written shows as a toast (handleRootRemembered).
-func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
-	m, cmd := m.enterRoot(root)
-	return m, tea.Batch(cmd, rememberRootCmd(root))
-}
-
-// enterRoot makes root the active root: the index dots are rechecked, and the query, the filters,
-// the glossary filter, the list of the old root and the toast are dropped (SRC-27). The concepts
-// of the new root are read into the snapshot, which lists them.
-func (m model) enterRoot(root string) (model, tea.Cmd) {
-	m, check := m.setRoot(root)
+// enterRoots makes roots the selected roots, roots[0] the primary root: the index dots are
+// rechecked, and the query, the filters, the glossary filter, the list of the old roots and the
+// toast are dropped (SRC-27). The concepts of the new roots are read into the snapshot, which
+// lists them.
+func (m model) enterRoots(roots []string) (model, tea.Cmd) {
+	m, check := m.setRoots(roots)
 	m = m.resetSearch()
 	m.snap = snapshot{}
 	m, load := m.reloadSnapshot()
@@ -203,7 +253,7 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 	m.gloss.f = gFilter{}
 	m.toast = nil
 	m.tags, m.types = newCatalogueView(), newCatalogueView()
-	if m.isFacet() { // the open view lists the values of the new root
+	if m.isFacet() { // the open view lists the values of the new roots
 		var view tea.Cmd
 		m, view = m.showView(m.screen)
 		return m, tea.Batch(check, load, view)
@@ -211,27 +261,23 @@ func (m model) enterRoot(root string) (model, tea.Cmd) {
 	return m, tea.Batch(check, load)
 }
 
-// rootMenuBox renders the root menu; a long path shows its tail. The query line shows once `/`
-// is pressed or a query stands.
+// rootMenuBox renders the root menu: a box per root, [x] when selected; a long path shows its
+// tail. The query line stands above the roots.
 func (m model) rootMenuBox() string {
 	rm := m.rootMenu
 	w := m.modalWidth(modalMedium)
-	const active = " (active)"
 	roots := rm.visible()
-	rows := make([]string, 0, len(roots)+2)
+	rows := make([]string, 0, len(roots)+1)
 	for i, r := range roots {
-		room := w - 4 // padding and the cursor column
-		if r == m.root {
-			room -= len(active)
+		box := theme.Dim.Render("[ ]")
+		if indexOfRoot(rm.selected, r) >= 0 {
+			box = theme.Accent.Render("[x]")
 		}
-		cursor, label := "  ", tail(tildePath(r), room)
+		cursor, label := "  ", tail(tildePath(r), w-4-4) // padding, the cursor column, the box and a space
 		if i == rm.cursor {
 			cursor, label = theme.Accent.Render("▸ "), theme.Header.Render(label)
 		}
-		if r == m.root {
-			label += theme.Label.Render(active)
-		}
-		rows = append(rows, cursor+label)
+		rows = append(rows, cursor+box+" "+label)
 	}
 	cursor := "  "
 	if rm.cursor == len(roots) {
@@ -239,7 +285,7 @@ func (m model) rootMenuBox() string {
 	}
 	rm.input.Width = max(w-2-len(rm.input.Prompt)-4, 8)
 	rows = append(rows, cursor+rm.input.View())
-	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Back, "clear/close")})
+	footer := renderBindings([]keybind.Binding{menuToggle, relabel(keys.Back, "clear/close")})
 	_, h := m.size()
 	rows = windowAround(rows, max(3, h-10), rm.cursor) // FRM-14: the box fits the terminal, with the footer and the query line
 	body := rm.search.line() + "\n" + strings.Join(rows, "\n")

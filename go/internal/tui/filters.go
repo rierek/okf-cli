@@ -1,4 +1,4 @@
-// The filters of the search: the bar's state, the menu values of the active root, the --where
+// The filters of the search: the bar's state, the menu values of the selected roots, the --where
 // expression the TUI builds from the choices, and the keys of the bar and of its value menus.
 // Pattern from lif internal/tui/box_filter_facets.go at commit 2056715, adapted: the facets are
 // okf's, a choice reruns the search, and the expression goes to the where compiler.
@@ -49,8 +49,8 @@ var (
 type filterState struct {
 	field    filterField                // the focused field of the bar
 	selected [filterFieldCount][]string // chosen values per field, in menu order; the root is no filter
-	options  [filterFieldCount][]string // the menu values of the active root
-	loaded   bool                       // options hold the values of the active root
+	options  [filterFieldCount][]string // the menu values of the selected roots
+	loaded   bool                       // options hold the values of the selected roots
 	cursor   int                        // the cursor of the open value menu, over the list the query leaves
 	search   menuSearch                 // the query of the open value menu
 	before   string                     // the expression when the open menu opened
@@ -66,23 +66,30 @@ func (f filterState) active() bool {
 	return false
 }
 
-// loadOptions reads the values the menus of root offer: its search bundles, the types TYPES.md
-// registers and the concepts of hits (the snapshot) use, the tags and the status values the
-// concepts use, the spec status values first, and the fixed tier values. A value the where grammar cannot express (one that holds both
-// quote kinds) is left out.
-func loadOptions(root string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
-	searchBundles, err := catalogue.ListSearchBundles(root, false)
-	if err != nil {
-		return opts, err
-	}
-	bundles := catalogue.BundleNames(searchBundles)
-	registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
-	if err != nil {
-		return opts, err
-	}
+// loadOptions reads the values the menus of roots offer: their search bundles, the types their
+// TYPES.md register and the concepts of hits (the snapshot) use, the tags and the status values the
+// concepts use, the spec status values first, and the fixed tier values. A value the where grammar
+// cannot express (one that holds both quote kinds) is left out.
+func loadOptions(roots []string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
+	var bundles []string
 	types, tags, statuses := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for t := range registered {
-		types[t] = true
+	for _, root := range roots {
+		searchBundles, err := catalogue.ListSearchBundles(root, false)
+		if err != nil {
+			return opts, err
+		}
+		for _, b := range catalogue.BundleNames(searchBundles) {
+			if !slices.Contains(bundles, b) {
+				bundles = append(bundles, b)
+			}
+		}
+		registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
+		if err != nil {
+			return opts, err
+		}
+		for t := range registered {
+			types[t] = true
+		}
 	}
 	for _, h := range hits {
 		if h.Type != "" {
@@ -128,7 +135,7 @@ func expressible(values []string) []string {
 	})
 }
 
-// ensureOptions loads the menu values of the active root once; a failure is an error toast and the
+// ensureOptions loads the menu values of the selected roots once; a failure is an error toast and the
 // menus stay empty until the next try. Before the snapshot is read it shows an info toast and
 // loads nothing.
 func (m model) ensureOptions() (model, tea.Cmd) {
@@ -141,7 +148,7 @@ func (m model) ensureOptions() (model, tea.Cmd) {
 		}
 		return m.showToast(toastInfo, "Reading the catalogue…", "", false)
 	}
-	opts, err := loadOptions(m.root, m.snap.hits)
+	opts, err := loadOptions(m.roots, m.snap.hits)
 	if err != nil {
 		return m.showToast(toastError, "Reading the filter values failed", err.Error(), false)
 	}
@@ -365,6 +372,9 @@ func (f filterState) visible() []string {
 	return slices.DeleteFunc(slices.Clone(opts), func(o string) bool { return !fuzzyMatch(f.search.query, o) })
 }
 
+// menuToggle is the footer hint of the menus whose rows toggle with space or enter.
+var menuToggle = keybind.NewBinding(keybind.WithKeys(" ", "enter"), keybind.WithHelp("space/enter", "toggle"))
+
 // filterMenuBox renders the value menu of the focused field. The box is as wide as the longest
 // option of the field and the footer need, up to the medium box; a longer
 // option or query line ends in an ellipsis.
@@ -373,10 +383,7 @@ func (m model) filterMenuBox() string {
 	opts := m.filters.options[field]
 	visible := m.filters.visible()
 	const rowChrome = 2 + 3 + 1 // cursor column, box, space
-	footer := renderBindings([]keybind.Binding{
-		keybind.NewBinding(keybind.WithKeys(" ", "enter"), keybind.WithHelp("space/enter", "toggle")),
-		relabel(keys.MenuClear, "clear"), relabel(keys.Back, "clear/close"),
-	})
+	footer := renderBindings([]keybind.Binding{menuToggle, relabel(keys.MenuClear, "clear"), relabel(keys.Back, "clear/close")})
 	need := lipgloss.Width(footer)
 	for _, o := range opts {
 		need = max(need, rowChrome+lipgloss.Width(o))

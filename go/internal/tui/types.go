@@ -51,7 +51,8 @@ const (
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
 // and small structs; Update returns the changed copy.
 type model struct {
-	root     string // active catalogue root, absolute
+	root     string   // primary catalogue root, absolute: roots[0]; the glossary and every write use it
+	roots    []string // selected catalogue roots, absolute, in selection order; roots[0] == root
 	settings Settings
 
 	width, height int
@@ -110,7 +111,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.PromptStyle = theme.Accent
 	q.PlaceholderStyle = theme.Placeholder
 	q.Focus()
-	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
+	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, roots: []string{root}, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

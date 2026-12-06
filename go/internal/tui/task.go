@@ -30,7 +30,7 @@ func (m model) openTask(e bufferEntry) (model, tea.Cmd) {
 	if err != nil {
 		return m.showToast(toastError, "No task saved: the tracker is not configured", err.Error(), true)
 	}
-	task := maintenanceTask{Path: e.Abs, Ref: e.Ref, Root: m.root}
+	task := maintenanceTask{Path: e.Abs, Ref: e.Ref, Root: rootOf(e.Abs, m.roots)}
 	return m.openTaskBox("Task on "+truncate(e.Title, max(m.textWidth()-12, 1)), "", tr, task)
 }
 

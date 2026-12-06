@@ -16,7 +16,7 @@ import (
 
 // Init starts the blink of the focused query field.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.root, m.snapSeq), rememberRootCmd(m.root))
+	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.roots, m.snapSeq), rememberRootCmd(m.root))
 }
 
 // Update routes a message to its handler.

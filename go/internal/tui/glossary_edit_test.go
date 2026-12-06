@@ -39,7 +39,7 @@ func editRoot(t *testing.T) string {
 func termOn(t *testing.T, root, name string) model {
 	t.Helper()
 	m := glossaryOn(t, root)
-	m.root = root // the model of the test starts on a root that does not exist
+	m.root, m.roots = root, []string{root} // the model of the test starts on a root that does not exist
 	return walkTo(t, m, "Hierarchy (all terms)", name)
 }
 
@@ -245,7 +245,7 @@ func TestCardSaveKeepsTheCursorRow(t *testing.T) {
 
 // withTestRoot shows the fixed test root in the frame of a model on a temporary root.
 func withTestRoot(m model) model {
-	m.root = testRoot
+	m.root, m.roots = testRoot, []string{testRoot}
 	return m
 }
 

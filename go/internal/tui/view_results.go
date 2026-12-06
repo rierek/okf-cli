@@ -196,18 +196,27 @@ const typeTone = "sky"
 func (m model) detailRows(w int) []string {
 	h := m.search.focused()
 	if h == nil {
-		return previewRows(nil, w)
+		return previewRows(nil, "", w)
 	}
 	e := previewOf(*h)
-	return previewRows(&e, w)
+	return previewRows(&e, m.rootCard(e.Abs), w)
+}
+
+// rootCard is the root a preview names for the concept at abs: its root when several roots are
+// selected, "" for one.
+func (m model) rootCard(abs string) string {
+	if len(m.roots) < 2 {
+		return ""
+	}
+	return rootOf(abs, m.roots)
 }
 
 // previewRows are the lines of a preview pane, cards w cells wide: the head card `Title · Bundle`
 // with the type as badge; two rows of two cells, Tier | Status and Stale | Provenance; the cards
 // Superseded by (a superseded concept only) and Verified (a verdict older than the last change
-// only); then Tags, Path, Description and Marker (a marker or term entry only). The cards are
-// read-only; a missing value shows as a dash.
-func previewRows(e *bufferEntry, w int) []string {
+// only); then Tags, Root (a non-empty root only), Path, Description and Marker (a marker or term
+// entry only). The cards are read-only; a missing value shows as a dash.
+func previewRows(e *bufferEntry, root string, w int) []string {
 	if e == nil {
 		return []string{theme.Label.Render("(no hit selected)")}
 	}
@@ -235,8 +244,11 @@ func previewRows(e *bufferEntry, w int) []string {
 	if e.VerifiedBeforeChange {
 		cards = append(cards, textCard("Verified", "before the last change", inner))
 	}
+	cards = append(cards, textCard("Tags", strings.Join(e.Tags, ", "), inner))
+	if root != "" {
+		cards = append(cards, textCard("Root", tildePath(root), inner))
+	}
 	cards = append(cards,
-		textCard("Tags", strings.Join(e.Tags, ", "), inner),
 		textCard("Path", e.Abs, inner),
 		textCard("Description", e.Description, inner),
 	)

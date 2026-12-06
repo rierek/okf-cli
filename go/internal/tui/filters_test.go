@@ -44,7 +44,9 @@ func choose(t *testing.T, m model, field filterField, values ...string) (model, 
 	return pressKey(m, tea.KeyEsc)
 }
 
-// switchTo opens the root menu from the list and enters path in its path field.
+// switchTo opens the root menu from the list, enters path in its path field, turns the roots
+// selected before off and closes the menu: the switch to the one root path. A refused path
+// returns at once, the menu open with the toast.
 func switchTo(t *testing.T, m model, path string) (model, tea.Cmd) {
 	t.Helper()
 	if m.inInput() {
@@ -58,7 +60,30 @@ func switchTo(t *testing.T, m model, path string) (model, tea.Cmd) {
 		m, _ = pressKey(m, tea.KeyDown)
 	}
 	m, _ = press(m, path)
-	return pressKey(m, tea.KeyEnter)
+	m, cmd := pressKey(m, tea.KeyEnter)
+	if m.toast != nil && m.toast.kind == toastError {
+		return m, cmd
+	}
+	return onlyNewRoots(t, m)
+}
+
+// onlyNewRoots turns off, in the open root menu, the roots selected when it opened (they lead the
+// list) and closes the menu.
+func onlyNewRoots(t *testing.T, m model) (model, tea.Cmd) {
+	t.Helper()
+	for i := range m.roots {
+		for m.rootMenu.cursor > i {
+			m, _ = pressKey(m, tea.KeyUp)
+		}
+		for m.rootMenu.cursor < i {
+			m, _ = pressKey(m, tea.KeyDown)
+		}
+		m, _ = press(m, " ")
+	}
+	if len(m.rootMenu.selected) == 0 || indexOfRoot(m.rootMenu.selected, m.root) >= 0 {
+		t.Fatalf("root menu selection = %v, want only new roots", m.rootMenu.selected)
+	}
+	return pressKey(m, tea.KeyEsc)
 }
 
 // stateHome points the TUI state file at a fresh directory.
@@ -270,6 +295,7 @@ func TestRootMenuSwitchesToAListedRoot(t *testing.T) {
 		menu, _ = pressKey(menu, tea.KeyDown)
 	}
 	menu, _ = pressKey(menu, tea.KeyEnter)
+	menu, _ = onlyNewRoots(t, menu)
 	if menu.root != configured {
 		t.Errorf("root = %q, want the chosen %q", menu.root, configured)
 	}
@@ -289,7 +315,7 @@ func TestPathWithoutCatalogueKeepsTheRoot(t *testing.T) {
 		if next.root != m.root {
 			t.Errorf("%s: root = %q, want %q kept", name, next.root, m.root)
 		}
-		if next.toast == nil || next.toast.title != "Root not changed" || !strings.Contains(next.View(), "Root not changed") {
+		if next.toast == nil || next.toast.title != "Root not added" || !strings.Contains(next.View(), "Root not added") {
 			t.Errorf("%s: no error toast on screen:\n%s", name, next.View())
 		}
 		if !slices.Equal(hitPaths(next), hitPaths(done)) {

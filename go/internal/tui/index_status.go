@@ -1,12 +1,14 @@
-// The two index dots of the header and the refresh of both indexes. The checks and the builds are
-// tea.Cmds, so they run off the UI loop; their results come back as messages that carry the root
-// they ran for, and a result for a root that is no longer active is dropped.
+// The two index dots of the header and the refresh of both indexes, over every selected root. The
+// checks and the builds are tea.Cmds, so they run off the UI loop; their results come back as
+// messages that carry the roots they ran for, and a result for a selection that is no longer
+// active is dropped.
 
 package tui
 
 import (
 	"fmt"
 	"io"
+	"slices"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -102,7 +104,7 @@ func (m *model) dot(k indexKind) *indexDot {
 
 // indexCheckedMsg is the result of a check of one index.
 type indexCheckedMsg struct {
-	root  string
+	roots string // rootsKey of the roots checked
 	kind  indexKind
 	state indexState
 	err   error
@@ -112,7 +114,7 @@ type indexCheckedMsg struct {
 // embed. chain asks for the semantic refresh after a lexical one.
 type indexRefreshedMsg struct {
 	chain bool
-	root  string
+	roots string // rootsKey of the roots refreshed
 	kind  indexKind
 	left  int
 	err   error
@@ -120,55 +122,65 @@ type indexRefreshedMsg struct {
 
 // semanticPlanMsg is the number of concepts a semantic refresh would embed.
 type semanticPlanMsg struct {
-	root    string
+	roots   string // rootsKey of the roots counted
 	pending int
 	err     error
 }
 
-// checkIndex checks one index of root.
-func checkIndex(root string, k indexKind) tea.Cmd {
+// checkIndex checks one index of every root of roots; the dot shows the worst state (absent worse
+// than stale worse than current) and the first error.
+func checkIndex(roots []string, k indexKind) tea.Cmd {
 	return func() tea.Msg {
-		msg := indexCheckedMsg{root: root, kind: k}
-		if k == indexLexical {
-			st, err := fts.Status(root)
-			msg.err = err
-			msg.state = map[fts.State]indexState{fts.Absent: indexAbsent, fts.Stale: indexStale, fts.Current: indexCurrent}[st]
+		msg := indexCheckedMsg{roots: rootsKey(roots), kind: k}
+		if k == indexSemantic && missingKeyVar() != "" { // the semantic index cannot be used or refreshed without the key
 			return msg
 		}
-		if missingKeyVar() != "" { // the semantic index cannot be used or refreshed without the key
-			return msg
-		}
-		cov, ok, err := semantic.Coverage(root)
-		switch {
-		case err != nil:
-			msg.err = err
-		case !ok:
-			msg.state = indexAbsent
-		case cov.Embedded < cov.Total:
-			msg.state = indexStale
-		default:
-			msg.state = indexCurrent
+		for _, r := range roots {
+			st, err := indexStateOf(r, k)
+			if err != nil {
+				msg.err = inRoot(roots, r, err)
+				return msg
+			}
+			msg.state = max(msg.state, st)
 		}
 		return msg
 	}
 }
 
-// checkIndexes checks both indexes of the active root.
-func (m model) checkIndexes() tea.Cmd {
-	return tea.Batch(checkIndex(m.root, indexLexical), checkIndex(m.root, indexSemantic))
+// indexStateOf is the state of index k of root.
+func indexStateOf(root string, k indexKind) (indexState, error) {
+	if k == indexLexical {
+		st, err := fts.Status(root)
+		return map[fts.State]indexState{fts.Absent: indexAbsent, fts.Stale: indexStale, fts.Current: indexCurrent}[st], err
+	}
+	cov, ok, err := semantic.Coverage(root)
+	switch {
+	case err != nil:
+		return indexUnknown, err
+	case !ok:
+		return indexAbsent, nil
+	case cov.Embedded < cov.Total:
+		return indexStale, nil
+	}
+	return indexCurrent, nil
 }
 
-// setRoot makes root the active root and rechecks both dots for it. The root switch of the TUI
-// calls it.
-func (m model) setRoot(root string) (model, tea.Cmd) {
-	m.root = root
+// checkIndexes checks both indexes of the selected roots.
+func (m model) checkIndexes() tea.Cmd {
+	return tea.Batch(checkIndex(m.roots, indexLexical), checkIndex(m.roots, indexSemantic))
+}
+
+// setRoots makes roots the selected roots, roots[0] the primary root, and rechecks both dots for
+// them. The root switch of the TUI calls it.
+func (m model) setRoots(roots []string) (model, tea.Cmd) {
+	m.roots, m.root = roots, roots[0]
 	m.lexical, m.semantic = indexDot{checking: true}, indexDot{checking: true}
 	return m, m.checkIndexes()
 }
 
 // handleIndexChecked applies a check result: an error keeps the old state and shows a toast.
 func (m model) handleIndexChecked(msg indexCheckedMsg) (tea.Model, tea.Cmd) {
-	if msg.root != m.root {
+	if msg.roots != rootsKey(m.roots) {
 		return m, nil
 	}
 	d := m.dot(msg.kind)
@@ -227,40 +239,54 @@ func (m model) running(k indexKind) (model, tea.Cmd) {
 	return m.showToast(toastWarn, "The "+k.label()+" index is busy", "A check or a refresh is still running.", false)
 }
 
-// startLexical rebuilds the FTS index off the UI loop. chain continues with the semantic index
-// once the build ends.
+// startLexical rebuilds the FTS index of every selected root in turn off the UI loop, up to the
+// first failure. chain continues with the semantic index once the build ends.
 func (m model) startLexical(chain bool) (model, tea.Cmd) {
 	if m.lexical.busy || m.lexical.checking {
 		return m.running(indexLexical)
 	}
 	m.lexical.busy = true
-	root := m.root
+	roots := slices.Clone(m.roots)
 	run := func() tea.Msg {
-		_, err := fts.Refresh(root)
-		return indexRefreshedMsg{root: root, kind: indexLexical, chain: chain, err: err}
+		msg := indexRefreshedMsg{roots: rootsKey(roots), kind: indexLexical, chain: chain}
+		for _, r := range roots {
+			if _, err := fts.Refresh(r); err != nil {
+				msg.err = inRoot(roots, r, err)
+				break
+			}
+		}
+		return msg
 	}
 	m, toast := m.showToast(toastInfo, "Rebuilding the lexical index…", "", false)
 	return m, tea.Batch(toast, run)
 }
 
-// startSemanticPlan counts the concepts to embed; the confirm dialog follows. The caller has
+// startSemanticPlan counts the concepts to embed in the selected roots; the confirm dialog follows. The caller has
 // checked that the key of the configured endpoint is set.
 func (m model) startSemanticPlan() (model, tea.Cmd) {
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)
 	}
 	m.semantic.busy = true
-	root := m.root
+	roots := slices.Clone(m.roots)
 	return m, func() tea.Msg {
-		n, err := semantic.Pending(root)
-		return semanticPlanMsg{root: root, pending: n, err: err}
+		msg := semanticPlanMsg{roots: rootsKey(roots)}
+		for _, r := range roots {
+			n, err := semantic.Pending(r)
+			if err != nil {
+				msg.err = inRoot(roots, r, err)
+				break
+			}
+			msg.pending += n
+		}
+		return msg
 	}
 }
 
 // handleSemanticPlan opens the confirm dialog naming the number of concepts to embed. Nothing is
 // embedded before the user confirms.
 func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
-	if msg.root != m.root {
+	if msg.roots != rootsKey(m.roots) {
 		return m, nil
 	}
 	m.semantic.busy = false
@@ -288,16 +314,25 @@ func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
 	}), nil
 }
 
-// startSemantic embeds the missing concepts off the UI loop, after the user confirmed.
+// startSemantic embeds the missing concepts of every selected root in turn off the UI loop, up to
+// the first failure, after the user confirmed.
 func (m model) startSemantic() (model, tea.Cmd) {
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)
 	}
 	m.semantic.busy = true
-	root := m.root
+	roots := slices.Clone(m.roots)
 	run := func() tea.Msg {
-		_, left, err := semantic.Refresh(root, embedVectors, io.Discard)
-		return indexRefreshedMsg{root: root, kind: indexSemantic, left: left, err: err}
+		msg := indexRefreshedMsg{roots: rootsKey(roots), kind: indexSemantic}
+		for _, r := range roots {
+			_, left, err := semantic.Refresh(r, embedVectors, io.Discard)
+			if err != nil {
+				msg.err = inRoot(roots, r, err)
+				break
+			}
+			msg.left += left
+		}
+		return msg
 	}
 	m, toast := m.showToast(toastInfo, "Embedding the missing concepts…", "", false)
 	return m, tea.Batch(toast, run)
@@ -306,7 +341,7 @@ func (m model) startSemantic() (model, tea.Cmd) {
 // handleIndexRefreshed ends a refresh. A failure keeps the dot as it was and shows the error; a
 // success rechecks the index, which sets the dot.
 func (m model) handleIndexRefreshed(msg indexRefreshedMsg) (tea.Model, tea.Cmd) {
-	if msg.root != m.root {
+	if msg.roots != rootsKey(m.roots) {
 		return m, nil
 	}
 	label := msg.kind.label()
@@ -321,7 +356,7 @@ func (m model) handleIndexRefreshed(msg indexRefreshedMsg) (tea.Model, tea.Cmd) 
 	}
 	m, toast := m.showToast(kind, title, ctx, false)
 	m.dot(msg.kind).busy, m.dot(msg.kind).checking = false, true
-	cmds := []tea.Cmd{toast, checkIndex(msg.root, msg.kind)}
+	cmds := []tea.Cmd{toast, checkIndex(m.roots, msg.kind)}
 	if msg.kind == indexLexical {
 		var load tea.Cmd
 		m, load = m.reloadSnapshot()

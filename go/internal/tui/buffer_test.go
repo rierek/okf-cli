@@ -109,7 +109,7 @@ func TestSameFileIsOneEntryAcrossSearchesAndSpellings(t *testing.T) {
 	}
 
 	// Later search, other spelling: the root is the real path now.
-	m, _ = m.setRoot(real)
+	m, _ = m.setRoots([]string{real})
 	m = research(t, m, "deploy")
 	if got := m.search.hits[0].Abs; got == first.Abs || !strings.HasPrefix(got, real) {
 		t.Fatalf("hit path %q: want the real spelling, not %q", got, first.Abs)
@@ -143,7 +143,7 @@ func TestBufferSurvivesSearchesAndRootChange(t *testing.T) {
 		t.Errorf("buffer after a new search = %+v, want %+v", m.buf.Entries(), want)
 	}
 	other := fixtureRoot(t)
-	m, _ = m.setRoot(other)
+	m, _ = m.setRoots([]string{other})
 	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header lost the count after the root change:\n%s", m.View())
 	}

@@ -231,7 +231,7 @@ func TestFilterMenuTogglesTheFilteredOption(t *testing.T) {
 	}
 }
 
-// Space picks the root under the cursor as enter does, typing narrows the roots, and in the path
+// Space toggles the root under the cursor as enter does, typing narrows the roots, and in the path
 // field space and / type.
 func TestRootMenuSpaceSelectsAndTypingNarrows(t *testing.T) {
 	stateHome(t)
@@ -250,8 +250,11 @@ func TestRootMenuSpaceSelectsAndTypingNarrows(t *testing.T) {
 		menu, _ = pressKey(menu, tea.KeyDown)
 	}
 	picked, _ := press(menu, " ")
-	if picked.root != configured || picked.overlay != overlayNone {
-		t.Errorf("space: root = %q, overlay = %v; want %q chosen", picked.root, picked.overlay, configured)
+	if !slices.Equal(picked.rootMenu.selected, []string{m.root, configured}) || picked.overlay != overlayRoot {
+		t.Errorf("space: selected = %v, overlay = %v; want %q added, the menu open", picked.rootMenu.selected, picked.overlay, configured)
+	}
+	if picked, _ = onlyNewRoots(t, picked); picked.root != configured || picked.overlay != overlayNone {
+		t.Errorf("esc: root = %q, overlay = %v; want %q chosen", picked.root, picked.overlay, configured)
 	}
 
 	// Typing narrows the list; the cursor starts on the first match.
@@ -263,8 +266,8 @@ func TestRootMenuSpaceSelectsAndTypingNarrows(t *testing.T) {
 		t.Errorf("the root menu shows no query line:\n%s", view)
 	}
 	narrowed, _ = press(narrowed, " ")
-	if narrowed.root != configured {
-		t.Errorf("space on the filtered list: root = %q, want %q", narrowed.root, configured)
+	if !slices.Contains(narrowed.rootMenu.selected, configured) {
+		t.Errorf("space on the filtered list: selected = %v, want %q in it", narrowed.rootMenu.selected, configured)
 	}
 	if cleared, _ := press(menu, "zzz", "esc"); cleared.overlay != overlayRoot || cleared.rootMenu.search.query != "" {
 		t.Errorf("esc on a query: overlay = %v, query = %q; want it cleared, menu open", cleared.overlay, cleared.rootMenu.search.query)

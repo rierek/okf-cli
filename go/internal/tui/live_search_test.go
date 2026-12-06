@@ -17,7 +17,7 @@ import (
 // withSnapshot feeds m the snapshot of its root, as Init's command does.
 func withSnapshot(t *testing.T, m model) model {
 	t.Helper()
-	next, _ := m.Update(loadSnapshot(m.root, m.snapSeq)())
+	next, _ := m.Update(loadSnapshot(m.roots, m.snapSeq)())
 	return next.(model)
 }
 
@@ -76,7 +76,7 @@ func TestListTitleSaysHowManyAreHidden(t *testing.T) {
 	for i := range hits {
 		hits[i] = find.Hit{Path: "b/c" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Title: "Concept"}
 	}
-	m.snap = snapshot{root: m.root, hits: hits, loaded: true}
+	m.snap = snapshot{hits: hits, loaded: true}
 	m, _ = m.runSearch("", false)
 	if len(m.search.hits) != searchLimit || m.search.total != len(hits) {
 		t.Fatalf("hits %d total %d, want %d of %d", len(m.search.hits), m.search.total, searchLimit, len(hits))
@@ -207,7 +207,7 @@ func TestRootSwitchClearsQueryAndFilters(t *testing.T) {
 	m, cmd := press(m, "deploy", "enter")
 	oldRoot, oldSeq := m.root, m.search.seq
 	m, _ = m.showToast(toastInfo, "old", "", false)
-	m, load := m.enterRoot(fixtureRoot(t))
+	m, load := m.enterRoots([]string{fixtureRoot(t)})
 	if m.query.Value() != "" || m.filters.active() || m.search.asked != "" || len(m.search.hits) != 0 || m.toast != nil || m.snap.loaded {
 		t.Fatalf("after the switch: query %q filters %v asked %q hits %d toast %v snapshot %v",
 			m.query.Value(), m.filters.active(), m.search.asked, len(m.search.hits), m.toast, m.snap.loaded)
@@ -218,7 +218,7 @@ func TestRootSwitchClearsQueryAndFilters(t *testing.T) {
 	if got := settle(t, m, cmd); len(got.search.hits) != 0 {
 		t.Error("the answer of the old root's search listed hits")
 	}
-	if next, _ := m.Update(snapshotMsg{seq: m.snapSeq, root: oldRoot, hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
+	if next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: oldRoot, hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
 		t.Error("the snapshot of the old root was kept")
 	}
 	m = settle(t, m, load)
@@ -340,7 +340,7 @@ func TestOlderSnapshotAnswerIsDropped(t *testing.T) {
 // A failed first read says so in the list and in the menus, not "Reading the catalogue…" forever.
 func TestSnapshotFailureShowsTheErrorState(t *testing.T) {
 	m := unreadFixture(t, 120, 30)
-	m = feed(m, snapshotMsg{seq: m.snapSeq, root: m.root, err: errors.New("boom")})
+	m = feed(m, snapshotMsg{seq: m.snapSeq, roots: m.root, err: errors.New("boom")})
 	if m.toast == nil || m.toast.title != "Reading the catalogue failed" {
 		t.Fatalf("toast %+v", m.toast)
 	}

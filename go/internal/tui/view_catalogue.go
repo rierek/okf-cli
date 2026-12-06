@@ -49,7 +49,7 @@ type catalogueView struct {
 	scroll int
 
 	typeDefs     []info.TypeDef // types view: TYPES.md of the root
-	typesMissing bool           // types view: the root has no TYPES.md
+	typesMissing bool           // types view: no selected root has a TYPES.md
 }
 
 func newCatalogueView() catalogueView {
@@ -91,16 +91,26 @@ func (m model) blurInputs() model {
 	return m
 }
 
-// loadFacet opens the tags or the types view: the types read TYPES.md, then the rows are built
-// from the snapshot. The screen of m is the view that opens.
+// loadFacet opens the tags or the types view: the types read the TYPES.md of every selected root
+// (a type two roots register keeps the entry of the first), then the rows are built from the
+// snapshot. The screen of m is the view that opens.
 func (m model) loadFacet() (model, error) {
 	v := m.facet()
 	if m.screen == screenTypes {
-		defs, ok, err := info.Types(m.root)
-		if err != nil {
-			return m, err
+		v.typeDefs, v.typesMissing = nil, true
+		for _, r := range m.roots {
+			defs, ok, err := info.Types(r)
+			if err != nil {
+				return m, inRoot(m.roots, r, err)
+			}
+			earlier := v.typeDefs[:len(v.typeDefs):len(v.typeDefs)]
+			for _, d := range defs {
+				if !slices.ContainsFunc(earlier, func(t info.TypeDef) bool { return t.Name == d.Name }) {
+					v.typeDefs = append(v.typeDefs, d)
+				}
+			}
+			v.typesMissing = v.typesMissing && !ok
 		}
-		v.typeDefs, v.typesMissing = defs, !ok
 	}
 	return m.withFacet(v).rebuildFacet(), nil
 }
