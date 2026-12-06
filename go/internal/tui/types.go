@@ -1,24 +1,23 @@
 package tui
 
 import (
+	"time"
+
 	"github.com/charmbracelet/bubbles/textinput"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
-// focusTarget is one stop of the focus ring of the search screen.
+// focusTarget is one target of the focus ring of a screen (focusStops).
 type focusTarget int
 
 const (
 	focusQuery  focusTarget = iota // the query field, a text input
 	focusFilter                    // the filter bar
-	focusList                      // the results pane
+	focusList                      // the results pane, the tree of the glossary
+	focusDetail                    // the preview of search and buffer, the card fields of the glossary Preview pane
 )
-
-// focusRing is the tab order of the search screen. A later task inserts its targets (detail
-// pane) here.
-var focusRing = []focusTarget{focusQuery, focusFilter, focusList}
 
 // overlayKind names the overlay on top of the screen. There is one overlay at a time; it captures
 // every key until it closes.
@@ -28,14 +27,14 @@ const (
 	overlayNone overlayKind = iota
 	overlayHelp
 	overlayConfirm
-	overlayRefresh
 	overlayText
-	overlayFilterMenu // value menu of the focused filter field
-	overlayRoot       // root menu
-	overlayAgents     // agent picker of the hand-off
-	overlayPalette    // command center
-	overlayTermForm   // edit form of an own glossary term
-	overlayGlossary   // rename and remove dialogs of the glossary view
+	overlayFilterMenu   // value menu of the focused filter field
+	overlayRoot         // root menu
+	overlayAgents       // agent picker of the hand-off
+	overlayPalette      // command center
+	overlayValueMenu    // value menu of a glossary card (Status, Language-neutral)
+	overlayFieldConfirm // confirmation of a card save that breaks another register
+	overlayGlossary     // rename and remove dialogs of the glossary view
 )
 
 // screenKind is the screen under the overlays.
@@ -44,24 +43,25 @@ type screenKind int
 const (
 	screenSearch   screenKind = iota // query field, result list, detail pane
 	screenBuffer                     // the session buffer
-	screenTypes                      // the catalogue's types, reached from the command center
-	screenTags                       // the catalogue's tags, reached from the command center
-	screenGlossary                   // the register of the root as a tree, reached from the command center
+	screenTypes                      // the types of the catalogue and the concepts of each
+	screenTags                       // the tags of the catalogue and the concepts of each
+	screenGlossary                   // the register of the root as a tree, reached by the view key L or the command center
 )
 
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
 // and small structs; Update returns the changed copy.
 type model struct {
-	refreshKeyVar string // variable the semantic endpoint lacks, read when the refresh dialog opens
-	root          string // active catalogue root, absolute
-	settings      Settings
+	root     string // active catalogue root, absolute
+	settings Settings
 
 	width, height int
 
-	focus  focusTarget
-	query  textinput.Model
-	search searchState
-	layout layoutMode
+	focus   focusTarget
+	query   textinput.Model
+	search  searchState
+	snap    snapshot // every concept of the root's search scope
+	snapSeq int      // generation of the newest snapshot read; an answer of an older one is dropped
+	layout  layoutMode
 
 	screen    screenKind
 	buf       buffer // the session buffer: kept across searches, filter changes and root changes
@@ -79,11 +79,15 @@ type model struct {
 	text    textOverlay    // box of overlayText
 	agents  agentPicker    // state of overlayAgents
 	palette paletteState   // state of overlayPalette
-	cat     catalogueView  // data and cursor of screenTypes and screenTags
+	tags    catalogueView  // state of screenTags
+	types   catalogueView  // state of screenTypes
 	gloss   glossaryView   // data and cursor of screenGlossary
 	gdlg    glossaryDialog // state of overlayGlossary
 
-	termForm termForm // state of overlayTermForm
+	vmenu   valueMenu  // state of overlayValueMenu
+	pending *fieldPlan // held plan of overlayFieldConfirm
+
+	fieldScroll int // rows the findings of overlayFieldConfirm are scrolled down
 
 	lexical, semantic indexDot // the two index dots of the header
 
@@ -92,6 +96,9 @@ type model struct {
 	toast           *toastState
 	toastSeqCounter int
 	handoffBusy     bool // a hand-off resolves or sends off the UI loop
+	writing         bool // a register write runs off the UI loop: no second write, no quit
+
+	now func() time.Time // the clock of the toast debounce; a test sets a fake one
 }
 
 // newModel builds the model of the search screen on root: the query field is focused. A non-nil
@@ -101,9 +108,9 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.Prompt = "/ "
 	q.Placeholder = "query"
 	q.PromptStyle = theme.Accent
-	q.PlaceholderStyle = theme.Muted
+	q.PlaceholderStyle = theme.Placeholder
 	q.Focus()
-	m := model{gloss: glossaryView{input: newGlossaryInput()}, root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), warned: map[string]bool{}}
+	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

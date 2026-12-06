@@ -3,12 +3,12 @@ package tui
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // sendKey sends a key of the given type: the keys the press helper has no name for.
@@ -50,7 +50,7 @@ func addHits(t *testing.T, m model, positions ...int) model {
 // saveNote opens the note box on the focused hit, types text and saves.
 func saveNote(m model, text string) model {
 	m, _ = press(m, "n", text)
-	return sendKey(m, tea.KeyCtrlS)
+	return sendKey(m, tea.KeyEnter)
 }
 
 // Criteria 1 and 2: space adds the focused hit and marks its row, a second space removes it and
@@ -64,14 +64,14 @@ func TestSpaceTogglesHitAndMark(t *testing.T) {
 	if len(added.buf.entries) != 1 || added.buf.entries[0].Abs != m.search.hits[0].Abs {
 		t.Fatalf("buffer after space = %+v, want the focused hit", added.buf.entries)
 	}
-	if got := strings.Count(added.View(), "◆"); got != 1 {
+	if got := strings.Count(ansi.Strip(added.View()), "◆"); got != 1 {
 		t.Errorf("view shows %d marks, want 1:\n%s", got, added.View())
 	}
-	if !strings.Contains(added.header(added.width-2), "buffer 1") {
+	if !strings.Contains(ansi.Strip(added.header(added.width-2)), "buffer 1") {
 		t.Errorf("header lacks the buffer count:\n%s", added.View())
 	}
 	removed, _ := press(added, " ")
-	if len(removed.buf.entries) != 0 || strings.Contains(removed.View(), "◆") || !strings.Contains(removed.header(removed.width-2), "buffer 0") {
+	if len(removed.buf.entries) != 0 || strings.Contains(ansi.Strip(removed.View()), "◆") || !strings.Contains(ansi.Strip(removed.header(removed.width-2)), "buffer 0") {
 		t.Errorf("second space: buffer %+v, view:\n%s", removed.buf.entries, removed.View())
 	}
 	if len(m.buf.entries) != 0 || len(added.buf.entries) != 1 {
@@ -79,14 +79,14 @@ func TestSpaceTogglesHitAndMark(t *testing.T) {
 	}
 }
 
-// space and b type inside the query field instead of acting.
+// space and B type inside the query field instead of acting.
 func TestBufferKeysTypeInQueryField(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
-	m, _ = press(m, "/", " ", "b", "n")
+	m, _ = press(m, "/", " ", "B", "n")
 	if len(m.buf.entries) != 0 || m.screen != screenSearch || m.overlay != overlayNone {
 		t.Errorf("buffer keys acted in the query field: buf %+v screen %v overlay %v", m.buf.entries, m.screen, m.overlay)
 	}
-	if !strings.HasSuffix(m.query.Value(), " bn") {
+	if !strings.HasSuffix(m.query.Value(), " Bn") {
 		t.Errorf("query = %q, want the typed keys at its end", m.query.Value())
 	}
 }
@@ -144,7 +144,7 @@ func TestBufferSurvivesSearchesAndRootChange(t *testing.T) {
 	}
 	other := fixtureRoot(t)
 	m, _ = m.setRoot(other)
-	if !strings.Contains(m.header(m.width-2), "buffer 2") {
+	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header lost the count after the root change:\n%s", m.View())
 	}
 	m = research(t, m, "recipe")
@@ -173,20 +173,21 @@ func TestBufferViewListsInInsertionOrder(t *testing.T) {
 		t.Error("Entries returns the buffer's own slice")
 	}
 
-	m, _ = press(m, "b")
+	m, _ = press(m, "B")
 	m.toast = nil // the ranking warning of the search covers the top right
-	view := m.View()
+	view := ansi.Strip(m.View())
 	if m.screen != screenBuffer || !strings.Contains(view, "> "+m.root+": Buffer") {
-		t.Fatalf("b did not open the buffer view:\n%s", view)
+		t.Fatalf("B did not open the buffer view:\n%s", view)
 	}
 	lines := strings.Split(view, "\n")
+	// The list row carries the title alone (D126); the preview head card shows "<title> · <bundle>".
 	row := func(i int) string {
 		for _, l := range lines {
-			if strings.Contains(l, order[i]) && strings.Contains(l, m.buf.entries[i].Type+" · "+m.buf.entries[i].Bundle) {
+			if strings.Contains(l, order[i]) && !strings.Contains(l, order[i]+" · ") {
 				return l
 			}
 		}
-		t.Fatalf("no row with title, type and bundle of entry %d (%q):\n%s", i, order[i], view)
+		t.Fatalf("no list row with the title of entry %d (%q):\n%s", i, order[i], view)
 		return ""
 	}
 	at := func(i int) int { return slices.Index(lines, row(i)) }
@@ -218,10 +219,10 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	m = addHits(t, m, 0, 1)
 	m = m.moveCursor(0)
 	m = saveNote(m, "worth a look")
-	m, _ = press(m, "b")
+	m, _ = press(m, "B")
 	m.toast = nil
 	split := func(m model) (above, below string) {
-		lines := strings.Split(m.View(), "\n")
+		lines := strings.Split(ansi.Strip(m.View()), "\n")
 		i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "─ Note ") })
 		if i < 0 {
 			t.Fatalf("no Note pane title:\n%s", m.View())
@@ -236,7 +237,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	e := m.buf.entries[m.bufCursor]
 	above, below := split(m)
 	base := filepath.Base(e.Abs)
-	if !strings.Contains(above, "path") || !strings.Contains(above, base) || !strings.Contains(above, "provenance") {
+	if !strings.Contains(above, "─ Path ") || !strings.Contains(above, base) || !strings.Contains(above, "─ Provenance ") {
 		t.Errorf("preview lacks the metadata with path %q:\n%s", base, above)
 	}
 	if !strings.Contains(below, "worth a look") || strings.Contains(below, base) || strings.Contains(below, "path") {
@@ -244,23 +245,29 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	}
 	next, _ := press(m, "j")
 	above, below = split(next)
-	// Only the path row names the file: other rows (the snippet) may link to its neighbours.
-	pathRow := regexp.MustCompile(`path\s+/\S+`).FindString(above)
+	// Only the Path card names the file: other cards (the snippet) may link to its neighbours.
+	pathRow := ""
+	rows := next.bufferPreviewRows(300)
+	for i, r := range rows {
+		if strings.HasPrefix(ansi.Strip(r), "╭─ Path ") {
+			pathRow = strings.TrimSpace(strings.Trim(ansi.Strip(rows[i+1]), "│"))
+		}
+	}
 	if base2 := filepath.Base(next.buf.entries[1].Abs); !strings.HasSuffix(pathRow, base2) || strings.HasSuffix(pathRow, base) {
-		t.Errorf("preview did not follow the cursor to %q, path row %q:\n%s", base2, pathRow, above)
+		t.Errorf("preview did not follow the cursor to %q, Path card %q:\n%s", base2, pathRow, above)
 	}
 	if !strings.Contains(below, "No note, press n") {
 		t.Errorf("note pane of the entry without a note:\n%s", below)
 	}
 }
 
-// ctrl+d scrolls the buffer preview, ctrl+u and a move to another entry bring it back to the top;
+// pgdn scrolls the buffer preview, pgup and a move to another entry bring it back to the top;
 // the headings of the entry's file show in the preview.
 func TestBufferPreviewScrolls(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = feed(m, tea.WindowSizeMsg{Width: 100, Height: 12})
 	m = addHits(t, m, 0, 1)
-	m, _ = press(m, "b")
+	m, _ = press(m, "B")
 	w, h := m.size()
 	_, previewW, topH, _ := m.bufferLayout(w, h)
 	rows := m.bufferPreviewRows(max(previewW-4, 1))
@@ -274,15 +281,15 @@ func TestBufferPreviewScrolls(t *testing.T) {
 	if !slices.ContainsFunc(rows, func(r string) bool { return strings.Contains(r, "- "+heads[0].Text) }) {
 		t.Errorf("preview lacks the heading %q of the file: %q", heads[0].Text, rows)
 	}
-	m, _ = press(m, "ctrl+d")
+	m, _ = press(m, "pgdn")
 	if m.bufScroll == 0 {
-		t.Fatal("ctrl+d did not scroll the buffer preview")
+		t.Fatal("pgdn did not scroll the buffer preview")
 	}
-	m, _ = press(m, "ctrl+u")
+	m, _ = press(m, "pgup")
 	if m.bufScroll != 0 {
-		t.Errorf("ctrl+u: scroll = %d, want 0", m.bufScroll)
+		t.Errorf("pgup: scroll = %d, want 0", m.bufScroll)
 	}
-	m, _ = press(m, "ctrl+d", "j")
+	m, _ = press(m, "pgdn", "j")
 	if m.bufScroll != 0 {
 		t.Errorf("a new entry keeps the scroll %d, want 0", m.bufScroll)
 	}
@@ -293,7 +300,7 @@ func TestBufferViewRemovesOneEntry(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = addHits(t, m, 0, 1, 2)
 	order := titles(m)
-	m, _ = press(m, "b", "j", "x")
+	m, _ = press(m, "B", "j", "x")
 	if got := titles(m); !slices.Equal(got, []string{order[0], order[2]}) {
 		t.Errorf("after x on the second entry: %v, want %v", got, []string{order[0], order[2]})
 	}
@@ -306,22 +313,23 @@ func TestBufferViewRemovesOneEntry(t *testing.T) {
 	}
 }
 
-// The buffer view keeps the list focus: / and tab do not move it to the hidden query field. A
-// cursor left behind by entries removed on the search screen is pulled back into the list.
+// The buffer view keeps the list focus: / does not move it to the hidden query field, and tab walks
+// list and preview only. A cursor left behind by entries removed on the search screen is pulled
+// back into the list.
 func TestBufferViewKeepsFocusAndCursor(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = addHits(t, m, 0, 1, 2)
-	m, _ = press(m, "b")
-	for _, k := range []string{"/", "tab", "shift+tab"} {
-		if next, _ := press(m, k); next.screen != screenBuffer || next.focus != focusList {
-			t.Errorf("%s in the buffer view: screen %v, focus %v", k, next.screen, next.focus)
+	m, _ = press(m, "B")
+	for k, want := range map[string]focusTarget{"/": focusList, "tab": focusDetail, "shift+tab": focusDetail} {
+		if next, _ := press(m, k); next.screen != screenBuffer || next.focus != want {
+			t.Errorf("%s in the buffer view: screen %v, focus %v, want %v", k, next.screen, next.focus, want)
 		}
 	}
-	m, _ = press(m, "G", "b")
+	m, _ = press(m, "G", "esc")
 	m = m.moveCursor(0)
 	m, _ = press(m, " ")
 	m = m.moveCursor(1)
-	m, _ = press(m, " ", "b")
+	m, _ = press(m, " ", "B")
 	if len(m.buf.entries) != 1 || m.bufCursor != 0 {
 		t.Fatalf("after removing two entries on the search screen: %d entries, cursor %d", len(m.buf.entries), m.bufCursor)
 	}
@@ -344,7 +352,7 @@ func TestTextBoxFollowsResize(t *testing.T) {
 func TestClearBufferConfirmAndCancel(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = addHits(t, m, 0, 1)
-	m, _ = press(m, "b", "c")
+	m, _ = press(m, "B", "C")
 	if m.overlay != overlayConfirm || !m.confirm.destructive || !strings.Contains(m.View(), "Clear buffer?") {
 		t.Fatalf("c opened overlay %v, confirm %+v:\n%s", m.overlay, m.confirm, m.View())
 	}
@@ -357,11 +365,11 @@ func TestClearBufferConfirmAndCancel(t *testing.T) {
 	}
 	for _, confirm := range []tea.KeyMsg{key("y"), key("enter")} {
 		cleared := feed(m, confirm)
-		if cleared.overlay != overlayNone || len(cleared.buf.entries) != 0 || !strings.Contains(cleared.header(cleared.width-2), "buffer 0") {
+		if cleared.overlay != overlayNone || len(cleared.buf.entries) != 0 || !strings.Contains(ansi.Strip(cleared.header(cleared.width-2)), "buffer 0") {
 			t.Errorf("confirm with %q: overlay %v, buffer %+v", confirm.String(), cleared.overlay, cleared.buf.entries)
 		}
 	}
-	if empty := feed(feed(m, key("y")), key("c")); empty.overlay != overlayNone {
+	if empty := feed(feed(m, key("y")), key("C")); empty.overlay != overlayNone {
 		t.Error("c on an empty buffer opened a dialog")
 	}
 }
@@ -385,9 +393,9 @@ func TestNoteSaveCancelAndEmpty(t *testing.T) {
 	}
 
 	m, _ = press(m, "n", "first line")
-	m = sendKey(m, tea.KeyEnter)
+	m = sendKey(m, tea.KeyCtrlJ)
 	m, _ = press(m, "second line")
-	m = sendKey(m, tea.KeyCtrlS)
+	m = sendKey(m, tea.KeyEnter)
 	if m.overlay != overlayNone || len(m.buf.entries) != 1 || m.buf.entries[0].Note != "first line\nsecond line" {
 		t.Fatalf("saved note: overlay %v, buffer %+v", m.overlay, m.buf.entries)
 	}
@@ -403,21 +411,21 @@ func TestNoteSaveCancelAndEmpty(t *testing.T) {
 	for range "first line\nsecond line" {
 		m = sendKey(m, tea.KeyBackspace)
 	}
-	m = sendKey(m, tea.KeyCtrlS)
+	m = sendKey(m, tea.KeyEnter)
 	if len(m.buf.entries) != 1 || m.buf.entries[0].Note != "" {
 		t.Errorf("empty note: buffer %+v, want the entry without a note", m.buf.entries)
 	}
 
 	// n in the buffer view writes the note of the entry under the cursor.
-	m, _ = press(m, "b", "n", "from the buffer view")
-	m = sendKey(m, tea.KeyCtrlS)
+	m, _ = press(m, "B", "n", "from the buffer view")
+	m = sendKey(m, tea.KeyEnter)
 	if m.screen != screenBuffer || m.buf.entries[0].Note != "from the buffer view" {
 		t.Errorf("note from the buffer view: screen %v, buffer %+v", m.screen, m.buf.entries)
 	}
 }
 
 // Criterion 9: ctrl+e hands the current text to the editor and puts the edited text back into the
-// input; ctrl+s then saves it. An editor error leaves the text as it was.
+// input; enter then saves it. An editor error leaves the text as it was.
 func TestCtrlEEditsTextInEditor(t *testing.T) {
 	seen := filepath.Join(t.TempDir(), "seen")
 	m := searchedOnFixture(t, fakeEditor(t, `cp "$1" `+seen+`
@@ -436,7 +444,7 @@ printf 'from the editor\nline two\n' > "$1"`))
 	if m.overlay != overlayText || m.text.area.Value() != "from the editor\nline two" {
 		t.Errorf("input = %q, overlay %v; want the edited text in the open box", m.text.area.Value(), m.overlay)
 	}
-	m = sendKey(m, tea.KeyCtrlS)
+	m = sendKey(m, tea.KeyEnter)
 	if len(m.buf.entries) != 1 || m.buf.entries[0].Note != "from the editor\nline two" {
 		t.Errorf("saved note = %+v", m.buf.entries)
 	}
@@ -476,7 +484,7 @@ func TestTextOverlayRunsTheCallersSave(t *testing.T) {
 	if view := m.View(); !strings.Contains(view, "Task prompt") || !strings.Contains(view, "body") {
 		t.Errorf("box lacks title or text:\n%s", view)
 	}
-	m = sendKey(m, tea.KeyCtrlS)
+	m = sendKey(m, tea.KeyEnter)
 	if got != "title\nbody" || m.overlay != overlayNone {
 		t.Errorf("save got %q, overlay %v", got, m.overlay)
 	}
@@ -530,7 +538,7 @@ func TestBufferGoldens(t *testing.T) {
 	assertGolden(t, "buffer_note_box", m)
 
 	m.overlay = overlayNone
-	m, _ = press(m, "c")
+	m, _ = press(m, "C")
 	assertGolden(t, "buffer_clear_confirm", m)
 }
 
@@ -571,10 +579,10 @@ func TestBufferSurvivesFilterChange(t *testing.T) {
 	if marked == 0 {
 		t.Fatal("no buffered hit survives the filter: the test proves nothing about the marks")
 	}
-	if got := strings.Count(m.View(), "◆"); got != marked {
+	if got := strings.Count(ansi.Strip(m.View()), "◆"); got != marked {
 		t.Errorf("view shows %d marks, want %d:\n%s", got, marked, m.View())
 	}
-	if !strings.Contains(m.header(m.width-2), "buffer 2") {
+	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header count after the filter change: %s", m.header(m.width-2))
 	}
 }
@@ -600,20 +608,26 @@ func TestBufferSurvivesRootSwitchThroughRootMenu(t *testing.T) {
 	if got := m.buf.Entries(); len(got) != 1 || got[0].id != want[0].id || got[0].Abs != want[0].Abs {
 		t.Errorf("buffer after the root switch = %+v, want %+v", got, want)
 	}
-	if strings.Contains(m.View(), "◆") || !strings.Contains(m.header(m.width-2), "buffer 1") {
+	if strings.Contains(ansi.Strip(m.View()), "◆") || !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 1") {
 		t.Errorf("the other root's files are marked, or the count is gone:\n%s", m.View())
 	}
 
 	m, cmd = switchTo(t, m, first)
 	m = settle(t, m, cmd)
-	if len(m.search.hits) == 0 || !m.buffered(0) || len(m.buf.entries) != 1 {
-		t.Errorf("back on the first root: buffered(0) = %v, entries = %d", m.buffered(0), len(m.buf.entries))
+	marked := 0
+	for i := range m.search.hits {
+		if m.buffered(i) {
+			marked++
+		}
+	}
+	if marked != 1 || len(m.buf.entries) != 1 {
+		t.Errorf("back on the first root: %d marked hits, entries = %d; want the buffered file marked once", marked, len(m.buf.entries))
 	}
 }
 
 // space and n with an empty result list, before and after a search without hits, do nothing.
 func TestBufferKeysWithoutHitsDoNothing(t *testing.T) {
-	fresh, _ := press(onFixture(t, 100, 30), "esc") // focus on the list, no search yet
+	fresh, _ := press(unreadFixture(t, 100, 30), "esc") // focus on the list, no search yet
 	_, noHits := search(t, onFixture(t, 100, 30), "zzzzqqqq")
 	if len(noHits.search.hits) != 0 || !noHits.search.ran {
 		t.Fatalf("hits for the nonsense query: %v", hitPaths(noHits))

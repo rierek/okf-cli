@@ -135,3 +135,27 @@ req = { type = "string", required = true }
 		golden(t, "validate-docs-every-finding", run(t, root, "validate", "docs"))
 	})
 }
+
+// TestValidateDocsSkipsNestedCatalogue: a subdirectory with its own .okf.toml is another catalogue;
+// its broken block is no finding, a broken block of the root's own documents still is.
+func TestValidateDocsSkipsNestedCatalogue(t *testing.T) {
+	root := rootCopy(t, "root-validate-docs")
+	broken := "# Broken\n\n<!-- okf:glossary demo.col.nowhere -->\n<!-- /okf:glossary -->\n"
+	for name, text := range map[string]string{"nested/.okf.toml": "", "nested/doc.md": broken} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out := run(t, root, "validate", "docs"); strings.Contains(out, "nested/doc.md") {
+		t.Fatalf("nested catalogue checked:\n%s", out)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "own.md"), []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := run(t, root, "validate", "docs"); !strings.Contains(out, "docs/own.md") {
+		t.Fatalf("own broken block not reported:\n%s", out)
+	}
+}

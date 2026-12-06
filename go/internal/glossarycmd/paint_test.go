@@ -12,7 +12,7 @@ func TestStatusColour(t *testing.T) {
 	paint := profilePainter(termenv.TrueColor)
 	for status, want := range map[string]string{
 		"approved": "\x1b[38;2;166;227;161mapproved\x1b[0m",
-		"draft":    "\x1b[38;2;250;179;135mdraft\x1b[0m",
+		"draft":    "\x1b[38;2;249;226;175mdraft\x1b[0m",
 		"removed":  "\x1b[38;2;108;112;134mremoved\x1b[0m",
 		"other":    "other",
 	} {

@@ -31,7 +31,7 @@ Sleep 2s
 Screenshot refuse
 Escape
 Sleep 1500ms
-Type "m"
+Space
 Sleep 2s
 Screenshot marker
 Down
@@ -55,8 +55,6 @@ Screenshot confirm
 Enter
 Sleep 2s
 Screenshot removed
-Type "b"
-Sleep 2s
-Type "b"
+Type "B"
 Sleep 2s
 Screenshot buffer

@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// StatusTones is the tone of each glossary status; the TUI pills and the CLI text answer share it.
-var StatusTones = map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"}
+// StatusTones is the tone of each glossary status; the TUI cards and the CLI text answer share it.
+var StatusTones = map[string]string{"approved": "green", "draft": "yellow", "removed": "overlay0"}
 
 // active is the palette Apply put in force.
 var active Palette
@@ -23,18 +23,8 @@ func ToneColor(tone string) lipgloss.Color {
 	return accentColor(active.Hex(tone))
 }
 
-// minContrast is the WCAG contrast ratio of readable text.
+// minContrast is the WCAG contrast ratio of readable text, which a badge label keeps on its tone.
 const minContrast = 4.5
-
-// ToneText is the colour of text written in a tone on the base background: the tone itself when it
-// reads there (contrast at least 4.5:1), else Text. Latte tones such as green or peach are too light
-// to read on its base. The grey overlay0 stays itself: it marks what is dimmed, like Dim.
-func ToneText(tone string) lipgloss.Color {
-	if tone == "overlay0" || contrast(active.Hex(tone), active.Hex("base")) >= minContrast {
-		return ToneColor(tone)
-	}
-	return Text
-}
 
 // ToneBadge is the style of a label on a background of the tone: Base as the text colour when that
 // reads on the tone (every dark flavour), else black or white, whichever contrasts more (latte,
@@ -70,4 +60,25 @@ func luminance(hex string) float64 {
 		return math.Pow((f+0.055)/1.055, 2.4)
 	}
 	return 0.2126*lin(v>>16&0xff) + 0.7152*lin(v>>8&0xff) + 0.0722*lin(v&0xff)
+}
+
+// latteText are darker shades of the latte tones for text: green and yellow sit at 3:1 and 2.3:1 on
+// the latte Base. Dark flavours keep their tones, and so does every background use (ToneBadge).
+var latteText = map[string]string{"green": "#26701a", "yellow": "#8a6500"}
+
+// textHex is the #rrggbb of a tone as text on the Base of the active flavour.
+func textHex(tone string) string {
+	if hex, ok := latteText[tone]; ok && active.Name == "latte" {
+		return hex
+	}
+	return active.Hex(tone)
+}
+
+// ToneText is the colour of a tone as text on the Base of the active flavour: ToneColor, except that
+// latte darkens green and yellow until they read.
+func ToneText(tone string) lipgloss.Color {
+	if tone == "overlay0" {
+		return ToneColor(tone)
+	}
+	return accentColor(textHex(tone))
 }

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
@@ -18,7 +18,7 @@ func TestStartScreen(t *testing.T) {
 	if m.focus != focusQuery || !m.query.Focused() {
 		t.Fatalf("focus = %v, query focused = %v; want the query field focused", m.focus, m.query.Focused())
 	}
-	out := m.View()
+	out := ansi.Strip(m.View())
 	for _, want := range []string{"> " + testRoot + ": Search", "/ query"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("start view lacks %q:\n%s", want, out)
@@ -63,12 +63,20 @@ func TestFocusRing(t *testing.T) {
 		t.Fatalf("tab behind the last field: focus = %v; want the list", m.focus)
 	}
 	m, _ = press(m, "tab")
+	if m.focus != focusDetail {
+		t.Fatalf("tab behind the list: focus = %v; want the preview", m.focus)
+	}
+	m, _ = press(m, "tab")
 	if m.focus != focusQuery {
 		t.Fatalf("tab wraps: focus = %v; want the query field", m.focus)
 	}
 	m, _ = press(m, "shift+tab")
+	if m.focus != focusDetail {
+		t.Fatalf("shift+tab wraps back: focus = %v; want the preview", m.focus)
+	}
+	m, _ = press(m, "shift+tab")
 	if m.focus != focusList {
-		t.Fatalf("shift+tab wraps back: focus = %v; want the list", m.focus)
+		t.Fatalf("shift+tab behind the preview: focus = %v; want the list", m.focus)
 	}
 	m, _ = press(m, "shift+tab")
 	if m.focus != focusFilter || m.filters.field != filterFieldCount-1 {
@@ -83,8 +91,12 @@ func TestHelpOverlayIsGeneratedFromKeyMap(t *testing.T) {
 	if m.overlay != overlayHelp {
 		t.Fatalf("overlay = %v after ?, want the help", m.overlay)
 	}
-	m.height = 80 // tall enough to show every row
+	m.height = 120 // tall enough to show every row
 	out := m.View()
+	m.screen = screenGlossary
+	out += m.View() // the groups of the glossary show only there
+	m.screen = screenTags
+	out += m.View() // the facet group shows only in the tags and types views
 	for _, g := range keys.helpGroups() {
 		if !strings.Contains(out, g.title) {
 			t.Errorf("help lacks group %q", g.title)
@@ -177,8 +189,6 @@ func TestOneOverlayAtATime(t *testing.T) {
 
 // A destructive dialog has the red border and title; the plain one does not.
 func TestDestructiveConfirmIsRed(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	red := "38;2;243;139;168" // mocha red #f38ba8
 
 	m := sized(t, nil)
@@ -232,33 +242,47 @@ func TestToastExpiry(t *testing.T) {
 	}
 }
 
-// A newer toast replaces a sticky one with its own generation; the timer of the sticky toast
-// must not clear the newer toast. A sticky toast expires after 15 seconds.
-func TestStickyToastTimers(t *testing.T) {
-	if toastDuration(toastError, true) != 15*time.Second || toastDuration(toastError, false) != 8*time.Second {
-		t.Error("sticky lasts 15s, a plain error toast keeps 8s")
-	}
+// A sticky toast has no timer. A newer toast replaces it with its own generation; a timer of the
+// replaced toast must not clear the newer one.
+func TestStickyToastHasNoTimer(t *testing.T) {
 	m := sized(t, nil)
 	m, cmd := m.showToast(toastError, "failed", "", true)
-	if cmd == nil {
-		t.Fatal("a sticky toast sets a timer")
+	if cmd != nil {
+		t.Fatal("a sticky toast sets no timer")
 	}
 	stickySeq := m.toast.seq
-	gone, _ := m.handleToastExpired(toastExpiredMsg{seq: stickySeq})
-	if gone.(model).toast != nil {
-		t.Error("the sticky toast did not expire")
-	}
-	m, _ = m.showToast(toastInfo, "next", "", false)
-	if m.toast.seq == stickySeq {
-		t.Fatal("the newer toast inherited the sticky generation")
+	m, cmd = m.showToast(toastInfo, "next", "", false)
+	if cmd == nil || m.toast.seq == stickySeq {
+		t.Fatalf("the newer toast needs its own generation and timer (seq %d, sticky %d)", m.toast.seq, stickySeq)
 	}
 	next, _ := m.handleToastExpired(toastExpiredMsg{seq: stickySeq})
 	if next.(model).toast == nil {
-		t.Error("the timer of the replaced sticky toast cleared the newer toast")
+		t.Error("a timer of the replaced sticky toast cleared the newer toast")
 	}
 	m, _ = m.showToast(toastError, "failed", "", true)
-	if !strings.Contains(m.toastBox(), "esc: dismiss") {
+	m.focus = focusList // esc takes the toast only outside the query field
+	if !strings.Contains(m.toastBox(), "dismiss") {
 		t.Error("a sticky toast shows the dismiss hint")
+	}
+}
+
+// A second plain toast inside the debounce window replaces the first in place; the window is
+// read from the model clock.
+func TestToastDebounceReadsTheModelClock(t *testing.T) {
+	m := sized(t, nil)
+	now := time.Unix(1000, 0)
+	m.now = func() time.Time { return now }
+	m, _ = m.showToast(toastInfo, "a", "", false)
+	seq := m.toast.seq
+	now = now.Add(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastInfo, "b", "", false)
+	if cmd != nil || m.toast.seq != seq || m.toast.title != "b" {
+		t.Errorf("inside the window the toast is replaced in place: cmd %v, toast %+v", cmd != nil, m.toast)
+	}
+	now = now.Add(toastDebounceWindow)
+	m, cmd = m.showToast(toastInfo, "c", "", false)
+	if cmd == nil || m.toast.seq == seq {
+		t.Errorf("outside the window the toast starts a new generation: cmd %v, toast %+v", cmd != nil, m.toast)
 	}
 }
 

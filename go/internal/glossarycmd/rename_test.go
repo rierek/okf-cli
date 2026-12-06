@@ -256,3 +256,18 @@ func TestRenameHealsAnExtensionPointerWithAnyKindPrefix(t *testing.T) {
 		t.Errorf("a pointer with a wrong prefix is healed as the register heals it: %s", got)
 	}
 }
+
+func TestRenameLeavesDocumentsOfANestedCatalogueAlone(t *testing.T) {
+	block := openEntrances + "- old\n" + closeBlock
+	root := blockRoot(t, map[string]string{"docs/a.md": block, "nested/.okf.toml": "", "nested/b.md": block})
+	out := run(t, root, "rename", "Entrances", "Gateways")
+	if !strings.Contains(out, "exit: 0\n") || !strings.Contains(out, "rewrote docs/a.md") {
+		t.Fatalf("rename: %s", out)
+	}
+	if got := readFile(t, root, "docs/a.md"); !strings.Contains(got, "demo.col.gateways") {
+		t.Errorf("the own document carries the new handle: %s", got)
+	}
+	if got := readFile(t, root, "nested/b.md"); got != block {
+		t.Errorf("the nested catalogue's document stays byte for byte: %s", got)
+	}
+}

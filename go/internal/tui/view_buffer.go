@@ -18,11 +18,9 @@ const noteCaller = "note"
 const noteMark = "✎ "
 
 // keyBufferHit handles the buffer keys of the focused hit on the search screen: space adds or
-// removes it, n writes its note, b opens the buffer view. ok is false for a key it does not own.
+// removes it, n writes its note. ok is false for a key it does not own.
 func (m model) keyBufferHit(msg tea.KeyMsg) (next model, cmd tea.Cmd, ok bool) {
 	switch {
-	case keybind.Matches(msg, keys.Buffer):
-		return m.openBuffer(), nil, true
 	case keybind.Matches(msg, keys.BufferToggle) && m.search.focused() != nil:
 		m.buf = m.buf.toggle(entryOf(*m.search.focused()))
 		return m, nil, true
@@ -46,14 +44,21 @@ func (m model) openNote(e bufferEntry) (model, tea.Cmd) {
 	})
 }
 
-// keyBuffer handles the keys of the buffer view: the cursor, x removes the entry, c clears the
-// buffer after a confirm dialog, n writes the note, b or esc leaves the view.
+// keyBuffer handles the keys of the buffer view: the cursor, x removes the entry, C clears the
+// buffer after a confirm dialog, n writes the note.
 func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	n := len(m.buf.entries)
 	cursor := m.bufCursor
+	w, h := m.size()
+	_, pw, topH, _ := m.bufferLayout(w, h)
+	previewRows := len(m.bufferPreviewRows(previewW(pw)))
+	if m.focus == focusDetail { // the cursor keys scroll the preview
+		if scroll, ok := lineScrollKey(msg, m.bufScroll, previewRows, topH); ok {
+			m.bufScroll = scroll
+			return m, nil
+		}
+	}
 	switch {
-	case keybind.Matches(msg, keys.BufferBack):
-		m.screen = screenSearch
 	case keybind.Matches(msg, keys.Up):
 		m.bufCursor = max(m.bufCursor-1, 0)
 	case keybind.Matches(msg, keys.Down):
@@ -62,10 +67,8 @@ func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.bufCursor = 0
 	case keybind.Matches(msg, keys.Bottom):
 		m.bufCursor = max(n-1, 0)
-	case keybind.Matches(msg, keys.DetailDown), keybind.Matches(msg, keys.DetailUp):
-		w, h := m.size()
-		_, previewW, topH, _ := m.bufferLayout(w, h)
-		m.bufScroll, _ = scrollKey(msg, m.bufScroll, len(m.bufferPreviewRows(max(previewW-4, 1))), topH)
+	case keybind.Matches(msg, keys.PageDown), keybind.Matches(msg, keys.PageUp):
+		m.bufScroll, _ = scrollKey(msg, m.bufScroll, previewRows, topH)
 	case keybind.Matches(msg, keys.BufferDrop) && n > 0:
 		m.buf = m.buf.remove(m.bufCursor)
 		m.bufCursor = min(m.bufCursor, max(n-2, 0))
@@ -95,7 +98,7 @@ func (m model) bufferLayout(w, h int) (listW, previewW, topH, noteH int) {
 	if avail >= 2*bufferNoteRows {
 		noteOuter = bufferNoteRows
 	}
-	listW, previewW = splitWidths(w - 2)
+	listW, previewW = m.layout.widths(w - 2)
 	return listW, previewW, max(avail-noteOuter-2, 1), max(noteOuter-2, 0)
 }
 
@@ -107,7 +110,10 @@ func (m model) viewBuffer(w, h int) string {
 	div := theme.Dim.Render(strings.Repeat("─", innerW))
 	listW, previewW, topH, noteH := m.bufferLayout(w, h)
 
-	body := lipgloss.JoinHorizontal(lipgloss.Top, m.bufferList(listW, topH), m.bufferPreview(previewW, topH))
+	body := m.bufferPreview(previewW, topH)
+	if listW > 0 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.bufferList(listW, topH), body)
+	}
 	if noteH > 0 {
 		body += "\n" + m.bufferNote(innerW, noteH)
 	}
@@ -129,8 +135,8 @@ func (m model) focusBuffer() model {
 func (m model) bufferList(outerW, innerH int) string {
 	es := m.buf.entries
 	if len(es) == 0 {
-		rows := []string{theme.Muted.Render("The buffer is empty."), theme.Muted.Render("Press space on a hit to add it.")}
-		return renderPane(pane{rows: rows}, "Buffer", outerW-2, innerH, true)
+		rows := []string{theme.Label.Render("The buffer is empty."), theme.Label.Render("Press space on a hit to add it.")}
+		return renderPane(pane{rows: rows}, "Buffer", outerW-2, innerH, m.focus == focusList)
 	}
 	rowW := max(outerW-6, 1)
 	rows := make([]string, len(es))
@@ -139,24 +145,24 @@ func (m model) bufferList(outerW, innerH int) string {
 		if e.Note != "" {
 			mark = theme.Accent.Render(noteMark)
 		}
-		rows[i] = listRow(mark, e.Title, e.Type, e.Bundle, e.Status == statusDeprecated, rowW)
+		rows[i] = listRow(mark, e.Title, "", e.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, m.bufCursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, m.bufCursor), cursor: m.bufCursor - start, isList: true}, "Buffer", outerW-2, innerH, true)
+	return renderPane(pane{rows: windowAround(rows, innerH, m.bufCursor), cursor: m.bufCursor - start, isList: true}, "Buffer", outerW-2, innerH, m.focus == focusList)
 }
 
 // bufferPreviewRows are the rows of the preview of the entry under the cursor at text width w:
 // what the search preview shows of a hit, path included.
 func (m model) bufferPreviewRows(w int) []string {
 	if m.bufCursor >= len(m.buf.entries) {
-		return []string{theme.Muted.Render("(no entry selected)")}
+		return []string{theme.Label.Render("(no entry selected)")}
 	}
 	return previewRows(&m.buf.entries[m.bufCursor], m.bufHeadings, w)
 }
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.
 func (m model) bufferPreview(outerW, innerH int) string {
-	return previewPane(m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH)
+	return previewPane("Preview", m.bufferPreviewRows(previewW(outerW)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // bufferNote shows the note of the entry under the cursor, or says there is none.
@@ -166,7 +172,7 @@ func (m model) bufferNote(outerW, innerH int) string {
 		if note := m.buf.entries[m.bufCursor].Note; note != "" {
 			rows = strings.Split(wrapText(note, max(outerW-4, 1)), "\n")
 		} else {
-			rows = []string{theme.Muted.Render("No note, press n to write one.")}
+			rows = []string{theme.Label.Render("No note, press n to write one.")}
 		}
 	}
 	return renderPane(pane{rows: rows}, "Note", outerW-2, innerH, false)
@@ -174,5 +180,5 @@ func (m model) bufferNote(outerW, innerH int) string {
 
 // bufferCount is the header's buffer count.
 func (m model) bufferCount() string {
-	return theme.Muted.Render("buffer ") + theme.Accent.Render(fmt.Sprint(len(m.buf.entries)))
+	return theme.Label.Render("buffer ") + theme.Accent.Render(fmt.Sprint(len(m.buf.entries)))
 }

@@ -36,12 +36,30 @@ type confirmDialog struct {
 // quitDialog is the dialog of `q`.
 var quitDialog = confirmDialog{kind: confirmQuit, title: "Quit?", body: "Really quit okf?", yes: "quit"}
 
-// clearBufferDialog is the red dialog of `c` in the buffer view.
+// clearBufferDialog is the red dialog of `C` in the buffer view.
 func clearBufferDialog(n int) confirmDialog {
 	return confirmDialog{
 		kind: confirmClearBuffer, title: "Clear buffer?", yes: "clear", destructive: true,
-		body: fmt.Sprintf("Remove all %d entries and their notes?", n),
+		body: fmt.Sprintf("Remove all %d entries and their notes?\nThis cannot be undone.", n),
 	}
+}
+
+// quit ends the program, unless a register write runs: the program would end in the middle of
+// it. The toast asks to try again afterwards. It serves the quit key q, its confirm dialog and the
+// quit after the handoff; ctrl+c (handleKey) bypasses it and quits at once.
+func (m model) quit() (tea.Model, tea.Cmd) {
+	if m.writing {
+		return m.showToast(toastWarn, "Writing… quit after it finishes", "", false)
+	}
+	return m, tea.Quit
+}
+
+// askQuit is the quit key: the confirm dialog, or the toast of quit while a write runs.
+func (m model) askQuit() (tea.Model, tea.Cmd) {
+	if m.writing {
+		return m.quit()
+	}
+	return m.openConfirm(quitDialog), nil
 }
 
 // openConfirm shows d, replacing any other overlay: there is one overlay at a time.
@@ -58,7 +76,11 @@ func (m model) keyConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		return m.runConfirm(kind)
 	case keybind.Matches(msg, keys.Cancel):
+		kind := m.confirm.kind
 		m.overlay = overlayNone
+		if kind == confirmSemanticRefresh {
+			return m.showToast(toastInfo, "Semantic refresh skipped", "", false)
+		}
 	}
 	return m, nil
 }
@@ -67,7 +89,7 @@ func (m model) keyConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m model) runConfirm(kind confirmKind) (tea.Model, tea.Cmd) {
 	switch kind {
 	case confirmQuit:
-		return m, tea.Quit
+		return m.quit()
 	case confirmSemanticRefresh:
 		return m.startSemantic()
 	case confirmClearBuffer:
@@ -77,14 +99,14 @@ func (m model) runConfirm(kind confirmKind) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// confirmBox renders the confirm dialog in the small box; a destructive one has the red frame.
 func (m model) confirmBox() string {
 	d := m.confirm
-	hint := theme.Accent.Render("enter/y") + theme.Dim.Render(": "+d.yes+"   ") +
-		theme.Accent.Render("esc/n") + theme.Dim.Render(": cancel")
-	body := "\n" + theme.Dim.Render(d.body) + "\n\n" + hint
+	footer := renderBindings([]keybind.Binding{relabel(keys.Confirm, d.yes), relabel(keys.Cancel, "cancel")})
+	body := "\n" + theme.Dim.Render(d.body) + "\n"
 	if !d.destructive {
-		return modalPanel(d.title, body, "", 40, theme.Mauve)
+		return modalPanel(d.title, body, footer, m.modalWidth(modalSmall), theme.BorderFocus)
 	}
-	title := lipgloss.NewStyle().Foreground(theme.Red).Bold(true).Render(d.title)
-	return modalBox(title+body, clampModalWidth(48, m.width), theme.Red)
+	title := lipgloss.NewStyle().Foreground(theme.Danger).Bold(true).Render(d.title)
+	return modalPanel(title, body, footer, m.modalWidth(modalSmall), theme.Danger)
 }

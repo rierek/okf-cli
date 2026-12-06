@@ -19,14 +19,18 @@ type pane struct {
 }
 
 // renderPane draws p in a rounded border of outer width w and inner height h, with title on the top
-// border. The border is Mauve when the pane has focus, Overlay otherwise; a focused list shows its
-// cursor row with "▸ ".
+// border. The border is BorderFocus when the pane has focus, BorderIdle otherwise. A list shows its
+// cursor row with "▸ ", in Accent when focused and in Dim when not.
 func renderPane(p pane, title string, w, h int, focused bool) string {
 	lines := make([]string, 0, h)
 	for i := 0; i < len(p.rows) && len(lines) < h; i++ {
 		row := truncate(p.rows[i], w-2)
-		if p.isList && i == p.cursor && focused {
-			row = theme.Accent.Render("▸ ") + row
+		if p.isList && i == p.cursor {
+			mark := theme.Dim
+			if focused {
+				mark = theme.Accent
+			}
+			row = mark.Render("▸ ") + row
 		} else if p.isList {
 			row = "  " + row
 		}
@@ -35,9 +39,9 @@ func renderPane(p pane, title string, w, h int, focused bool) string {
 	for len(lines) < h { // pad to the inner height instead of forcing Height()
 		lines = append(lines, "")
 	}
-	col := theme.Overlay
+	col := theme.BorderIdle
 	if focused {
-		col = theme.Mauve
+		col = theme.BorderFocus
 	}
 	return titledBox(lines, title, w, col)
 }

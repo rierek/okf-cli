@@ -114,7 +114,7 @@ The keys `sources` and `global` of a `[glossary.scopes.<name>]` table belonged t
 
 ## validate docs
 
-`validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. The message names the document and the line of the marker in brackets at its end (`(docs/stale.md, line 3)`). Nothing is written.
+`validate docs` compares every glossary block in the Markdown documents of the root (`.md` only, the walk of `okf glossary update`) with the current render of its collection. A marker in a fenced code block is no block. A subdirectory with its own `.okf.toml` is another catalogue and is not checked. The message names the document and the line of the marker in brackets at its end (`(docs/stale.md, line 3)`). Nothing is written.
 
 **`the glossary block <handle> names no collection of the register`**
 

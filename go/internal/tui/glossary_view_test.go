@@ -10,8 +10,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/okf-cli/go/internal/glossary"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
@@ -47,17 +46,23 @@ func glossaryFixture(t *testing.T, own string) string {
 	return fixture(t, own, map[string]string{"ext": extRegister})
 }
 
-// fixture writes the own project, which includes every scope of registers and of unmapped, and the
-// registers (each mapped in the user config); the scopes of unmapped have no entry in the config.
-// It returns the root of the own project.
+// fixture is fixtureIn a temporary directory.
 func fixture(t *testing.T, own string, registers map[string]string, unmapped ...string) string {
 	t.Helper()
-	dir := t.TempDir()
+	return fixtureIn(t, t.TempDir(), own, registers, unmapped...)
+}
+
+// fixtureIn writes the own project, which includes every scope of registers and of unmapped, and the
+// registers (each mapped in the user config) under dir; the scopes of unmapped have no entry in the
+// config. It returns the root of the own project, dir/own; the user config is dir/config.
+func fixtureIn(t *testing.T, dir, own string, registers map[string]string, unmapped ...string) string {
+	t.Helper()
 	root := filepath.Join(dir, "own")
 	include, mapping := []string{}, ""
 	for scope, content := range registers {
 		path := filepath.Join(dir, scope, "register.jsonl")
 		write(t, path, content)
+		write(t, filepath.Join(dir, scope, ".okf.toml"), "[register]\nscope = "+strconv.Quote(scope)+"\nfile = \"register.jsonl\"\n")
 		include = append(include, strconv.Quote(scope))
 		mapping += scope + " = " + strconv.Quote(path) + "\n"
 	}
@@ -139,9 +144,18 @@ func childLabels(n *gnode) []string {
 	return out
 }
 
-// detailText is the detail pane as text, runs of blanks (the label column) collapsed to one.
+// detailText is the cards of the detail pane as text at width cardStackW-1 (the cards of a row stacked): the
+// frames gone, each line trimmed, runs of blanks (the label column) collapsed to one, empty lines
+// dropped. A card reads as its label line, then its content lines.
 func detailText(m model) string {
-	return regexp.MustCompile(` +`).ReplaceAllString(strings.Join(m.glossaryDetailRows(80), "\n"), " ")
+	var out []string
+	for _, l := range m.glossaryCards(cardStackW-1, 1000) {
+		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(ansi.Strip(l), " "))
+		if l != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n") + "\n"
 }
 
 // Criteria 1, 2, 5, 8: the own project is the first and only root; its children are the own
@@ -185,7 +199,7 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 		t.Error("Alpha is a member, not inherited")
 	}
 	d := detailText(m)
-	for _, want := range []string{"own parents Alpha", "collections ● Basics ● Outer", "membership inherited via Alpha"} {
+	for _, want := range []string{"Parents Alpha", "Collections Basics (inherited)\nOuter (inherited)", "membership inherited via Alpha"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Beta lacks %q:\n%s", want, d)
 		}
@@ -200,6 +214,27 @@ func TestGlossaryCollectionMembersAndInherited(t *testing.T) {
 	}
 	if got := childLabels(shared); !slices.Equal(got, []string{"Delta"}) {
 		t.Errorf("own children below Shared = %q, want Delta", got)
+	}
+}
+
+// The Collections line of the Relations card marks a membership that is not direct with the plain
+// suffix " (inherited)": the nested collection Outer, the collection a parent stands in, the
+// collection reference that brings a foreign term. A collection that lists the term (or an own
+// reference to it) shows bare. The suffix is text, so it reads with no colour.
+func TestGlossaryCollectionsMarkIndirectMemberships(t *testing.T) {
+	m := glossaryModel(t)
+	for _, c := range []struct {
+		path []string
+		want string
+	}{
+		{[]string{"Basics", "Alpha"}, "Collections Basics\nOuter (inherited)"},
+		{[]string{"Basics", "Alpha", "Beta"}, "Collections Basics (inherited)\nOuter (inherited)"},
+		{[]string{"Basics", "Shared"}, "Collections Basics\nOuter (inherited)"},
+		{[]string{"Extcol", "Brought"}, "Collections Extcol (inherited)"},
+	} {
+		if d := detailText(walkTo(t, m, c.path...)); !strings.Contains(d, c.want+"\n") {
+			t.Errorf("detail of %v lacks %q:\n%s", c.path, c.want, d)
+		}
 	}
 }
 
@@ -225,7 +260,7 @@ func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
 }
 
 // A collection reference stands as a child of the root with the terms its origin collection brings,
-// no foreign draft among them; the detail names the origin project and the write lock.
+// no foreign draft among them; the detail names the origin project, the Preview title the lock.
 func TestGlossaryCollectionReference(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Extcol", "Brought")
@@ -245,11 +280,11 @@ func TestGlossaryCollectionReference(t *testing.T) {
 	if d := detailText(m); strings.Contains(d, "via collection") {
 		t.Errorf("an available term has no via line:\n%s", d)
 	}
-	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "stands under collection reference Extcol") {
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || m.lockReason(m.gloss.focused()) != "read-only · term of project ext" || !strings.Contains(d, "stands under collection reference Extcol") {
 		t.Errorf("detail of Brought:\n%s", d)
 	}
 	m = walkTo(t, m, "Extcol")
-	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || !strings.Contains(d, "write lock") || !strings.Contains(d, "terms 2") {
+	if d := detailText(m); !strings.Contains(d, "origin referenced · project ext") || m.lockReason(m.gloss.focused()) != "read-only · collection reference" || !strings.Contains(d, "Terms\n2") {
 		t.Errorf("detail of Extcol:\n%s", d)
 	}
 }
@@ -269,34 +304,37 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	open(m.gloss.root)
 	m = m.reflowGlossary()
 	for _, r := range m.gloss.rows {
-		row := m.treeRow(r, 200)
-		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-") != "" {
+		row := ansi.Strip(m.treeRow(r, 200))
+		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-↳") != "" {
 			t.Errorf("row %q: want only indent, marker and the name %q", row, r.n.label)
 		}
 	}
 }
 
-// Criterion 9: the detail of a referenced term names its origin project and the write lock; no
-// toast says so.
+// Criterion 9: the detail of a referenced term names its origin project, the title of the Preview
+// pane the lock; no toast says so.
 func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Basics", "Shared")
 	d := detailText(m)
-	for _, want := range []string{"origin", "referenced · project ext", "write lock", "read-only", "change it there", "children Delta"} {
+	for _, want := range []string{"origin", "referenced · project ext", "Children Delta"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
 		}
 	}
+	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Preview · read-only · term of project ext") {
+		t.Errorf("Preview title lacks the lock:\n%s", pane)
+	}
 	if m.toast != nil {
 		t.Errorf("a toast shows: %+v", m.toast)
 	}
-	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(detailText(own), "write lock") {
-		t.Error("an own term shows a write lock")
+	if own := walkTo(t, m, "Basics", "Alpha"); strings.Contains(ansi.Strip(own.glossaryDetail(80, 40)), "read-only") {
+		t.Error("an own term shows a lock")
 	}
 }
 
-// Criterion 10: the filter steps All, Own only, Referenced only and changes the listed terms.
-func TestGlossaryShowFilter(t *testing.T) {
+// Criterion 10: the filter steps All, Own only, Referenced and changes the listed terms.
+func TestGlossaryFilterShow(t *testing.T) {
 	m := glossaryModel(t)
 	termsOf := func(m model) []string {
 		var out []string
@@ -316,29 +354,29 @@ func TestGlossaryShowFilter(t *testing.T) {
 	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma", "Shared"}) {
 		t.Fatalf("All lists %q", got)
 	}
-	m, _ = press(m, "f")
+	m = pickFilter(m, glossShowField, 1)
 	if got := termsOf(m); !slices.Equal(got, []string{"Alpha", "Beta", "Delta", "Gamma"}) || !strings.Contains(m.View(), "Own only") {
 		t.Errorf("Own only lists %q", got)
 	}
-	m, _ = press(m, "f")
-	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced only") {
-		t.Errorf("Referenced only lists %q", got)
+	m = pickFilter(m, glossShowField, 1)
+	if got := termsOf(m); !slices.Equal(got, []string{"Shared"}) || !strings.Contains(m.View(), "Referenced") {
+		t.Errorf("Referenced lists %q", got)
 	}
-	m, _ = press(m, "f")
-	if got := termsOf(m); len(got) != 5 {
-		t.Errorf("the filter wraps to All, lists %q", got)
+	m, _ = press(m, "X")
+	if got := termsOf(m); len(got) != 5 || m.gloss.f.show != showAll {
+		t.Errorf("X resets the filter to All, lists %q", got)
 	}
 }
 
 // Criteria 11, 12: foreign unreferenced terms show only with the search filter "all registers",
 // and never a foreign draft.
-func TestGlossaryAllRegisters(t *testing.T) {
+func TestGlossaryFilterRegisters(t *testing.T) {
 	m := glossaryModel(t)
 	hierarchy := func(m model) []string { return childLabels(lastChild(m.gloss.root)) }
 	if got := hierarchy(m); slices.Contains(got, "Unref") {
 		t.Fatalf("Unref shows without the filter: %q", got)
 	}
-	m, _ = press(m, "a")
+	m = pickFilter(m, glossRegistersField, 1)
 	got := hierarchy(m)
 	if !slices.Contains(got, "Unref") {
 		t.Errorf("Unref is not listed with all registers: %q", got)
@@ -350,10 +388,10 @@ func TestGlossaryAllRegisters(t *testing.T) {
 		t.Errorf("a term only a collection reference brings is not listed with all registers: %q", got)
 	}
 	m = walkTo(t, m, "Hierarchy (all terms)", "Unref")
-	if d := detailText(m); !strings.Contains(d, "available · project ext") || !strings.Contains(d, "write lock") {
+	if d := detailText(m); !strings.Contains(d, "available · project ext") || m.lockReason(m.gloss.focused()) == "" {
 		t.Errorf("detail of Unref:\n%s", d)
 	}
-	m, _ = press(m, "a")
+	m = pickFilter(m, glossRegistersField, -1)
 	if got := hierarchy(m); slices.Contains(got, "Unref") {
 		t.Errorf("Unref stays after the filter is unset: %q", got)
 	}
@@ -405,8 +443,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 	m := newModel(root, defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
 	m = next.(model)
-	next, cmd := m.openGlossary()
-	m = next.(model)
+	m, cmd := m.showView(screenGlossary)
 	if cmd != nil || m.toast != nil || m.screen != screenGlossary {
 		t.Fatalf("open: screen %v, toast %+v", m.screen, m.toast)
 	}
@@ -419,8 +456,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 func TestGlossaryOpenWithoutRegister(t *testing.T) {
 	m := newModel(t.TempDir(), defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
-	next, _ = next.(model).openGlossary()
-	m = next.(model)
+	m, _ = next.(model).showView(screenGlossary)
 	if m.screen != screenGlossary || !strings.Contains(detailText(m), "no register declared") {
 		t.Errorf("screen %v, detail:\n%s", m.screen, detailText(m))
 	}
@@ -437,13 +473,13 @@ func TestGlossaryOpensFromPalette(t *testing.T) {
 	if m.screen != screenGlossary {
 		t.Fatalf("screen = %v after view: glossary", m.screen)
 	}
-	m, _ = press(m, "b")
+	m, _ = press(m, "esc")
 	if m.screen != screenSearch {
-		t.Errorf("screen = %v after b", m.screen)
+		t.Errorf("screen = %v after esc", m.screen)
 	}
 }
 
-// Key handling: right opens, left closes and then goes to the parent, enter toggles.
+// Key handling: right opens, left closes an open node and does nothing on a closed one, enter toggles.
 func TestGlossaryNodeKeys(t *testing.T) {
 	m := glossaryModel(t)
 	m, _ = press(m, "j", "l") // Basics opens
@@ -455,10 +491,10 @@ func TestGlossaryNodeKeys(t *testing.T) {
 		t.Fatalf("rows after close = %q", got)
 	}
 	m, _ = press(m, "h")
-	if m.gloss.cursor != 0 {
-		t.Errorf("cursor = %d, want the parent (root)", m.gloss.cursor)
+	if m.gloss.cursor != 1 || len(labels(m)) != 5 {
+		t.Errorf("cursor = %d, rows %q: h on a closed node must do nothing", m.gloss.cursor, labels(m))
 	}
-	m, _ = press(m, "j", "enter")
+	m, _ = press(m, "enter")
 	if got := labels(m); len(got) != 7 {
 		t.Errorf("rows after enter = %q", got)
 	}
@@ -482,58 +518,10 @@ func TestGlossaryGoldens(t *testing.T) {
 
 	hier := walkTo(t, m, "Hierarchy (all terms)")
 	hier.gloss.open["root/hierarchy"] = true
-	filtered, _ := press(hier, "f", "f")
+	filtered := pickFilter(hier, glossShowField, 2)
 	assertGolden(t, "glossary-filter-referenced", filtered)
-	all, _ := press(hier, "a")
+	all := pickFilter(hier, glossRegistersField, 1)
 	assertGolden(t, "glossary-all-registers", walkTo(t, all, "Hierarchy (all terms)", "Unref"))
-}
-
-// detailHead is the lines of the detail pane before its first blank row, and its top border.
-func detailHead(m model) (top string, rows []string) {
-	pane := strings.Split(m.glossaryDetail(60, 20), "\n")
-	return pane[0], pane[1:]
-}
-
-// The detail pane shows the kind badge in its top border, the summary right below the head, and
-// status, kind, aliases and collections as pills; a term reference reads `reference to <handle>`
-// with its origin project and write lock, and never `owned`.
-func TestGlossaryDetailShowsBadgeSummaryAndPills(t *testing.T) {
-	m := glossaryModel(t)
-	for _, c := range []struct {
-		path  []string
-		badge string
-	}{
-		{nil, " project "},
-		{[]string{"Basics"}, " collection "},
-		{[]string{"Basics", "Alpha"}, " term "},
-		{[]string{"Basics", "Shared"}, " reference "},
-		{[]string{"Extcol"}, " reference "},
-	} {
-		if top, _ := detailHead(walkTo(t, m, c.path...)); !strings.HasSuffix(top, c.badge+" ─╮") || lipgloss.Width(top) != 60 {
-			t.Errorf("top border of %v = %q, want the badge %q before the corner at width 60", c.path, top, c.badge)
-		}
-	}
-
-	term := walkTo(t, m, "Basics", "Alpha")
-	_, rows := detailHead(term)
-	if !strings.Contains(rows[0], "Alpha") || !strings.Contains(rows[1], "First letter.") {
-		t.Errorf("the summary is not right below the head: %q", rows[:2])
-	}
-	for _, want := range []string{"status ● approved", "kind ● term", "collections ● Basics ● Outer"} {
-		if d := detailText(term); !strings.Contains(d, want) {
-			t.Errorf("detail of Alpha lacks the pill %q:\n%s", want, d)
-		}
-	}
-
-	ref := detailText(walkTo(t, m, "Basics", "Shared"))
-	for _, want := range []string{"reference to ext.trm.shared#e001", "project ext", "write lock"} {
-		if !strings.Contains(ref, want) {
-			t.Errorf("detail of the term reference lacks %q:\n%s", want, ref)
-		}
-	}
-	if strings.Contains(ref, "owned") || strings.Contains(ref, "origin own") {
-		t.Errorf("the term reference reads as owned:\n%s", ref)
-	}
 }
 
 // hasColour reports whether s sets the foreground (ground 38) or background (48) to hex in true
@@ -554,11 +542,9 @@ func hasColour(s, ground, hex string) bool {
 	return false
 }
 
-// The badge of each kind has a colour of its own, and a status pill the colour of its status, from
-// the active flavour: on latte too, where the status tones differ from mocha.
+// The badge of each kind has a colour of its own, and a status the colour of its status, from the
+// active flavour: on latte too, where the status tones differ from mocha.
 func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	defer func() { p, _ := theme.ByName("mocha"); theme.Apply(p) }()
 	for _, flavour := range []string{"mocha", "latte"} {
 		p, _ := theme.ByName(flavour)
@@ -574,9 +560,16 @@ func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
 			}
 			seen[tone] = kind
 		}
-		for status, tone := range map[string]string{"approved": "green", "draft": "peach", "removed": "overlay0"} {
-			if pill := statusPill(status); !hasColour(pill, "38", p.Hex(tone)) {
-				t.Errorf("%s pill of %q = %q, want the colour of %s %s", flavour, status, pill, tone, p.Hex(tone))
+		for status, tone := range map[string]string{"approved": "green", "draft": "yellow", "removed": "overlay0"} {
+			want := p.Hex(tone)
+			if darker := string(theme.ToneText(tone)); flavour == "latte" && tone != "overlay0" {
+				if darker == want {
+					t.Errorf("latte status %q keeps the tone %s: it does not read on the latte base", status, want)
+				}
+				want = darker // the contrast of the shade is guarded in the theme package
+			}
+			if text := statusText(status); !hasColour(text, "38", want) {
+				t.Errorf("%s status %q = %q, want the colour %s", flavour, status, text, want)
 			}
 		}
 	}

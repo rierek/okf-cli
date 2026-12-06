@@ -274,11 +274,25 @@ func readDocs(root string, paths []string) ([]document, error) {
 	return docs, nil
 }
 
+// inNestedCatalogue reports whether abs lies below a directory of the root, not the root itself,
+// that has its own .okf.toml: that directory is another catalogue.
+func inNestedCatalogue(root, abs string) bool {
+	for dir := filepath.Dir(abs); dir != root && len(dir) > len(root); dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, ".okf.toml")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // marked reads every Markdown document of the root that holds the text of a glossary marker; a
-// file that is not valid UTF-8 is no document of ours.
+// file that is not valid UTF-8 is no document of ours. A nested catalogue is not searched.
 func marked(root string) ([]document, error) {
 	var docs []document
 	for abs := range catalogue.IterAllMd(root, false) {
+		if inNestedCatalogue(root, abs) {
+			continue
+		}
 		text, ok, err := catalogue.ReadFileVerbatim(abs)
 		if err != nil {
 			return nil, err

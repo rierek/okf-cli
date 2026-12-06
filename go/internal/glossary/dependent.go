@@ -9,7 +9,7 @@ import (
 // NewDependentCheck is the DependentCheck of the write verbs (R14, D64): it looks at the registers
 // the host gives (OpenHost) and reports what the plan breaks or changes there. The host is opened
 // once, at the first plan that can touch a dependent, and read only: a plan is applied to a copy of
-// the own register (afterPlan), so the Set stays as Impact needs it. The closure caches the host,
+// the own register (After), so the Set stays as Impact needs it. The closure caches the host,
 // so it serves one plan: a verb that planned several writes from one closure would check later
 // plans against the register as it was when the host opened. A finding never blocks.
 //
@@ -84,8 +84,9 @@ func (p *Plan) effects() (fx effects) {
 	return fx
 }
 
-// afterPlan is the host with the own register as the plan leaves it. Everything else is shared.
-func (s *Set) afterPlan(p *Plan) (*Set, error) {
+// After is the set with the own register as plan p leaves it, without writing: a caller plans a
+// second write on it. Everything else is shared.
+func (s *Set) After(p *Plan) (*Set, error) {
 	reg, err := Read(p.Scope, []byte(p.Text()))
 	if err != nil {
 		return nil, err
@@ -106,7 +107,7 @@ func (s *Set) dependents(root string, p *Plan, fx effects) []ImpactFinding {
 			out = append(out, ImpactFinding{Message: msg, Kind: FindingDependent})
 		}
 	}
-	after, err := s.afterPlan(p)
+	after, err := s.After(p)
 	if err != nil {
 		return []ImpactFinding{{Message: "dependent registers not checked: " + err.Error(), Kind: FindingNotChecked}}
 	}

@@ -1,5 +1,5 @@
 # cwd: kc-bare
-# The two index dots in the header, and the refresh of the lexical index with r.
+# The two index dots in the header, and the refresh of both indexes with r.
 Sleep 600ms
 Type "okf tui"
 Enter
@@ -9,10 +9,8 @@ Escape
 Sleep 800ms
 Type "r"
 Sleep 1500ms
-Screenshot dialog
-Type "l"
 Sleep 3s
-Screenshot built
+Screenshot refresh
 Sleep 800ms
 Type "/"
 Sleep 600ms

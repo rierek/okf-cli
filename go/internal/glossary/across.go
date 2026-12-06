@@ -155,7 +155,32 @@ func (s *Set) add(scope, path string) {
 		s.skips = append(s.skips, Skip{scope, reason})
 		reg.Schema = nil
 	}
+	if abs, err := filepath.Abs(path); err == nil { // a relative root still finds its project (ProjectRoot)
+		path = abs
+	}
+	reg.Path = path
 	s.Others = append(s.Others, reg)
+}
+
+// ProjectRoot is the project root that owns a foreign register: the nearest directory at or above
+// its file whose `.okf.toml` declares the register's scope.
+func ProjectRoot(reg *Register) (string, error) {
+	if reg.Path == "" {
+		return "", okferr.Newf(okferr.NotFound, "register %s: no source file known", reg.Scope)
+	}
+	start := filepath.Dir(reg.Path)
+	for dir := start; ; dir = filepath.Dir(dir) {
+		scope, _, ok, err := Declaration(dir)
+		if err != nil {
+			return "", err
+		}
+		if ok && scope == reg.Scope {
+			return dir, nil
+		}
+		if dir == filepath.Dir(dir) {
+			return "", okferr.Newf(okferr.NotFound, "no project above %s declares register %s", start, reg.Scope)
+		}
+	}
 }
 
 // hostMapping is the `[registers]` table of the user config: scope name to register path. A missing

@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -29,23 +28,22 @@ type glossaryView struct {
 	open   map[string]bool // keys of the open nodes
 	rows   []grow          // the visible nodes, top down
 	cursor int
-	scroll int // rows the detail pane is scrolled down
+	scroll int         // rows the detail pane is scrolled down
+	ffield int         // the focused filter field: glossShowField or glossRegistersField
+	field  string      // the focused card field (cardField.field) while the Preview pane has the focus; "" for the pane itself
+	back   []glossBack // the views before each jump into a source project (O), newest last
 }
+
+// The fields of the glossary filter bar, in screen order.
+const glossShowField, glossRegistersField = 0, 1
+
+// registerLabels are the two choices of the Registers filter: own and referenced registers, or all.
+var registerLabels = []string{"referenced", "all"}
 
 // grow is one visible row of the tree.
 type grow struct {
 	n     *gnode
 	depth int
-}
-
-// openGlossary reads the register of the root in process and shows the glossary view. A read error
-// stays a toast and the screen stays.
-func (m model) openGlossary() (tea.Model, tea.Cmd) {
-	set, err := glossary.OpenAll(m.root)
-	if err != nil {
-		return m.showToast(toastError, "Glossary not read", err.Error(), true)
-	}
-	return m.showGlossary(set), nil
 }
 
 // showGlossary shows the glossary view on the set.
@@ -56,7 +54,7 @@ func (m model) showGlossary(set *glossary.Set) model {
 	}
 	m = m.rebuildGlossary()
 	m.screen = screenGlossary
-	m.focus = focusList
+	m = m.focusBody()
 	m.query.Blur()
 	m.gloss.input.SetValue(m.gloss.f.query)
 	m.gloss.input.Blur()
@@ -69,7 +67,7 @@ func newGlossaryInput() textinput.Model {
 	q.Prompt = "/ "
 	q.Placeholder = "name, alias, summary, id or handle"
 	q.PromptStyle = theme.Accent
-	q.PlaceholderStyle = theme.Muted
+	q.PlaceholderStyle = theme.Placeholder
 	return q
 }
 
@@ -84,7 +82,7 @@ func (m model) rebuildGlossary() model {
 	g.cursor = max(slices.IndexFunc(g.rows, func(r grow) bool { return r.n.key == cur }), 0)
 	g.scroll = 0
 	m.gloss = g
-	return m
+	return m.fixDetailFocus()
 }
 
 // reflowGlossary lists the visible rows again after a node opened or closed.
@@ -128,14 +126,14 @@ func (g glossaryView) focused() *gnode {
 	return nil
 }
 
-// keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the two
-// filters, the scroll of the detail pane; b or esc leaves.
+// keyGlossary handles the keys of the glossary view: the cursor, opening and closing nodes, the
+// scroll of the detail pane, space puts the entry into the buffer.
 func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	g := m.gloss
 	last := max(len(g.rows)-1, 0)
 	switch {
-	case keybind.Matches(msg, keys.BufferBack):
-		return m.toSearch(), nil
+	case keybind.Matches(msg, keys.GlossaryJump):
+		return m.jumpToSource()
 	case keybind.Matches(msg, keys.Up):
 		g.cursor = max(g.cursor-1, 0)
 	case keybind.Matches(msg, keys.Down):
@@ -162,26 +160,18 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.gloss = g
 			return m.reflowGlossary(), nil
 		}
-		g.cursor = g.parentRow()
-	case keybind.Matches(msg, keys.GlossaryShow):
-		g.f.show = (g.f.show + 1) % showFilterCount
-		m.gloss = g
-		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.GlossaryAll):
-		g.f.allRegisters = !g.f.allRegisters
-		m.gloss = g
-		return m.rebuildGlossary(), nil
-	case keybind.Matches(msg, keys.GlossaryEdit):
-		return m.openTermForm()
 	case keybind.Matches(msg, keys.GlossaryRename):
 		return m.openRenameDialog()
 	case keybind.Matches(msg, keys.GlossaryRemove):
 		return m.openRemoveDialog()
-	case keybind.Matches(msg, keys.GlossaryMarker):
-		return m.addMarker()
+	case keybind.Matches(msg, keys.BufferToggle):
+		return m.glossaryBufferToggle()
 	default:
-		_, dw, innerH := m.geometry()
-		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryDetailRows(max(dw-4, 1))), innerH); ok {
+		if next, cmd, ok := m.keyCard(msg); ok {
+			return next, cmd
+		}
+		cw, ch := m.glossaryDetailSize()
+		if next, ok := scrollKey(msg, g.scroll, len(m.glossaryCards(cw, ch)), ch); ok {
 			g.scroll = next
 			m.gloss = g
 		}
@@ -192,71 +182,193 @@ func (m model) keyGlossary(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// parentRow is the row of the parent of the row under the cursor; the root is its own parent.
-func (g glossaryView) parentRow() int {
-	if g.cursor >= len(g.rows) {
-		return 0
-	}
-	depth := g.rows[g.cursor].depth
-	for i := g.cursor - 1; i >= 0; i-- {
-		if g.rows[i].depth < depth {
-			return i
-		}
-	}
-	return g.cursor
-}
-
-// keyGlossaryQuery handles a key while the query field of the glossary view has the focus: enter
-// applies the text as the query of the tree, esc drops text that was never applied, tab and
-// shift+tab leave the field (there is no filter bar to step to); every other key goes to the field.
+// keyGlossaryQuery handles a key while the query field of the glossary view has the focus: every
+// change of the text filters the tree at once, enter moves the focus to the tree, tab and
+// shift+tab step the focus ring; every other key goes to the field.
 func (m model) keyGlossaryQuery(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Run):
-		m.gloss.f.query = strings.TrimSpace(m.gloss.input.Value())
-		m = m.rebuildGlossary()
 		return m.setFocus(focusList)
-	case keybind.Matches(msg, keys.Back):
-		m.gloss.input.SetValue(m.gloss.f.query)
-		return m.setFocus(focusList)
-	case keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.FocusOut):
-		return m.setFocus(focusList)
+	case keybind.Matches(msg, keys.FocusIn):
+		return m.stepFocus(1)
+	case keybind.Matches(msg, keys.FocusOut):
+		return m.stepFocus(-1)
 	}
 	var cmd tea.Cmd
 	m.gloss.input, cmd = m.gloss.input.Update(msg)
+	if query := strings.TrimSpace(m.gloss.input.Value()); query != m.gloss.f.query {
+		m.gloss.f.query = query
+		m = m.rebuildGlossary()
+		m.gloss.cursor = 0
+	}
 	return m, cmd
 }
 
-// glossaryFooter are the key hints of the glossary view.
-func (m model) glossaryFooter() []keybind.Binding {
+// keyGlossaryFilter handles a key while the filter bar of the glossary view has the focus: left and
+// right move between Show and Registers (Registers only under Show All), enter opens the value menu
+// of the field.
+func (m model) keyGlossaryFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case keybind.Matches(msg, keys.FieldPrev):
+		m.gloss.ffield = glossShowField
+	case keybind.Matches(msg, keys.FieldNext):
+		if m.gloss.f.show == showAll {
+			m.gloss.ffield = glossRegistersField
+		}
+	case keybind.Matches(msg, keys.Open) && m.gloss.ffield == glossShowField:
+		return m.openValueMenu("Show", showLabels[:], showLabels[m.gloss.f.show], "apply", func(m model, c string) (tea.Model, tea.Cmd) {
+			m.gloss.f.show = showFilter(slices.Index(showLabels[:], c))
+			return m.rebuildGlossary(), nil
+		}), nil
+	case keybind.Matches(msg, keys.Open):
+		return m.openValueMenu("Registers", registerLabels, registerLabels[boolIndex(m.gloss.f.allRegisters)], "apply", func(m model, c string) (tea.Model, tea.Cmd) {
+			m.gloss.f.allRegisters = c == registerLabels[1]
+			return m.rebuildGlossary(), nil
+		}), nil
+	}
+	return m, nil
+}
+
+// boolIndex is 1 for true, 0 for false.
+func boolIndex(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// keyGlossaryDetail handles a key while the Preview pane has the focus. On a card field the arrows
+// move between the fields in the order of the cards (no wrap), enter opens the field as its card key
+// does, g and G jump to the first and last field, space does nothing. On a node without card fields
+// the cursor keys scroll the pane, and while the layout hides the tree the keys that open or close
+// its node do nothing. ok is false for every other key, which then acts as in the tree (the card
+// keys among them).
+func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	n := m.gloss.focused()
+	grid := m.detailGrid(n)
+	if len(grid) == 0 {
+		cw, ch := m.glossaryDetailSize()
+		if scroll, ok := lineScrollKey(msg, m.gloss.scroll, len(m.glossaryCards(cw, ch)), ch); ok {
+			m.gloss.scroll = scroll
+			return m, nil, true
+		}
+		if !m.layout.hasList() && (keybind.Matches(msg, keys.NodeToggle) || keybind.Matches(msg, keys.NodeOpen) || keybind.Matches(msg, keys.NodeClose)) {
+			return m, nil, true
+		}
+		return m, nil, false
+	}
+	r, c := 0, 0
+	for i, row := range grid {
+		if j := slices.Index(row, m.gloss.field); j >= 0 {
+			r, c = i, j
+		}
+	}
+	switch {
+	case keybind.Matches(msg, keys.Up):
+		r = max(r-1, 0)
+	case keybind.Matches(msg, keys.Down):
+		r = min(r+1, len(grid)-1)
+	case keybind.Matches(msg, keys.Top):
+		r, c = 0, 0
+	case keybind.Matches(msg, keys.Bottom):
+		r = len(grid) - 1
+		c = len(grid[r]) - 1
+	case keybind.Matches(msg, keys.FieldPrev):
+		c = max(c-1, 0)
+	case keybind.Matches(msg, keys.FieldNext):
+		c++
+	case keybind.Matches(msg, keys.CardEdit):
+		for _, f := range cardFields() {
+			if f.field == m.gloss.field {
+				next, cmd := m.editField(n, f)
+				return next, cmd, true
+			}
+		}
+		return m, nil, true
+	case keybind.Matches(msg, keys.BufferToggle):
+		return m, nil, true
+	default:
+		return m, nil, false
+	}
+	m.gloss.field = grid[r][min(c, len(grid[r])-1)]
+	return m.revealField(), nil, true
+}
+
+// fixDetailFocus keeps the focus of the Preview pane on a field the node under the cursor has: the
+// first one when the focused field is gone (an approved term has no Status field), the pane itself
+// when the node has none.
+func (m model) fixDetailFocus() model {
+	if m.focus != focusDetail {
+		return m
+	}
+	fields := m.detailFields()
+	switch {
+	case slices.Contains(fields, m.gloss.field):
+	case len(fields) == 0:
+		m.gloss.field = ""
+	default:
+		m.gloss.field = fields[0]
+	}
+	return m
+}
+
+// glossaryFooter are the key hints of the glossary view, chosen by the view and the focus alone, never
+// by the row under the cursor, so the footer keeps its height as the cursor moves. In the list the
+// shared keys come in the order of the search footer. The card keys (s n c d i x p o u), NodeClose,
+// GlossaryRemove and BufferToggle stay out of it: the cards and the help overlay list them. R and O
+// show in the head card of the node they act on.
+func (m model) glossaryFooter() []keybind.Binding {
+	switch m.focus {
+	case focusQuery:
+		return []keybind.Binding{keys.Run, keys.Back}
+	case focusFilter:
+		f := m.gloss.f
+		return pick([]binding{{keys.FieldNext, true}, {keys.Open, true}, {keys.FilterClear, f.show != showAll || f.allRegisters}, {keys.Back, true}})
+	case focusDetail:
+		return pick([]binding{
+			{keys.CardEdit, m.gloss.field != ""},
+			{keys.LayoutNext, true},
+			{keys.FocusIn, len(m.focusStops()) > 1},
+			{keys.Back, m.escStep() != escNone},
+		})
+	}
+	f := m.gloss.f
 	return pick([]binding{
-		{toastDismissHint, m.escDismissesToast()},
-		{keys.Run, m.inInput()},
-		{keys.Back, m.inInput()},
-		{keys.Down, !m.inInput() && len(m.gloss.rows) > 0},
-		{keys.NodeToggle, !m.inInput() && n != nil && len(n.children) > 0},
-		{keys.NodeClose, !m.inInput() && n != nil && (m.gloss.open[n.key] || n.kind != nodeRoot)},
-		{keys.GlossaryShow, !m.inInput()},
-		{keys.GlossaryAll, !m.inInput()},
-		{keys.GlossaryEdit, !m.inInput() && n != nil && n.kind == nodeTerm && n.reg == m.gloss.set.Own},
-		{keys.GlossaryRename, !m.inInput() && m.renamable(n)},
-		{keys.GlossaryRemove, !m.inInput() && m.removable(n)},
-		{keys.GlossaryMarker, !m.inInput() && n != nil && (n.kind == nodeCollection || n.kind == nodeColRef)},
-		{keys.Search, !m.inInput()},
-		{keys.BufferBack, !m.inInput()},
+		{keys.ToastDismiss, m.escDismissesToast()},
+		{keys.Down, len(m.gloss.rows) > 0},
+		{keys.LayoutNext, true},
+		{keys.NodeToggle, true},
+		{keys.FocusIn, len(m.focusStops()) > 1},
+		{keys.FocusOut, len(m.focusStops()) > 1},
+		{keys.Search, true},
+		{keys.Filter, true},
+		{keys.FilterClear, f.show != showAll || f.allRegisters},
+		{keys.Back, m.escStep() != escNone},
 	})
 }
 
 // glossaryFilterBar is the filter bar of the view: the choice of terms and the reach of the search.
+// A value off its default is peach (SRC-24); Registers acts only under Show All, so it is Label and
+// without menu arrow under any other choice.
 func (m model) glossaryFilterBar(width int) string {
-	registers := "own + referenced"
-	if m.gloss.f.allRegisters {
-		registers = "all registers"
+	f := m.gloss.f
+	tone := func(set bool, s string) string {
+		if set {
+			return peachText().Render(s)
+		}
+		return theme.Label.Render(s)
+	}
+	focused, inert := -1, -1
+	if m.focus == focusFilter {
+		focused = m.gloss.ffield
+	}
+	if f.show != showAll {
+		inert = glossRegistersField
 	}
 	return gridRow([]gridCell{
-		{label: "Show", value: showLabels[m.gloss.f.show]},
-		{label: "Registers", value: registers},
-	}, width, -1)
+		{label: "Show", value: tone(f.show != showAll, showLabels[f.show])},
+		{label: "Registers", value: tone(f.show == showAll && f.allRegisters, registerLabels[boolIndex(f.allRegisters)])},
+	}, int(filterFieldCount), width, focused, inert)
 }
 
 // viewGlossary is the glossary screen: header, query field, filter bar, tree and detail pane,
@@ -265,11 +377,24 @@ func (m model) viewGlossary(w, h int) string {
 	innerW := w - 2
 	head, foot, avail := m.chrome(w, h)
 	div := theme.Dim.Render(strings.Repeat("─", innerW))
-	lw, dw := splitWidths(innerW)
+	lw, dw := m.layout.widths(innerW)
 	innerH := max(avail-2, 1)
-	body := lipgloss.JoinHorizontal(lipgloss.Top, m.glossaryTree(lw, innerH), m.glossaryDetail(dw, innerH))
+	body := m.glossaryDetail(dw, innerH)
+	if lw > 0 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.glossaryTree(lw, innerH), body)
+	}
 	content := head + "\n" + div + "\n" + m.queryBox(innerW) + "\n" + m.glossaryFilterBar(innerW) + "\n" + body + "\n" + div + "\n" + foot
 	return outerBorder(content, innerW)
+}
+
+// glossaryDetailSize is the area of the cards inside the Preview pane, as viewGlossary splits the
+// screen in the active glossary layout: the pane's outer width less its border, the inner height of
+// the panes.
+func (m model) glossaryDetailSize() (cardsW, cardsH int) {
+	w, h := m.size()
+	_, _, avail := m.chrome(w, h)
+	_, dw := m.layout.widths(w - 2)
+	return previewW(dw), max(avail-2, 1)
 }
 
 // glossaryTree is the tree pane: one row per visible node, indented by depth.
@@ -281,11 +406,16 @@ func (m model) glossaryTree(outerW, innerH int) string {
 		rows[i] = m.treeRow(r, rowW)
 	}
 	start := windowStart(len(rows), innerH, g.cursor)
-	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, "Glossary", outerW-2, innerH, m.focus == focusList)
+	title := "Glossary"
+	if g.set != nil && g.set.Own.Scope != "" {
+		title += " · " + g.set.Own.Scope // after a jump the title names the project
+	}
+	return renderPane(pane{rows: windowAround(rows, innerH, g.cursor), cursor: g.cursor - start, isList: true}, title, outerW-2, innerH, m.focus == focusList)
 }
 
-// treeRow is one row: the indent, "+" or "-" for a node with children, and the label. The kind of
-// the node is the badge of the detail pane, not text in the row.
+// treeRow is one row: the indent, "+" or "-" for a node with children, and the label; a term that
+// belongs to its collection only by inherited membership stands after "↳ ". The kind of the node is
+// the badge of the detail pane, not text in the row.
 func (m model) treeRow(r grow, w int) string {
 	n := r.n
 	mark := "  "
@@ -298,93 +428,24 @@ func (m model) treeRow(r grow, w int) string {
 	label := n.label
 	if n.kind == nodeRoot || n.kind == nodeHierarchy {
 		label = theme.Header.Render(label)
-	} else if n.kind == nodeNote || n.inherited {
-		label = theme.Muted.Render(label)
+	} else if n.kind == nodeNote {
+		label = theme.Label.Render(label)
+	}
+	if n.inherited {
+		mark += "↳ "
 	}
 	return truncate(strings.Repeat("  ", r.depth)+mark+label, w)
 }
 
-// glossaryDetail is the detail pane of the node under the cursor, scrolled by the user. The kind
-// badge of the node sits in the top border, where the scroll does not take it away.
+// glossaryDetail is the Preview pane of the node under the cursor: its cards, scrolled by the user,
+// framed outerW cells wide and innerH+2 lines high (the height of the tree pane with its border). The
+// title names why the node cannot be edited here, if it cannot.
 func (m model) glossaryDetail(outerW, innerH int) string {
-	pane := previewPane(m.glossaryDetailRows(max(outerW-4, 1)), m.gloss.scroll, outerW, innerH)
-	n := m.gloss.focused()
-	if n == nil || badgeKind(n) == "" {
-		return pane
+	title := "Preview"
+	if reason := m.lockReason(m.gloss.focused()); reason != "" {
+		title += valueSep + reason
 	}
-	_, rest, _ := strings.Cut(pane, "\n")
-	return boxTopBorderBadge("Preview", kindBadge(badgeKind(n)), outerW, lipgloss.NewStyle().Foreground(theme.Overlay)) + "\n" + rest
-}
-
-// glossaryDetailRows are the rows of the detail pane at text width w: the head, the summary right
-// below it, then the fields of the node.
-func (m model) glossaryDetailRows(w int) []string {
-	g := m.gloss
-	n := g.focused()
-	if n == nil {
-		return []string{theme.Muted.Render("(nothing selected)")}
-	}
-	var rows []string
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	rows = append(rows, theme.Header.Render(truncate(n.label, w)))
-	switch n.kind {
-	case nodeRoot:
-		own := g.set.Own
-		field("project", own.Scope)
-		field("register", orDash(own.File))
-		field("terms", fmt.Sprint(own.Count(glossary.KindTerm)))
-		field("collections", fmt.Sprint(own.Count(glossary.KindCollection)))
-		field("references", fmt.Sprintf("%d term, %d collection", own.Count(glossary.KindTermRef), own.Count(glossary.KindColRef)))
-		field("registers", orDash(strings.Join(scopesOf(g.set.Others), ", ")))
-		for _, note := range append(slices.Clone(own.Notes), g.set.Notes...) {
-			field("note", note)
-		}
-	case nodeHierarchy:
-		field("terms", "every term of the register by its parents, term references included")
-	case nodeCollection:
-		rows = append(rows, m.collectionRows(n, w)...)
-	case nodeColRef:
-		rows = append(rows, pillField("kind", []string{pill(kindTone("reference"), "collection reference")}, w)...)
-		rows = append(rows, m.colRefOriginRows(n, w)...)
-		field("handle", g.set.Own.HandleOf(n.rec)+"#"+n.rec.ID)
-		field("target", orDash(n.rec.Target))
-		field("terms", fmt.Sprint(n.count))
-	case nodeTerm:
-		rows = append(rows, m.termRows(n, w)...)
-	case nodeNote:
-		field("note", n.label)
-	}
-	return rows
-}
-
-// summaryRows are the rows of the summary, a paragraph of its own, and a blank row after it.
-func summaryRows(summary string, w int) []string {
-	if summary == "" {
-		return []string{theme.Muted.Render("(no summary)"), ""}
-	}
-	return append(strings.Split(wrapText(summary, w), "\n"), "")
-}
-
-// colRefOriginRows are the origin and write lock of a collection reference, from the register the
-// reference finally ends in (Set.CollectionOrigin), not from the text of its target.
-func (m model) colRefOriginRows(n *gnode, w int) []string {
-	set := m.gloss.set
-	var rows []string
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	target, reg, missing := set.CollectionOrigin(n.rec)
-	switch {
-	case missing != "":
-		field("origin", "register "+missing+" is not available")
-	case target == nil:
-		field("origin", "no such collection, or the chain loops")
-	case reg == set.Own:
-		field("origin", "this project")
-	default:
-		word, _ := set.Origin(target, true)
-		field("origin", word+" · project "+reg.Scope)
-		field("write lock", "read-only: the collection belongs to project "+reg.Scope+", change it there")
-	}
-	return rows
+	return previewPane(title, m.glossaryCards(previewW(outerW), innerH), m.gloss.scroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // scopesOf are the scopes of registers.
@@ -394,29 +455,6 @@ func scopesOf(regs []*glossary.Register) []string {
 		out[i] = r.Scope
 	}
 	return out
-}
-
-// collectionRows are the detail rows of an own collection: the summary, the kind pill, the fields.
-func (m model) collectionRows(n *gnode, w int) []string {
-	own := m.gloss.set.Own
-	var members []string
-	for _, id := range n.rec.Members {
-		if shown, ok := own.Pointer(id); ok {
-			members = append(members, shown)
-		}
-	}
-	rows := summaryRows(n.rec.Summary, w)
-	rows = append(rows, pillField("kind", []string{pill(kindTone("collection"), "collection")}, w)...)
-	for _, f := range [][2]string{
-		{"handle", own.HandleOf(n.rec) + "#" + n.rec.ID},
-		{"form", orDash(n.rec.Form)},
-		{"terms", fmt.Sprint(n.count)},
-		{"members", orDash(strings.Join(members, ", "))},
-		{"description", orDash(n.rec.Description)},
-	} {
-		rows = append(rows, detailField(f[0], f[1], w)...)
-	}
-	return rows
 }
 
 // inheritedText says that the term under the cursor is a member of its collection through a
@@ -432,69 +470,6 @@ func (g glossaryView) inheritedText() string {
 		}
 	}
 	return "inherited (descendant of a member)"
-}
-
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
-}
-
-// termRows are the detail rows of a term: the summary under the head, for a term that shows
-// through a reference `reference to <handle>`, the pills of status, kind, aliases and collections,
-// then for a term of another register its origin and the write lock, the entry, the own parents
-// and the description.
-func (m model) termRows(n *gnode, w int) []string {
-	set := m.gloss.set
-	rec, reg := n.rec, n.reg
-	handle := reg.HandleOf(rec) + "#" + rec.ID
-	rows := summaryRows(rec.Summary, w)
-	field := func(label, value string) { rows = append(rows, detailField(label, value, w)...) }
-	kind := pill(kindTone("term"), "term")
-	if n.ref != nil {
-		kind = pill(kindTone("reference"), "term reference")
-		rows = append(rows, theme.Header.Render(truncate("reference to "+handle, w)), "")
-	}
-	aliases := make([]string, len(rec.Aliases))
-	for i, a := range rec.Aliases {
-		aliases[i] = a.Name
-		if a.Lang != "" {
-			aliases[i] += " (" + a.Lang + ")"
-		}
-	}
-	var cols []string
-	for _, c := range m.gloss.holds[tkey(reg, rec)] {
-		cols = append(cols, c.Name)
-	}
-	rows = append(rows, pillField("status", pillsOf(statusPill, rec.Status), w)...)
-	rows = append(rows, pillField("kind", []string{kind}, w)...)
-	rows = append(rows, pillField("aliases", pillsOf(tagSwatch, aliases...), w)...)
-	rows = append(rows, pillField("collections", pillsOf(tagSwatch, cols...), w)...)
-	if n.inherited {
-		field("membership", m.gloss.inheritedText())
-	}
-	if reg != set.Own {
-		field("origin", n.origin+" · project "+reg.Scope)
-		field("write lock", "read-only: the term belongs to project "+reg.Scope+", change it there")
-		if n.ref != nil {
-			field("via", "term reference "+n.ref.ID+", reach "+orDash(n.ref.Reach))
-		}
-		if n.via != "" {
-			rows = append(rows, detailField("stands under", " collection reference "+n.via, w)...)
-		}
-	}
-	if n.ref == nil { // the head `reference to <handle>` names it already
-		field("handle", handle)
-	}
-	field("avoid", orDash(strings.Join(rec.Avoid, ", ")))
-	if reg == set.Own {
-		field("own parents", orDash(strings.Join(m.parentNames(rec), ", ")))
-	} else {
-		field("children", orDash(strings.Join(m.ownChildren(n.refs), ", ")))
-	}
-	field("description", orDash(rec.Description))
-	return rows
 }
 
 // parentNames are the names of the own parents of an own term; a parent that is a term reference

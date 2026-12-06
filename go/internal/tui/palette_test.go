@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	keybind "github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
@@ -22,9 +23,12 @@ func pickCmd(m model, filter string) model {
 // a dialog, a menu, the text box, the focus ring or as a cursor step; help, footer and command
 // center cannot drift apart.
 func TestPaletteCoversKeyMap(t *testing.T) {
-	notCommands := []string{"Up", "Down", "FocusIn", "FocusOut", "Palette", "Back", "Confirm", "Cancel", "QuitNow",
-		"FieldPrev", "FieldNext", "Open", "Toggle", "TextSave", "TextEdit",
-		"NodeToggle", "NodeOpen", "NodeClose", "GlossaryShow", "GlossaryAll", "GlossaryEdit"}
+	notCommands := []string{"Up", "Down", "Top", "Bottom", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
+		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
+		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
+		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
+		"GlossaryStatus", "GlossaryNeutral", "GlossarySummary", "GlossaryDescription",
+		"GlossaryAliases", "GlossaryAvoid", "GlossaryParents", "GlossaryCollections", "GlossaryReferences"}
 	id := func(b keybind.Binding) string { return strings.Join(b.Keys(), ",") + "|" + b.Help().Desc }
 	listed := map[string]bool{}
 	for _, c := range paletteCommands() {
@@ -42,7 +46,7 @@ func TestPaletteCoversKeyMap(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"add: note", "add: task", "view: buffer", "view: types", "view: tags",
-		"refresh: index", "copy: buffer", "send: buffer", "help"} {
+		"refresh: indexes", "copy: buffer", "send: buffer", "show: help", "app: quit"} {
 		if !slices.ContainsFunc(paletteCommands(), func(c command) bool { return c.name == want }) {
 			t.Errorf("no command %q", want)
 		}
@@ -52,7 +56,7 @@ func TestPaletteCoversKeyMap(t *testing.T) {
 // The keys the commands press match their binding.
 func TestKeyOfMatchesBinding(t *testing.T) {
 	for _, b := range []keybind.Binding{keys.Note, keys.Task, keys.BufferToggle, keys.Edit, keys.Top, keys.Bottom,
-		keys.DetailUp, keys.DetailDown, keys.BufferDrop, keys.BufferClear} {
+		keys.BufferDrop, keys.BufferClear} {
 		if !keybind.Matches(keyOf(b), b) {
 			t.Errorf("keyOf(%v) does not match its binding", b.Keys())
 		}
@@ -68,14 +72,14 @@ func TestCtrlKOpensEverywhere(t *testing.T) {
 	if m.overlay != overlayPalette || m.query.Value() != "keep me" {
 		t.Fatalf("query field: overlay = %v, query = %q", m.overlay, m.query.Value())
 	}
-	if out := m.View(); !strings.Contains(out, "Command center") || !strings.Contains(out, "add: note") {
+	if out := ansi.Strip(m.View()); !strings.Contains(out, "Command center") || !strings.Contains(out, "view: buffer") {
 		t.Errorf("view lacks the command center:\n%s", out)
 	}
 	assertGolden(t, "palette", m)
 	if m, _ = press(m, "ctrl+k"); m.overlay != overlayNone {
 		t.Errorf("second ctrl+k: overlay = %v, want none", m.overlay)
 	}
-	for name, start := range map[string][]string{"list": {"esc"}, "buffer": {"esc", "b"}} {
+	for name, start := range map[string][]string{"list": {"esc"}, "buffer": {"esc", "B"}} {
 		m, _ := press(sized(t, nil), start...)
 		if m, _ = press(m, "ctrl+k"); m.overlay != overlayPalette {
 			t.Errorf("%s: overlay = %v, want the command center", name, m.overlay)
@@ -117,27 +121,25 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(m, "add: note"); n.overlay != overlayText {
 		t.Errorf("add: note: overlay = %v, want the text box", n.overlay)
 	}
-	if n := pickCmd(m, "help"); n.overlay != overlayHelp {
-		t.Errorf("help: overlay = %v", n.overlay)
+	if n := pickCmd(m, "show: help"); n.overlay != overlayHelp {
+		t.Errorf("show: help: overlay = %v", n.overlay)
 	}
-	if n := pickCmd(m, "refresh: index"); n.overlay != overlayRefresh {
-		t.Errorf("refresh: index: overlay = %v", n.overlay)
+	m.lexical = indexDot{}
+	if n := pickCmd(m, "refresh: indexes"); !n.lexical.busy {
+		t.Error("refresh: indexes starts no lexical rebuild")
 	}
 	if n := pickCmd(m, "view: buffer"); n.screen != screenBuffer {
 		t.Errorf("view: buffer: screen = %v", n.screen)
 	}
-	if n := pickCmd(m, "quit"); n.overlay != overlayConfirm {
-		t.Errorf("quit: overlay = %v, want the confirm dialog", n.overlay)
+	if n := pickCmd(m, "app: quit"); n.overlay != overlayConfirm {
+		t.Errorf("app: quit: overlay = %v, want the confirm dialog", n.overlay)
 	}
-	if n := pickCmd(m, "next: layout"); n.layout != layoutList {
+	if n := pickCmd(m, "next: layout"); n.layout != layoutDetail {
 		t.Errorf("next: layout = %v", n.layout)
 	}
-	if n := pickCmd(m, "go: last hit"); n.search.cursor != len(n.search.hits)-1 {
-		t.Errorf("go: last hit: cursor %d of %d", n.search.cursor, len(n.search.hits))
-	}
-	// Commands of the buffer view say where they work.
-	if n := pickCmd(m, "remove: entry"); n.toast == nil || !strings.Contains(n.toast.context, "buffer view") {
-		t.Errorf("remove: entry outside the buffer view: toast = %+v", n.toast)
+	// Buffer commands are listed only in the buffer view.
+	if n := searchedOnFixture(t, "unused"); hasCmd(n, "remove: entry") || hasCmd(n, "clear: buffer") {
+		t.Error("buffer commands listed outside the buffer view")
 	}
 	b := pickCmd(addHits(t, searchedOnFixture(t, "unused"), 0, 1), "view: buffer")
 	if n := pickCmd(b, "remove: entry"); len(n.buf.entries) != 1 {
@@ -146,14 +148,40 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 	if n := pickCmd(b, "clear: buffer"); n.overlay != overlayConfirm {
 		t.Errorf("clear: buffer: overlay = %v, want the confirm dialog", n.overlay)
 	}
-	// A hit command without a hit only says so.
-	if n := pickCmd(sized(t, nil), "edit: hit"); n.toast == nil || n.overlay != overlayNone {
-		t.Errorf("edit: hit without a hit: toast = %+v, overlay = %v", n.toast, n.overlay)
+	// Commands that need a hit, or a view other than the current one, are not listed.
+	if n, _ := press(sized(t, nil), "ctrl+k"); hasCmd(n, "edit: hit") || !hasCmd(n, "view: glossary") {
+		t.Error("search without hits: edit: hit listed or view: glossary missing")
+	}
+	if !hasCmd(m, "edit: hit") {
+		t.Error("edit: hit missing with a hit")
+	}
+	// Hit commands are absent without a hit; a view command is absent in its own view.
+	empty, _ := press(sized(t, nil), "ctrl+k")
+	for _, name := range []string{"add: task", "add: note", "toggle: hit", "edit: hit", "copy: buffer", "send: buffer"} {
+		if hasCmd(empty, name) {
+			t.Errorf("%s listed in the search view without a hit or a buffered entry", name)
+		}
+	}
+	if n, _ := press(m, "ctrl+k"); hasCmd(n, "view: search") {
+		t.Error("view: search listed in the search view")
+	}
+	// copy and send need buffered entries, in any view.
+	if n, _ := press(addHits(t, searchedOnFixture(t, "unused"), 0), "ctrl+k"); !hasCmd(n, "copy: buffer") || !hasCmd(n, "send: buffer") {
+		t.Error("copy: buffer or send: buffer missing with a buffered entry")
+	}
+	g := pickCmd(m, "view: glossary")
+	if n, _ := press(g, "ctrl+k"); hasCmd(n, "view: glossary") || !hasCmd(n, "rename: entry") {
+		t.Error("glossary view: view: glossary listed or rename: entry missing")
 	}
 }
 
+// hasCmd reports whether the palette of m lists a command.
+func hasCmd(m model, name string) bool {
+	return slices.ContainsFunc(m.palFiltered(), func(c command) bool { return c.name == name })
+}
+
 // Criteria 4 and 5: view: types shows name and description of TYPES.md, view: tags the tags with
-// their counts; esc goes back, and the views have no key of their own.
+// their counts; esc goes back, and the views are reached by the view keys T and Y as well.
 func TestTypesAndTagsViews(t *testing.T) {
 	m := onFixture(t, 120, 40)
 	types := pickCmd(m, "view: types")
@@ -186,7 +214,7 @@ func TestTypesAndTagsViews(t *testing.T) {
 	if rows := strings.Count(out, "\n"); rows != 39 {
 		t.Errorf("tags view is %d rows high, want 40", rows+1)
 	}
-	for _, key := range []string{"t", "T", "y"} { // no key opens either view
+	for _, key := range []string{"t", "y"} { // only the capitals open a view
 		if n, _ := press(m, "esc", key); n.screen != screenSearch {
 			t.Errorf("key %q opened screen %v", key, n.screen)
 		}

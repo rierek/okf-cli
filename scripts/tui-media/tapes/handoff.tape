@@ -17,14 +17,14 @@ Sleep 1s
 Type "Check the rollback step first"
 Sleep 1s
 Screenshot note
-Ctrl+S
+Enter
 Sleep 1500ms
-Type "b"
+Type "B"
 Sleep 2s
 Screenshot buffer
 Type "j"
 Sleep 1500ms
-Ctrl+S
+Type "A"
 Sleep 2s
 Screenshot picker
 Enter

@@ -1,8 +1,6 @@
 package tui
 
 import (
-	keybind "github.com/charmbracelet/bubbles/key"
-
 	"slices"
 	"strings"
 	"testing"
@@ -83,42 +81,61 @@ func TestGlossaryNestingCycleEnds(t *testing.T) {
 
 // The search filter "all registers" reaches only under All: the other two choices list own or
 // referenced terms, which an available term is not.
-func TestGlossaryAllRegistersOnlyUnderAll(t *testing.T) {
-	m, _ := press(glossaryModel(t), "a", "f")
+func TestGlossaryRegistersFilterOnlyUnderAll(t *testing.T) {
+	m := pickFilter(pickFilter(glossaryModel(t), glossRegistersField, 1), glossShowField, 1)
 	if m.gloss.f.show != showOwn {
 		t.Fatalf("show = %v", m.gloss.f.show)
 	}
-	for _, step := range []string{"Own only", "Referenced only"} {
+	for _, step := range []string{"Own only", "Referenced"} {
 		if got := childLabels(lastChild(m.gloss.root)); slices.Contains(got, "Unref") {
 			t.Errorf("%s with all registers lists the available term Unref: %q", step, got)
 		}
-		m, _ = press(m, "f")
+		m = pickFilter(m, glossShowField, 1)
 	}
 }
 
-// tab leaves the query field of the glossary view; there is no filter bar behind it.
+// tab in the query field of the glossary view steps to the filter bar, shift+tab wraps to the
+// Preview pane (the root has no card fields: the pane itself is the stop).
 func TestGlossaryTabLeavesQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/")
 	if m.focus != focusQuery {
 		t.Fatalf("focus = %v after /", m.focus)
 	}
-	for _, k := range []string{"tab", "shift+tab"} {
-		next, _ := press(m, k)
-		if next.focus != focusList || next.screen != screenGlossary {
-			t.Errorf("after %s: focus %v, screen %v", k, next.focus, next.screen)
-		}
+	if next, _ := press(m, "tab"); next.focus != focusFilter || next.gloss.ffield != glossShowField {
+		t.Errorf("after tab: focus %v, field %d", next.focus, next.gloss.ffield)
+	}
+	if next, _ := press(m, "shift+tab"); next.focus != focusDetail || next.gloss.field != "" || next.screen != screenGlossary {
+		t.Errorf("after shift+tab: focus %v, field %q, screen %v", next.focus, next.gloss.field, next.screen)
 	}
 }
 
-// esc in the query field drops text that was never applied.
-func TestGlossaryEscDropsUnappliedQuery(t *testing.T) {
+// pickFilter chooses a value of the glossary filter field (glossShowField, glossRegistersField) as
+// the user does: f, the field, enter, steps down the menu (up for a negative count), enter, esc.
+func pickFilter(m model, field, steps int) model {
+	ks := []string{"f"}
+	if field == glossRegistersField {
+		ks = append(ks, "right")
+	}
+	ks = append(ks, "enter")
+	for ; steps > 0; steps-- {
+		ks = append(ks, "down")
+	}
+	for ; steps < 0; steps++ {
+		ks = append(ks, "up")
+	}
+	m, _ = press(m, append(ks, "enter", "esc")...)
+	return m
+}
+
+// esc in the query field empties it and leaves the field, whether the text was applied or not.
+func TestGlossaryEscClearsTheQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/", "third", "esc")
 	if m.gloss.input.Value() != "" || m.focus != focusList {
 		t.Errorf("input %q, focus %v", m.gloss.input.Value(), m.focus)
 	}
 	m, _ = press(glossaryModel(t), "/", "third", "enter", "/", "zz", "esc")
-	if m.gloss.input.Value() != "third" {
-		t.Errorf("esc leaves %q, want the applied query", m.gloss.input.Value())
+	if m.gloss.input.Value() != "" || m.gloss.f.query != "" || m.focus != focusList {
+		t.Errorf("esc leaves input %q, query %q, focus %v; want both empty", m.gloss.input.Value(), m.gloss.f.query, m.focus)
 	}
 }
 
@@ -142,7 +159,7 @@ func TestGlossaryQueryFindsWhatLookupFinds(t *testing.T) {
 	if got := childLabels(lastChild(m.gloss.root)); len(got) != 0 {
 		t.Errorf("an unreferenced foreign term is found without all registers: %q", got)
 	}
-	m, _ = press(glossaryOn(t, root), "a", "/", "ext.trm.unref", "enter")
+	m, _ = press(pickFilter(glossaryOn(t, root), glossRegistersField, 1), "/", "ext.trm.unref", "enter")
 	if got := childLabels(lastChild(m.gloss.root)); !slices.Equal(got, []string{"Unref"}) {
 		t.Errorf("with all registers: %q, want Unref", got)
 	}
@@ -158,7 +175,7 @@ func TestGlossaryTwoReferencesToOneTerm(t *testing.T) {
 	if n.ref == nil || n.ref.ID != "a005" || len(n.refs) != 2 {
 		t.Errorf("ref %+v of %d refs, want a005 first of 2", n.ref, len(n.refs))
 	}
-	if d := detailText(m); !strings.Contains(d, "children Delta, Eta") {
+	if d := detailText(m); !strings.Contains(d, "Children Delta\nEta") {
 		t.Errorf("children below the second reference are missed:\n%s", d)
 	}
 }
@@ -188,7 +205,8 @@ func TestGlossaryPublishedRoot(t *testing.T) {
 // The collections that hold a term, which the detail shows, are the ones Set.CollectionsOf lists,
 // counted once per tree and not per frame.
 func TestGlossaryHoldsAgreeWithTheCore(t *testing.T) {
-	for _, keys := range [][]string{nil, {"f"}, {"f", "f"}, {"a"}, {"/", "a", "enter"}} {
+	for _, keys := range [][]string{nil, {"f", "enter", "down", "enter", "esc"}, {"f", "enter", "down", "down", "enter", "esc"},
+		{"f", "right", "enter", "down", "enter", "esc"}, {"/", "a", "enter"}} {
 		m, _ := press(glossaryModel(t), keys...)
 		checked := 0
 		var walk func(n *gnode)
@@ -238,28 +256,14 @@ func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	m := sized(t, nil)
 	m.root = root
 	m, _ = press(m, "kubernetes")
-	next, _ := m.openGlossary()
-	m = next.(model)
-	m, _ = press(m, "/", "third", "enter", "b")
+	m, _ = m.showView(screenGlossary)
+	m, _ = press(m, "/", "third", "enter")
+	if m.query.Value() != "kubernetes" || m.gloss.f.query != "third" {
+		t.Errorf("search query %q, glossary query %q", m.query.Value(), m.gloss.f.query)
+	}
+	m, _ = press(m, "esc", "esc")
 	if m.screen != screenSearch || m.query.Value() != "kubernetes" {
 		t.Errorf("screen %v, search query %q", m.screen, m.query.Value())
-	}
-	if m.gloss.f.query != "third" {
-		t.Errorf("the glossary query is %q", m.gloss.f.query)
-	}
-}
-
-// Closing a node is no key at the root, so the footer does not offer it there.
-func TestGlossaryFooterCloseNotAtRoot(t *testing.T) {
-	m := glossaryModel(t)
-	m.gloss.open["root"] = false
-	m = m.reflowGlossary()
-	if slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.NodeClose.Help().Desc }) {
-		t.Error("the footer offers to close the closed root")
-	}
-	m, _ = press(m, "l", "j")
-	if !slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.NodeClose.Help().Desc }) {
-		t.Error("the footer does not offer to close a node below the root")
 	}
 }
 
@@ -321,9 +325,8 @@ func TestGlossaryLeavingByPaletteReleasesTheField(t *testing.T) {
 func TestGlossaryReopenDropsUnappliedText(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := glossaryOn(t, root)
-	m, _ = press(m, "/", "draft text", "tab", "b")
-	next, _ := m.openGlossary()
-	m = next.(model)
+	m, _ = press(m, "/", "draft text", "tab", "esc", "esc")
+	m, _ = m.showView(screenGlossary)
 	if m.gloss.input.Value() != "" {
 		t.Errorf("the field shows %q on reopening, want the applied query", m.gloss.input.Value())
 	}

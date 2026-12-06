@@ -16,7 +16,7 @@ ham.trm.cafe             Cafe        approved
 softarch.trm.capability  Capability  approved
 ```
 
-On a terminal the status is coloured (Catppuccin Mocha: approved green, draft peach, removed grey) unless `NO_COLOR` is set. A pipe and `--json` carry no escape sequence.
+On a terminal the status is coloured (Catppuccin Mocha: approved green, draft yellow, removed grey) unless `NO_COLOR` is set. A pipe and `--json` carry no escape sequence.
 
 ## JSON output
 

@@ -137,15 +137,18 @@ An error exits with code 4 (`non_conformant`). Warnings alone exit 0.
 
 ### The glossary view of the TUI
 
-`view: glossary` in the command center shows the register as a tree: the own collections, the collection references and the node `Hierarchy (all terms)`. A collection lists its terms, and below each member its descendants, marked `inherited`. The detail pane shows origin and write lock of a term. `f` steps the filter All, Own only, Referenced only; `/` searches. See [Terminal UI](/okf-cli/features/tui/) and the [`okf tui` reference](/okf-cli/reference/commands/tui/) for all keys.
+`L` (or `view: glossary` in the command center) shows the register as a tree: the own collections, the collection references and the node `Hierarchy (all terms)`. A collection lists its terms, and below each member its descendants, marked `inherited`. The `Preview` pane shows origin and write lock of a term. `f` steps the filter All, Own only, Referenced only; `/` searches. See [Terminal UI](/okf-cli/features/tui/) and the [`okf tui` reference](/okf-cli/reference/commands/tui/) for all keys.
+
+`v` and `V` step through three layouts: a narrow tree beside wide cards, the cards alone, and a wide tree beside narrow cards. In the narrow tree a long name ends in `…`; the wide tree shows it whole. The node under the cursor stays selected.
 
 The TUI edits through the same plans and writes as the CLI. The keys act on own entries only; a term of another project is read-only.
 
-- `e` edits an own term in a form with one row per field that `okf glossary set` changes. It has no name field. `enter` on the description opens a text box that keeps line breaks. `ctrl+s` sends the changed fields as one `set`. Only a change that touches another register is held: the form lists those places, and a second `ctrl+s` writes. Other warnings are written at once and shown in a notice. A refusal stays in the form with its reasons.
-- `R` renames a term or collection. The dialog asks for the name, then shows the new and the old handle and the files the rename rewrites. `enter` or `y` writes.
+- An own term is edited in its cards: `s` Status and `n` Language-neutral open a value menu, `c` Summary and `d` Description the text box (`ctrl+e` hands the text to `$EDITOR`). Each choice saves at once as one `okf glossary set` with that field. A save that touches another register opens a confirmation box that lists those places: `enter` writes anyway, `esc` discards. Own-register warnings are written at once and named in the notice. An approved term has no status to move to, so its Status card has no key. No card key renames; a term of another register has no keys. The card keys stand in the card frames and in the help (`?`), not in the footer.
+- `i` Aliases, `x` Avoid, `p` Parents, `o` Collections and `u` References open a line editor with one value per line (`name@lang`, `type=target`, a handle). A value holds no comma: the CLI splits list values at commas. `enter` saves changed values at once as one `okf glossary set` with that field; Collections edits the direct memberships and saves as `okf glossary unassign` and `assign`, all planned before the first write, so a refusal writes nothing and `esc` in the confirmation box discards every step. A failure while writing (the register changed, an I/O error) can leave earlier steps written; the notice then reads "Partly written: k of n steps". The Collections line of the card marks a membership through a nested collection, a parent or a collection reference as `(inherited)`. Unchanged values write nothing; `esc` discards.
+- `R` renames a term or collection; the head card of the entry shows `(R)` when it acts. `O` opens the project of a foreign entry and shows `(O)` there. The footer does not change with the row under the cursor. The dialog asks for the name, then shows the new and the old handle and the files the rename rewrites. `enter` or `y` writes.
 - `D` removes an entry. The dialog shows the plan and always asks first. When `impact` lists a use, it shows the refusal with every place and writes nothing; there is no force.
-- After an `e` save, a rename or a remove writes, the tree is read again. After a rename or a remove, this also holds when the register changed since the plan.
-- `m` puts the empty pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` of a collection into the buffer. The TUI has no document picker: place the pair in a document, then run `okf glossary update`.
+- After a card save, a rename or a remove writes, the tree is read again. This also holds when the register changed since the plan.
+- `space` on a collection puts the empty pair `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->` of a collection into the buffer. The TUI has no document picker: place the pair in a document, then run `okf glossary update`.
 
 ### References between projects
 
@@ -166,7 +169,7 @@ Every write verb takes `--dry-run` and `--json`. The plan lists changes, refusal
 
 - Only Markdown documents (`.md`) hold glossary blocks.
 - `impact` and `remove` look at this root and at the registers the host maps. Other roots and unmapped registers are named as not checked.
-- The check `validate docs` reads the documents of the own root only.
+- The check `validate docs` reads the documents of the own root only; a subdirectory with its own `.okf.toml` is another catalogue and is not checked.
 
 ## Reference
 

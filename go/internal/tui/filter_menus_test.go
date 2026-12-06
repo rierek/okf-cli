@@ -9,11 +9,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
-	longBundle = "an-extremely-long-bundle-name-that-certainly-exceeds-the-old-forty-four-column-modal"
+	longBundle = "an-extremely-long-bundle-name-beyond-the-forty-four-column-modal"
 	longTag    = "a-really-long-tag-name-for-wrapping-checks-in-the-menu-box-yes-very-long"
+	fitTag     = "a-tag-that-fits-the-medium-box-yet-is-wider-than-the-footer" // 60 wide: beyond the footer hint, within modalMedium
 )
 
 // longRoot is the golden fixture plus a bundle with a long name whose concept carries a long tag
@@ -32,11 +34,26 @@ func longRoot(t *testing.T) string {
 	return root
 }
 
+// fitRoot is the golden fixture plus a concept with the one tag fitTag.
+func fitRoot(t *testing.T) string {
+	t.Helper()
+	root := fixtureRoot(t)
+	dir := filepath.Join(root, "fit")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	page := "---\ntype: Rule\ntitle: Fit\ndescription: fit\ntags:\n  - " + fitTag + "\n---\n\n# Fit\n"
+	if err := os.WriteFile(filepath.Join(dir, "fit.md"), []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func modelOn(t *testing.T, root string, w, h int) model {
 	t.Helper()
 	t.Setenv("VOYAGE_API_KEY", "")
 	next, _ := newModel(root, defaultSettings(), nil).Update(tea.WindowSizeMsg{Width: w, Height: h})
-	return next.(model)
+	return withSnapshot(t, next.(model))
 }
 
 // openMenu opens the value menu of field from the list.
@@ -56,28 +73,44 @@ func openMenu(t *testing.T, m model, field filterField) model {
 // lineWith is the screen line that holds s, "" when none does.
 func lineWith(view, s string) string {
 	for _, l := range strings.Split(view, "\n") {
-		if strings.Contains(l, s) {
+		if strings.Contains(ansi.Strip(l), s) {
 			return l
 		}
 	}
 	return ""
 }
 
-// EARS 1: the box fits its longest option, so the name is on one line; on a narrow terminal the
-// name ends in an ellipsis and does not wrap.
+// EARS 1: the box fits its longest option, so the name is on one line, but never grows beyond
+// modalMedium: a longer value ends in an ellipsis, on a wide terminal as on a narrow one.
 func TestFilterMenuFitsTheLongestOption(t *testing.T) {
 	stateHome(t)
 	root := longRoot(t)
-	wide := openMenu(t, modelOn(t, root, 200, 40), fieldBundle)
-	if lineWith(wide.View(), longBundle) == "" {
-		t.Errorf("the long bundle name is not on one line:\n%s", wide.View())
+	wide := openMenu(t, modelOn(t, fitRoot(t), 200, 40), fieldTag)
+	if lineWith(wide.View(), fitTag) == "" {
+		t.Errorf("the tag that fits is not on one line:\n%s", wide.View())
 	}
-	if w, want := lipgloss.Width(wide.filterMenuBox()), len(longBundle)+6+4; w != want {
+	longest := 0
+	for _, o := range wide.filters.options[fieldTag] {
+		longest = max(longest, lipgloss.Width(o))
+	}
+	if longest < len(fitTag) || longest >= int(modalMedium)-6 {
+		t.Fatalf("longest tag is %d wide, want fitTag's %d or more and below the cap", longest, len(fitTag))
+	}
+	if w, want := lipgloss.Width(wide.filterMenuBox()), longest+6+4; w != want {
 		t.Errorf("box width = %d, want the longest option plus chrome = %d", w, want)
 	}
 	// A menu of short options stays narrow.
 	if w := lipgloss.Width(openMenu(t, modelOn(t, root, 200, 40), fieldStatus).filterMenuBox()); w >= 60 {
 		t.Errorf("status menu width = %d, want a narrow box", w)
+	}
+
+	// A value longer than modalMedium: the box stops at modalMedium (plus its frame), the name is cut.
+	capped := openMenu(t, modelOn(t, root, 200, 40), fieldTag)
+	if w, want := lipgloss.Width(capped.filterMenuBox()), int(modalMedium)+2; w != want {
+		t.Errorf("box width = %d on 200 columns, want modalMedium plus frame = %d", w, want)
+	}
+	if box := capped.filterMenuBox(); strings.Contains(box, longTag) || !strings.Contains(lineWith(box, "a-really-long"), "…") {
+		t.Errorf("a value beyond modalMedium is not cut with an ellipsis:\n%s", box)
 	}
 
 	narrow := openMenu(t, modelOn(t, root, 60, 40), fieldBundle)
@@ -106,7 +139,7 @@ func TestFilterMenuSlashNarrowsTheList(t *testing.T) {
 	if got := m.filters.visible(); !slices.Equal(got, []string{"zebra-tag"}) {
 		t.Errorf("tags matching zbra = %v, want [zebra-tag]", got)
 	}
-	view := m.View()
+	view := ansi.Strip(m.filterMenuBox()) // the screen behind shows the tags of the focused hit
 	if lineWith(view, "/ zbra") == "" || lineWith(view, "zebra-tag") == "" || strings.Contains(view, "food") {
 		t.Errorf("the menu shows no query line or does not list only the matches:\n%s", view)
 	}
@@ -188,7 +221,7 @@ func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
 	if got := narrowed.rootMenu.visible(); !slices.Equal(got, []string{configured}) {
 		t.Errorf("roots matching the configured one = %v, want only it", got)
 	}
-	if view := narrowed.View(); lineWith(view, "/ "+"zqxv") == "" {
+	if view := ansi.Strip(narrowed.View()); lineWith(view, "/ "+"zqxv") == "" {
 		t.Errorf("the root menu shows no query line:\n%s", view)
 	}
 	narrowed, _ = press(narrowed, "enter", " ")

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // US 1, criterion 2: a long root shortens to its tail, the header stays one line and keeps the
@@ -22,7 +23,7 @@ func TestHeaderStaysOneLineWithALongRoot(t *testing.T) {
 		for _, w := range []int{100, 101, 120, 121, 140} {
 			m := newModel(root, defaultSettings(), nil)
 			next, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
-			lines := strings.Split(next.(model).View(), "\n")
+			lines := strings.Split(ansi.Strip(next.(model).View()), "\n")
 			if len(lines) != 30 {
 				t.Errorf("width %d: frame is %d rows high, want 30", w, len(lines))
 			}

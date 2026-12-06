@@ -35,8 +35,8 @@ var (
 	Base    lipgloss.Color // app and body background
 )
 
-// Hint is the colour of hints, labels, shortcuts and placeholders. It is fixed and does not follow
-// the flavour.
+// Hint is the colour of the placeholder of a text input. It is fixed and does not follow the
+// flavour; Placeholder is its only user, every other label and hint uses Label.
 const Hint = lipgloss.Color("#7c7c7c")
 
 // Styles built from the palette above; rebuildStyles refreshes them.
@@ -47,10 +47,25 @@ var (
 	BindingKey  = lipgloss.NewStyle()
 	BindingDesc = lipgloss.NewStyle()
 	Dim         = lipgloss.NewStyle()
-	// Muted is the style of hints, sub-labels and placeholders.
-	Muted = lipgloss.NewStyle()
+	// Label is the style of labels, sub-labels, list meta columns and empty states.
+	Label = lipgloss.NewStyle()
+	// WarnText is warning text (a deprecated concept): the Warn tone, darkened on latte until it reads.
+	WarnText = lipgloss.NewStyle()
+	// Placeholder is the style of the placeholder of a text input, in the fixed Hint colour.
+	Placeholder = lipgloss.NewStyle()
 	// Chevron is the structural marker of the header.
 	Chevron = lipgloss.NewStyle()
+)
+
+// Colour roles: views name a role, never a palette tone (VIS-2).
+var (
+	BorderFocus lipgloss.Color // border of the focused pane, box or modal
+	BorderIdle  lipgloss.Color // border of an unfocused pane or box
+	Warn        lipgloss.Color // warnings and stale states
+	Danger      lipgloss.Color // errors, destructive dialogs and absent states (render bold for text)
+	Signal      lipgloss.Color // attention marks and values that stand out
+	Ok          lipgloss.Color // success and current states
+	Info        lipgloss.Color // notes
 )
 
 func init() { Apply(palettes["mocha"]) }
@@ -82,8 +97,12 @@ func rebuildStyles() {
 	BindingKey = lipgloss.NewStyle().Foreground(Teal)
 	BindingDesc = lipgloss.NewStyle().Foreground(Subtext)
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
-	Muted = lipgloss.NewStyle().Foreground(Hint)
+	Label = lipgloss.NewStyle().Foreground(Subtext)
+	Placeholder = lipgloss.NewStyle().Foreground(Hint)
+	WarnText = lipgloss.NewStyle().Foreground(ToneText("yellow"))
 	Chevron = lipgloss.NewStyle().Foreground(Peach)
+	BorderFocus, BorderIdle, Warn, Danger, Signal = Mauve, Overlay, Yellow, Red, Peach
+	Ok, Info = Green, Blue
 }
 
 // HexColor matches a #rrggbb accent.

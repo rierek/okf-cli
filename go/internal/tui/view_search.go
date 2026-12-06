@@ -13,9 +13,6 @@ import (
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
-// toastDismissHint is the footer hint of a sticky toast; the key is handled in handleKey.
-var toastDismissHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "dismiss"))
-
 // View renders the screen, the open overlay over it and the toast over both.
 func (m model) View() string {
 	w, h := m.size()
@@ -23,7 +20,7 @@ func (m model) View() string {
 	if m.screen == screenBuffer {
 		screen = m.viewBuffer(w, h)
 	}
-	if m.screen == screenTypes || m.screen == screenTags {
+	if m.isFacet() {
 		screen = m.viewCatalogue(w, h)
 	}
 	if m.screen == screenGlossary {
@@ -39,8 +36,6 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.helpBox(), w, h)
 	case overlayConfirm:
 		out = placeOverlay(out, m.confirmBox(), w, h)
-	case overlayRefresh:
-		out = placeOverlay(out, m.refreshBox(), w, h)
 	case overlayText:
 		out = placeOverlay(out, m.textBox(), w, h)
 	case overlayFilterMenu:
@@ -51,8 +46,10 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.agentsBox(), w, h)
 	case overlayPalette:
 		out = placeOverlay(out, m.paletteBox(), w, h)
-	case overlayTermForm:
-		out = placeOverlay(out, m.termFormBox(), w, h)
+	case overlayValueMenu:
+		out = placeOverlay(out, m.valueMenuBox(), w, h)
+	case overlayFieldConfirm:
+		out = placeOverlay(out, m.fieldConfirmBox(), w, h)
 	case overlayGlossary:
 		out = placeOverlay(out, m.glossaryDialogBox(), w, h)
 	}
@@ -64,48 +61,56 @@ func (m model) footerBindings() []keybind.Binding {
 	if m.screen == screenGlossary {
 		return m.glossaryFooter()
 	}
-	if m.screen == screenTypes || m.screen == screenTags {
+	if m.isFacet() {
+		body, rows := m.focus == focusList || m.focus == focusDetail, len(m.facet().rows)
 		return pick([]binding{
-			{toastDismissHint, m.escDismissesToast()},
-			{keys.Down, m.catalogueLen() > 0},
-			{keys.BufferBack, true},
+			{keys.ToastDismiss, m.escDismissesToast()},
+			{relabel(keys.Run, "list"), m.inInput()},
+			{keys.FacetApply, body && rows > 0},
+			{keys.Down, body && rows > 0},
+			{keys.LayoutNext, body},
+			{keys.Search, !m.inInput()},
+			{keys.FocusIn, len(m.focusStops()) > 1},
+			{keys.Back, m.escStep() != escNone},
 		})
 	}
 	if m.screen == screenBuffer {
 		n := len(m.buf.entries)
-		return pick([]binding{
-			{toastDismissHint, m.escDismissesToast()},
+		return pick([]binding{ // short labels: the keys fit one line at 100 cells
+			{keys.ToastDismiss, m.escDismissesToast()},
 			{keys.Down, n > 0},
+			{relabel(keys.LayoutNext, "layout"), true},
 			{keys.Note, n > 0},
-			{keys.BufferDrop, n > 0},
-			{keys.BufferClear, n > 0},
-			{keys.Send, n > 0},
-			{keys.Copy, n > 0},
-			{keys.BufferBack, true},
+			{relabel(keys.BufferDrop, "remove"), n > 0},
+			{relabel(keys.BufferClear, "clear"), n > 0},
+			{relabel(keys.Send, "send"), n > 0},
+			{relabel(keys.Copy, "copy"), n > 0},
+			{keys.FocusIn, len(m.focusStops()) > 1},
+			{keys.Back, m.escStep() != escNone},
 		})
 	}
-	hit := m.focus == focusList && m.search.focused() != nil
+	body := m.focus == focusList || m.focus == focusDetail
+	hit := body && m.search.focused() != nil
 	return pick([]binding{
-		{toastDismissHint, m.escDismissesToast()},
+		{keys.ToastDismiss, m.escDismissesToast()},
 		{keys.Run, m.inInput()},
-		{keys.Back, m.inInput()},
 		{keys.Open, m.focus == focusFilter},
 		{keys.FieldNext, m.focus == focusFilter},
-		{keys.Down, !m.inInput() && len(m.search.hits) > 0},
-		{keys.Layout, !m.inInput()},
+		{keys.Down, body && len(m.search.hits) > 0},
+		{keys.LayoutNext, body},
 		{keys.Edit, hit},
 		{keys.BufferToggle, hit},
 		{keys.Note, hit},
 		{keys.Task, hit},
-		{keys.Buffer, m.focus == focusList},
-		{keys.Send, len(m.buf.entries) > 0},
+		{keys.Send, !m.inInput() && len(m.buf.entries) > 0},
 		{keys.Copy, !m.inInput() && len(m.buf.entries) > 0},
-		{keys.FocusIn, len(focusRing) > 1},
-		{keys.FocusOut, len(focusRing) > 1},
+		{keys.FocusIn, len(m.focusStops()) > 1},
+		{keys.FocusOut, len(m.focusStops()) > 1},
 		{keys.Search, !m.inInput()},
 		{keys.Filter, !m.inInput()},
 		{keys.FilterClear, !m.inInput() && m.filters.active()},
 		{keys.Refresh, !m.inInput()},
+		{keys.Back, m.escStep() != escNone},
 	})
 }
 
@@ -130,7 +135,7 @@ func pick(cands []binding) []keybind.Binding {
 // the index dots and the global key hints at the right. A root too long for the line shows its
 // tail behind "…", so the header never wraps.
 func (m model) header(innerW int) string {
-	title := map[screenKind]string{screenSearch: "Search", screenBuffer: "Buffer", screenTypes: "Types", screenTags: "Tags", screenGlossary: "Glossary"}[m.screen]
+	title := screenTitles[m.screen]
 	right := m.dots() + "  " + m.bufferCount() + "  " + renderBindings(globalBindings(m.inInput()))
 	// The left side is "> root: title" and one gap cell.
 	room := innerW - lipgloss.Width(right) - lipgloss.Width("> : "+title) - 1
@@ -161,19 +166,22 @@ func (m model) chrome(w, h int) (head, foot string, avail int) {
 // focus. While a search runs the indicator stands at the right end of the text row.
 func (m model) queryBox(outerW int) string {
 	inner := outerW - 2
-	if m.screen == screenGlossary {
+	switch m.screen {
+	case screenGlossary:
 		m.query = m.gloss.input
+	case screenTags, screenTypes:
+		m.query = m.facet().input
 	}
 	m.query.Width = max(inner-lipgloss.Width(m.query.Prompt)-1, 1)
 	row := m.query.View()
-	if m.search.running && m.screen != screenGlossary {
+	if m.search.running && m.screen == screenSearch {
 		indicator := m.search.spinner.View() + " searching"
 		m.query.Width = max(m.query.Width-lipgloss.Width(indicator)-1, 1)
 		row = m.query.View() + " " + indicator
 	}
-	col := theme.Overlay
+	col := theme.BorderIdle
 	if m.focus == focusQuery {
-		col = theme.Teal
+		col = theme.BorderFocus
 	}
 	return titledBox([]string{row}, "Query", inner, col)
 }

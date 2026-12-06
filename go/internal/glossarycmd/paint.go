@@ -10,7 +10,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
-// The colours are the Catppuccin Mocha tones of theme.StatusTones, the ones the TUI pills use.
+// The colours are the Catppuccin Mocha tones of theme.StatusTones, the ones the TUI cards use.
 var mocha, _ = theme.ByName("mocha")
 
 // painter colours a status for the text answer; a status without a colour stays plain.

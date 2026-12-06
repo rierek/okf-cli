@@ -10,3 +10,5 @@
 {"id": "9d0a", "handle": "demo.trm.adapter", "kind": "term", "name": "Adapter", "summary": "A CLI verb or the TUI on top of the core.", "status": "draft", "parents": ["6a07"]}
 {"id": "a1b2", "kind": "removed"}
 {"id": "b2c3", "handle": "demo.trm.sketch", "kind": "term", "name": "Sketch", "summary": "A term nobody uses yet.", "status": "draft"}
+{"id": "c4d5", "kind": "termref", "target": "softarch.trm.interface#5e5e", "reach": "term"}
+{"id": "d6e7", "handle": "demo.col.borrowed", "kind": "collection", "name": "Borrowed words", "summary": "Words other projects own.", "members": ["c4d5", "6a07", "7b08"], "form": "list"}
