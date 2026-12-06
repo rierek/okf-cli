@@ -46,7 +46,7 @@ go-find-smoke: go-build
     #!/usr/bin/env bash
     set -euo pipefail
     hits="$(env -i PATH="$(mktemp -d)" "$PWD/{{go_dir}}/{{go_out}}" --root {{fixture_catalogue}} find recipe)"
-    grep -q "^rank: 1" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
+    grep -q "^find: [1-9]" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
     printf '%s\n' "$hits" | head -n 3
 
 # Homebrew-Formel lokal pruefen: Release-Artefakte mit `just dist` bauen, Formel aus dem Template rendern, im Wegwerf-Tap installieren und `brew test` (scripts/brew-local-check.sh)
