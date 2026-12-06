@@ -308,7 +308,7 @@ func (m model) dots() string {
 		if d.busy || d.checking {
 			glyph = "…"
 		}
-		return theme.Muted.Render(k.label()) + " " + lipgloss.NewStyle().Foreground(d.state.color()).Render(glyph)
+		return theme.Label.Render(k.label()) + " " + lipgloss.NewStyle().Foreground(d.state.color()).Render(glyph)
 	}
 	return one(indexLexical, m.lexical) + "  " + one(indexSemantic, m.semantic)
 }

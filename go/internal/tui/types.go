@@ -108,7 +108,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.Prompt = "/ "
 	q.Placeholder = "query"
 	q.PromptStyle = theme.Accent
-	q.PlaceholderStyle = theme.Muted
+	q.PlaceholderStyle = theme.Placeholder
 	q.Focus()
 	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks

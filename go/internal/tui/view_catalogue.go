@@ -57,7 +57,7 @@ func newCatalogueView() catalogueView {
 	in.Prompt = "/ "
 	in.Placeholder = "filter"
 	in.PromptStyle = theme.Accent
-	in.PlaceholderStyle = theme.Muted
+	in.PlaceholderStyle = theme.Placeholder
 	return catalogueView{input: in}
 }
 
@@ -294,7 +294,7 @@ func (m model) facetList(outerW, innerH int) string {
 		note = []string{theme.Dim.Render("(missing: TYPES.md)")}
 	}
 	if len(v.rows) == 0 {
-		return renderPane(pane{rows: append(note, theme.Muted.Render(m.facetEmptyText()))}, title, outerW-2, innerH, focused)
+		return renderPane(pane{rows: append(note, theme.Label.Render(m.facetEmptyText()))}, title, outerW-2, innerH, focused)
 	}
 	nameW, countW := 0, 0
 	for _, r := range v.rows {
@@ -303,9 +303,9 @@ func (m model) facetList(outerW, innerH int) string {
 	}
 	rows := make([]string, len(v.rows))
 	for i, r := range v.rows {
-		rows[i] = theme.Accent.Render(padRight(r.name, nameW)) + "  " + theme.Muted.Render(fmt.Sprintf("%*d", countW, len(r.hits)))
+		rows[i] = theme.Accent.Render(padRight(r.name, nameW)) + "  " + theme.Label.Render(fmt.Sprintf("%*d", countW, len(r.hits)))
 		if r.desc != "" {
-			rows[i] += "  " + theme.Muted.Render(r.desc)
+			rows[i] += "  " + theme.Label.Render(r.desc)
 		}
 	}
 	rows = append(note, rows...)
@@ -342,7 +342,7 @@ func (m model) facetPreview(outerW, innerH int) string {
 func (m model) facetPreviewRows(w int) []string {
 	v := m.facet()
 	if v.cursor >= len(v.rows) {
-		return []string{theme.Muted.Render("(nothing selected)")}
+		return []string{theme.Label.Render("(nothing selected)")}
 	}
 	r := v.rows[v.cursor]
 	var rows []string
@@ -358,7 +358,7 @@ func (m model) facetPreviewRows(w int) []string {
 		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w))
 	}
 	if len(r.hits) == 0 {
-		rows = append(rows, theme.Muted.Render("(no concept)"))
+		rows = append(rows, theme.Label.Render("(no concept)"))
 	}
 	return rows
 }

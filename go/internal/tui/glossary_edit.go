@@ -380,7 +380,7 @@ func (m model) valueMenuBox() string {
 			row = theme.Accent.Render("▸ ") + theme.Header.Render(o)
 		}
 		if o == vm.current {
-			row += theme.Muted.Render(" (current)")
+			row += theme.Label.Render(" (current)")
 		}
 		rows[i] = row
 	}

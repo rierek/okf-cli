@@ -67,7 +67,7 @@ func newGlossaryInput() textinput.Model {
 	q.Prompt = "/ "
 	q.Placeholder = "name, alias, summary, id or handle"
 	q.PromptStyle = theme.Accent
-	q.PlaceholderStyle = theme.Muted
+	q.PlaceholderStyle = theme.Placeholder
 	return q
 }
 
@@ -350,7 +350,7 @@ func (m model) glossaryFooter() []keybind.Binding {
 }
 
 // glossaryFilterBar is the filter bar of the view: the choice of terms and the reach of the search.
-// A value off its default is peach (SRC-24); Registers acts only under Show All, so it is muted and
+// A value off its default is peach (SRC-24); Registers acts only under Show All, so it is Label and
 // without menu arrow under any other choice.
 func (m model) glossaryFilterBar(width int) string {
 	f := m.gloss.f
@@ -358,7 +358,7 @@ func (m model) glossaryFilterBar(width int) string {
 		if set {
 			return peachText().Render(s)
 		}
-		return theme.Muted.Render(s)
+		return theme.Label.Render(s)
 	}
 	focused, inert := -1, -1
 	if m.focus == focusFilter {
@@ -431,7 +431,7 @@ func (m model) treeRow(r grow, w int) string {
 	if n.kind == nodeRoot || n.kind == nodeHierarchy {
 		label = theme.Header.Render(label)
 	} else if n.kind == nodeNote {
-		label = theme.Muted.Render(label)
+		label = theme.Label.Render(label)
 	}
 	if n.inherited {
 		mark += "↳ "

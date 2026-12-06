@@ -97,7 +97,7 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 	in.Prompt = "path: "
 	in.PromptStyle = theme.Accent
 	in.Placeholder = "another catalogue"
-	in.PlaceholderStyle = theme.Muted
+	in.PlaceholderStyle = theme.Placeholder
 	m.rootMenu = rootMenu{roots: roots, input: in}
 	m.overlay = overlayRoot
 	if len(problems) > 0 {
@@ -230,7 +230,7 @@ func (m model) rootMenuBox() string {
 			cursor, label = theme.Accent.Render("▸ "), theme.Header.Render(label)
 		}
 		if r == m.root {
-			label += theme.Muted.Render(active)
+			label += theme.Label.Render(active)
 		}
 		rows = append(rows, cursor+label)
 	}

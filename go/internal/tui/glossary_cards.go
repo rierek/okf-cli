@@ -104,14 +104,14 @@ func (m model) memberIDs(n *gnode) []string {
 	return ids
 }
 
-// inheritedMark is inheritedSuffix, muted, for a collection (or collection reference) c that holds the
+// inheritedMark is inheritedSuffix in the Label style, for a collection (or collection reference) c that holds the
 // term only through a nested collection, a parent or a collection reference, "" for a collection that
 // lists one of ids as a member: the memberships the `o` editor of the Collections line changes.
 func inheritedMark(c *glossary.Record, ids []string) string {
 	if c.Kind == glossary.KindCollection && slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(c.Members, id) }) {
 		return ""
 	}
-	return theme.Muted.Render(inheritedSuffix)
+	return theme.Label.Render(inheritedSuffix)
 }
 
 // card is one card of the pane: its label in the top border and its content lines.
@@ -132,7 +132,7 @@ func (m model) glossaryCards(w, h int) []string {
 func (m model) cardLines(w, h int) (lines []string, tops map[string]int) {
 	n := m.gloss.focused()
 	if n == nil {
-		return strings.Split(panelBox("Glossary", theme.Muted.Render("(nothing selected)"), w), "\n"), nil
+		return strings.Split(panelBox("Glossary", theme.Label.Render("(nothing selected)"), w), "\n"), nil
 	}
 	inner := max(w, 8) - 4
 	head, rows, before, desc, after := m.nodeCards(n, inner)
@@ -273,7 +273,7 @@ func (m model) headCard(n *gnode, handle string, w int) string {
 
 // rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
 // one per line. keys maps the label of an editable cell to its key, notes the label of a locked cell
-// to the muted note that stands in place of its key.
+// to the Label note that stands in place of its key.
 func rowCards(cells []gridCell, keys, notes map[string]string, focus cardFocus, w int) []string {
 	if w < cardStackW {
 		var out []string
@@ -350,7 +350,7 @@ func fieldsCard(label string, w int, fields ...field) card {
 		if len(f.values) == 0 {
 			f.values = []string{"-"}
 		}
-		head := theme.Muted.Render(f.label + strings.Repeat(" ", labelW-len(f.label)))
+		head := theme.Label.Render(f.label + strings.Repeat(" ", labelW-len(f.label)))
 		for _, v := range f.values {
 			for _, l := range strings.Split(wrapText(v, max(w-labelW, 1)), "\n") {
 				lines = append(lines, head+l)
@@ -482,7 +482,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	}
 	refs := make([]string, len(rec.References))
 	for i, r := range rec.References {
-		refs[i] = r.Target + "  " + theme.Muted.Render(r.Type)
+		refs[i] = r.Target + "  " + theme.Label.Render(r.Type)
 	}
 	refLabel := "References"
 	if len(refs) > 0 {

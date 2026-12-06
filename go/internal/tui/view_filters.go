@@ -48,7 +48,7 @@ func (f filterState) filterValue(field filterField, w int) string {
 	peach := peachText()
 	switch len(sel) {
 	case 0:
-		return theme.Muted.Render("(any)")
+		return theme.Label.Render("(any)")
 	case 1:
 		return peach.Render(sel[0])
 	}

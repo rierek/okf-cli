@@ -104,7 +104,7 @@ func (m model) scrollBody(lines []string, scroll int) string {
 	shown := lines[start:min(start+rows, len(lines))]
 	body := strings.Join(shown, "\n")
 	if len(lines) > m.stableRows() {
-		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
+		body += "\n" + theme.Label.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
 	}
 	return body
 }

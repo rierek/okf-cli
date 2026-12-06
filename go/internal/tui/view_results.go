@@ -79,7 +79,7 @@ func (m model) listPane(outerW, innerH int) string {
 		case s.ran:
 			text = "No concepts match."
 		}
-		return renderPane(pane{rows: []string{theme.Muted.Render(text)}}, title, outerW-2, innerH, m.focus == focusList)
+		return renderPane(pane{rows: []string{theme.Label.Render(text)}}, title, outerW-2, innerH, m.focus == focusList)
 	}
 	rowW := max(outerW-6, 1) // border, the cursor mark, and the margin renderPane keeps
 	rows := make([]string, len(s.hits))
@@ -119,7 +119,7 @@ func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 	if deprecated {
 		title += " " + lipgloss.NewStyle().Foreground(theme.Warn).Render(deprecatedBadge)
 	}
-	return mark + title + pad + theme.Muted.Render(meta)
+	return mark + title + pad + theme.Label.Render(meta)
 }
 
 // detailPane shows the focused hit, scrolled by the user.
@@ -174,7 +174,7 @@ func detailField(label, value string, w int) []string {
 	for i, l := range lines {
 		head := strings.Repeat(" ", detailLabelW)
 		if i == 0 {
-			head = theme.Muted.Render(fmt.Sprintf("%-*s", detailLabelW, label))
+			head = theme.Label.Render(fmt.Sprintf("%-*s", detailLabelW, label))
 		}
 		out[i] = head + l
 	}
@@ -195,7 +195,7 @@ func (m model) detailRows(w int) []string {
 // path, description, snippet and the H2/H3 table of contents.
 func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 	if e == nil {
-		return []string{theme.Muted.Render("(no hit selected)")}
+		return []string{theme.Label.Render("(no hit selected)")}
 	}
 	or := func(s, none string) string {
 		if s == "" {
@@ -232,9 +232,9 @@ func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 	if e.Abs == "" { // no file, no table of contents
 		return rows
 	}
-	rows = append(rows, "", theme.Muted.Render("Contents"))
+	rows = append(rows, "", theme.Label.Render("Contents"))
 	if len(headings) == 0 {
-		rows = append(rows, theme.Muted.Render("(no H2 or H3 headings)"))
+		rows = append(rows, theme.Label.Render("(no H2 or H3 headings)"))
 	}
 	for _, hd := range headings {
 		rows = append(rows, strings.Repeat("  ", hd.Level-2)+"- "+hd.Text)

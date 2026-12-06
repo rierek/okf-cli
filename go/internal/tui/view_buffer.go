@@ -135,7 +135,7 @@ func (m model) focusBuffer() model {
 func (m model) bufferList(outerW, innerH int) string {
 	es := m.buf.entries
 	if len(es) == 0 {
-		rows := []string{theme.Muted.Render("The buffer is empty."), theme.Muted.Render("Press space on a hit to add it.")}
+		rows := []string{theme.Label.Render("The buffer is empty."), theme.Label.Render("Press space on a hit to add it.")}
 		return renderPane(pane{rows: rows}, "Buffer", outerW-2, innerH, m.focus == focusList)
 	}
 	rowW := max(outerW-6, 1)
@@ -155,7 +155,7 @@ func (m model) bufferList(outerW, innerH int) string {
 // what the search preview shows of a hit, path included.
 func (m model) bufferPreviewRows(w int) []string {
 	if m.bufCursor >= len(m.buf.entries) {
-		return []string{theme.Muted.Render("(no entry selected)")}
+		return []string{theme.Label.Render("(no entry selected)")}
 	}
 	return previewRows(&m.buf.entries[m.bufCursor], m.bufHeadings, w)
 }
@@ -172,7 +172,7 @@ func (m model) bufferNote(outerW, innerH int) string {
 		if note := m.buf.entries[m.bufCursor].Note; note != "" {
 			rows = strings.Split(wrapText(note, max(outerW-4, 1)), "\n")
 		} else {
-			rows = []string{theme.Muted.Render("No note, press n to write one.")}
+			rows = []string{theme.Label.Render("No note, press n to write one.")}
 		}
 	}
 	return renderPane(pane{rows: rows}, "Note", outerW-2, innerH, false)
@@ -180,5 +180,5 @@ func (m model) bufferNote(outerW, innerH int) string {
 
 // bufferCount is the header's buffer count.
 func (m model) bufferCount() string {
-	return theme.Muted.Render("buffer ") + theme.Accent.Render(fmt.Sprint(len(m.buf.entries)))
+	return theme.Label.Render("buffer ") + theme.Accent.Render(fmt.Sprint(len(m.buf.entries)))
 }

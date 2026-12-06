@@ -67,11 +67,11 @@ func boxBottomBorder(hotkey string, width int, frame lipgloss.Style) string {
 	return frame.Render("╰"+borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╯")
 }
 
-// boxBottomBorderNote is boxBottomBorder with a muted note in place of the hotkey badge, for a card
+// boxBottomBorderNote is boxBottomBorder with a Label note in place of the hotkey badge, for a card
 // that has no key and says why; a width too narrow for the note gives the plain border.
 func boxBottomBorderNote(note string, width int, frame lipgloss.Style) string {
 	const minRightDashes, minLeftDashes = 3, 1
-	text := theme.Muted.Render(" " + note + " ")
+	text := theme.Label.Render(" " + note + " ")
 	fill := width - 2 - lipgloss.Width(text) - minRightDashes
 	if fill < minLeftDashes {
 		return frame.Render("╰" + borderDashes(width-2) + "╯")

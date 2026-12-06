@@ -35,7 +35,7 @@ func (m model) openText(caller, title, initial string, save func(model, string) 
 	a.KeyMap.InsertNewline = keys.TextNewline
 	for _, s := range []*textarea.Style{&a.FocusedStyle, &a.BlurredStyle} {
 		s.CursorLine, s.Text, s.Base = lipgloss.NewStyle(), lipgloss.NewStyle(), lipgloss.NewStyle()
-		s.Placeholder, s.EndOfBuffer = theme.Muted, theme.Muted
+		s.Placeholder, s.EndOfBuffer = theme.Placeholder, theme.Placeholder
 	}
 	a.SetWidth(m.textWidth())
 	a.SetHeight(m.textHeight())
