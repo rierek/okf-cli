@@ -30,6 +30,7 @@ type searchState struct {
 
 	ran    bool   // a search has answered: an empty list means "no hits", not "still reading"
 	query  string // the query the hits answer
+	mode   string // "lexical" or "semantic": the kind of the search the hits answer; "" for a listing without query
 	hits   []find.Hit
 	total  int      // the hits the query and the filters select (a query search: at most searchLimit, as find.Search cuts); hits holds the first searchLimit of them
 	ids    []string // fileID of every hit, in order: the identity the buffer matches on
@@ -64,11 +65,12 @@ type liveSearchMsg struct {
 // searchDoneMsg is the answer of the search of generation seq; total is the number of hits the
 // query and the filters select, result.Hits at most searchLimit of them.
 type searchDoneMsg struct {
-	seq    int
-	query  string
-	result *find.Result
-	total  int
-	err    error
+	seq     int
+	query   string
+	result  *find.Result
+	total   int
+	lexical bool // the search ran the lexical index only
+	err     error
 }
 
 // loadSnapshot lists the concepts of root off the UI loop; seq is the generation it answers.
@@ -152,11 +154,11 @@ func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	if query == "" && expr == nil {
 		m.search.running = false
 		if !m.snap.loaded {
-			m.search.ran, m.search.query = false, ""
+			m.search.ran, m.search.query, m.search.mode = false, "", ""
 			return m.showHits(nil, 0), nil
 		}
 		hits, total := capHits(m.snap.hits)
-		m.search.ran, m.search.query = true, ""
+		m.search.ran, m.search.query, m.search.mode = true, "", ""
 		return m.showHits(hits, total), nil
 	}
 	wasRunning := m.search.running
@@ -165,19 +167,19 @@ func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	run := func() tea.Msg {
 		filters, err := find.Compile(root, expr, false)
 		if err != nil {
-			return searchDoneMsg{seq: seq, query: query, err: err}
+			return searchDoneMsg{seq: seq, query: query, lexical: lexical, err: err}
 		}
 		if query == "" {
 			all, err := find.List(root, filters)
 			hits, total := capHits(all)
-			return searchDoneMsg{seq: seq, query: query, result: &find.Result{Hits: hits}, total: total, err: err}
+			return searchDoneMsg{seq: seq, query: query, lexical: lexical, result: &find.Result{Hits: hits}, total: total, err: err}
 		}
 		result, err := find.Search(root, find.Options{Query: query, Limit: searchLimit, Filters: filters, Lexical: lexical})
 		total := 0
 		if result != nil {
 			total = len(result.Hits)
 		}
-		return searchDoneMsg{seq: seq, query: query, result: result, total: total, err: err}
+		return searchDoneMsg{seq: seq, query: query, lexical: lexical, result: result, total: total, err: err}
 	}
 	if wasRunning { // the spinner already ticks
 		return m, run
@@ -259,6 +261,14 @@ func (m model) handleSearchDone(msg searchDoneMsg) (model, tea.Cmd) {
 		return m.showToast(toastError, "Search failed", msg.err.Error(), false)
 	}
 	m.search.ran, m.search.query = true, msg.query
+	switch {
+	case msg.query == "":
+		m.search.mode = ""
+	case msg.lexical:
+		m.search.mode = "lexical"
+	default:
+		m.search.mode = "semantic"
+	}
 	m = m.showHits(msg.result.Hits, msg.total)
 	var w []string // the ranking note is not shown, any other warning once per session
 	for _, text := range msg.result.Warnings {

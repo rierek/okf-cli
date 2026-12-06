@@ -65,8 +65,11 @@ func (m model) viewBody(innerH int) string {
 func (m model) listPane(outerW, innerH int) string {
 	s := m.search
 	title := "Results"
+	if s.mode != "" {
+		title += " · " + s.mode
+	}
 	if s.total > len(s.hits) {
-		title = fmt.Sprintf("Results · %d of %d", len(s.hits), s.total)
+		title += fmt.Sprintf(" · %d of %d", len(s.hits), s.total)
 	}
 	if len(s.hits) == 0 {
 		text := "Reading the catalogue…"

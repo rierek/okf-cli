@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/okf-cli/go/internal/find"
 )
@@ -126,6 +127,17 @@ func TestTypingSearchesLexicallyAfterThePause(t *testing.T) {
 	}
 	if m.focus != focusQuery {
 		t.Errorf("focus = %v: typing keeps the query field", m.focus)
+	}
+	if m.search.mode != "lexical" || !strings.Contains(ansi.Strip(m.View()), "Results · lexical") {
+		t.Errorf("mode = %q: the typing search shows as lexical in the result title", m.search.mode)
+	}
+}
+
+// Enter runs the hybrid search: the result title says semantic.
+func TestEnterSearchShowsSemanticMode(t *testing.T) {
+	_, m := search(t, onFixture(t, 120, 30), "deploy")
+	if m.search.mode != "semantic" || !strings.Contains(ansi.Strip(m.View()), "Results · semantic") {
+		t.Errorf("mode = %q: the enter search shows as semantic in the result title", m.search.mode)
 	}
 }
 
