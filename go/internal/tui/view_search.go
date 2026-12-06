@@ -40,6 +40,8 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.textBox(), w, h)
 	case overlayFilterMenu:
 		out = placeOverlay(out, m.filterMenuBox(), w, h)
+	case overlayRefresh:
+		out = placeOverlay(out, m.refreshBox(), w, h)
 	case overlayRoot:
 		out = placeOverlay(out, m.rootMenuBox(), w, h)
 	case overlayAgents:
@@ -131,22 +133,24 @@ func pick(cands []binding) []keybind.Binding {
 	return out
 }
 
-// header is the first line: the active root and the screen title at the left, the buffer count,
-// the index dots and the global key hints at the right. A root too long for the line shows its
-// tail behind "…", so the header never wraps.
+// header is the first line: the primary root (" +N" for N more selected roots) and the screen
+// title at the left, the buffer count, the index dots and the global key hints at the right. A
+// root too long for the line shows its tail behind "…", so the header never wraps.
 func (m model) header(innerW int) string {
 	title := screenTitles[m.screen]
 	right := m.dots() + "  " + m.bufferCount() + "  " + renderBindings(globalBindings(m.inInput()))
 	// The left side is "> root: title" and one gap cell.
-	room := innerW - lipgloss.Width(right) - lipgloss.Width("> : "+title) - 1
-	root := m.root
+	more := moreRoots(m.roots)
+	room := innerW - lipgloss.Width(right) - lipgloss.Width("> : "+title+more) - 1
+	full := tildePath(m.root)
+	root := full
 	if w := lipgloss.Width(root); room >= 1 && w > room {
 		// A wide cluster on the cut stays whole, so cut one cell more until the root fits.
 		for cut := w - room + 1; lipgloss.Width(root) > room; cut++ {
-			root = ansi.TruncateLeft(m.root, cut, "…")
+			root = ansi.TruncateLeft(full, cut, "…")
 		}
 	}
-	return breadcrumb(root, title, right, innerW)
+	return breadcrumb(root+more, title, right, innerW)
 }
 
 // queryRows is the height of the query box: its text row and the two border rows.

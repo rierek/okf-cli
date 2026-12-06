@@ -109,7 +109,7 @@ func TestSameFileIsOneEntryAcrossSearchesAndSpellings(t *testing.T) {
 	}
 
 	// Later search, other spelling: the root is the real path now.
-	m, _ = m.setRoot(real)
+	m, _ = m.setRoots([]string{real})
 	m = research(t, m, "deploy")
 	if got := m.search.hits[0].Abs; got == first.Abs || !strings.HasPrefix(got, real) {
 		t.Fatalf("hit path %q: want the real spelling, not %q", got, first.Abs)
@@ -143,7 +143,7 @@ func TestBufferSurvivesSearchesAndRootChange(t *testing.T) {
 		t.Errorf("buffer after a new search = %+v, want %+v", m.buf.Entries(), want)
 	}
 	other := fixtureRoot(t)
-	m, _ = m.setRoot(other)
+	m, _ = m.setRoots([]string{other})
 	if !strings.Contains(ansi.Strip(m.header(m.width-2)), "buffer 2") {
 		t.Errorf("header lost the count after the root change:\n%s", m.View())
 	}
@@ -245,7 +245,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	}
 	next, _ := press(m, "j")
 	above, below = split(next)
-	// Only the Path card names the file: other cards (the snippet) may link to its neighbours.
+	// Only the Path card names the file: other cards (the description) may link to its neighbours.
 	pathRow := ""
 	rows := next.bufferPreviewRows(300)
 	for i, r := range rows {
@@ -262,7 +262,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 }
 
 // pgdn scrolls the buffer preview, pgup and a move to another entry bring it back to the top;
-// the headings of the entry's file show in the preview.
+// the preview shows the entry under the cursor.
 func TestBufferPreviewScrolls(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = feed(m, tea.WindowSizeMsg{Width: 100, Height: 12})
@@ -273,13 +273,6 @@ func TestBufferPreviewScrolls(t *testing.T) {
 	rows := m.bufferPreviewRows(max(previewW-4, 1))
 	if len(rows) <= topH {
 		t.Fatal("preview fits the small terminal: the test proves nothing")
-	}
-	heads := headingsOf(m.buf.entries[0].Abs)
-	if len(heads) == 0 {
-		t.Fatal("the first entry has no H2 or H3 heading: the test proves nothing")
-	}
-	if !slices.ContainsFunc(rows, func(r string) bool { return strings.Contains(r, "- "+heads[0].Text) }) {
-		t.Errorf("preview lacks the heading %q of the file: %q", heads[0].Text, rows)
 	}
 	m, _ = press(m, "pgdn")
 	if m.bufScroll == 0 {

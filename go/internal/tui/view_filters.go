@@ -25,6 +25,14 @@ func tildePath(p string) string {
 	return p
 }
 
+// moreRoots is " +N" for N selected roots besides the primary one, "" for one root.
+func moreRoots(roots []string) string {
+	if len(roots) < 2 {
+		return ""
+	}
+	return " +" + strconv.Itoa(len(roots)-1)
+}
+
 // tail keeps the last w cells of s behind an ellipsis, as the end of a path tells roots apart.
 func tail(s string, w int) string {
 	if lipgloss.Width(s) <= w || w < 2 {
@@ -64,7 +72,8 @@ func (m model) filterBar(width int) string {
 		field := filterField(i)
 		cells[i] = gridCell{label: filterLabels[i], value: m.filters.filterValue(field, widths[i]-6)}
 	}
-	cells[fieldRoot].value = tail(tildePath(m.root), widths[0]-6)
+	more := moreRoots(m.roots)
+	cells[fieldRoot].value = tail(tildePath(m.root), widths[0]-6-len(more)) + more
 	focused := -1
 	if m.focus == focusFilter {
 		focused = int(m.filters.field)

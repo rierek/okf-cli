@@ -19,7 +19,7 @@ type maintenanceTask struct {
 	Body  string // the rest of the text, may be empty
 	Path  string // absolute path of the hit's file
 	Ref   string // `<bundle>/<id>`, the hit reference
-	Root  string // the active root
+	Root  string // the root that holds the concept
 }
 
 // tracker records a maintenance task and returns a short note for the success toast. Two kinds

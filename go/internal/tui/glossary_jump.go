@@ -10,11 +10,13 @@ import (
 	"github.com/rierek/okf-cli/go/internal/glossary"
 )
 
-// glossBack is one step back of the jump stack: the root and the view state before a jump.
+// glossBack is one step back of the jump stack: the selected roots and the view state before a
+// jump.
 type glossBack struct {
-	root, key string
-	f         gFilter
-	open      map[string]bool
+	roots []string
+	key   string
+	f     gFilter
+	open  map[string]bool
 }
 
 // jumpTarget is the foreign register and the entry ID a jump from n opens: a foreign term, or the
@@ -55,8 +57,8 @@ func (m model) jumpToSource() (tea.Model, tea.Cmd) {
 		return m.showToast(toastError, "Glossary not read", err.Error(), true)
 	}
 	from := m.gloss.set.Own.Scope
-	m.gloss.back = append(m.gloss.back, glossBack{m.root, m.gloss.cursorKey(), m.gloss.f, m.gloss.open})
-	m, cmd := m.enterRoot(root)
+	m.gloss.back = append(m.gloss.back, glossBack{slices.Clone(m.roots), m.gloss.cursorKey(), m.gloss.f, m.gloss.open})
+	m, cmd := m.enterRoots([]string{root})
 	m.gloss.f = gFilter{}
 	m.gloss.open = map[string]bool{"root": true}
 	m = m.showGlossary(set).landOn(set.Own.Scope, id).fixDetailFocus()
@@ -71,12 +73,12 @@ func (m model) jumpBack() (tea.Model, tea.Cmd) {
 		return m.showView(screenSearch)
 	}
 	b := m.gloss.back[len(m.gloss.back)-1]
-	set, err := glossary.OpenAll(b.root)
+	set, err := glossary.OpenAll(b.roots[0])
 	if err != nil {
 		return m.showToast(toastError, "Glossary not read", err.Error(), true)
 	}
 	m.gloss.back = m.gloss.back[:len(m.gloss.back)-1]
-	m, cmd := m.enterRoot(b.root)
+	m, cmd := m.enterRoots(b.roots)
 	m.gloss.f, m.gloss.open = b.f, b.open
 	m = m.showGlossary(set)
 	if i := slices.IndexFunc(m.gloss.rows, func(r grow) bool { return r.n.key == b.key }); i >= 0 {

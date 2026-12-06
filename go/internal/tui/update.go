@@ -16,7 +16,7 @@ import (
 
 // Init starts the blink of the focused query field.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.root, m.snapSeq), rememberRootCmd(m.root))
+	return tea.Batch(textinput.Blink, m.checkIndexes(), loadSnapshot(m.roots, m.snapSeq), rememberRootCmd(m.root))
 }
 
 // Update routes a message to its handler.
@@ -101,7 +101,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 //     where none is left, it dismisses a sticky toast.
 //  5. A focused text input takes the text keys; tab and shift+tab step the focus ring before it.
 //  6. The global keys outside a text input: A send, ? help, q quit dialog, y copy the buffer,
-//     r refresh the indexes, f and X filters, tab and shift+tab focus ring, / query field.
+//     r choose the index to refresh, f and X filters, tab and shift+tab focus ring, / query field.
 //  7. v and V step the layout, S L T Y B switch the view; both are inert in a text input and in
 //     the filter bar.
 //  8. The keys of the view.
@@ -118,6 +118,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyText(msg)
 	case overlayFilterMenu:
 		return m.keyFilterMenu(msg)
+	case overlayRefresh:
+		return m.keyRefresh(msg)
 	case overlayRoot:
 		return m.keyRoot(msg)
 	case overlayAgents:
@@ -150,7 +152,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Copy):
 		return m.copyBuffer()
 	case keybind.Matches(msg, keys.Refresh):
-		return m.startRefresh()
+		return m.openRefresh()
 	case keybind.Matches(msg, keys.Filter) && m.screen == screenSearch:
 		m.filters.field = fieldRoot
 		return m.setFocus(focusFilter)

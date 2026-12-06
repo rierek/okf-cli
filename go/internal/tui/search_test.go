@@ -174,81 +174,25 @@ func TestDetailPaneShowsTheFocusedHit(t *testing.T) {
 	rows := ansi.Strip(strings.Join(m.detailRows(400), "\n"))
 	for _, want := range []string{
 		h.Title, h.Type, h.Bundle, "─ Tags ", strings.Join(h.Tags, ", "), "─ Provenance ", h.Provenance,
-		"─ Tier ", h.Tier, "─ Stale ", "─ Path ", h.Abs, "─ Description ", h.Description, "─ Snippet ", h.Snippet, "─ Contents ",
+		"─ Tier ", h.Tier, "─ Stale ", "─ Path ", h.Abs, "─ Description ", h.Description,
 	} {
 		if !strings.Contains(rows, want) {
 			t.Errorf("detail pane lacks %q:\n%s", want, rows)
 		}
 	}
-	if h.Type == "" || h.Description == "" || h.Snippet == "" || len(h.Tags) == 0 {
-		t.Errorf("hit %+v: fixture hit should have type, description, snippet and tags", h)
+	for _, gone := range []string{"─ Snippet ", "─ Contents "} {
+		if strings.Contains(rows, gone) {
+			t.Errorf("detail pane shows the dropped card %q:\n%s", gone, rows)
+		}
+	}
+	if h.Type == "" || h.Description == "" || len(h.Tags) == 0 {
+		t.Errorf("hit %+v: fixture hit should have type, description and tags", h)
 	}
 	if !strings.HasPrefix(h.Abs, m.root+"/") || !strings.HasSuffix(h.Abs, h.Path+".md") {
 		t.Errorf("Abs = %q, want <root>/<path>.md", h.Abs)
 	}
 	if !strings.Contains(m.View(), h.Abs) {
 		t.Errorf("the absolute path is not on screen:\n%s", m.View())
-	}
-}
-
-// tocLevels2and3 is `okf toc <path> --level 0` filtered to H2 and H3, as "level text".
-func tocLevels2and3(t *testing.T, root, path string) []string {
-	t.Helper()
-	parsed, err := testApp().Parse([]string{"toc", path, "--level", "0", "--json"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := parsed.Handler(root, parsed.Args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	heads, _ := data.(pyjson.Obj).Get("headings")
-	var out []string
-	for _, h := range heads.([]pyjson.Obj) {
-		level, _ := h.Get("level")
-		text, _ := h.Get("text")
-		if level == 2 || level == 3 {
-			out = append(out, text.(string))
-		}
-	}
-	return out
-}
-
-// Criterion 8: the contents of every hit are the H2/H3 headings `okf toc --level 0` returns, in
-// document order.
-func TestDetailContentsMatchOkfToc(t *testing.T) {
-	m := onFixture(t, 200, 40)
-	withHeadings := 0
-	for _, q := range searchQueries {
-		_, done := search(t, m, q)
-		for i := range done.search.hits {
-			done = done.moveCursor(i)
-			var got []string
-			for _, h := range done.search.headings {
-				got = append(got, h.Text)
-			}
-			path := done.search.hits[i].Path
-			want := tocLevels2and3(t, m.root, path)
-			if !slices.Equal(got, want) {
-				t.Errorf("%s: contents = %v, want %v", path, got, want)
-			}
-			if len(want) > 0 {
-				withHeadings++
-				rows := strings.Join(done.detailRows(200), "\n")
-				at := -1
-				for _, text := range want {
-					next := strings.Index(rows[max(at, 0):], "- "+text)
-					if next < 0 {
-						t.Errorf("%s: detail lacks heading %q in order:\n%s", path, text, rows)
-						break
-					}
-					at = max(at, 0) + next + 1
-				}
-			}
-		}
-	}
-	if withHeadings == 0 {
-		t.Fatal("no fixture hit has H2/H3 headings: the test proves nothing")
 	}
 }
 
@@ -395,6 +339,25 @@ func TestBlankQueryListsTheSnapshot(t *testing.T) {
 	}
 }
 
+// A listing without a query, filters only, has no search mode: the title is plain Results.
+func TestFilterOnlyListingHasNoMode(t *testing.T) {
+	stateHome(t)
+	_, m := search(t, onFixture(t, 200, 40), "the")
+	if m.search.mode != "semantic" {
+		t.Fatalf("mode = %q after enter, want semantic", m.search.mode)
+	}
+	m.query.SetValue("") // a blank query with a filter lists without searching
+	m.search.asked = ""
+	m, cmd := choose(t, m, fieldType, "Recipe")
+	m = settle(t, m, cmd)
+	if m.search.query != "" || len(m.search.hits) == 0 || m.search.mode != "" {
+		t.Fatalf("query %q hits %d mode %q, want a filtered listing without a mode", m.search.query, len(m.search.hits), m.search.mode)
+	}
+	if pane := ansi.Strip(m.listPane(80, 10)); !strings.Contains(pane, "Results ─") || strings.Contains(pane, "Results ·") {
+		t.Errorf("list title is not exactly Results:\n%s", pane)
+	}
+}
+
 // v steps through split, detail and wide layouts and wraps; V steps back. The list shows unless the
 // layout is detail only; the preview shows in every layout, and the focus is never on a hidden pane.
 func TestLayoutCycle(t *testing.T) {
@@ -505,7 +468,7 @@ func TestPreviewShowsTheStalenessState(t *testing.T) {
 // previewRow is the value of the single-line card with the label in the preview, "" when it has
 // none. The preview is drawn narrow enough that the cards of a row stack, one per line.
 func previewRow(e *bufferEntry, label string) string {
-	rows := previewRows(e, nil, cardStackW-1)
+	rows := previewRows(e, "", cardStackW-1)
 	for i, r := range rows {
 		if strings.HasPrefix(ansi.Strip(r), "╭─ "+label+" ") && i+1 < len(rows) {
 			return strings.TrimSpace(strings.Trim(ansi.Strip(rows[i+1]), "│"))
@@ -520,7 +483,7 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 	long := bufferEntry{Title: "T", Bundle: "handbook", Tier: "unverified", VerifiedBeforeChange: true,
 		Status: "deprecated", SupersededBy: "handbook/a/very/long/path/of/the/new/concept.md"}
 	for _, w := range []int{100, 40} {
-		rows := previewRows(&long, nil, w)
+		rows := previewRows(&long, "", w)
 		for _, r := range rows {
 			if got := ansi.StringWidth(r); got != w {
 				t.Errorf("width %d: line %q is %d cells wide", w, ansi.Strip(r), got)
@@ -537,7 +500,7 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 			t.Errorf("width %d: a value is cut:\n%s", w, text)
 		}
 	}
-	plain := ansi.Strip(strings.Join(previewRows(&bufferEntry{Title: "T", Tier: "unverified"}, nil, 100), "\n"))
+	plain := ansi.Strip(strings.Join(previewRows(&bufferEntry{Title: "T", Tier: "unverified"}, "", 100), "\n"))
 	if strings.Contains(plain, "Verified") || strings.Contains(plain, "Superseded") {
 		t.Errorf("a concept without the lifecycle shows its cards:\n%s", plain)
 	}
@@ -563,13 +526,13 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 	cardsOn := func(w int, label string) int {
 		n := 0
-		for _, r := range previewRows(&bufferEntry{Title: "T"}, nil, w) {
+		for _, r := range previewRows(&bufferEntry{Title: "T"}, "", w) {
 			n += strings.Count(ansi.Strip(r), "╭─ "+label+" ")
 		}
 		return n
 	}
 	for _, w := range []int{100, cardStackW, cardStackW - 1} {
-		rows := previewRows(&bufferEntry{Title: "T"}, nil, w)
+		rows := previewRows(&bufferEntry{Title: "T"}, "", w)
 		var tops []string
 		for _, r := range rows {
 			if l := ansi.Strip(r); strings.Count(l, "╭") == 2 {
@@ -583,7 +546,7 @@ func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 			t.Errorf("width %d: cells missing", w)
 		}
 	}
-	if head := ansi.Strip(previewRows(&bufferEntry{Title: "T"}, nil, 80)[1]); !strings.Contains(head, "T · -") {
+	if head := ansi.Strip(previewRows(&bufferEntry{Title: "T"}, "", 80)[1]); !strings.Contains(head, "T · -") {
 		t.Errorf("head card %q lacks the dash for the bundle", head)
 	}
 }
@@ -591,7 +554,7 @@ func TestPreviewCellsStandTwoByTwo(t *testing.T) {
 // A deprecated status shows in the Warn text role, any other status plain.
 func TestPreviewShowsDeprecatedInTheWarnRole(t *testing.T) {
 	warn := func(status string) bool {
-		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, nil, cardStackW-1) {
+		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, "", cardStackW-1) {
 			if strings.Contains(ansi.Strip(r), status) {
 				return strings.Contains(r, theme.WarnText.Render(status))
 			}
@@ -645,7 +608,7 @@ func TestStatusMenuListsTheValuesOfTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts, err := loadOptions(fixtureRoot(t), all)
+	opts, err := loadOptions([]string{fixtureRoot(t)}, all)
 	if err != nil {
 		t.Fatal(err)
 	}

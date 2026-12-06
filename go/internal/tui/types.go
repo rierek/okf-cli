@@ -5,7 +5,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 
-	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
@@ -35,6 +34,7 @@ const (
 	overlayValueMenu    // value menu of a glossary card (Status, Language-neutral)
 	overlayFieldConfirm // confirmation of a card save that breaks another register
 	overlayGlossary     // rename and remove dialogs of the glossary view
+	overlayRefresh      // choice of the index to refresh
 )
 
 // screenKind is the screen under the overlays.
@@ -51,7 +51,8 @@ const (
 // model is the whole state of the TUI. Bubble Tea copies it on every message, so it holds values
 // and small structs; Update returns the changed copy.
 type model struct {
-	root     string // active catalogue root, absolute
+	root     string   // primary catalogue root, absolute: roots[0]; the glossary and every write use it
+	roots    []string // selected catalogue roots, absolute, in selection order; roots[0] == root
 	settings Settings
 
 	width, height int
@@ -67,8 +68,7 @@ type model struct {
 	buf       buffer // the session buffer: kept across searches, filter changes and root changes
 	bufCursor int    // entry under the cursor of screenBuffer
 
-	bufHeadings []catalogue.Heading // H2 and H3 of the entry under the cursor
-	bufScroll   int                 // rows the buffer preview is scrolled down
+	bufScroll int // rows the buffer preview is scrolled down
 
 	filters  filterState
 	rootMenu rootMenu // state of overlayRoot
@@ -90,6 +90,7 @@ type model struct {
 	fieldScroll int // rows the findings of overlayFieldConfirm are scrolled down
 
 	lexical, semantic indexDot // the two index dots of the header
+	refreshKeyVar     string   // variable the semantic endpoint lacks, read when the refresh dialog opens
 
 	warned map[string]bool // search warnings already toasted this session
 
@@ -110,7 +111,7 @@ func newModel(root string, settings Settings, settingsErr error) model {
 	q.PromptStyle = theme.Accent
 	q.PlaceholderStyle = theme.Placeholder
 	q.Focus()
-	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
+	m := model{now: time.Now, gloss: glossaryView{input: newGlossaryInput()}, tags: newCatalogueView(), types: newCatalogueView(), root: root, roots: []string{root}, settings: settings, focus: focusQuery, query: q, search: newSearchState(), snapSeq: 1, warned: map[string]bool{}}
 	m.lexical.checking, m.semantic.checking = true, true // Init starts both checks
 	if settingsErr != nil {
 		m, _ = m.showToast(toastError, "Invalid [tui] settings, defaults in use", settingsErr.Error(), true)

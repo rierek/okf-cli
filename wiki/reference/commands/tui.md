@@ -25,11 +25,13 @@ okf [--root ROOT | --global] tui
 - `okf --root <dir> tui` opens `<dir>`.
 - With no root at all, `okf tui` prints the message of `okf find` and exits with code 3. The TUI does not start.
 
-The TUI starts on the search screen. The header shows the active root. The query field has the focus: it sits in a rounded frame titled `Query`, teal while it has the focus. Every pane shows its title on its top border: `Query`, `Results`, `Preview`, `Buffer`, `Note`.
+The TUI starts on the search screen. The header shows the selected root, with ` +N` when N more roots are selected (see [Root](#root)). The query field has the focus: it sits in a rounded frame titled `Query`, teal while it has the focus. Every pane shows its title on its top border: `Query`, `Results`, `Preview`, `Buffer`, `Note`.
 
 ## Search
 
-The search runs without a query: the list shows every concept of the root, sorted by title, at most 50. The title reads `Results · 50 of <total>` when the list is cut. Type a query and the search runs after a pause of 150 ms, lexically (no embedding call). `enter` searches hybrid: it is `okf find <query> --limit 50` on the active root, run in the same process, with the semantic arm and its embedding call as for `okf find`.
+The search runs without a query: the list shows every concept of the selected roots, sorted by title, at most 50. Type a query and the search runs after a pause of 150 ms, lexically (no embedding call). `enter` searches hybrid: it is `okf find <query> --limit 50` on each selected root, run in the same process, with the semantic arm and its embedding call as for `okf find`.
+
+The title of the result list names the kind of search the hits answer and the cut: `Results · lexical` after typing, `Results · semantic` after `enter`, plain `Results` for the list without a query, and ` · 50 of <total>` at the end when the list is cut, for example `Results · semantic · 50 of 120`. A missing semantic index shows as a warning toast, as for `okf find`.
 
 - The search runs in the background. The TUI keeps reacting to keys and shows a spinner and `searching` at the right end of the query row until the answer arrives.
 - After `enter` the focus moves to the result list. Press `/` to edit the query again. A new search replaces the list. The answer of an older search never replaces a newer one.
@@ -41,9 +43,10 @@ The result list shows the title of every hit; type and bundle stand in the previ
 - a head card `Title · Bundle` with the type as a badge in its top border;
 - two rows of two cards: `Tier` and `Status`, then `Stale` and `Provenance` (`lexical` or `semantic`); a missing `status` shows `-`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A deprecated status shows in the warning colour; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists. In a narrow pane the cards of a row stack;
 - the card `Superseded by` with the target, when `superseded_by` is set, and the card `Verified` with `before the last change`, when every `verified` event is older than `generated.at`;
-- the cards `Tags` (from the frontmatter), `Path` (the absolute path `<root>/<path>.md`, which identifies the hit), `Description` and `Snippet`;
-- the card `Marker`, only for a glossary marker or term entry in the buffer;
-- the card `Contents`, only for a concept with a file: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3, the H3 indented.
+- the cards `Tags` (from the frontmatter), `Root` (only while several roots are selected: the root that holds the hit), `Path` (the absolute path `<root>/<path>.md`, which identifies the hit) and `Description`;
+- the card `Marker`, only for a glossary marker or term entry in the buffer.
+
+The preview shows no snippet and no table of contents: open a relevant hit in the editor with `e`.
 
 A value that is missing shows as `-`. The buffer view shows the same preview for the entry under the cursor.
 
@@ -57,16 +60,27 @@ Press `f` to focus the bar, or step into it with `tab`. `tab` and `shift+tab` wa
 
 ### Value menus
 
-The menus of Bundle, Type, Tag, Status and Tier are multi-select. `↑`/`↓` move the cursor, `space`, `x` or `enter` select or deselect a value, `X` clears all filters, and `esc` closes the menu. A search that already ran starts again on `esc` when the choice changed, so the list always shows the chosen filters. Before the first search the choice waits and applies to it.
+The menus of Bundle, Type, Tag, Status and Tier are multi-select, and they filter as you type. A query line `/ ▏` always stands above the values, with the hint `type to filter` while it is empty.
 
-The box is as wide as its longest value, up to the terminal width, so no value wraps; a value that is wider than the terminal ends in `…`. Press `/` to type a query: a query line appears and the menu lists only the values that match it (the letters of the query in order, case ignored), so long Bundle and Tag lists shrink to what you look for. While you type, every printable key is text. `enter` keeps the query and returns to the keys above; they now act on the filtered list. `esc` clears the query, a second `esc` closes the menu. The hint line of each menu names `enter`, `space` and `/`.
+| Key | In a value menu |
+|---|---|
+| printable keys | Type into the query, `/`, `x`, `j` and `k` too. The menu lists only the values that match it. |
+| `backspace` | Delete the last letter of the query. |
+| `↑`/`↓`, `shift+tab`/`tab` | Move the cursor. |
+| `space`, `enter` | Select or deselect the value under the cursor. |
+| `ctrl+x` | Clear every filter. |
+| `esc` | Clear the query; on an empty query, close the menu. |
 
-The menus list only values that exist in the active root:
+A value matches when the letters of the query appear in it in order, case ignored, so long Bundle and Tag lists shrink to what you look for. A search that already ran starts again when the menu closes and the choice changed, so the list always shows the chosen filters. Before the first search the choice waits and applies to it.
+
+The box is as wide as its longest value, up to 72 cells (and never wider than the terminal); a value or a query that is wider than the box ends in `…`. The hint line of each menu reads `space/enter toggle · ctrl+x clear · esc clear/close`.
+
+The menus list only values that exist in the selected roots; with several roots they list the union:
 
 - Bundle: the bundles `okf find` searches (the one named by `bundle` in `.okf.toml`, if set).
-- Type: the types registered in the root's `TYPES.md`.
-- Tag: the tags the root's concepts use.
-- Status: `draft`, `stable`, `deprecated`, then every other `status` value the concepts of the root hold, as written. Tier: `unverified`, `machine-confirmed`, `human-reviewed`; these three are the same in every root.
+- Type: the types registered in the roots' `TYPES.md` and the types their concepts use.
+- Tag: the tags the concepts use.
+- Status: `draft`, `stable`, `deprecated`, then every other `status` value the concepts hold, as written. Tier: `unverified`, `machine-confirmed`, `human-reviewed`; these three are the same in every root.
 
 ### How the choice becomes a filter
 
@@ -81,17 +95,32 @@ Bundle `handbook` and type `Runbook` give the hits of `okf find <query> --where 
 
 ### Root
 
-The header and the Root box show the active root. `enter` on the Root box opens the root menu. It lists the active root, the root of `~/.config/okf/config.toml` and every root you used in earlier sessions, most recent first. Choose one with `↑`/`↓` and `enter` or `space`, or move below the list and type a path (`~` and relative paths work as for `--root`; there `space` and `/` are text). `/` narrows the root list as in the value menus.
+The header and the Root box show the first selected root, with ` +N` when N more roots are selected; in a narrow box the path is cut at its start and ` +N` stays. `enter` on the Root box opens the root menu. It lists the selected roots, the root of `~/.config/okf/config.toml` and every root you used in earlier sessions, most recent first. Each row carries a box: `[x]` for a selected root, `[ ]` for the others.
 
-- The TUI runs the current query again on the new root and resets the index dots. The list of the old root is dropped.
-- Filter values the new root does not hold are dropped. A message names them.
-- A path that is not a directory, or holds no catalogue (`.okf.toml`, or `SPEC.md` and `TYPES.md`), is refused. The root stays, the menu stays open and a red message shows the reason.
+| Key | In the root menu |
+|---|---|
+| printable keys | On a root row: type a query that narrows the root list, as in the value menus. |
+| `↑`/`↓`, `shift+tab`/`tab` | Move the cursor over the roots and the path field below them. |
+| `space`, `enter` | On a root row: select or deselect the root. The only selected root stays selected. |
+| `enter` | In the path field: add the typed path to the list and select it; the menu stays open. |
+| `esc` | Clear the query; on an empty query, close the menu and switch to the selection. |
 
-The TUI remembers a root when it starts on it or switches to it. The list is in `tui.json` in `$XDG_STATE_HOME/okf/` (`~/.local/state/okf/` when the variable is unset), at most 20 roots. It is a state file of the TUI, outside every catalogue and outside the user config, which the TUI never writes.
+In the path field every key is text, `space` and `/` too; `~` and relative paths work as for `--root`. A path that is not a directory, or holds no catalogue (`.okf.toml`, or `SPEC.md` and `TYPES.md`), is refused: it stays off, the menu stays open and a red message shows the reason. Trying to deselect the only selected root shows `One root stays selected`.
+
+When the menu closes with another selection, the TUI drops the query, the filters and the list of the old roots, rechecks the index dots and lists the concepts of the new roots.
+
+- Search, the Tags and Types views and the buffer use every selected root. A concept two roots share (a nested or linked root) shows once.
+- The hits of several roots are mixed into one list by rank: the first hit of each root in selection order, then the second, and so on. A list without a query is sorted by title. The preview names the root of a hit in the `Root` card.
+- A root that cannot be read or searched shows as a warning while another root answers, once per session; only when every root fails is it an error.
+- The index dots and the refresh act on every selected root; a dot shows the worst state of the roots.
+- The glossary, the jump into a source project and every write use the first selected root. A maintenance task names the root that holds the hit.
+- The selection is not kept across sessions. A new start opens the root `okf tui` finds, alone.
+
+The TUI remembers a root when it starts on it or switches to a selection that holds it. The list is in `tui.json` in `$XDG_STATE_HOME/okf/` (`~/.local/state/okf/` when the variable is unset), at most 20 roots. It is a state file of the TUI, outside every catalogue and outside the user config, which the TUI never writes.
 
 ## Open a hit in the editor
 
-`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the preview pane shows the changed type, description, tags, snippet and headings. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
+`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the preview pane shows the changed type, description, tags and status. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
 
 The editor is the first of these that is set:
 
@@ -108,9 +137,9 @@ The session buffer collects hits across searches and roots, so that you can carr
 
 - `space` on the focused hit adds it to the buffer; a second `space` removes it. A buffered hit carries a `◆` in the result list. The header shows the number of entries as `buffer N`.
 - A file is one entry. The identity is the absolute path with symlinks resolved, so the same file found by a later search, or under another spelling of the root (a symlink, a trailing slash), shows as buffered and is never added twice.
-- The buffer keeps its entries across new searches, and across a change of the root. Every entry keeps a snapshot of title, absolute path, type, bundle, tags, description, snippet, provenance, tier, stale flag, status and `superseded_by`, so it survives a root change. Editing a buffered hit with `e` refreshes its snapshot.
+- The buffer keeps its entries across new searches, and across a change of the root. Every entry keeps a snapshot of title, absolute path, type, bundle, tags, description, provenance, tier, stale flag, status and `superseded_by`, so it survives a root change. Editing a buffered hit with `e` refreshes its snapshot.
 - `n` opens a text area for the note of the focused hit. A hit that is not buffered yet joins the buffer when you save a note that is not empty. `enter` saves, `ctrl+j` or `alt+enter` starts a new line, `esc` cancels, `ctrl+e` opens the text in the editor and puts the edited text back into the text area when the editor exits. Saving an empty note removes the note and keeps the entry.
-- `B` opens the buffer view. It lists the entries in the order they were added, each with title, type, bundle and a `✎` marker when the entry has a note. At the right, the `Preview` pane shows the entry under the cursor as the search screen shows a hit: type, bundle, tags, provenance, tier, stale flag, the absolute path, description, snippet and the table of contents. Below, the `Note` pane shows only the note of that entry, or `No note, press n to write one.` when it has none. The path does not appear in the `Note` pane.
+- `B` opens the buffer view. It lists the entries in the order they were added, each with title, type, bundle and a `✎` marker when the entry has a note. At the right, the `Preview` pane shows the entry under the cursor as the search screen shows a hit: type, bundle, tags, provenance, tier, stale flag, the root (several roots selected), the absolute path and the description. Below, the `Note` pane shows only the note of that entry, or `No note, press n to write one.` when it has none. The path does not appear in the `Note` pane.
 - In the buffer view: `j`/`k` move (the preview scrolls back to the top), `pgup` and `pgdn` page a preview that is taller than its pane, `x` removes the entry under the cursor, `n` writes its note, `C` clears the whole buffer after a red confirm dialog (`enter` or `y` clears, `esc` or `n` keeps the buffer), and `esc` goes back to the search.
 
 ## Hand-off
@@ -190,10 +219,11 @@ Inside the query field the letter keys type, so `q` and `?` are text there; the 
 | `f` | Focus the filter bar, on its root field. Outside the query field only. |
 | `←`/`h`, `→`/`l` | In the filter bar: previous or next field. |
 | `enter` | In the filter bar: open the menu of the focused field. |
-| `space`, `x` | In a value menu: select or deselect the value under the cursor. |
-| `/` | In a value menu or the root menu: type a query that narrows the list. |
+| `space`, `enter` | In a value menu or the root menu: select or deselect the value or root under the cursor. |
+| printable keys | In a value menu or the root menu: type a query that narrows the list. |
+| `ctrl+x` | In a value menu: clear every filter. |
 | `X` | Clear every filter but the root. Outside the query field only. |
-| `r` | Refresh both indexes: lexical, then semantic after a confirm. Outside the query field only. |
+| `r` | Choose the index to refresh: `l` lexical, `s` semantic, `r` both. Outside the query field only. |
 | `esc` | Walk back one step: clear the query field and leave it, leave the filter bar, go from detail to list, clear query and filters, leave the view. At the search root it does nothing but dismiss a sticky message. Close an overlay. |
 
 A sticky message shows `esc: dismiss` and stays until you press `esc`.
@@ -202,7 +232,7 @@ One overlay is open at a time and takes every key until it closes. The help over
 
 ## Command center
 
-`ctrl+k` opens a floating list of every action of the key map and every view, named `<verb>: <object>` (`add: note`, `add: task`, `view: buffer`, `view: types`, `view: tags`, `refresh: indexes`, `copy: buffer`, `send: buffer`, `show: help`, `app: quit`, ...). The key of an action stands at the right of its row. Type to filter fuzzily (the letters of the filter must appear in the name in order), `↑`/`↓` select, `enter` runs the entry, `esc` or `ctrl+k` closes the list. An open overlay keeps `ctrl+k`: no second overlay opens on top of it.
+`ctrl+k` opens a floating list of every action of the key map and every view, named `<verb>: <object>` (`add: note`, `add: task`, `view: buffer`, `view: types`, `view: tags`, `refresh: index`, `copy: buffer`, `send: buffer`, `show: help`, `app: quit`, ...). The key of an action stands at the right of its row. Type to filter fuzzily (the letters of the filter must appear in the name in order), `↑`/`↓` select, `enter` runs the entry, `esc` or `ctrl+k` closes the list. An open overlay keeps `ctrl+k`: no second overlay opens on top of it.
 
 An entry runs what its key runs, wherever the focus was: `add: note` opens the note box of the focused hit, `show: help` opens the help. An entry that needs a hit says so in a message when there is none; the buffer-view entries `remove: entry` and `clear: buffer` say that they work in the buffer view. The glossary entries `rename: entry`, and `remove: register entry` press `R` and `D` and say that they work in the glossary view when it is not open; like the keys, they act only on the entry under the cursor.
 
@@ -260,7 +290,7 @@ The command center lists only the commands that apply in the current view, so `v
 
 ## Index dots and refresh
 
-The right part of the header shows two labelled dots, one for the lexical (FTS) index and one for the semantic index. The TUI checks both in the background when it starts and when the root changes; the dots appear within moments and never block input.
+The right part of the header shows two labelled dots, one for the lexical (FTS) index and one for the semantic index. The TUI checks both in the background when it starts and when the root selection changes; with several roots a dot shows the worst state of the roots (red over yellow over green); the dots appear within moments and never block input.
 
 | Dot | Lexical index | Semantic index |
 |---|---|---|
@@ -269,12 +299,17 @@ The right part of the header shows two labelled dots, one for the lexical (FTS) 
 | red | absent | absent |
 | grey | not checked yet | unavailable: the variable named in `key_env` of `[embedding]` is not set |
 
-A half-filled dot (`◐`) means a check or a refresh of that index is running; it keeps its colour until the result is in. The dots are half filled from the start until the first check returns. Pressing `r` while a check or refresh is running starts nothing and shows a message; press `r` again when the dot is full.
+A half-filled dot (`◐`) means a check or a refresh of that index is running; it keeps its colour until the result is in. The dots are half filled from the start until the first check returns. Choosing an index while its check or refresh is running starts nothing and shows a message; choose it again when the dot is full.
 
-Press `r` outside the query field. It refreshes both indexes in a chain:
+Press `r` outside the query field. The dialog `Refresh index` asks which index to refresh; `esc` cancels.
 
-- First the lexical index is rebuilt at once, as `okf build-index` does. A new index keeps the choice of the current one (with or without topics).
-- Then the concepts without a current embedding are embedded, as `okf build-semantic-index` does. A dialog names the number of concepts first and sends nothing to the embedding endpoint until you confirm with `enter` or `y`; `esc` or `n` skips it. Without the variable named in `key_env` the chain ends after the lexical step with a sticky warning that names the variable. With nothing to embed the message reads `Indexes current`.
+| Key | Refreshes |
+|---|---|
+| `l` | The lexical index, rebuilt at once as `okf build-index` does. |
+| `s` | The semantic index: embeds the concepts without a current one, as `okf build-semantic-index` does. |
+| `r` | Both: the lexical index, then the semantic one. |
+
+A new lexical index keeps the choice of the current one (with or without topics). Before the semantic step a dialog names the number of concepts and sends nothing to the embedding endpoint until you confirm with `enter` or `y`; `esc` or `n` skips it. With nothing to embed the message reads `Indexes current`. Without the variable named in `key_env` the dialog shows the `s` line greyed, `s` shows a warning that names the variable, and `r` ends after the lexical step with a sticky warning that names it. With several roots selected, each step runs on every root in turn and stops at the first failure.
 
 Both refreshes run in the background. A message reports the end and the dot is checked again, so it turns green on success. If a refresh fails, the dot keeps its colour and a red message shows the error; `esc` outside the query field dismisses it.
 
@@ -315,7 +350,7 @@ The TUI reads `[tui.tracker]` when you press `t`, so you can change it without a
 | `OKF_TASK_BODY` | The rest of the text, surrounding blank lines removed; may be empty. |
 | `OKF_TASK_PATH` | The absolute path of the hit's file. |
 | `OKF_TASK_REF` | The hit reference `<bundle>/<id>`, without `.md`. |
-| `OKF_TASK_ROOT` | The active root. |
+| `OKF_TASK_ROOT` | The selected root that holds the hit. |
 
 The environment of the TUI passes on as well. The command runs without a terminal on stdin; it must not ask questions. Its first stdout line shows in the toast. A non-zero exit shows stderr (the exit status when stderr is empty) in a red message, and the text area opens again.
 

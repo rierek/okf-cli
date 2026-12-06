@@ -25,7 +25,7 @@ func pickCmd(m model, filter string) model {
 func TestPaletteCoversKeyMap(t *testing.T) {
 	notCommands := []string{"Up", "Down", "Top", "Bottom", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
 		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
-		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
+		"FieldPrev", "FieldNext", "Open", "Toggle", "MenuClear", "FacetApply", "TextSave", "TextNewline", "TextEdit",
 		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
 		"GlossaryStatus", "GlossaryNeutral", "GlossarySummary", "GlossaryDescription",
 		"GlossaryAliases", "GlossaryAvoid", "GlossaryParents", "GlossaryCollections", "GlossaryReferences"}
@@ -46,7 +46,7 @@ func TestPaletteCoversKeyMap(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"add: note", "add: task", "view: buffer", "view: types", "view: tags",
-		"refresh: indexes", "copy: buffer", "send: buffer", "show: help", "app: quit"} {
+		"refresh: index", "copy: buffer", "send: buffer", "show: help", "app: quit"} {
 		if !slices.ContainsFunc(paletteCommands(), func(c command) bool { return c.name == want }) {
 			t.Errorf("no command %q", want)
 		}
@@ -125,8 +125,8 @@ func TestPaletteRunsKeyActions(t *testing.T) {
 		t.Errorf("show: help: overlay = %v", n.overlay)
 	}
 	m.lexical = indexDot{}
-	if n := pickCmd(m, "refresh: indexes"); !n.lexical.busy {
-		t.Error("refresh: indexes starts no lexical rebuild")
+	if n := pickCmd(m, "refresh: index"); n.overlay != overlayRefresh {
+		t.Errorf("refresh: index: overlay = %v, want the refresh dialog", n.overlay)
 	}
 	if n := pickCmd(m, "view: buffer"); n.screen != screenBuffer {
 		t.Errorf("view: buffer: screen = %v", n.screen)

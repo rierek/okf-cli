@@ -1,4 +1,4 @@
-// The filters of the search: the bar's state, the menu values of the active root, the --where
+// The filters of the search: the bar's state, the menu values of the selected roots, the --where
 // expression the TUI builds from the choices, and the keys of the bar and of its value menus.
 // Pattern from lif internal/tui/box_filter_facets.go at commit 2056715, adapted: the facets are
 // okf's, a choice reruns the search, and the expression goes to the where compiler.
@@ -49,8 +49,8 @@ var (
 type filterState struct {
 	field    filterField                // the focused field of the bar
 	selected [filterFieldCount][]string // chosen values per field, in menu order; the root is no filter
-	options  [filterFieldCount][]string // the menu values of the active root
-	loaded   bool                       // options hold the values of the active root
+	options  [filterFieldCount][]string // the menu values of the selected roots
+	loaded   bool                       // options hold the values of the selected roots
 	cursor   int                        // the cursor of the open value menu, over the list the query leaves
 	search   menuSearch                 // the query of the open value menu
 	before   string                     // the expression when the open menu opened
@@ -66,23 +66,30 @@ func (f filterState) active() bool {
 	return false
 }
 
-// loadOptions reads the values the menus of root offer: its search bundles, the types TYPES.md
-// registers and the concepts of hits (the snapshot) use, the tags and the status values the
-// concepts use, the spec status values first, and the fixed tier values. A value the where grammar cannot express (one that holds both
-// quote kinds) is left out.
-func loadOptions(root string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
-	searchBundles, err := catalogue.ListSearchBundles(root, false)
-	if err != nil {
-		return opts, err
-	}
-	bundles := catalogue.BundleNames(searchBundles)
-	registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
-	if err != nil {
-		return opts, err
-	}
+// loadOptions reads the values the menus of roots offer: their search bundles, the types their
+// TYPES.md register and the concepts of hits (the snapshot) use, the tags and the status values the
+// concepts use, the spec status values first, and the fixed tier values. A value the where grammar
+// cannot express (one that holds both quote kinds) is left out.
+func loadOptions(roots []string, hits []find.Hit) (opts [filterFieldCount][]string, err error) {
+	var bundles []string
 	types, tags, statuses := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for t := range registered {
-		types[t] = true
+	for _, root := range roots {
+		searchBundles, err := catalogue.ListSearchBundles(root, false)
+		if err != nil {
+			return opts, inRoot(roots, root, err)
+		}
+		for _, b := range catalogue.BundleNames(searchBundles) {
+			if !slices.Contains(bundles, b) {
+				bundles = append(bundles, b)
+			}
+		}
+		registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
+		if err != nil {
+			return opts, inRoot(roots, root, err)
+		}
+		for t := range registered {
+			types[t] = true
+		}
 	}
 	for _, h := range hits {
 		if h.Type != "" {
@@ -128,7 +135,7 @@ func expressible(values []string) []string {
 	})
 }
 
-// ensureOptions loads the menu values of the active root once; a failure is an error toast and the
+// ensureOptions loads the menu values of the selected roots once; a failure is an error toast and the
 // menus stay empty until the next try. Before the snapshot is read it shows an info toast and
 // loads nothing.
 func (m model) ensureOptions() (model, tea.Cmd) {
@@ -141,7 +148,7 @@ func (m model) ensureOptions() (model, tea.Cmd) {
 		}
 		return m.showToast(toastInfo, "Reading the catalogue…", "", false)
 	}
-	opts, err := loadOptions(m.root, m.snap.hits)
+	opts, err := loadOptions(m.roots, m.snap.hits)
 	if err != nil {
 		return m.showToast(toastError, "Reading the filter values failed", err.Error(), false)
 	}
@@ -289,10 +296,10 @@ func (m model) openFilterField() (model, tea.Cmd) {
 	return m, nil
 }
 
-// keyFilterMenu handles input while a value menu is open (full capture): up and down move the
-// cursor, space, x and enter flip the value under it, / types a query that narrows the list, X
-// clears every filter, esc clears a query or else closes the menu and reruns the search when the
-// choice changed. The cursor indexes the list the query leaves.
+// keyFilterMenu handles input while a value menu is open (full capture): printable keys type a
+// query that narrows the list, up and down (shift+tab, tab) move the cursor, space and enter flip
+// the value under it, ctrl+x clears every filter, esc clears a query or else closes the menu and
+// reruns the search when the choice changed. The cursor indexes the list the query leaves.
 func (m model) keyFilterMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	field := m.filters.field
 	if search, before, handled := m.filters.search.edit(msg); handled {
@@ -304,15 +311,15 @@ func (m model) keyFilterMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	visible := m.filters.visible()
 	switch {
-	case keybind.Matches(msg, keys.Up):
+	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut):
 		m.filters.cursor = max(m.filters.cursor-1, 0)
-	case keybind.Matches(msg, keys.Down):
+	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn):
 		m.filters.cursor = max(min(m.filters.cursor+1, len(visible)-1), 0)
 	case keybind.Matches(msg, keys.Toggle), keybind.Matches(msg, keys.Open):
 		if m.filters.cursor < len(visible) {
 			m.filters = m.filters.reselect(field, visible[m.filters.cursor])
 		}
-	case keybind.Matches(msg, keys.FilterClear):
+	case keybind.Matches(msg, keys.MenuClear):
 		m.filters.selected = [filterFieldCount][]string{}
 	case keybind.Matches(msg, keys.Back):
 		m.overlay = overlayNone
@@ -323,56 +330,38 @@ func (m model) keyFilterMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// menuSearch is the query of a menu: the text and whether the keys type it. It is the `/` search
-// of the help overlay: printable keys are text while typing, enter keeps the term, esc clears it.
-type menuSearch struct {
-	query  string
-	typing bool
-}
+// menuSearch is the query of a menu: the text the printable keys type, always on. It is shared by
+// the value menus and the root menu.
+type menuSearch struct{ query string }
 
-// edit applies msg when the search owns it and reports the query before the key. Up, down and
-// tab stay with the menu while typing; outside typing only `/` and esc on a non-empty query
-// belong to the search.
+// edit applies msg when the query owns it and reports the query before the key: a printable key
+// appends, backspace deletes the last rune, esc clears a non-empty query. Every other key (arrows,
+// tab, enter, space, ctrl+x, esc on an empty query) stays with the menu.
 func (s menuSearch) edit(msg tea.KeyMsg) (menuSearch, string, bool) {
 	before := s.query
-	if !s.typing {
-		switch {
-		case keybind.Matches(msg, keys.Search):
-			s.typing = true
-			return s, before, true
-		case keybind.Matches(msg, keys.Back) && s.query != "":
-			return menuSearch{}, before, true
-		}
-		return s, before, false
-	}
 	switch {
-	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), keybind.Matches(msg, keys.FocusOut):
-		return s, before, false
-	case keybind.Matches(msg, keys.Back):
-		return menuSearch{}, before, true
-	case keybind.Matches(msg, keys.ShowDetail):
-		s.typing = false
+	case msg.Type == tea.KeyRunes:
+		s.query += string(msg.Runes)
 	case msg.Type == tea.KeyBackspace:
 		if r := []rune(s.query); len(r) > 0 {
 			s.query = string(r[:len(r)-1])
 		}
-	case msg.Type == tea.KeyRunes, msg.Type == tea.KeySpace:
-		s.query += string(msg.Runes)
+	case keybind.Matches(msg, keys.Back) && s.query != "":
+		s.query = ""
+	default:
+		return s, before, false
 	}
 	return s, before, true
 }
 
-// line renders the query line: the typed text with a caret while typing.
+// line renders the query line: the typed text with a caret, or a hint while it is empty.
 func (s menuSearch) line() string {
-	line := theme.Accent.Render("/ ") + theme.Header.Render(s.query)
-	if s.typing {
-		line += theme.Accent.Render("▏")
+	line := theme.Accent.Render("/ ") + theme.Header.Render(s.query) + theme.Accent.Render("▏")
+	if s.query == "" {
+		line += theme.Placeholder.Render("type to filter")
 	}
 	return line
 }
-
-// shown reports whether the query line is on screen.
-func (s menuSearch) shown() bool { return s.typing || s.query != "" }
 
 // visible is the menu list of the focused field that the query leaves, in menu order.
 func (f filterState) visible() []string {
@@ -383,22 +372,19 @@ func (f filterState) visible() []string {
 	return slices.DeleteFunc(slices.Clone(opts), func(o string) bool { return !fuzzyMatch(f.search.query, o) })
 }
 
+// menuToggle is the footer hint of the menus whose rows toggle with space or enter.
+var menuToggle = keybind.NewBinding(keybind.WithKeys(" ", "enter"), keybind.WithHelp("space/enter", "toggle"))
+
 // filterMenuBox renders the value menu of the focused field. The box is as wide as the longest
-// option of the field and the longer of the two footers need, up to the medium box; a longer
+// option of the field and the footer need, up to the medium box; a longer
 // option or query line ends in an ellipsis.
 func (m model) filterMenuBox() string {
 	field := m.filters.field
 	opts := m.filters.options[field]
 	visible := m.filters.visible()
 	const rowChrome = 2 + 3 + 1 // cursor column, box, space
-	footerIdle := renderBindings([]keybind.Binding{relabel(keys.Toggle, "toggle"), relabel(keys.Search, "search"), relabel(keys.FilterClear, "clear"), relabel(keys.Back, "close")})
-	footerTyping := theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
-	footer := footerIdle
-	if m.filters.search.typing {
-		footer = footerTyping
-	}
-	// Both footers size the box, so it keeps its width when / starts the search.
-	need := max(lipgloss.Width(footerIdle), lipgloss.Width(footerTyping))
+	footer := renderBindings([]keybind.Binding{menuToggle, relabel(keys.MenuClear, "clear"), relabel(keys.Back, "clear/close")})
+	need := lipgloss.Width(footer)
 	for _, o := range opts {
 		need = max(need, rowChrome+lipgloss.Width(o))
 	}
@@ -420,18 +406,13 @@ func (m model) filterMenuBox() string {
 		rows = []string{theme.Label.Render("  no match")}
 	}
 	_, h := m.size()
-	lead := 1 // the footer
-	if m.filters.search.shown() {
-		lead++
-	}
+	lead := 2 // the footer and the query line
 	rows = windowAround(rows, max(h-9-lead, 3), m.filters.cursor)
 	title := filterLabels[field]
 	if len(visible) > len(rows) {
 		title += fmt.Sprintf(" %d/%d", m.filters.cursor+1, len(visible))
 	}
 	body := strings.Join(rows, "\n")
-	if m.filters.search.shown() {
-		body = truncate(m.filters.search.line(), w-2) + "\n" + body
-	}
+	body = truncate(m.filters.search.line(), w-2) + "\n" + body
 	return modalPanel(title, body, footer, w, theme.BorderFocus)
 }

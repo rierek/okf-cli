@@ -94,7 +94,7 @@ func paletteCommands() []command {
 		{"clear: buffer", k.BufferClear, press(k.BufferClear), model.hasEntries},
 		{"copy: buffer", k.Copy, func(m model) (tea.Model, tea.Cmd) { return m.copyBuffer() }, model.bufferFilled},
 		{"send: buffer", k.Send, func(m model) (tea.Model, tea.Cmd) { return m.send() }, model.bufferFilled},
-		{"refresh: indexes", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.startRefresh() }, nil},
+		{"refresh: index", k.Refresh, func(m model) (tea.Model, tea.Cmd) { return m.openRefresh() }, nil},
 		{"show: help", k.Help, func(m model) (tea.Model, tea.Cmd) { return m.openHelp(), nil }, nil},
 		{"app: quit", k.Quit, func(m model) (tea.Model, tea.Cmd) { return m.askQuit() }, nil},
 	}

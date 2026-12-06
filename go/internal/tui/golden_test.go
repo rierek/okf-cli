@@ -24,7 +24,7 @@ func goldenSearch(t *testing.T) model {
 	t.Helper()
 	m := sized(t, nil)
 	hits := goldenHits()
-	m.snap = snapshot{root: testRoot, hits: hits, loaded: true}
+	m.snap = snapshot{hits: hits, loaded: true}
 	m = m.showHits(hits, len(hits))
 	m.focus = focusList
 	return m

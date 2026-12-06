@@ -20,7 +20,7 @@ type keyMap struct {
 	PageUp     keybind.Binding // pgup: scroll a preview up by a page
 	PageDown   keybind.Binding // pgdn: scroll a preview down by a page
 	ShowDetail keybind.Binding // enter: take the row of a menu or the palette
-	Pick       keybind.Binding // space: take the root under the cursor of the root menu
+	Pick       keybind.Binding // space: toggle the root under the cursor of the root menu
 
 	// Focus ring: tab and shift+tab step the focus to the next and previous target.
 	FocusIn  keybind.Binding
@@ -43,7 +43,7 @@ type keyMap struct {
 	Help    keybind.Binding // ?: help overlay, outside text input
 	Quit    keybind.Binding // q: quit, after a confirm dialog
 	QuitNow keybind.Binding // ctrl+c: quit at once, from every state (handled first in handleKey)
-	Refresh keybind.Binding // r: refresh both indexes (outside text inputs)
+	Refresh keybind.Binding // r: choose the index to refresh (outside text inputs)
 
 	Copy         keybind.Binding // y: copy the export of the buffer to the clipboard
 	Send         keybind.Binding // A: hand the buffer to an agent pane, else the clipboard
@@ -58,8 +58,9 @@ type keyMap struct {
 	FieldPrev   keybind.Binding // left, h: previous filter field
 	FieldNext   keybind.Binding // right, l: next filter field
 	Open        keybind.Binding // enter: open the menu of the focused filter field, take a menu row
-	Toggle      keybind.Binding // space, x: flip a menu value
+	Toggle      keybind.Binding // space: flip a menu value
 	FilterClear keybind.Binding // X: clear every filter but the root
+	MenuClear   keybind.Binding // ctrl+x: clear every filter inside a value menu
 	FacetApply  keybind.Binding // enter: make the value under the cursor the filter of the search
 
 	TextSave    keybind.Binding // enter: save the text box
@@ -100,7 +101,7 @@ func newKeyMap() keyMap {
 		PageUp:     bind("page up", "pgup", "pgup"),
 		PageDown:   bind("page down", "pgdn", "pgdown"),
 		ShowDetail: bind("open", "enter", "enter"),
-		Pick:       bind("take row", "space", " "),
+		Pick:       bind("toggle row", "space", " "),
 
 		FocusIn:  bind("next focus", "tab", "tab"),
 		FocusOut: bind("previous focus", "shift+tab", "shift+tab"),
@@ -122,7 +123,7 @@ func newKeyMap() keyMap {
 		Help:    bind("help", "?", "?"),
 		Quit:    bind("quit", "q", "q"),
 		QuitNow: bind("quit now", "ctrl+c", "ctrl+c"),
-		Refresh: bind("refresh indexes", "r", "r"),
+		Refresh: bind("refresh index", "r", "r"),
 
 		Copy:         bind("copy buffer", "y", "y"),
 		Send:         bind("send to agent", "A", "A"),
@@ -137,8 +138,9 @@ func newKeyMap() keyMap {
 		FieldPrev:   bind("previous field", "←/h", "left", "h"),
 		FieldNext:   bind("next field", "→/l", "right", "l"),
 		Open:        bind("open menu", "enter", "enter"),
-		Toggle:      bind("toggle value", "space/x", " ", "x"),
+		Toggle:      bind("toggle value", "space", " "),
 		FilterClear: bind("clear filters", "X", "X"),
+		MenuClear:   bind("clear filters (menu)", "ctrl+x", "ctrl+x"),
 		FacetApply:  bind("filter search", "enter", "enter"),
 
 		TextSave:    bind("save", "enter", "enter"),
@@ -197,7 +199,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Menus", nil, []keybind.Binding{k.ArrowUp, k.ArrowDown, k.ShowDetail, k.Pick}},
 		{"Global", nil, []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow, k.Send, k.Copy, k.ToastDismiss}},
 		{"Index", nil, []keybind.Binding{k.Refresh}},
-		{"Filters", nil, []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
+		{"Filters", nil, []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear, k.MenuClear}},
 		{"Facets", []screenKind{screenTags, screenTypes}, []keybind.Binding{k.FacetApply}},
 		{"Glossary", gloss, []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryRename, k.GlossaryRemove, k.GlossaryJump}},
 		{"Cards", gloss, []keybind.Binding{k.CardEdit, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
