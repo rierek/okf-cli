@@ -237,7 +237,7 @@ The command center lists only the commands that apply in the current view, so `v
 | `X` | Reset `Show` and `Registers` to their defaults. |
 | `/` | Focus the query field of the view; it filters live, `esc` clears it, `tab` leaves it. |
 | `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. The head card shows `(R)` when it acts. |
-| `O` | Open the project of the foreign term or collection reference under the cursor, with the cursor on the entry. The head card shows `(O)` when it acts. |
+| `O` | Open the source project of a foreign entry; the head card shows `(O)` when it acts. |
 | `D` | Remove the own entry under the cursor: the plan, then confirm, or the refusal with every place. |
 | `s`, `n` | Own term: set Status (draft term only) or Language-neutral in a value menu; saves at once. |
 | `c`, `d` | Own term: edit Summary or Description in the text box; `enter` saves at once. |
