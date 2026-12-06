@@ -1,16 +1,21 @@
 package navigation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/linkscan"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func refsSpec() cli.Spec {
@@ -40,12 +45,17 @@ func fieldValue(field string) any {
 	return field
 }
 
-// fieldLabel is the text-mode mark of a path-field link: `  [superseded_by]`.
-func fieldLabel(field string) string {
-	if field == "" {
-		return ""
+// checkStep is the `okf check` of the bundle a file lives in (the whole catalogue when it sits outside one).
+func checkStep(scanRoot, target string) string {
+	abs, err := catalogue.Abspath(target)
+	if err != nil {
+		return "okf check"
 	}
-	return "  [" + field + "]"
+	rel, err := filepath.Rel(scanRoot, abs)
+	if bundle, _, ok := strings.Cut(filepath.ToSlash(rel), "/"); err == nil && ok && bundle != ".." {
+		return "okf check " + bundle
+	}
+	return "okf check"
 }
 
 // runRefs is Python cmd_refs: the inbound and outbound links of one file: markdown links and, labelled with
@@ -100,7 +110,11 @@ func runRefs(root string, a *cli.Args) (any, error) {
 			out = append(out, outbound{l.Raw, shown, l.Field, l.Exists, l.External})
 		}
 	}
+	missing := slices.ContainsFunc(out, func(l outbound) bool { return !l.exists && !l.external })
 	if a.JSON {
+		if missing {
+			envelope.Next(checkStep(scanRoot, target))
+		}
 		abs, err := catalogue.Abspath(target)
 		if err != nil {
 			return nil, err
@@ -126,32 +140,39 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		}
 		return d, nil
 	}
-	w := newOut()
-	defer w.Flush()
+	paint := textout.Stdout()
+	var sections, counts []string
 	if wantIn {
-		printf(w, "inbound (%d):\n", len(hits))
-		for _, h := range hits {
-			printf(w, "  %s  ->  %s%s\n", h.Source, h.Raw, fieldLabel(h.Field))
+		rows := make([][]string, len(hits))
+		for i, h := range hits {
+			rows[i] = []string{h.Source, h.Raw, h.Field}
 		}
-		if len(hits) == 0 {
-			printf(w, "  (none)\n")
+		if t := textout.Table([]string{"Source", "Link", "Field"}, rows); t != "" {
+			sections = append(sections, t)
 		}
+		counts = append(counts, fmt.Sprintf("%d inbound", len(hits)))
 	}
 	if wantOut {
-		printf(w, "outbound (%d):\n", len(out))
-		for _, l := range out {
-			missing := ""
+		rows := make([][]string, len(out))
+		for i, l := range out {
+			status := "ok"
 			switch {
 			case l.external:
-				missing = "  [external]"
+				status = "external"
 			case !l.exists:
-				missing = "  [missing]"
+				status = "missing"
 			}
-			printf(w, "  %s  ->  %s%s%s\n", l.link, l.target, fieldLabel(l.field), missing)
+			rows[i] = []string{l.link, l.target, l.field, paint(status)}
 		}
-		if len(out) == 0 {
-			printf(w, "  (none)\n")
+		if t := textout.Table([]string{"Link", "Target", "Field", "Status"}, rows); t != "" {
+			sections = append(sections, t)
 		}
+		counts = append(counts, fmt.Sprintf("%d outbound", len(out)))
+	}
+	stdio.Print(strings.Join(sections, "\n"))
+	stdio.Printf("refs: %s\n", strings.Join(counts, ", "))
+	if missing {
+		envelope.Next(checkStep(scanRoot, target))
 	}
 	return nil, nil
 }
