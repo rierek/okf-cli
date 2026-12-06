@@ -3,7 +3,6 @@ package find
 import (
 	"math"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -14,6 +13,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/rank"
 	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -56,7 +56,7 @@ func rankLexically(root, query string, terms []string, limit int, filters *where
 // path contract.
 func noteMissing(note func(string), missing []string, rebuild string) {
 	if len(missing) > 0 {
-		note("index lists " + strconv.Itoa(len(missing)) + " path(s) that name no file (e.g. " + missing[0] + "); run " + rebuild)
+		note("index lists " + textout.Plural(len(missing), "path", "paths") + " that name no file (e.g. " + missing[0] + "); run " + rebuild)
 	}
 }
 

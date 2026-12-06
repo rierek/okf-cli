@@ -13,6 +13,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/linkscan"
 	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Obsidian's native link form. The markdown-link scanners anchor on "](", so none of them sees a
@@ -290,7 +291,7 @@ func CheckedBundles(cfg map[string]any, root string) map[string]bool {
 	}
 	sort.Strings(unknown)
 	if len(unknown) > 0 {
-		envelope.Note("wikilink_checked_bundles names non-bundle(s): " + strings.Join(unknown, ", ") +
+		envelope.Note("wikilink_checked_bundles names " + textout.Plural(len(unknown), "non-bundle", "non-bundles") + ": " + strings.Join(unknown, ", ") +
 			" — no file will be checked for them")
 	}
 	return out
@@ -323,5 +324,5 @@ func CheckWikilinkResolvable(bundle, rel, text string, checked map[string]bool, 
 	if len(bad) == 0 {
 		return nil
 	}
-	return []string{"unresolved wikilink target(s): " + strings.Join(bad, ", ")}
+	return []string{textout.Plural(len(bad), "unresolved wikilink target", "unresolved wikilink targets") + ": " + strings.Join(bad, ", ")}
 }

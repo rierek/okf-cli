@@ -47,6 +47,9 @@ func TestSyncUpdateReformatsLinkFormOnly(t *testing.T) {
 	if err != nil || !strings.Contains(out, "updated 0 blocks, 1 reformatted") {
 		t.Fatalf("sync-update: %v\n%s", err, out)
 	}
+	if !strings.HasSuffix(out, "\nNext: okf sync-status\n") {
+		t.Errorf("an applied sync-update does not end with the sync-status step:\n%s", out)
+	}
 	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "[t](../../own/target.md)") || strings.Contains(got, "](/own/") {
 		t.Errorf("consumer not reformatted:\n%s", got)
 	}

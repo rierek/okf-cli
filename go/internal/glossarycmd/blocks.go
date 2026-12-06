@@ -175,7 +175,7 @@ func answerDocs(root string, heal *healing, edits []*glossary.DocEdit, a *cli.Ar
 		stdio.Print(docsText(edits, heal, a))
 	}
 	if failed > 0 {
-		return nil, okferr.WithResult(okferr.InvalidInput, fmt.Sprintf("%d block(s) or marker(s) left as they were", failed), data)
+		return nil, okferr.WithResult(okferr.InvalidInput, textout.Plural(failed, "block or marker", "blocks or markers")+" left unchanged", data)
 	}
 	nextStep(a, heal.changed() || slices.ContainsFunc(edits, (*glossary.DocEdit).Changed))
 	if a.JSON {

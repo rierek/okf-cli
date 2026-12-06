@@ -206,7 +206,16 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		case len(stale) > 0:
 			envelope.Next(a.Rerun("", "--check"))
 		case len(uncovered) > 0:
-			envelope.Next(a.Rerun("--init", "--check"))
+			// --init skips an uncovered index it cannot convert: name it only when one converts
+			results, _, err := InitIndexes(root, tp, a.Bool("force"))
+			if err != nil {
+				return nil, err
+			}
+			if slices.ContainsFunc(results, func(r InitResult) bool {
+				return r.Status == StatusConverted && slices.Contains(uncovered, r.Rel)
+			}) {
+				envelope.Next(a.Rerun("--init", "--check"))
+			}
 		}
 		if len(stale) > 0 || len(uncovered) > 0 {
 			return nil, okferr.WithResult(okferr.Drift, "", result)

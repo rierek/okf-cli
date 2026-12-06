@@ -91,9 +91,10 @@ func MigrateAdvised(root, mount string, findings []Finding) bool {
 // the order does not depend on the walk of the file system.
 //
 // The text report has a summary table (rule, severity, count, what to do; errors first, then the most findings), the
-// findings grouped by rule in the same order as a table of path and message, the next step where a
-// rule names one, and the totals as the last line: `<n> VIOLATIONS (<counted severities>) · also listed: <the others>`, or
-// `OK — 0 violations` when nothing counts. It has no escape sequences, terminal or not. In JSON mode
+// findings grouped by rule in the same order as a table of path and message, and the totals as the
+// last line: `<n> VIOLATIONS (<counted severities>) · also listed: <the others>`, or
+// `OK — 0 violations` when nothing counts. The next step, where a rule names one, goes through
+// envelope.Next after the totals, in text and in JSON. It has no escape sequences, terminal or not. In JSON mode
 // the data is {"findings": [...], "summary": [...]}: one row per finding with the `spec` and `fix` of
 // its rule, and one row per rule with its severity, count and fix; nothing is written.
 //
@@ -132,6 +133,7 @@ func ReportFindings(findings []Finding, strict, asJSON, advise bool) (any, error
 			perRule[i] = pyjson.O("rule", s.rule, "severity", s.severity, "count", s.count, "fix", fixOf(s.rule))
 		}
 		result := pyjson.O("findings", rows, "summary", perRule)
+		adviseMigrate(summary, advise)
 		if counting > 0 {
 			return nil, okferr.WithResult(okferr.NonConformant, "", result)
 		}
@@ -145,12 +147,6 @@ func ReportFindings(findings []Finding, strict, asJSON, advise bool) (any, error
 			writeGroup(&sb, s, ordered)
 		}
 		sb.WriteByte('\n')
-		for _, s := range summary {
-			if next, ok := nextSteps[s.rule]; ok && advise {
-				fmt.Fprintf(&sb, "Next: %s\n", next)
-				break
-			}
-		}
 	}
 	if counting > 0 {
 		fmt.Fprintf(&sb, "%d VIOLATIONS %s\n", counting, totals(summary, strict))
@@ -158,10 +154,24 @@ func ReportFindings(findings []Finding, strict, asJSON, advise bool) (any, error
 		sb.WriteString("OK — 0 violations\n")
 	}
 	stdio.Print(sb.String())
+	adviseMigrate(summary, advise)
 	if counting > 0 {
 		return nil, okferr.New(okferr.NonConformant, "")
 	}
 	return nil, nil
+}
+
+// adviseMigrate sets the Next step of the first rule in summary that has one, unless advise is off.
+func adviseMigrate(summary []ruleCount, advise bool) {
+	if !advise {
+		return
+	}
+	for _, s := range summary {
+		if next, ok := nextSteps[s.rule]; ok {
+			envelope.Next(next)
+			return
+		}
+	}
 }
 
 // width is the display width of s in runes; the report pads by it, so a non-ASCII path keeps its column.

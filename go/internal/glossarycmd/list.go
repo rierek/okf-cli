@@ -47,13 +47,14 @@ func runList(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
-// listText is the text answer: a table of handle, name and status.
+// listText is the text answer: a table of handle, name and status, then the summary line.
 func listText(index []glossary.IndexEntry, paint textout.Painter) string {
 	rows := make([][]string, len(index))
 	for i, e := range index {
 		rows[i] = []string{e.Handle, e.Record.Name, paint(e.Record.Status)}
 	}
-	return textout.Table([]string{"Term Reference", "Term", "Status"}, rows)
+	return textout.Table([]string{"Term Reference", "Term", "Status"}, rows) +
+		"list: " + textout.Plural(len(index), "term", "terms") + "\n"
 }
 
 // listData is the index for the envelope: the compact fields of each term, none of the long ones.

@@ -53,15 +53,16 @@ func (a *Args) Rerun(add string, drop ...string) string {
 		if len(tok) > 2 && strings.HasPrefix(tok, "--") && (abbreviates("--json") || slices.ContainsFunc(drop, abbreviates)) {
 			continue
 		}
-		out = append(out, shellQuote(tok))
+		out = append(out, Quote(tok))
 	}
 	if add != "" && !slices.Contains(a.Argv, add) {
-		out = append(out, shellQuote(add))
+		out = append(out, Quote(add))
 	}
 	return strings.Join(out, " ")
 }
 
-func shellQuote(tok string) string {
+// Quote is tok as one shell word: bare when it holds only safe characters, else in single quotes.
+func Quote(tok string) string {
 	if bareToken.MatchString(tok) {
 		return tok
 	}

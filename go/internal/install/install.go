@@ -226,21 +226,24 @@ func render(c *ctx, steps []*step, apply, un bool) {
 	}
 	changes, bad, done := tally(steps)
 	stdio.Println()
-	if bad > 0 {
-		stdio.Printf("install: %s blocked or failed, read the marked lines above\n", textout.Plural(bad, "step", "steps"))
-	}
+	var parts []string
 	switch {
 	case apply && done > 0:
-		stdio.Printf("install: changed %s\n", textout.Plural(done, "step", "steps"))
+		parts = append(parts, "changed "+textout.Plural(done, "step", "steps"))
 	case changes > 0:
-		stdio.Printf("install: would change %s\n", textout.Plural(changes, "step", "steps"))
-	case bad == 0:
+		parts = append(parts, "would change "+textout.Plural(changes, "step", "steps"))
+	}
+	if bad > 0 {
+		parts = append(parts, textout.Plural(bad, "step", "steps")+" blocked or failed, read the marked lines above")
+	}
+	if len(parts) == 0 {
 		verb := "do"
 		if un {
 			verb = "remove"
 		}
-		stdio.Printf("install: nothing to %s, already up to date\n", verb)
+		parts = append(parts, "nothing to "+verb+", already up to date")
 	}
+	stdio.Println("install: " + strings.Join(parts, ", "))
 }
 
 // run is Python okf_install.run plus cmd_install: the plan, the text report or the --json
@@ -268,8 +271,12 @@ func run(c *ctx, a *cli.Args) (any, error) {
 			if names == "" {
 				names = "(none given)"
 			}
-			return nil, okferr.Newf(okferr.InvalidInput, "install: unknown --only name(s): %s; valid: %s",
-				names, strings.Join(append(slices.Clone(harnesses), shells...), ", "))
+			noun := "names"
+			if len(unknown) == 1 {
+				noun = "name"
+			}
+			return nil, okferr.Newf(okferr.InvalidInput, "install: unknown --only %s: %s; valid: %s",
+				noun, names, strings.Join(append(slices.Clone(harnesses), shells...), ", "))
 		}
 	}
 	apply, un := a.Bool("apply"), a.Bool("uninstall")

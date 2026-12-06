@@ -69,6 +69,6 @@ func runToc(root string, a *cli.Args) (any, error) {
 // nextToc is the step after `toc`: read one section by its heading. No headings, no step.
 func nextToc(a *cli.Args, n int) {
 	if n > 0 {
-		envelope.Next("okf read " + a.String("path") + ` --section "<heading>"`)
+		envelope.Next("okf read " + cli.Quote(a.String("path")) + ` --section "<heading>"`)
 	}
 }

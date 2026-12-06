@@ -324,3 +324,18 @@ func TestLinksInReadOnlyBundlesAreLeftAloneAndCounted(t *testing.T) {
 		}
 	}
 }
+
+// A run that leaves the bundle below spec 0.3 ends with the Next step `okf migrate`.
+func TestApplyEndsWithMigrateAdvice(t *testing.T) {
+	dir, root := repo(t)
+	write(t, dir, "docs/index.md", "---\nokf_version: \"0.2\"\n---\n")
+	sh(t, dir, "git", "add", "-A")
+	sh(t, dir, "git", "commit", "-q", "-m", "legacy root")
+	out, err := adoptCmd(t, root, append([]string{"--apply"}, moveArgs...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(out, "\nNext: okf migrate\n") {
+		t.Errorf("output does not end with the migrate advice:\n%s", out)
+	}
+}

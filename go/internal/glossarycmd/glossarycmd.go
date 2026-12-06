@@ -84,7 +84,7 @@ func runShow(root string, a *cli.Args) (any, error) {
 		}
 		message := fmt.Sprintf("no hit for %q in %s", a.String("name"), where)
 		if found > 0 {
-			message = fmt.Sprintf("no hit for %q with --origin %s: %d hit(s) of other origins are filtered out (--origin all lists them)", a.String("name"), origin, found)
+			message = fmt.Sprintf("no hit for %q with --origin %s: %s of other origins filtered out (--origin all lists them)", a.String("name"), origin, textout.Plural(found, "hit", "hits"))
 		}
 		return nil, okferr.WithResult(okferr.NotFound, message, data)
 	}

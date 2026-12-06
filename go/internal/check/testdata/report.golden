@@ -28,5 +28,5 @@ okf/bundle/version (info, 1)
   PATH          MESSAGE
   old/index.md  bundle declares okf_version "0.2" (0.2 or older, or not a version); run `okf migrate`; its step version sets okf_version to 0.3
 
-Next: okf migrate
 2 VIOLATIONS (2 errors) · also listed: 5 warnings, 1 info
+Next: okf migrate

@@ -86,7 +86,7 @@ func TestIndexPathsWithoutFileAreReportedOnce(t *testing.T) {
 			notes = append(notes, w)
 		}
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "2 path(s)") || !strings.Contains(notes[0], "ghost/") {
+	if len(notes) != 1 || !strings.Contains(notes[0], "2 paths") || !strings.Contains(notes[0], "ghost/") {
 		t.Errorf("notes = %q; want one naming 2 paths and an example", notes)
 	}
 }

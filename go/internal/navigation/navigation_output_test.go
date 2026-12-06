@@ -119,3 +119,15 @@ func TestRecentTextOutput(t *testing.T) {
 		t.Errorf("got %q want %q", got, want)
 	}
 }
+
+// A path with a space is one shell word in the Next step.
+func TestTocNextQuotesThePath(t *testing.T) {
+	root := outputRoot(t)
+	if err := os.WriteFile(filepath.Join(root, "b", "sp ace.md"), []byte("---\ntype: Note\n---\n# Sp\n\n## One\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := "# sp ace  [Note]\n- One\ntoc: 1 h2 heading\nNext: okf read 'b/sp ace' --section \"<heading>\"\n"
+	if got := navText(t, root, "toc", "b/sp ace"); got != want {
+		t.Errorf("got %q want %q", got, want)
+	}
+}

@@ -1,7 +1,6 @@
 package rewrite
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/cli"
@@ -16,9 +15,11 @@ import (
 func printFixReport(files []diffs.FileDiff, skipped []string, tail string) {
 	var sb strings.Builder
 	diffs.PrintFiles(&sb, files)
-	for _, rel := range skipped {
-		fmt.Fprintf(&sb, "%s%s  (not valid UTF-8)\n", textout.Pad(textout.Stdout()("skipped"), 15), rel)
+	rows := make([][]string, len(skipped))
+	for i, rel := range skipped {
+		rows[i] = []string{textout.Stdout()("skipped"), rel + "  (not valid UTF-8)"}
 	}
+	sb.WriteString(textout.Table([]string{"Status", "Path"}, rows))
 	sb.WriteString(tail)
 	stdio.Print(sb.String())
 }

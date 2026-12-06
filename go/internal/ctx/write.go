@@ -137,7 +137,7 @@ func editable(root, slug string) (c ctxfile.LoadedCtx, required, rest []*ctxfile
 	}
 	if len(c.Problems) > 0 {
 		return c, nil, nil, die(okferr.InvalidInput,
-			"%s has %d parse problem(s) — fix with okf ctx edit, see okf ctx check", slug, len(c.Problems))
+			"%s has %s — fix with okf ctx edit, see okf ctx check", slug, textout.Plural(len(c.Problems), "parse problem", "parse problems"))
 	}
 	for i := range c.Entries {
 		if e := &c.Entries[i]; e.Mode == "pflicht" {
