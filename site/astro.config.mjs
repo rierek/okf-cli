@@ -102,6 +102,7 @@ export default defineConfig({
 						{ label: 'Commands', items: [{ autogenerate: { directory: 'reference/commands' } }] },
 						'reference/where-filter',
 						'reference/json-output-and-exit-codes',
+						'reference/output-guideline',
 						'reference/configuration',
 						'reference/frontmatter-and-types',
 						'reference/conformance',

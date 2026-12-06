@@ -1,5 +1,5 @@
 $ okf glossary set Template avoid=base dir --json
 exit: 2
 --- stdout
-{"command": "glossary set", "ok": false, "data": {"verb": "set", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01"}}
+{"command": "glossary set", "ok": false, "data": {"verb": "set", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "next": null, "error": {"kind": "invalid_input", "code": 2, "message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01"}}
 --- stderr

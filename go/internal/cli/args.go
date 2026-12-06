@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -32,7 +34,36 @@ type Args struct {
 	AsOf time.Time
 	// JSON is the --json flag of the command.
 	JSON bool
+	// Argv is the command line as typed, without the program name.
+	Argv []string
 	vals map[string]any
+}
+
+// bareToken is a command line token that needs no shell quoting.
+var bareToken = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,-]+$`)
+
+// Rerun is the command line as typed, as a command to copy: `okf` and the tokens of Argv, shell
+// quoted, without --json and without the tokens in drop. add is appended when it is not empty and
+// not already on the line. A preview uses it for its Next step: Rerun("--apply"), Rerun("", "--check").
+func (a *Args) Rerun(add string, drop ...string) string {
+	out := []string{"okf"}
+	for _, tok := range a.Argv {
+		if tok == "--json" || slices.Contains(drop, tok) {
+			continue
+		}
+		out = append(out, shellQuote(tok))
+	}
+	if add != "" && !slices.Contains(a.Argv, add) {
+		out = append(out, shellQuote(add))
+	}
+	return strings.Join(out, " ")
+}
+
+func shellQuote(tok string) string {
+	if bareToken.MatchString(tok) {
+		return tok
+	}
+	return "'" + strings.ReplaceAll(tok, "'", `'\''`) + "'"
 }
 
 // Name is the command as typed, Python command_name(args): "read", or "ctx show" for a verb.

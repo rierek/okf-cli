@@ -1,5 +1,5 @@
 $ okf glossary show Zork --json
 exit: 3
 --- stdout
-{"command": "glossary show", "ok": false, "data": {"hits": [], "removed": []}, "warnings": [], "error": {"kind": "not_found", "code": 3, "message": "no hit for \"Zork\" in the own register"}}
+{"command": "glossary show", "ok": false, "data": {"hits": [], "removed": []}, "warnings": [], "next": null, "error": {"kind": "not_found", "code": 3, "message": "no hit for \"Zork\" in the own register"}}
 --- stderr

@@ -77,10 +77,10 @@ func New(bin string, maxChars int) *mcp.Server {
 	return s
 }
 
-// run starts bin for one call and reads its one envelope {command, ok, data, warnings, error}.
+// run starts bin for one call and reads its one envelope {command, ok, data, warnings, next, error}.
 // Success and failure come from the envelope alone, never from the exit code: `ok` true returns
 // {data, warnings}; `ok` false with a result (check findings, drift rows, ambiguous-section
-// candidates) returns {data, warnings, error}; `ok` false without a result, or stdout that is not
+// candidates) returns {data, warnings, error}; both add `next` when the envelope carries a next step; `ok` false without a result, or stdout that is not
 // one envelope, is an error. Nothing is read from stderr except to explain a stdout that is no
 // envelope.
 func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]any) (map[string]any, error) {
@@ -110,6 +110,7 @@ func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]
 		OK       *bool           `json:"ok"`
 		Data     json.RawMessage `json:"data"`
 		Warnings json.RawMessage `json:"warnings"`
+		Next     json.RawMessage `json:"next"`
 		Error    json.RawMessage `json:"error"`
 	}
 	if err := json.Unmarshal(stdout.buf.Bytes(), &env); err != nil || env.OK == nil || env.Data == nil ||
@@ -117,15 +118,20 @@ func run(ctx context.Context, bin string, maxChars int, t tool, args map[string]
 		return nil, fmt.Errorf("okf %s did not print one JSON envelope (exit %d): %s",
 			t.Command, cmd.ProcessState.ExitCode(), clip(strings.TrimSpace(stderr.buf.String()), maxStderrChars))
 	}
+	result := map[string]any{"data": env.Data, "warnings": env.Warnings}
+	if env.Next != nil && string(env.Next) != "null" {
+		result["next"] = env.Next
+	}
 	if *env.OK {
-		return map[string]any{"data": env.Data, "warnings": env.Warnings}, nil
+		return result, nil
 	}
 	if string(env.Data) == "null" {
 		var e struct{ Kind, Message string }
 		_ = json.Unmarshal(env.Error, &e)
 		return nil, fmt.Errorf("okf %s failed: %s: %s", t.Command, e.Kind, e.Message)
 	}
-	return map[string]any{"data": env.Data, "warnings": env.Warnings, "error": env.Error}, nil
+	result["error"] = env.Error
+	return result, nil
 }
 
 // capped keeps the first max bytes written to it and drops the rest, so a child that prints

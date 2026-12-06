@@ -1,5 +1,5 @@
 $ okf glossary add --name Root --summary S. --json
 exit: 2
 --- stdout
-{"command": "glossary add", "ok": false, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "name \"Root\" is taken: name \"Root\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "name \"Root\" is taken: name \"Root\" of demo.trm.root#0a01"}}
+{"command": "glossary add", "ok": false, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "name \"Root\" is taken: name \"Root\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "next": null, "error": {"kind": "invalid_input", "code": 2, "message": "name \"Root\" is taken: name \"Root\" of demo.trm.root#0a01"}}
 --- stderr

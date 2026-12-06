@@ -10,6 +10,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func validateVerb() cli.Verb {
@@ -54,19 +55,11 @@ func runValidate(root string, a *cli.Args) (any, error) {
 		for _, f := range report.Findings {
 			fmt.Fprintf(&sb, "%s: %s\n  fix: %s\n", f.Severity, f.Message, f.Fix)
 		}
-		fmt.Fprintf(&sb, "%s: %s, %s\n", strings.Join(append([]string{"validate"}, names...), " "), plural(nerr, "error"), plural(nwarn, "warning"))
+		fmt.Fprintf(&sb, "%s: %s, %s\n", strings.Join(append([]string{"validate"}, names...), " "), textout.Plural(nerr, "error", "errors"), textout.Plural(nwarn, "warning", "warnings"))
 		stdio.Print(sb.String())
 	}
 	if nerr > 0 {
 		return nil, okferr.WithResult(okferr.NonConformant, "", result)
 	}
 	return result, nil
-}
-
-// plural is "1 error", "2 errors".
-func plural(n int, word string) string {
-	if n == 1 {
-		return fmt.Sprintf("1 %s", word)
-	}
-	return fmt.Sprintf("%d %ss", n, word)
 }

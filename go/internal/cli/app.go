@@ -99,7 +99,7 @@ func (a *App) Parse(argv []string) (*Parsed, error) {
 	}
 	name, _ := ns["cmd"].(string)
 	entry, _ := a.entry(name)
-	args := &Args{Path: []string{name}, vals: ns}
+	args := &Args{Path: []string{name}, Argv: slices.Clone(argv), vals: ns}
 	if verb, _ := ns[name+"_verb"].(string); verb != "" {
 		args.Path = append(args.Path, verb)
 	}

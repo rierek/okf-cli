@@ -1,6 +1,6 @@
 // Package mcpserver serves the mechanical okf verbs as MCP tools over stdio (`okf mcp`). Each tool
 // starts the okf executable itself with --json and returns the one envelope it prints, reduced to
-// {data, warnings} (plus error when the command failed with a result). All correctness logic lives
+// {data, warnings} (plus next when the command names a next step, and error when the command failed with a result). All correctness logic lives
 // in the commands; this package only marshals parameters to argv and the envelope back.
 //
 // The tool table below is the one place that names a tool, its command and its parameters; the

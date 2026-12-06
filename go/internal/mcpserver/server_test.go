@@ -237,7 +237,7 @@ func TestEnvelopeSuccessReturnsDataAndWarningsOnly(t *testing.T) {
 }
 
 func TestEnvelopeFailureWithResultKeepsError(t *testing.T) {
-	cs, _ := fake(t, `{"command":"check","ok":false,"data":{"findings":[1]},"warnings":[],"error":{"kind":"findings","code":1,"message":"1 finding"}}`, "", "1", 1000)
+	cs, _ := fake(t, `{"command":"check","ok":false,"data":{"findings":[1]},"warnings":[],"next":null,"error":{"kind":"findings","code":1,"message":"1 finding"}}`, "", "1", 1000)
 	res := call(t, cs, "okf_check", nil)
 	got := structured(t, res)
 	if res.IsError || got["data"] == nil || got["error"].(map[string]any)["kind"] != "findings" {
@@ -246,15 +246,31 @@ func TestEnvelopeFailureWithResultKeepsError(t *testing.T) {
 }
 
 func TestEnvelopeFailureWithoutResultIsToolError(t *testing.T) {
-	cs, _ := fake(t, `{"command":"toc","ok":false,"data":null,"warnings":[],"error":{"kind":"not_found","code":4,"message":"no such page"}}`, "", "3", 1000)
+	cs, _ := fake(t, `{"command":"toc","ok":false,"data":null,"warnings":[],"next":null,"error":{"kind":"not_found","code":4,"message":"no such page"}}`, "", "3", 1000)
 	res := call(t, cs, "okf_toc", map[string]any{"path": "x"})
 	if !res.IsError || !strings.Contains(textOf(res), "not_found: no such page") {
 		t.Fatalf("got %v", textOf(res))
 	}
 }
 
+// The next step of the envelope reaches the client; null stays out of the result.
+func TestNextStepForwarded(t *testing.T) {
+	cs, _ := fake(t, `{"command":"list","ok":true,"data":[],"warnings":[],"next":"okf read <path>","error":null}`, "", "", 1000)
+	if got := structured(t, call(t, cs, "okf_list", nil)); got["next"] != "okf read <path>" {
+		t.Errorf("next = %v", got["next"])
+	}
+	cs, _ = fake(t, `{"command":"list","ok":true,"data":[],"warnings":[],"next":null,"error":null}`, "", "", 1000)
+	if got := structured(t, call(t, cs, "okf_list", nil)); got["next"] != nil {
+		t.Errorf("null next forwarded: %v", got["next"])
+	}
+	cs, _ = fake(t, `{"command":"check","ok":false,"data":[1],"warnings":[],"next":"okf rule x","error":{"kind":"findings","code":1,"message":"m"}}`, "", "1", 1000)
+	if got := structured(t, call(t, cs, "okf_check", nil)); got["next"] != "okf rule x" || got["error"] == nil {
+		t.Errorf("failed call with result: %v", got)
+	}
+}
+
 func TestExitCodeNeverDecidesSuccess(t *testing.T) {
-	cs, _ := fake(t, `{"command":"info","ok":true,"data":"d","warnings":[],"error":null}`, "", "3", 1000)
+	cs, _ := fake(t, `{"command":"info","ok":true,"data":"d","warnings":[],"next":null,"error":null}`, "", "3", 1000)
 	if res := call(t, cs, "okf_info", nil); res.IsError {
 		t.Fatalf("exit 3 with ok envelope failed: %v", textOf(res))
 	}
@@ -269,7 +285,7 @@ func TestStdoutWithoutEnvelopeNamesExitAndStderr(t *testing.T) {
 }
 
 func TestResultOverTheCeilingIsAnErrorNamingTheRemedy(t *testing.T) {
-	out := `{"command":"list","ok":true,"data":"` + strings.Repeat("é", 100) + `","warnings":[],"error":null}`
+	out := `{"command":"list","ok":true,"data":"` + strings.Repeat("é", 100) + `","warnings":[],"next":null,"error":null}`
 	n := utf8.RuneCountInString(out) // characters, not bytes
 	cs, _ := fake(t, out, "", "", n-1)
 	res := call(t, cs, "okf_list", nil)
@@ -284,7 +300,7 @@ func TestResultOverTheCeilingIsAnErrorNamingTheRemedy(t *testing.T) {
 }
 
 func TestCaptureIsCappedAndStderrClipped(t *testing.T) {
-	out := `{"command":"list","ok":true,"data":"` + strings.Repeat("x", 500) + `","warnings":[],"error":null}`
+	out := `{"command":"list","ok":true,"data":"` + strings.Repeat("x", 500) + `","warnings":[],"next":null,"error":null}`
 	cs, _ := fake(t, out, "", "", 10)
 	if msg := textOf(call(t, cs, "okf_list", nil)); !strings.Contains(msg, "produced more than 10 characters") {
 		t.Errorf("got %q", msg)
@@ -302,7 +318,7 @@ func TestCaptureIsCappedAndStderrClipped(t *testing.T) {
 
 // The defaults of the schema reach argv: the SDK fills them in before the handler runs.
 func TestSchemaDefaultsReachArgv(t *testing.T) {
-	cs, argvFile := fake(t, `{"command":"find","ok":true,"data":[],"warnings":[],"error":null}`, "", "", 1000)
+	cs, argvFile := fake(t, `{"command":"find","ok":true,"data":[],"warnings":[],"next":null,"error":null}`, "", "", 1000)
 	call(t, cs, "okf_find", map[string]any{"query": "x"})
 	if argv, _ := os.ReadFile(argvFile); string(argv) != "find\n--limit=10\n--json\n--\nx" {
 		t.Errorf("argv %q", argv)
@@ -312,7 +328,7 @@ func TestSchemaDefaultsReachArgv(t *testing.T) {
 // A client that cancels a call must not kill a write half way; it still ends a read.
 func TestCancelledCallKillsReadsNotWrites(t *testing.T) {
 	exe, _ := os.Executable()
-	t.Setenv("FAKE_OKF_STDOUT", `{"command":"x","ok":true,"data":1,"warnings":[],"error":null}`)
+	t.Setenv("FAKE_OKF_STDOUT", `{"command":"x","ok":true,"data":1,"warnings":[],"next":null,"error":null}`)
 	t.Setenv("FAKE_OKF_ARGV", filepath.Join(t.TempDir(), "argv"))
 	cx, cancel := context.WithCancel(context.Background())
 	cancel()

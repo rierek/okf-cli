@@ -12,6 +12,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func listVerb() cli.Verb {
@@ -45,21 +46,21 @@ func runList(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return listData(index), nil
 	}
-	stdio.Print(listText(index, stdoutPainter()))
+	stdio.Print(listText(index, textout.Stdout()))
 	return nil, nil
 }
 
 // listText is the text answer: an aligned table, handle, name and status, under a header.
-func listText(index []glossary.IndexEntry, paint painter) string {
+func listText(index []glossary.IndexEntry, paint textout.Painter) string {
 	handleW, nameW := lipgloss.Width("Term Reference"), lipgloss.Width("Term")
 	for _, e := range index {
 		handleW = max(handleW, lipgloss.Width(e.Handle))
 		nameW = max(nameW, lipgloss.Width(e.Record.Name))
 	}
 	var text strings.Builder
-	text.WriteString(pad("Term Reference", handleW) + "  " + pad("Term", nameW) + "  Status\n")
+	text.WriteString(textout.Pad("Term Reference", handleW) + "  " + textout.Pad("Term", nameW) + "  Status\n")
 	for _, e := range index {
-		text.WriteString(pad(e.Handle, handleW) + "  " + pad(e.Record.Name, nameW) + "  " + paint(e.Record.Status) + "\n")
+		text.WriteString(textout.Pad(e.Handle, handleW) + "  " + textout.Pad(e.Record.Name, nameW) + "  " + paint(e.Record.Status) + "\n")
 	}
 	return text.String()
 }
