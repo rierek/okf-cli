@@ -50,8 +50,8 @@ func (m model) keyBuffer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	n := len(m.buf.entries)
 	cursor := m.bufCursor
 	w, h := m.size()
-	_, previewW, topH, _ := m.bufferLayout(w, h)
-	previewRows := len(m.bufferPreviewRows(max(previewW-4, 1)))
+	_, pw, topH, _ := m.bufferLayout(w, h)
+	previewRows := len(m.bufferPreviewRows(previewW(pw)))
 	if m.focus == focusDetail { // the cursor keys scroll the preview
 		if scroll, ok := lineScrollKey(msg, m.bufScroll, previewRows, topH); ok {
 			m.bufScroll = scroll
@@ -162,7 +162,7 @@ func (m model) bufferPreviewRows(w int) []string {
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.
 func (m model) bufferPreview(outerW, innerH int) string {
-	return previewPane("Preview", m.bufferPreviewRows(max(outerW-4, 1)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
+	return previewPane("Preview", m.bufferPreviewRows(previewW(outerW)), m.bufScroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // bufferNote shows the note of the entry under the cursor, or says there is none.

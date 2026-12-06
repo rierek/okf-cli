@@ -3,7 +3,6 @@ package tui
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -237,7 +236,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	e := m.buf.entries[m.bufCursor]
 	above, below := split(m)
 	base := filepath.Base(e.Abs)
-	if !strings.Contains(above, "path") || !strings.Contains(above, base) || !strings.Contains(above, "provenance") {
+	if !strings.Contains(above, "─ Path ") || !strings.Contains(above, base) || !strings.Contains(above, "─ Provenance ") {
 		t.Errorf("preview lacks the metadata with path %q:\n%s", base, above)
 	}
 	if !strings.Contains(below, "worth a look") || strings.Contains(below, base) || strings.Contains(below, "path") {
@@ -245,10 +244,16 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	}
 	next, _ := press(m, "j")
 	above, below = split(next)
-	// Only the path row names the file: other rows (the snippet) may link to its neighbours.
-	pathRow := regexp.MustCompile(`path\s+/\S+`).FindString(above)
+	// Only the Path card names the file: other cards (the snippet) may link to its neighbours.
+	pathRow := ""
+	rows := next.bufferPreviewRows(300)
+	for i, r := range rows {
+		if strings.HasPrefix(ansi.Strip(r), "╭─ Path ") {
+			pathRow = strings.TrimSpace(strings.Trim(ansi.Strip(rows[i+1]), "│"))
+		}
+	}
 	if base2 := filepath.Base(next.buf.entries[1].Abs); !strings.HasSuffix(pathRow, base2) || strings.HasSuffix(pathRow, base) {
-		t.Errorf("preview did not follow the cursor to %q, path row %q:\n%s", base2, pathRow, above)
+		t.Errorf("preview did not follow the cursor to %q, Path card %q:\n%s", base2, pathRow, above)
 	}
 	if !strings.Contains(below, "No note, press n") {
 		t.Errorf("note pane of the entry without a note:\n%s", below)

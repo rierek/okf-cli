@@ -95,7 +95,7 @@ func TestGlossaryRegistersFilterOnlyUnderAll(t *testing.T) {
 }
 
 // tab in the query field of the glossary view steps to the filter bar, shift+tab wraps to the
-// Details pane (the root has no card fields: the pane itself is the stop).
+// Preview pane (the root has no card fields: the pane itself is the stop).
 func TestGlossaryTabLeavesQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/")
 	if m.focus != focusQuery {

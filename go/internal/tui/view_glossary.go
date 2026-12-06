@@ -30,7 +30,7 @@ type glossaryView struct {
 	cursor int
 	scroll int         // rows the detail pane is scrolled down
 	ffield int         // the focused filter field: glossShowField or glossRegistersField
-	field  string      // the focused card field (cardField.field) while the Details pane has the focus; "" for the pane itself
+	field  string      // the focused card field (cardField.field) while the Preview pane has the focus; "" for the pane itself
 	back   []glossBack // the views before each jump into a source project (O), newest last
 }
 
@@ -237,7 +237,7 @@ func boolIndex(b bool) int {
 	return 0
 }
 
-// keyGlossaryDetail handles a key while the Details pane has the focus. On a card field the arrows
+// keyGlossaryDetail handles a key while the Preview pane has the focus. On a card field the arrows
 // move between the fields in the order of the cards (no wrap), enter opens the field as its card key
 // does, g and G jump to the first and last field, space does nothing. On a node without card fields
 // the cursor keys scroll the pane, and while the layout hides the tree the keys that open or close
@@ -294,7 +294,7 @@ func (m model) keyGlossaryDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	return m.revealField(), nil, true
 }
 
-// fixDetailFocus keeps the focus of the Details pane on a field the node under the cursor has: the
+// fixDetailFocus keeps the focus of the Preview pane on a field the node under the cursor has: the
 // first one when the focused field is gone (an approved term has no Status field), the pane itself
 // when the node has none.
 func (m model) fixDetailFocus() model {
@@ -389,7 +389,7 @@ func (m model) viewGlossary(w, h int) string {
 	return outerBorder(content, innerW)
 }
 
-// glossaryDetailSize is the area of the cards inside the Details pane, as viewGlossary splits the
+// glossaryDetailSize is the area of the cards inside the Preview pane, as viewGlossary splits the
 // screen in the active glossary layout: the pane's outer width less its border, the inner height of
 // the panes.
 func (m model) glossaryDetailSize() (cardsW, cardsH int) {
@@ -439,27 +439,15 @@ func (m model) treeRow(r grow, w int) string {
 	return truncate(strings.Repeat("  ", r.depth)+mark+label, w)
 }
 
-// glossaryDetail is the Details pane of the node under the cursor: its cards, scrolled by the user,
+// glossaryDetail is the Preview pane of the node under the cursor: its cards, scrolled by the user,
 // framed outerW cells wide and innerH+2 lines high (the height of the tree pane with its border). The
 // title names why the node cannot be edited here, if it cannot.
 func (m model) glossaryDetail(outerW, innerH int) string {
-	w := outerW - 2
-	lines := m.glossaryCards(w, innerH)
-	lines = lines[min(m.gloss.scroll, max(len(lines)-innerH, 0)):]
-	lines = lines[:min(len(lines), innerH)]
-	blank := strings.Repeat(" ", w)
-	for len(lines) < innerH {
-		lines = append(lines, blank)
-	}
-	title := "Details"
+	title := "Preview"
 	if reason := m.lockReason(m.gloss.focused()); reason != "" {
 		title += valueSep + reason
 	}
-	col := theme.BorderIdle
-	if m.focus == focusDetail {
-		col = theme.BorderFocus
-	}
-	return titledBox(lines, title, w, col)
+	return previewPane(title, m.glossaryCards(previewW(outerW), innerH), m.gloss.scroll, outerW, innerH, m.focus == focusDetail)
 }
 
 // scopesOf are the scopes of registers.

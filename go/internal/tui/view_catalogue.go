@@ -171,7 +171,7 @@ func (m model) keyCatalogue(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.applyFacetRow()
 	}
 	_, dw, innerH := m.facetBody()
-	n := len(m.facetPreviewRows(max(dw-4, 1)))
+	n := len(m.facetPreviewRows(previewW(dw)))
 	if scroll, ok := scrollKey(msg, v.scroll, n, innerH); ok {
 		v.scroll = scroll
 	} else if m.focus == focusDetail {
@@ -334,11 +334,11 @@ func (m model) facetPreview(outerW, innerH int) string {
 	if v := m.facet(); v.cursor < len(v.rows) {
 		title += " · " + v.rows[v.cursor].name
 	}
-	return previewPane(title, m.facetPreviewRows(max(outerW-4, 1)), m.facet().scroll, outerW, innerH, m.focus == focusDetail)
+	return previewPane(title, m.facetPreviewRows(previewW(outerW)), m.facet().scroll, outerW, innerH, m.focus == focusDetail)
 }
 
-// facetPreviewRows are the rows of the preview at text width w: the description of a type, then
-// one row per concept that carries the value.
+// facetPreviewRows are the lines of the preview in a pane w cells wide: the Description card of a
+// type, then one row per concept that carries the value.
 func (m model) facetPreviewRows(w int) []string {
 	v := m.facet()
 	if v.cursor >= len(v.rows) {
@@ -347,7 +347,7 @@ func (m model) facetPreviewRows(w int) []string {
 	r := v.rows[v.cursor]
 	var rows []string
 	if m.screen == screenTypes {
-		rows = append(detailField("description", r.desc, w), "")
+		rows = textCard("Description", r.desc, w-4).box(nil, cardFocus{}, w)
 	}
 	buffered := map[string]bool{} // the buffer entries of the listed files, by the path of the snapshot
 	for _, e := range m.buf.entries {
@@ -355,7 +355,7 @@ func (m model) facetPreviewRows(w int) []string {
 	}
 	for _, i := range r.hits {
 		h := m.snap.hits[i]
-		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w))
+		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w-2))
 	}
 	if len(r.hits) == 0 {
 		rows = append(rows, theme.Label.Render("(no concept)"))

@@ -171,10 +171,10 @@ func TestDetailPaneShowsTheFocusedHit(t *testing.T) {
 	if h == nil {
 		t.Fatal("no hit")
 	}
-	rows := strings.Join(m.detailRows(400), "\n")
+	rows := ansi.Strip(strings.Join(m.detailRows(400), "\n"))
 	for _, want := range []string{
-		h.Title, "type", h.Type, "bundle", h.Bundle, "tags", strings.Join(h.Tags, ", "), "provenance", h.Provenance,
-		"tier", h.Tier, "stale", "no", "path", h.Abs, "description", h.Description, "snippet", h.Snippet, "Contents",
+		h.Title, h.Type, h.Bundle, "─ Tags ", strings.Join(h.Tags, ", "), "─ Provenance ", h.Provenance,
+		"─ Tier ", h.Tier, "─ Stale ", "─ Path ", h.Abs, "─ Description ", h.Description, "─ Snippet ", h.Snippet, "─ Contents ",
 	} {
 		if !strings.Contains(rows, want) {
 			t.Errorf("detail pane lacks %q:\n%s", want, rows)
@@ -493,31 +493,33 @@ func TestSearchWarningToastsOncePerText(t *testing.T) {
 	}
 }
 
-// The stale row names the three states: a malformed stale_after is no "no".
+// The Stale card names the three states: a malformed stale_after is no "no".
 func TestPreviewShowsTheStalenessState(t *testing.T) {
 	for state, want := range map[string]string{"fresh": "no", "": "no", "stale": "yes", "malformed": "malformed"} {
-		if got := previewRow(&bufferEntry{Title: "T", Staleness: state}, "stale"); got != want {
-			t.Errorf("staleness %q: stale row %q, want %q", state, got, want)
+		if got := previewRow(&bufferEntry{Title: "T", Staleness: state}, "Stale"); got != want {
+			t.Errorf("staleness %q: Stale card %q, want %q", state, got, want)
 		}
 	}
 }
 
-// previewRow is the value of the preview row with the label, "" when it has none.
+// previewRow is the value of the single-line card with the label in the preview, "" when it has
+// none. The preview is drawn narrow enough that the cards of a row stack, one per line.
 func previewRow(e *bufferEntry, label string) string {
-	for _, r := range previewRows(e, nil, 120) {
-		if p := ansi.Strip(r); strings.HasPrefix(p, label+" ") {
-			return strings.TrimSpace(strings.TrimPrefix(p, label))
+	rows := previewRows(e, nil, cardStackW-1)
+	for i, r := range rows {
+		if strings.HasPrefix(ansi.Strip(r), "╭─ "+label+" ") && i+1 < len(rows) {
+			return strings.TrimSpace(strings.Trim(ansi.Strip(rows[i+1]), "│"))
 		}
 	}
 	return ""
 }
 
 func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
-	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified", VerifiedBeforeChange: true}, "tier"); got != "unverified (verified before the last change)" {
-		t.Errorf("tier row %q", got)
+	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified", VerifiedBeforeChange: true}, "Tier"); got != "unverified (verified before the last change)" {
+		t.Errorf("Tier card %q", got)
 	}
-	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified"}, "tier"); got != "unverified" {
-		t.Errorf("tier row %q", got)
+	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified"}, "Tier"); got != "unverified" {
+		t.Errorf("Tier card %q", got)
 	}
 	for _, c := range []struct {
 		e    bufferEntry
@@ -528,9 +530,24 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 		{bufferEntry{Title: "T", Status: "maybe-later", SupersededBy: "x.md"}, "maybe-later"},
 		{bufferEntry{Title: "T"}, ""},
 	} {
-		if got := previewRow(&c.e, "status"); got != c.want {
-			t.Errorf("%+v: status row %q, want %q", c.e, got, c.want)
+		if got := previewRow(&c.e, "Status"); got != c.want {
+			t.Errorf("%+v: Status card %q, want %q", c.e, got, c.want)
 		}
+	}
+}
+
+// A deprecated status shows in the Warn role, any other status plain.
+func TestPreviewShowsDeprecatedInTheWarnRole(t *testing.T) {
+	warn := func(status string) bool {
+		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, nil, cardStackW-1) {
+			if strings.Contains(ansi.Strip(r), status) {
+				return strings.Contains(r, lipgloss.NewStyle().Foreground(theme.Warn).Render(status))
+			}
+		}
+		return false
+	}
+	if !warn("deprecated") || warn("maybe-later") {
+		t.Errorf("deprecated in Warn = %v, other status in Warn = %v, want true and false", warn("deprecated"), warn("maybe-later"))
 	}
 }
 

@@ -204,7 +204,7 @@ func TestPreviewFocusScrollsOneLine(t *testing.T) {
 	}
 }
 
-// A glossary node without card fields (the root) is one focus stop, the Details pane itself; esc
+// A glossary node without card fields (the root) is one focus stop, the Preview pane itself; esc
 // gives the focus back to the tree while it shows.
 func TestGlossaryPaneIsAStopWithoutCardFields(t *testing.T) {
 	m, _ := press(layoutModel(t), "g")
@@ -212,7 +212,7 @@ func TestGlossaryPaneIsAStopWithoutCardFields(t *testing.T) {
 		t.Fatal("the root has card fields: the test proves nothing")
 	}
 	if !slices.Contains(m.focusStops(), focusStop{focusDetail, 0}) {
-		t.Fatalf("stops %v lack the Details pane", m.focusStops())
+		t.Fatalf("stops %v lack the Preview pane", m.focusStops())
 	}
 	if m, _ = press(m, "tab"); m.focus != focusDetail || m.gloss.field != "" {
 		t.Fatalf("tab: focus %v field %q, want the pane", m.focus, m.gloss.field)

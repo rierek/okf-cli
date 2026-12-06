@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -41,11 +42,10 @@ func splitWidths(innerW int) (listW, detailW int) {
 	return listW, innerW - listW
 }
 
-// detailTextWidth is the width of a detail row: the pane without its border and the margin
-// renderPane keeps.
+// detailTextWidth is the width of the cards of the search preview.
 func (m model) detailTextWidth() int {
 	_, dw, _ := m.geometry()
-	return max(dw-4, 1)
+	return previewW(dw)
 }
 
 // viewBody is the body of the search screen: the panes the layout shows, each innerH rows high
@@ -124,14 +124,29 @@ func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
 
 // detailPane shows the focused hit, scrolled by the user.
 func (m model) detailPane(outerW, innerH int) string {
-	return previewPane("Preview", m.detailRows(max(outerW-4, 1)), m.search.detailScroll, outerW, innerH, m.focus == focusDetail)
+	return previewPane("Preview", m.detailRows(previewW(outerW)), m.search.detailScroll, outerW, innerH, m.focus == focusDetail)
 }
 
-// previewPane is a preview pane titled title, of outer width outerW: rows scrolled down by scroll, at most the
-// rows that leave the last page full.
-func previewPane(title string, rows []string, scroll, outerW, innerH int, focused bool) string {
-	scroll = min(scroll, max(len(rows)-innerH, 0))
-	return renderPane(pane{rows: rows[scroll:]}, title, outerW-2, innerH, focused)
+// previewW is the width of the cards in a preview pane of outer width outerW: the pane inside its
+// border.
+func previewW(outerW int) int { return max(outerW-2, 1) }
+
+// previewPane is a preview pane titled title, of outer width outerW: lines scrolled down by scroll,
+// at most the lines that leave the last page full.
+func previewPane(title string, lines []string, scroll, outerW, innerH int, focused bool) string {
+	scroll = min(scroll, max(len(lines)-innerH, 0))
+	lines = slices.Clone(lines[scroll:min(len(lines), scroll+innerH)])
+	for i, l := range lines {
+		lines[i] = truncate(l, previewW(outerW)) // a row too wide would wrap and grow the pane
+	}
+	for len(lines) < innerH {
+		lines = append(lines, "")
+	}
+	col := theme.BorderIdle
+	if focused {
+		col = theme.BorderFocus
+	}
+	return titledBox(lines, title, previewW(outerW), col)
 }
 
 // scrollKey applies pgdn or pgup to scroll, a preview of nRows rows in a pane of innerH rows: a
@@ -165,23 +180,10 @@ func lineScrollKey(msg tea.KeyMsg, scroll, nRows, innerH int) (next int, ok bool
 	return scroll, false
 }
 
-const detailLabelW = 12
+// typeTone is the tone of the type badge of a concept in the head card of a preview.
+const typeTone = "sky"
 
-// detailField is one `label  value` block; a long value wraps under its own first line.
-func detailField(label, value string, w int) []string {
-	lines := strings.Split(wrapText(value, max(w-detailLabelW, 1)), "\n")
-	out := make([]string, len(lines))
-	for i, l := range lines {
-		head := strings.Repeat(" ", detailLabelW)
-		if i == 0 {
-			head = theme.Label.Render(fmt.Sprintf("%-*s", detailLabelW, label))
-		}
-		out[i] = head + l
-	}
-	return out
-}
-
-// detailRows are the rows of the search preview at text width w.
+// detailRows are the rows of the search preview in cards w cells wide.
 func (m model) detailRows(w int) []string {
 	h := m.search.focused()
 	if h == nil {
@@ -191,53 +193,56 @@ func (m model) detailRows(w int) []string {
 	return previewRows(&e, m.search.headings, w)
 }
 
-// previewRows are the rows of a preview pane at text width w: the metadata of entry e, its absolute
-// path, description, snippet and the H2/H3 table of contents.
+// previewRows are the lines of a preview pane, cards w cells wide: the head card `Title · Bundle`
+// with the type as badge, a row of Tier, Status (when set), Stale and Provenance, then the cards
+// Tags, Path, Description, Snippet, Marker (a marker or term entry only) and Contents, the H2/H3
+// table of contents (an entry with a file only). The cards are read-only.
 func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 	if e == nil {
 		return []string{theme.Label.Render("(no hit selected)")}
 	}
-	or := func(s, none string) string {
-		if s == "" {
-			return none
-		}
-		return s
-	}
+	w = max(w, 8)
+	inner := w - 4
 	stale := map[string]string{spec.Stale: "yes", spec.Malformed: spec.Malformed}[e.Staleness]
 	if stale == "" {
 		stale = "no"
 	}
-	tier := or(e.Tier, "-")
+	tier := orDash(e.Tier)
 	if e.VerifiedBeforeChange {
 		tier += " (verified before the last change)"
 	}
-	rows := []string{theme.Header.Render(truncate(e.Title, w))}
-	rows = append(rows, detailField("type", or(e.Type, "-"), w)...)
-	rows = append(rows, detailField("bundle", e.Bundle, w)...)
-	rows = append(rows, detailField("tags", or(strings.Join(e.Tags, ", "), "-"), w)...)
-	rows = append(rows, detailField("provenance", e.Provenance, w)...)
-	rows = append(rows, detailField("tier", tier, w)...)
-	rows = append(rows, detailField("stale", stale, w)...)
+	cells := []gridCell{{"Tier", tier}}
 	if status := e.statusText(); status != "" {
-		rows = append(rows, detailField("status", status, w)...)
+		if e.Status == statusDeprecated {
+			status = lipgloss.NewStyle().Foreground(theme.Warn).Render(status)
+		}
+		cells = append(cells, gridCell{"Status", status})
 	}
-	if e.Abs != "" {
-		rows = append(rows, detailField("path", e.Abs, w)...)
+	cells = append(cells, gridCell{"Stale", stale}, gridCell{"Provenance", orDash(e.Provenance)})
+	badge := ""
+	if e.Type != "" {
+		badge = theme.ToneBadge(typeTone).Render(" " + e.Type + " ")
 	}
-	rows = append(rows, detailField("description", or(e.Description, "-"), w)...)
-	rows = append(rows, detailField("snippet", or(e.Snippet, "-"), w)...)
+	rows := strings.Split(headBox(e.Title, e.Bundle, "Title · Bundle", badge, "", w), "\n")
+	rows = append(rows, rowCards(cells, nil, nil, cardFocus{}, w)...)
+	cards := []card{
+		textCard("Tags", strings.Join(e.Tags, ", "), inner),
+		textCard("Path", e.Abs, inner),
+		textCard("Description", e.Description, inner),
+		textCard("Snippet", e.Snippet, inner),
+	}
 	if e.Export != "" {
-		rows = append(rows, detailField("marker", strings.TrimRight(e.Export, "\n"), w)...)
+		cards = append(cards, textCard("Marker", strings.TrimRight(e.Export, "\n"), inner))
 	}
-	if e.Abs == "" { // no file, no table of contents
-		return rows
+	if e.Abs != "" { // no file, no table of contents
+		toc := make([]string, len(headings))
+		for i, hd := range headings {
+			toc[i] = strings.Repeat("  ", hd.Level-2) + "- " + hd.Text
+		}
+		cards = append(cards, listCard("Contents", toc, inner))
 	}
-	rows = append(rows, "", theme.Label.Render("Contents"))
-	if len(headings) == 0 {
-		rows = append(rows, theme.Label.Render("(no H2 or H3 headings)"))
-	}
-	for _, hd := range headings {
-		rows = append(rows, strings.Repeat("  ", hd.Level-2)+"- "+hd.Text)
+	for _, c := range cards {
+		rows = append(rows, c.box(nil, cardFocus{}, w)...)
 	}
 	return rows
 }

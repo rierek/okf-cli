@@ -271,7 +271,7 @@ func (m model) setFocus(target focusTarget) (tea.Model, tea.Cmd) {
 	return m, m.query.Focus()
 }
 
-// focusStop is one stop of the focus ring: a target and, for the filter bar and the Details pane,
+// focusStop is one stop of the focus ring: a target and, for the filter bar and the Preview pane,
 // the field inside it.
 type focusStop struct {
 	target focusTarget
@@ -281,7 +281,7 @@ type focusStop struct {
 // focusStops is the tab order of the screen. Search: the query field, each filter field, the list
 // unless the layout hides it, the preview. Glossary: the query field, Show, Registers while Show
 // is All (the only choice it acts on), the tree unless the layout hides it, then each card field
-// of the node under the cursor (KEY-24), or the Details pane itself when the node has none.
+// of the node under the cursor (KEY-24), or the Preview pane itself when the node has none.
 // Buffer: the list unless the layout hides it, the preview. Tags and types: the filter field, the
 // list unless the layout hides it, the preview.
 func (m model) focusStops() []focusStop {

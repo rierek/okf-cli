@@ -260,7 +260,7 @@ func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
 }
 
 // A collection reference stands as a child of the root with the terms its origin collection brings,
-// no foreign draft among them; the detail names the origin project, the Details title the lock.
+// no foreign draft among them; the detail names the origin project, the Preview title the lock.
 func TestGlossaryCollectionReference(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Extcol", "Brought")
@@ -311,7 +311,7 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	}
 }
 
-// Criterion 9: the detail of a referenced term names its origin project, the title of the Details
+// Criterion 9: the detail of a referenced term names its origin project, the title of the Preview
 // pane the lock; no toast says so.
 func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	m := glossaryModel(t)
@@ -322,8 +322,8 @@ func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
 		}
 	}
-	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Details · read-only · term of project ext") {
-		t.Errorf("Details title lacks the lock:\n%s", pane)
+	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Preview · read-only · term of project ext") {
+		t.Errorf("Preview title lacks the lock:\n%s", pane)
 	}
 	if m.toast != nil {
 		t.Errorf("a toast shows: %+v", m.toast)

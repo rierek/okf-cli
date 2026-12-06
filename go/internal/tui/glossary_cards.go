@@ -186,7 +186,7 @@ func cardName(label string) string {
 // which holds two fields, the name of the field.
 type cardFocus struct{ label, sub string }
 
-// focusedCard is the card of the focused card field; zero while the Details pane has no focus.
+// focusedCard is the card of the focused card field; zero while the Preview pane has no focus.
 func (m model) focusedCard() cardFocus {
 	if m.focus != focusDetail {
 		return cardFocus{}
@@ -221,7 +221,7 @@ func (f cardFocus) mark(label string) (string, lipgloss.Style) {
 	return label, lipgloss.NewStyle().Foreground(theme.BorderFocus)
 }
 
-// revealField scrolls the Details pane so that the card of the focused field shows (KEY-26).
+// revealField scrolls the Preview pane so that the card of the focused field shows (KEY-26).
 func (m model) revealField() model {
 	cw, ch := m.glossaryDetailSize()
 	lines, tops := m.cardLines(cw, ch)
@@ -252,23 +252,34 @@ func cutLines(lines []string, n, w int) []string {
 	return lines
 }
 
-// headCard is `Name · Handle` with the kind badge; the handle goes to a line of its own when both do
-// not fit on one, and a line still too long ends in "…".
+// headCard is the head card of node n: `Name · Handle` with the kind badge.
 func (m model) headCard(n *gnode, handle string, w int) string {
+	badge := ""
+	if kind := badgeKind(n); kind != "" {
+		badge = kindBadge(kind)
+	}
+	return headBox(n.label, handle, "Name · Handle", badge, "", w)
+}
+
+// headBox is the head card of a pane: name in the header style, then handle on the same line; the
+// handle goes to a line of its own when both do not fit on one, and a line still too long ends in
+// "…". label stands in the top border, a non-empty badge right of it, a non-empty hotkey in the
+// bottom border.
+func headBox(name, handle, label, badge, hotkey string, w int) string {
 	w = max(w, 8)
-	content := theme.Header.Render(truncate(n.label, w-4))
+	content := theme.Header.Render(truncate(name, w-4))
 	if handle != "" {
-		if ansi.StringWidth(n.label+valueSep+handle) <= w-4 {
+		if ansi.StringWidth(name+valueSep+handle) <= w-4 {
 			content += valueSep + handle
 		} else {
 			content += "\n" + truncate(handle, w-4)
 		}
 	}
-	const label = "Name · Handle"
-	if kind := badgeKind(n); kind != "" {
-		return panelBoxWith(boxTopBorderBadge(label, kindBadge(kind), w, cardFrame()), "", content, w)
+	top := boxTopBorder(label, w, cardFrame())
+	if badge != "" {
+		top = boxTopBorderBadge(label, badge, w, cardFrame())
 	}
-	return panelBox(label, content, w)
+	return panelBoxWith(top, boxBottomBorder(hotkey, w, cardFrame()), content, w)
 }
 
 // rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
@@ -503,7 +514,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	return handle, rows, []card{textCard("Summary", rec.Summary, w)}, &desc, after
 }
 
-// lockReason says why node n cannot be edited here, for the title of the Details pane; "" for a node
+// lockReason says why node n cannot be edited here, for the title of the Preview pane; "" for a node
 // with nothing to say.
 func (m model) lockReason(n *gnode) string {
 	if n == nil {

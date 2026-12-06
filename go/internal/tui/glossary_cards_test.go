@@ -175,7 +175,7 @@ func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
 	}
 	cw, ch := m.glossaryDetailSize()
 	pane := strings.Split(ansi.Strip(m.glossaryDetail(cw+2, ch)), "\n")
-	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Details frame
+	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Preview frame
 		t.Errorf("after pgdn the pane ends in %q, not the bottom of the last card", last)
 	}
 }

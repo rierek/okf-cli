@@ -16,7 +16,7 @@ const (
 	focusQuery  focusTarget = iota // the query field, a text input
 	focusFilter                    // the filter bar
 	focusList                      // the results pane, the tree of the glossary
-	focusDetail                    // the preview of search and buffer, the card fields of the glossary Details pane
+	focusDetail                    // the preview of search and buffer, the card fields of the glossary Preview pane
 )
 
 // overlayKind names the overlay on top of the screen. There is one overlay at a time; it captures
