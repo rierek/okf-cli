@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
@@ -179,9 +180,47 @@ func (m model) handleIndexChecked(msg indexCheckedMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// startRefresh refreshes both indexes: the lexical rebuild first; handleIndexRefreshed then
-// reloads the snapshot and plans the semantic refresh.
-func (m model) startRefresh() (model, tea.Cmd) { return m.startLexical(true) }
+// openRefresh opens the dialog that asks which index to refresh. The variable the semantic
+// endpoint lacks is read once, when the dialog opens.
+func (m model) openRefresh() (tea.Model, tea.Cmd) {
+	m.overlay, m.refreshKeyVar = overlayRefresh, missingKeyVar()
+	return m, nil
+}
+
+// keyRefresh handles input while the refresh dialog is open (full capture): l the lexical index,
+// s the semantic one, r both. Both is the lexical rebuild, the snapshot reload, then the semantic
+// plan; handleIndexRefreshed continues the chain.
+func (m model) keyRefresh(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.overlay = overlayNone
+	case "l":
+		m.overlay = overlayNone
+		return m.startLexical(false)
+	case "s":
+		m.overlay = overlayNone
+		if v := m.refreshKeyVar; v != "" {
+			return m.showToast(toastWarn, "Semantic index unavailable", v+" is not set", true)
+		}
+		return m.startSemanticPlan()
+	case "r":
+		m.overlay = overlayNone
+		return m.startLexical(true)
+	}
+	return m, nil
+}
+
+// refreshBox is the refresh dialog: one line per choice, led by its key.
+func (m model) refreshBox() string {
+	semLine := theme.Accent.Render("s") + "  semantic index: embed the missing concepts"
+	if v := m.refreshKeyVar; v != "" {
+		semLine = theme.Placeholder.Render("s  semantic index: unavailable, " + v + " is not set")
+	}
+	body := "\n" + theme.Accent.Render("l") + "  lexical index: rebuild\n" + semLine + "\n" +
+		theme.Accent.Render("r") + "  both: lexical, then semantic\n"
+	footer := renderBindings([]keybind.Binding{relabel(keys.Back, "cancel")})
+	return modalPanel("Refresh index", body, footer, m.modalWidth(modalSmall), theme.BorderFocus)
+}
 
 // running is the toast of a refresh that is already running.
 func (m model) running(k indexKind) (model, tea.Cmd) {
@@ -239,7 +278,7 @@ func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
 	// open box could be answered by a stray key (and would drop a draft): offer it again with r.
 	if m.overlay != overlayNone || m.focus == focusQuery || m.focus == focusFilter {
 		return m.showToast(toastWarn, "Semantic index incomplete",
-			fmt.Sprintf("%d concept(s) not embedded; press r to review and embed", msg.pending), true)
+			fmt.Sprintf("%d concept(s) not embedded; press r, then s, to embed", msg.pending), true)
 	}
 	return m.openConfirm(confirmDialog{
 		kind:  confirmSemanticRefresh,

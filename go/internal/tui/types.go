@@ -34,6 +34,7 @@ const (
 	overlayValueMenu    // value menu of a glossary card (Status, Language-neutral)
 	overlayFieldConfirm // confirmation of a card save that breaks another register
 	overlayGlossary     // rename and remove dialogs of the glossary view
+	overlayRefresh      // choice of the index to refresh
 )
 
 // screenKind is the screen under the overlays.
@@ -88,6 +89,7 @@ type model struct {
 	fieldScroll int // rows the findings of overlayFieldConfirm are scrolled down
 
 	lexical, semantic indexDot // the two index dots of the header
+	refreshKeyVar     string   // variable the semantic endpoint lacks, read when the refresh dialog opens
 
 	warned map[string]bool // search warnings already toasted this session
 

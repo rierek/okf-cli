@@ -40,6 +40,8 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.textBox(), w, h)
 	case overlayFilterMenu:
 		out = placeOverlay(out, m.filterMenuBox(), w, h)
+	case overlayRefresh:
+		out = placeOverlay(out, m.refreshBox(), w, h)
 	case overlayRoot:
 		out = placeOverlay(out, m.rootMenuBox(), w, h)
 	case overlayAgents:

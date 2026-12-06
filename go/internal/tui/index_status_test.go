@@ -167,6 +167,52 @@ func TestDotGlyphs(t *testing.T) {
 	}
 }
 
+// r opens the refresh dialog and starts nothing; esc closes it. l refreshes the lexical index
+// only: no semantic plan, no confirm, even with the key set.
+func TestRefreshDialogChoosesTheIndex(t *testing.T) {
+	fake := withFake(t, true)
+	m := leaveField(started(t, fixtureRoot(t)))
+	m, cmd := press(m, "r")
+	if m.overlay != overlayRefresh || cmd != nil || m.lexical.busy || m.semantic.busy {
+		t.Fatalf("r: overlay %v busy %v/%v, want the dialog and no refresh", m.overlay, m.lexical.busy, m.semantic.busy)
+	}
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"Refresh index", "lexical index: rebuild", "semantic index: embed the missing concepts", "both: lexical, then semantic"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("dialog lacks %q:\n%s", want, view)
+		}
+	}
+	if m, _ = press(m, "esc"); m.overlay != overlayNone || m.lexical.busy {
+		t.Fatalf("esc: overlay %v busy %v, want the dialog closed and no refresh", m.overlay, m.lexical.busy)
+	}
+	m, cmd = press(m, "r", "l")
+	if m.overlay != overlayNone || !m.lexical.busy || m.semantic.busy {
+		t.Fatalf("l: overlay %v busy %v/%v, want the lexical refresh only", m.overlay, m.lexical.busy, m.semantic.busy)
+	}
+	m = settleIndex(m, cmd)
+	if m.overlay != overlayNone || m.confirm.kind == confirmSemanticRefresh {
+		t.Errorf("l chained into the semantic refresh: overlay %v", m.overlay)
+	}
+	if calls, _ := fake.seen(); calls != 0 {
+		t.Errorf("%d embedding calls after l", calls)
+	}
+}
+
+// Without the key the dialog says the semantic index is unavailable, and s only warns.
+func TestRefreshDialogSemanticNeedsTheKey(t *testing.T) {
+	withFake(t, false)
+	m := leaveField(started(t, fixtureRoot(t)))
+	m, _ = press(m, "r")
+	if !strings.Contains(ansi.Strip(m.View()), "semantic index: unavailable") {
+		t.Errorf("dialog does not mark the semantic index unavailable:\n%s", ansi.Strip(m.View()))
+	}
+	m, _ = press(m, "s")
+	if m.overlay != overlayNone || m.semantic.busy || m.toast == nil || m.toast.title != "Semantic index unavailable" ||
+		!strings.Contains(m.toast.context, "is not set") {
+		t.Errorf("s: overlay %v busy %v toast %+v, want the warning", m.overlay, m.semantic.busy, m.toast)
+	}
+}
+
 // The lexical dot is red without an index, green after the build, yellow once a concept is added.
 func TestLexicalDotFollowsTheIndex(t *testing.T) {
 	withFake(t, false)
@@ -195,7 +241,7 @@ func TestLexicalRefreshBuildsTheIndex(t *testing.T) {
 	withFake(t, false)
 	root := fixtureRoot(t)
 	m := leaveField(started(t, root))
-	m, cmd := press(m, "r")
+	m, cmd := press(m, "r", "r")
 	if cmd == nil || !m.lexical.busy {
 		t.Fatalf("r starts the refresh at once: busy %v", m.lexical.busy)
 	}
@@ -234,7 +280,7 @@ func TestRKeyTypesInTheQueryField(t *testing.T) {
 func TestSemanticConfirmWaitsForAnIdleUI(t *testing.T) {
 	fake := withFake(t, true)
 	m := leaveField(started(t, fixtureRoot(t)))
-	m, cmd := press(m, "r")
+	m, cmd := press(m, "r", "r")
 	m, _ = press(m, "/") // back into the query field while the chain runs
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayNone {
@@ -257,7 +303,7 @@ func TestSemanticRefreshAsksThenEmbeds(t *testing.T) {
 	if m.semantic.state != indexAbsent {
 		t.Fatalf("semantic dot = %v, want red: key set, no store", m.semantic.state)
 	}
-	m, cmd := press(m, "r")
+	m, cmd := press(m, "r", "r")
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayConfirm || m.confirm.kind != confirmSemanticRefresh {
 		t.Fatalf("overlay = %v, want the semantic confirm dialog", m.overlay)
@@ -349,7 +395,7 @@ func TestSemanticWithoutConfiguredKey(t *testing.T) {
 	writeUserConfig(t, "[embedding]\nendpoint = \"http://localhost:11434/v1/embeddings\"\nmodel = \"test-model\"\nkey_env = \"OKF_TEST_EMBED_KEY\"\n")
 	t.Setenv("OKF_TEST_EMBED_KEY", "")
 	m := leaveField(started(t, fixtureRoot(t)))
-	m, cmd := press(m, "r")
+	m, cmd := press(m, "r", "r")
 	m = settleIndex(m, cmd)
 	if m.toast == nil || !strings.Contains(m.toast.context, "OKF_TEST_EMBED_KEY") || strings.Contains(m.toast.context, "VOYAGE_API_KEY") {
 		t.Errorf("the toast must name OKF_TEST_EMBED_KEY only: %+v", m.toast)
@@ -373,7 +419,7 @@ func TestSemanticWithoutKey(t *testing.T) {
 	if m.semantic.state != indexUnknown {
 		t.Errorf("semantic dot = %v, want grey", m.semantic.state)
 	}
-	m, cmd := press(m, "r")
+	m, cmd := press(m, "r", "r")
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayNone || m.semantic.busy || m.lexical.busy {
 		t.Errorf("the chain went on: overlay %v busy %v", m.overlay, m.semantic.busy)
@@ -468,7 +514,7 @@ func TestSemanticRefreshNothingToEmbed(t *testing.T) {
 	m := started(t, root)
 	m, cmd := m.startSemantic()
 	m = leaveField(settleIndex(m, cmd))
-	m, cmd = press(m, "r")
+	m, cmd = press(m, "r", "r")
 	m = settleIndex(m, cmd)
 	if m.overlay != overlayNone {
 		t.Errorf("overlay = %v, want none: nothing to embed", m.overlay)
@@ -527,7 +573,7 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 
 	early := newModel(root, defaultSettings(), nil)
 	early = leaveField(early)
-	early, _ = press(early, "r")
+	early, _ = press(early, "r", "r")
 	early, _ = press(early, "l")
 	if early.lexical.busy || early.toast == nil || !strings.Contains(early.toast.title, "busy") {
 		t.Fatalf("r l before the start check returned: busy %v toast %+v, want a busy warning and no build",

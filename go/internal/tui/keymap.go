@@ -43,7 +43,7 @@ type keyMap struct {
 	Help    keybind.Binding // ?: help overlay, outside text input
 	Quit    keybind.Binding // q: quit, after a confirm dialog
 	QuitNow keybind.Binding // ctrl+c: quit at once, from every state (handled first in handleKey)
-	Refresh keybind.Binding // r: refresh both indexes (outside text inputs)
+	Refresh keybind.Binding // r: choose the index to refresh (outside text inputs)
 
 	Copy         keybind.Binding // y: copy the export of the buffer to the clipboard
 	Send         keybind.Binding // A: hand the buffer to an agent pane, else the clipboard
@@ -122,7 +122,7 @@ func newKeyMap() keyMap {
 		Help:    bind("help", "?", "?"),
 		Quit:    bind("quit", "q", "q"),
 		QuitNow: bind("quit now", "ctrl+c", "ctrl+c"),
-		Refresh: bind("refresh indexes", "r", "r"),
+		Refresh: bind("refresh index", "r", "r"),
 
 		Copy:         bind("copy buffer", "y", "y"),
 		Send:         bind("send to agent", "A", "A"),
