@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -219,5 +220,21 @@ func TestHiddenTreeStaysPutInDetailFocus(t *testing.T) {
 	}
 	if root, _ = press(root, "l", "enter"); len(root.gloss.rows) != rows {
 		t.Errorf("l or enter changed the hidden node: %d rows, want %d", len(root.gloss.rows), rows)
+	}
+}
+
+// A wrapped footer keeps the separator at the end of a line: at no width does a line start with
+// "·", and no line is wider than the footer.
+func TestFooterNeverStartsALineWithTheSeparator(t *testing.T) {
+	hint := renderBindings(feedHits(t).footerBindings())
+	for w := 30; w <= 200; w++ {
+		for i, line := range strings.Split(ansi.Strip(footer(hint, w)), "\n") {
+			if strings.HasPrefix(strings.TrimLeft(line, " \u00a0"), "·") {
+				t.Errorf("width %d, line %d starts with the separator: %q", w, i+1, line)
+			}
+			if ansi.StringWidth(line) > w {
+				t.Errorf("width %d, line %d is %d cells wide: %q", w, i+1, ansi.StringWidth(line), line)
+			}
+		}
 	}
 }
