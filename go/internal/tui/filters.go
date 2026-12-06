@@ -76,7 +76,7 @@ func loadOptions(roots []string, hits []find.Hit) (opts [filterFieldCount][]stri
 	for _, root := range roots {
 		searchBundles, err := catalogue.ListSearchBundles(root, false)
 		if err != nil {
-			return opts, err
+			return opts, inRoot(roots, root, err)
 		}
 		for _, b := range catalogue.BundleNames(searchBundles) {
 			if !slices.Contains(bundles, b) {
@@ -85,7 +85,7 @@ func loadOptions(roots []string, hits []find.Hit) (opts [filterFieldCount][]stri
 		}
 		registered, err := catalogue.LoadTypes(root, "") // nil without TYPES.md
 		if err != nil {
-			return opts, err
+			return opts, inRoot(roots, root, err)
 		}
 		for t := range registered {
 			types[t] = true

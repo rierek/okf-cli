@@ -263,8 +263,8 @@ func (m model) startLexical(chain bool) (model, tea.Cmd) {
 	return m, tea.Batch(toast, run)
 }
 
-// startSemanticPlan counts the concepts to embed in the selected roots; the confirm dialog follows. The caller has
-// checked that the key of the configured endpoint is set.
+// startSemanticPlan counts the concepts to embed in the selected roots; the confirm dialog
+// follows. The caller has checked that the key of the configured endpoint is set.
 func (m model) startSemanticPlan() (model, tea.Cmd) {
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)

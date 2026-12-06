@@ -596,7 +596,7 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 
 	m := started(t, root)
 	m, build := m.startLexical(false)
-	next, _ := m.Update(indexCheckedMsg{roots: root, kind: indexLexical, state: indexAbsent})
+	next, _ := m.Update(indexCheckedMsg{roots: rootsKey([]string{root}), kind: indexLexical, state: indexAbsent})
 	m = next.(model)
 	if !m.lexical.busy {
 		t.Fatal("a check result cleared the busy mark of the running build")
@@ -611,7 +611,7 @@ func TestRefreshWaitsForCheckAndCheckKeepsRefreshBusy(t *testing.T) {
 	}
 
 	m, sem := m.startSemantic()
-	next, _ = m.Update(indexCheckedMsg{roots: root, kind: indexSemantic, state: indexAbsent})
+	next, _ = m.Update(indexCheckedMsg{roots: rootsKey([]string{root}), kind: indexSemantic, state: indexAbsent})
 	m = next.(model)
 	if !m.semantic.busy {
 		t.Fatal("a check result cleared the busy mark of the running embedding")

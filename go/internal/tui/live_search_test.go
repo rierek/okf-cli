@@ -218,7 +218,7 @@ func TestRootSwitchClearsQueryAndFilters(t *testing.T) {
 	if got := settle(t, m, cmd); len(got.search.hits) != 0 {
 		t.Error("the answer of the old root's search listed hits")
 	}
-	if next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: oldRoot, hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
+	if next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: rootsKey([]string{oldRoot}), hits: []find.Hit{{Path: "x/y"}}}); next.(model).snap.loaded {
 		t.Error("the snapshot of the old root was kept")
 	}
 	m = settle(t, m, load)
@@ -340,7 +340,7 @@ func TestOlderSnapshotAnswerIsDropped(t *testing.T) {
 // A failed first read says so in the list and in the menus, not "Reading the catalogue…" forever.
 func TestSnapshotFailureShowsTheErrorState(t *testing.T) {
 	m := unreadFixture(t, 120, 30)
-	m = feed(m, snapshotMsg{seq: m.snapSeq, roots: m.root, err: errors.New("boom")})
+	m = feed(m, snapshotMsg{seq: m.snapSeq, roots: rootsKey([]string{m.root}), err: errors.New("boom")})
 	if m.toast == nil || m.toast.title != "Reading the catalogue failed" {
 		t.Fatalf("toast %+v", m.toast)
 	}

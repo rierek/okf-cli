@@ -212,7 +212,7 @@ func TestFacetCursorFollowsItsValueAcrossASnapshot(t *testing.T) {
 	for range len(m.facet().rows[0].hits) {
 		hits = append(hits, extra) // the tag now outranks the first
 	}
-	next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: m.root, hits: hits})
+	next, _ := m.Update(snapshotMsg{seq: m.snapSeq, roots: rootsKey([]string{m.root}), hits: hits})
 	got := next.(model).facet()
 	if got.rows[got.cursor].name != name || got.cursor != 0 {
 		t.Errorf("cursor %d on %q, want 0 on %q", got.cursor, got.rows[got.cursor].name, name)

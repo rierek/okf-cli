@@ -33,7 +33,7 @@ type searchState struct {
 	query  string // the query the hits answer
 	mode   string // "lexical" or "semantic": the kind of the search the hits answer; "" for a listing without query
 	hits   []find.Hit
-	total  int      // the hits the query and the filters select (a query search: at most searchLimit, as find.Search cuts); hits holds the first searchLimit of them
+	total  int      // the hits the query and the filters select (a query search: at most searchLimit per root, as find.Search cuts); hits holds the first searchLimit of them
 	ids    []string // fileID of every hit, in order: the identity the buffer matches on
 	cursor int
 
@@ -50,10 +50,11 @@ type snapshot struct {
 
 // snapshotMsg is the answer of the snapshot read of generation seq.
 type snapshotMsg struct {
-	seq   int
-	roots string // rootsKey of the roots read
-	hits  []find.Hit
-	err   error
+	seq      int
+	roots    string // rootsKey of the roots read
+	hits     []find.Hit
+	warnings []string // the roots that could not be read while another could
+	err      error    // no root could be read
 }
 
 // liveSearchMsg fires liveSearchDelay after the query field changed to query.
@@ -74,35 +75,65 @@ type searchDoneMsg struct {
 }
 
 // loadSnapshot lists the concepts of roots off the UI loop; seq is the generation it answers. The
-// concepts of several roots are one list in title order, a concept two roots share listed once.
+// concepts of several roots are one list in title order (unionByTitle). A root that cannot be read
+// is a warning while another can, the error when none can.
 func loadSnapshot(roots []string, seq int) tea.Cmd {
 	return func() tea.Msg {
-		msg := snapshotMsg{seq: seq, roots: rootsKey(roots)}
-		var all []find.Hit
-		seen := map[string]bool{}
-		for _, r := range roots {
+		lists, warnings, err := perRoot(roots, "reading", func(r string) ([]find.Hit, []string, error) {
 			hits, err := find.List(r, nil)
-			if err != nil {
-				msg.err = inRoot(roots, r, err)
-				return msg
-			}
-			if len(roots) == 1 {
-				all = hits
-				break
-			}
-			for _, h := range hits {
-				if id := fileID(h.Abs); !seen[id] {
-					seen[id] = true
-					all = append(all, h)
-				}
-			}
-		}
-		if len(roots) > 1 {
-			sortByTitle(all)
-		}
-		msg.hits = all
-		return msg
+			return hits, nil, err
+		})
+		return snapshotMsg{seq: seq, roots: rootsKey(roots), hits: unionByTitle(lists), warnings: warnings, err: err}
 	}
+}
+
+// perRoot runs one for every root of roots and keeps the hit lists of the roots that answered, in
+// root order, and their warnings, each once. A root that fails adds the warning "<verb> <root>
+// failed: <error>"; err is the first failure, set only when every root failed.
+func perRoot(roots []string, verb string, one func(root string) ([]find.Hit, []string, error)) (lists [][]find.Hit, warnings []string, err error) {
+	warn := func(text string) {
+		if !slices.Contains(warnings, text) {
+			warnings = append(warnings, text)
+		}
+	}
+	for _, r := range roots {
+		hits, notes, rootErr := one(r)
+		if rootErr != nil {
+			if err == nil {
+				err = inRoot(roots, r, rootErr)
+			}
+			warn(verb + " " + tildePath(r) + " failed: " + rootErr.Error())
+			continue
+		}
+		lists = append(lists, hits)
+		for _, n := range notes {
+			warn(n)
+		}
+	}
+	if len(lists) == 0 {
+		return nil, nil, err
+	}
+	return lists, warnings, nil
+}
+
+// unionByTitle is the hit lists of several roots, each in title order (find.List), as one list in
+// title order; a concept two roots share (nested or linked roots) is listed once.
+func unionByTitle(lists [][]find.Hit) []find.Hit {
+	if len(lists) == 1 {
+		return lists[0]
+	}
+	var all []find.Hit
+	seen := map[string]bool{}
+	for _, l := range lists {
+		for _, h := range l {
+			if id := fileID(h.Abs); !seen[id] {
+				seen[id] = true
+				all = append(all, h)
+			}
+		}
+	}
+	sortByTitle(all)
+	return all
 }
 
 // inRoot names the root r of an error when several roots are selected.
@@ -217,8 +248,9 @@ func (m model) startSearch() (model, tea.Cmd) {
 // reacting to keys while it runs: lexical searches the lexical index only, the typing search;
 // otherwise the semantic index joins when there is one. The filter expression is compiled by the
 // same facade `okf find --where` uses; a compile failure comes back as the search's error. Each
-// selected root is searched and the hits mixed by rank (mergeByRank); a root that fails is a
-// warning while another answers, the error when none does.
+// selected root is searched: a query mixes the hits by rank (mergeByRank), a listing orders them
+// by title (unionByTitle); a root that fails is a warning while another answers, the error when
+// none does.
 func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	m.search.seq++
 	m.search.asked = query
@@ -238,35 +270,22 @@ func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	seq, roots := m.search.seq, slices.Clone(m.roots)
 	run := func() tea.Msg {
 		done := searchDoneMsg{seq: seq, query: query, lexical: lexical}
-		var lists [][]find.Hit
-		var warnings []string
-		warn := func(text string) {
-			if !slices.Contains(warnings, text) {
-				warnings = append(warnings, text)
-			}
-		}
-		for _, r := range roots {
-			hits, total, notes, err := searchRoot(r, query, expr, lexical)
-			if err != nil {
-				if done.err == nil {
-					done.err = inRoot(roots, r, err)
-				}
-				warn("search in " + tildePath(r) + " failed: " + err.Error())
-				continue
-			}
-			lists = append(lists, hits)
-			done.total += total
-			for _, n := range notes {
-				warn(n)
-			}
-		}
-		if len(lists) == 0 {
+		lists, warnings, err := perRoot(roots, "search in", func(r string) ([]find.Hit, []string, error) {
+			return searchRoot(r, query, expr, lexical)
+		})
+		if err != nil {
+			done.err = err
 			return done
 		}
-		done.err = nil
-		hits := mergeByRank(lists, searchLimit)
-		if query != "" {
-			hits, done.total = capHits(mergeByRank(lists, done.total))
+		var hits []find.Hit
+		if query == "" { // a listing orders as the snapshot does
+			hits, done.total = capHits(unionByTitle(lists))
+		} else {
+			n := 0
+			for _, l := range lists {
+				n += len(l)
+			}
+			hits, done.total = capHits(mergeByRank(lists, n))
 		}
 		done.result = &find.Result{Hits: hits, Warnings: warnings}
 		return done
@@ -277,22 +296,22 @@ func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 	return m, tea.Batch(run, m.search.spinner.Tick)
 }
 
-// searchRoot runs one search of runSearch in root: the hits in rank order (a listing: all of them;
-// a query: the first searchLimit), the number of hits it selects and the warnings of the ranking.
-func searchRoot(root, query string, expr *string, lexical bool) ([]find.Hit, int, []string, error) {
+// searchRoot runs one search of runSearch in root: a listing is every concept the filters select,
+// in title order; a query the first searchLimit hits in rank order and the warnings of the ranking.
+func searchRoot(root, query string, expr *string, lexical bool) ([]find.Hit, []string, error) {
 	filters, err := find.Compile(root, expr, false)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, nil, err
 	}
 	if query == "" {
 		all, err := find.List(root, filters)
-		return all, len(all), nil, err
+		return all, nil, err
 	}
 	result, err := find.Search(root, find.Options{Query: query, Limit: searchLimit, Filters: filters, Lexical: lexical})
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, nil, err
 	}
-	return result.Hits, len(result.Hits), result.Warnings, nil
+	return result.Hits, result.Warnings, nil
 }
 
 // showHits makes hits the list, the cursor on the first.
@@ -314,8 +333,9 @@ func (m model) handleLiveSearch(msg liveSearchMsg) (model, tea.Cmd) {
 
 // handleSnapshot keeps the listed concepts of the selected roots and, while no query or filter is
 // set, lists them with the cursor and the detail scroll on the hit they were on. The menu values
-// are read again from the new snapshot. A failure keeps the old snapshot, if any, and shows an
-// error toast; an answer of an older read is dropped.
+// are read again from the new snapshot; a root that could not be read is a warning toast. A
+// failure of every root keeps the old snapshot, if any, and shows an error toast; an answer of an
+// older read is dropped.
 func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 	if msg.seq != m.snapSeq || msg.roots != rootsKey(m.roots) {
 		return m, nil
@@ -332,7 +352,7 @@ func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 		m = m.refreshFacet()
 	}
 	if m.search.asked != "" || m.filters.active() {
-		return m, nil
+		return m.warnOnce(msg.warnings)
 	}
 	var at string
 	if h := m.search.focused(); h != nil {
@@ -345,7 +365,8 @@ func (m model) handleSnapshot(msg snapshotMsg) (model, tea.Cmd) {
 		m = m.focusHit()
 		m.search.detailScroll = scroll
 	}
-	return m, cmd
+	m, toast := m.warnOnce(msg.warnings)
+	return m, tea.Batch(cmd, toast)
 }
 
 // resetSearch forgets the query, the hits and the running search of the old root; the generations
@@ -378,8 +399,14 @@ func (m model) handleSearchDone(msg searchDoneMsg) (model, tea.Cmd) {
 		m.search.mode = "semantic"
 	}
 	m = m.showHits(msg.result.Hits, msg.total)
-	var w []string // the ranking note is not shown, any other warning once per session
-	for _, text := range msg.result.Warnings {
+	return m.warnOnce(msg.result.Warnings)
+}
+
+// warnOnce shows warnings as one warning toast: the ranking note never, any other text once per
+// session.
+func (m model) warnOnce(warnings []string) (model, tea.Cmd) {
+	var w []string
+	for _, text := range warnings {
 		if text != find.NoteSemanticOwns && !m.warned[text] {
 			m.warned[text] = true
 			w = append(w, text)

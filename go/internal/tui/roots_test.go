@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +12,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/okf-cli/go/internal/find"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // A second root added in the root menu joins the search: the header says +1, the hits of both
@@ -98,5 +102,208 @@ func TestMergeByRank(t *testing.T) {
 	}
 	if got := abs(mergeByRank([][]find.Hit{hits("/x", "/a/2"), hits("/x", "/b/2")}, 10)); !slices.Equal(got, []string{"/x", "/a/2", "/b/2"}) {
 		t.Errorf("merge with a shared hit = %v, want [/x /a/2 /b/2]", got)
+	}
+}
+
+// modelOnRoots is a model with roots selected and their snapshot read.
+func modelOnRoots(t *testing.T, roots []string, w, h int) model {
+	t.Helper()
+	m, _ := modelOn(t, roots[0], w, h).enterRoots(roots)
+	return withSnapshot(t, m)
+}
+
+// brokenRoot is a catalogue whose .okf.toml cannot be read: every search and listing in it fails.
+func brokenRoot(t *testing.T) string {
+	t.Helper()
+	root := fixtureRoot(t)
+	if err := os.WriteFile(filepath.Join(root, ".okf.toml"), []byte("= broken\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// cardTitles are the titles of the cards of preview rows, top down.
+func cardTitles(rows []string) []string {
+	var titles []string
+	re := regexp.MustCompile(`^╭─ (.+?) ─`)
+	for _, r := range rows {
+		if sub := re.FindStringSubmatch(ansi.Strip(r)); sub != nil {
+			titles = append(titles, sub[1])
+		}
+	}
+	return titles
+}
+
+// One root: the preview has no Root card. Two roots: the Root card stands directly before Path.
+func TestPreviewRootCard(t *testing.T) {
+	stateHome(t)
+	a, b := fixtureRoot(t), fixtureRoot(t)
+	one := modelOn(t, a, 250, 40)
+	if titles := cardTitles(one.detailRows(200)); len(titles) == 0 || slices.Contains(titles, "Root") {
+		t.Errorf("one root: cards %v, want some and no Root", titles)
+	}
+	two := modelOnRoots(t, []string{a, b}, 250, 40)
+	titles := cardTitles(two.detailRows(200))
+	if i := slices.Index(titles, "Root"); i < 0 || i+1 == len(titles) || titles[i+1] != "Path" {
+		t.Errorf("two roots: cards %v, want Root directly before Path", titles)
+	}
+	two, _ = press(two, "esc")
+	two = addHits(t, two, 0)
+	if titles := cardTitles(two.bufferPreviewRows(200)); !slices.Contains(titles, "Root") {
+		t.Errorf("two roots: buffer preview cards %v, want a Root card", titles)
+	}
+}
+
+// A root that fails is a warning while another answers, and the error when none does: for the
+// snapshot and for a search.
+func TestFailingRootIsAWarningUnlessAllFail(t *testing.T) {
+	stateHome(t)
+	a, bad, bad2 := fixtureRoot(t), brokenRoot(t), brokenRoot(t)
+	want, err := find.List(a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snap := loadSnapshot([]string{a, bad}, 1)().(snapshotMsg)
+	if snap.err != nil || !slices.Equal(pathsOf(snap.hits), pathsOf(want)) {
+		t.Errorf("snapshot of a and a broken root: err %v, hits %v; want a's %v", snap.err, pathsOf(snap.hits), pathsOf(want))
+	}
+	if len(snap.warnings) != 1 || !strings.HasPrefix(snap.warnings[0], "reading "+tildePath(bad)+" failed: ") {
+		t.Errorf("snapshot warnings = %q, want the broken root named", snap.warnings)
+	}
+	if all := loadSnapshot([]string{bad, bad2}, 1)().(snapshotMsg); all.err == nil || all.hits != nil || !strings.HasPrefix(all.err.Error(), tildePath(bad)+": ") {
+		t.Errorf("snapshot of two broken roots: err %v, hits %d; want the first root's error", all.err, len(all.hits))
+	}
+
+	m := modelOnRoots(t, []string{a, bad}, 250, 40)
+	if m.toast == nil || m.toast.kind != toastWarn || !strings.Contains(m.toast.title, tildePath(bad)) || len(m.search.hits) == 0 {
+		t.Errorf("snapshot on screen: toast %+v, hits %d; want a warning naming the broken root and hits", m.toast, len(m.search.hits))
+	}
+	m.toast = nil
+	_, m = search(t, m, "ownership")
+	if got, want := hitPaths(m), cliPaths(t, a, "ownership"); len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("search with a broken root: hits %v, want a's %v", got, want)
+	}
+	if m.toast == nil || m.toast.kind != toastWarn || !strings.Contains(m.toast.title+" · "+m.toast.context, "search in "+tildePath(bad)+" failed: ") {
+		t.Errorf("search with a broken root: toast %+v, want the failure as a warning", m.toast)
+	}
+
+	m = modelOnRoots(t, []string{bad, bad2}, 250, 40)
+	m.toast = nil
+	_, m = search(t, m, "ownership")
+	if m.toast == nil || m.toast.kind != toastError || m.toast.title != "Search failed" || len(m.search.hits) != 0 {
+		t.Errorf("search in two broken roots: toast %+v, hits %d; want the error", m.toast, len(m.search.hits))
+	}
+}
+
+// The dot of an index shows the worst state of the selected roots, whatever their order.
+func TestCheckIndexShowsTheWorstRoot(t *testing.T) {
+	built, absent := fixtureRoot(t), fixtureRoot(t)
+	if _, err := fts.Refresh(built); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		roots []string
+		want  indexState
+	}{
+		{[]string{built}, indexCurrent},
+		{[]string{built, absent}, indexAbsent},
+		{[]string{absent, built}, indexAbsent},
+	} {
+		msg := checkIndex(c.roots, indexLexical)().(indexCheckedMsg)
+		if msg.err != nil || msg.state != c.want || msg.roots != rootsKey(c.roots) {
+			t.Errorf("%d roots, built first %v: state %v err %v, want %v", len(c.roots), c.roots[0] == built, msg.state, msg.err, c.want)
+		}
+	}
+}
+
+// The menus and the Types view offer the union of the selected roots: a bundle or a type only the
+// second root has shows; a type both register keeps the description of the first.
+func TestOptionsAndTypesUnionOverRoots(t *testing.T) {
+	stateHome(t)
+	a, b := fixtureRoot(t), fixtureRoot(t)
+	if err := os.RemoveAll(filepath.Join(a, "recipes")); err != nil {
+		t.Fatal(err)
+	}
+	types, err := os.ReadFile(filepath.Join(b, "TYPES.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	types = []byte(strings.Replace(string(types), "An explained idea", "Another meaning", 1) + "| `Zeta` | Only in b |\n")
+	if err := os.WriteFile(filepath.Join(b, "TYPES.md"), types, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	only, err := loadOptions([]string{a}, nil)
+	if err != nil || slices.Contains(only[fieldBundle], "recipes") || slices.Contains(only[fieldType], "Zeta") {
+		t.Fatalf("options of a: %v %v, err %v; want no recipes, no Zeta", only[fieldBundle], only[fieldType], err)
+	}
+	both, err := loadOptions([]string{a, b}, nil)
+	if err != nil || !slices.Contains(both[fieldBundle], "recipes") || !slices.Contains(both[fieldBundle], "handbook") ||
+		!slices.Contains(both[fieldType], "Zeta") || !slices.Contains(both[fieldType], "Concept") {
+		t.Errorf("options of a and b: bundles %v types %v, err %v; want the union", both[fieldBundle], both[fieldType], err)
+	}
+
+	m, _ := modelOnRoots(t, []string{a, b}, 250, 40).showView(screenTypes)
+	desc := map[string][]string{}
+	for _, d := range m.types.typeDefs {
+		desc[d.Name] = append(desc[d.Name], d.Description)
+	}
+	if !slices.Equal(desc["Concept"], []string{"An explained idea"}) || !slices.Equal(desc["Zeta"], []string{"Only in b"}) {
+		t.Errorf("types view of a and b: %v; want Concept once with a's text and Zeta from b", desc)
+	}
+}
+
+// The snapshot of several roots is one list in title order; a concept two roots share (a linked
+// root) is listed once. A listing under a filter orders and counts the same way.
+func TestSnapshotUnionOverRoots(t *testing.T) {
+	stateHome(t)
+	a, b := fixtureRoot(t), fixtureRoot(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(a, link); err != nil {
+		t.Fatal(err)
+	}
+	want, err := find.List(a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTitle := func(x, y find.Hit) int {
+		return strings.Compare(pytext.Casefold(x.Title), pytext.Casefold(y.Title))
+	}
+	if got := loadSnapshot([]string{a, link}, 1)().(snapshotMsg).hits; !slices.Equal(pathsOf(got), pathsOf(want)) {
+		t.Errorf("snapshot of a and a link to it = %v, want a's %v once", pathsOf(got), pathsOf(want))
+	}
+	got := loadSnapshot([]string{a, b}, 1)().(snapshotMsg).hits
+	if len(got) != 2*len(want) || !slices.IsSortedFunc(got, byTitle) {
+		t.Fatalf("snapshot of a and b: %d hits, sorted %v; want %d in title order", len(got), slices.IsSortedFunc(got, byTitle), 2*len(want))
+	}
+	if !strings.HasPrefix(got[0].Abs, a+"/") || !strings.HasPrefix(got[1].Abs, b+"/") || got[0].Path != got[1].Path {
+		t.Errorf("first two hits %s, %s; want the same concept of a, then of b", got[0].Abs, got[1].Abs)
+	}
+
+	listed := func(roots []string) model {
+		m := modelOnRoots(t, roots, 250, 40)
+		m.filters.selected[fieldBundle] = []string{"recipes"}
+		m, cmd := m.runSearch("", false)
+		return settle(t, m, cmd)
+	}
+	one := listed([]string{a})
+	if one.search.total == 0 {
+		t.Fatal("no recipe listed in a")
+	}
+	if linked := listed([]string{a, link}); linked.search.total != one.search.total || !slices.Equal(hitPaths(linked), hitPaths(one)) {
+		t.Errorf("listing of a and its link: total %d hits %v, want %d %v", linked.search.total, hitPaths(linked), one.search.total, hitPaths(one))
+	}
+	if two := listed([]string{a, b}); two.search.total != 2*one.search.total || !slices.IsSortedFunc(two.search.hits, byTitle) {
+		t.Errorf("listing of a and b: total %d, sorted %v; want %d in title order", two.search.total, slices.IsSortedFunc(two.search.hits, byTitle), 2*one.search.total)
+	}
+}
+
+// A root cell too narrow for the path cuts the path and keeps the count of the other roots.
+func TestRootCellKeepsTheCount(t *testing.T) {
+	stateHome(t)
+	m := modelOnRoots(t, []string{longRoot(t), fixtureRoot(t)}, 250, 40)
+	bar := ansi.Strip(m.filterBar(90))
+	if !strings.Contains(bar, "…") || !strings.Contains(bar, " +1") {
+		t.Errorf("narrow root cell: %q, want the path cut and +1 kept", bar)
 	}
 }
