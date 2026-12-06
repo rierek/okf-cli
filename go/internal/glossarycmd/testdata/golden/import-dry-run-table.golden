@@ -9,5 +9,6 @@ skipped line 13: unreadable line: | broken row |
 skipped line 14: unreadable line: | Egg | | x |
 would import Pipe as draft
 would import Feder as draft
-dry run: the register file stays unchanged
+import: 6 would import, 2 skipped
+Next: okf glossary import ../glossary/testdata/import/table.md
 --- stderr

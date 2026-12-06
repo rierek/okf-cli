@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func importVerb() cli.Verb {
@@ -59,9 +60,11 @@ func runImport(root string, a *cli.Args) (any, error) {
 		data.Set("shape", imp.Shape)
 		data.Set("imported", importedData(imp.Imported))
 		data.Set("skipped", skippedData(imp.Skipped))
+		nextStep(a, len(imp.Imported) > 0)
 		return data, nil
 	}
-	stdio.Print(importText(imp, a.Bool("dry_run")))
+	stdio.Print(importText(imp, a))
+	nextStep(a, len(imp.Imported) > 0)
 	return nil, nil
 }
 
@@ -91,9 +94,10 @@ func skippedData(list []glossary.Skipped) []pyjson.Obj {
 	return out
 }
 
-// importText is the report: one line per entry and per skipped line, in the order of the file.
-// A dry run prints the same lines, worded as plan (`would import`), and says that it wrote nothing.
-func importText(imp *glossary.Import, dry bool) string {
+// importText is the report: one line per entry and per skipped line, in the order of the file,
+// then the summary. A dry run words the lines as plan (`would import`).
+func importText(imp *glossary.Import, a *cli.Args) string {
+	dry, paint := a.Bool("dry_run"), textout.Stdout()
 	type row struct {
 		line int
 		text string
@@ -102,7 +106,7 @@ func importText(imp *glossary.Import, dry bool) string {
 	for _, t := range imp.Imported {
 		verb := "imported"
 		if dry {
-			verb = "would import"
+			verb = paint("would") + " import"
 		}
 		text := fmt.Sprintf("%s %s as draft", verb, t.Name)
 		if t.Note != "" {
@@ -122,8 +126,6 @@ func importText(imp *glossary.Import, dry bool) string {
 	for _, r := range rows {
 		sb.WriteString(r.text + "\n")
 	}
-	if dry {
-		sb.WriteString("dry run: the register file stays unchanged\n")
-	}
+	sb.WriteString(summaryLine(a, tally{len(imp.Imported), "imported", "import"}, tally{len(imp.Skipped), "skipped", ""}))
 	return sb.String()
 }

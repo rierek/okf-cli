@@ -43,6 +43,8 @@ Move the uses first (`set`, `assign`, `unassign`). Enter the old name into the `
 $ okf glossary remove demo.trm.capability
 removed demo.trm.capability#0a01: the register keeps the tombstone {"id": "0a01", "kind": "removed"}
 not checked: registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned
+remove: 1 removed
+Next: okf glossary validate
 $ okf glossary show 0a01
 demo:0a01  removed (tombstone): the entry left register demo; its ID is never given out again
 ```

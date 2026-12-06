@@ -39,24 +39,27 @@ Every word of the register, compared case-blind and by slug, occurs once over th
 
 ```text
 $ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
-would add demo.trm.facet#83f7  term  draft
-dry run: the register file stays unchanged
+would add demo.trm.facet#32cb  term  draft
 --- a/b/register.jsonl
 +++ b/b/register.jsonl
-@@ -6,4 +6,5 @@
+@@ -1,6 +1,7 @@
+ {"id": "0a01", "handle": "demo.trm.root", "kind": "term", "name": "Root", "aliases": [{"name": "catalogue root"}, {"name": "Wurzel", "lang": "de"}], "summary": "The catalogue directory a command works on.", "status": "approved", "avoid": ["base dir"], "references": [{"type": "documentation", "target": "/okf-cli/reference/configuration/"}], "aos_part": "other.trm.part#abcd"}
+ {"id": "1b02", "handle": "demo.col.configuration", "kind": "collection", "name": "Configuration", "summary": "The files that wire a root.", "description": "One term, one collection.", "members": ["0a01", "3d04", "2c03", "ffff"], "form": "list"}
+ {"id": "2c03", "kind": "termref", "target": "other.trm.capability#9dc1", "reach": "term"}
++{"id": "32cb", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
+ {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}
+ {"id": "4e05", "handle": "demo.col.aos-methodology", "kind": "colref", "name": "AOS methodology", "target": "other.col.aos-methodology#d445"}
  {"id": "5f06", "kind": "removed"}
- {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}
- {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
-+{"id": "83f7", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
- {"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
+add: 1 would add
+Next: okf glossary add --name Facet --summary 'A named function area.' --alias Facette@de --parent root
 ```
 
 ## JSON output
 
-`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`: the plan is what the TUI shows for the same edit. `data` holds `verb`, `scope`, `file`, `changes[]` (`op`, `id` and the new `entry` as the register stores it), `refusals[]` (`message`, and `term` as `handle#id` when an existing term is in the way), `findings[]` of the check for dependent projects and `applied`. A refused plan has `ok: false`, the refusals in `error.message` and exit code 2; `data` is the plan still. `--dry-run --json` has `applied: false`.
+`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, next, error}`: the plan is what the TUI shows for the same edit. `data` holds `verb`, `scope`, `file`, `changes[]` (`op`, `id` and the new `entry` as the register stores it), `refusals[]` (`message`, and `term` as `handle#id` when an existing term is in the way), `findings[]` of the check for dependent projects and `applied`. A refused plan has `ok: false`, the refusals in `error.message` and exit code 2; `data` is the plan still. `--dry-run --json` has `applied: false`.
 
 ```json
-{"command": "glossary add", "ok": true, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [{"op": "add", "id": "ae94", "entry": {"id": "ae94", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "summary": "A named function area.", "status": "draft"}}], "refusals": [], "findings": [], "applied": true}, "warnings": [], "error": null}
+{"command": "glossary add", "ok": true, "data": {"verb": "add", "scope": "demo", "file": "b/register.jsonl", "changes": [{"op": "add", "id": "29de", "entry": {"id": "29de", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "summary": "A named function area.", "status": "draft"}}], "refusals": [], "findings": [], "applied": true}, "warnings": [], "next": "okf glossary validate", "error": null}
 ```
 
 ## Dependent warnings

@@ -24,8 +24,10 @@ The marker holds the handle of the collection and nothing else. The content is w
 ```text
 $ okf glossary insert docs/guide.md demo.col.configuration
 docs/guide.md:5  demo.col.configuration  inserted
+insert: 1 inserted
+Next: okf glossary validate
 ```
 
 ## JSON output
 
-`--json` prints one envelope `{command, ok, data, warnings, error}`. `data` holds `applied` and `files[]`: each with `path`, `changed` and `blocks[]` (`line`, `handle`, `status`).
+`--json` prints one envelope `{command, ok, data, warnings, next, error}`. `data` holds `applied` and `files[]`: each with `path`, `changed` and `blocks[]` (`line`, `handle`, `status`).

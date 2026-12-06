@@ -41,7 +41,7 @@ A second run on the same file imports nothing: every entry is skipped with a not
 
 ## Options
 
-- `--dry-run`: print the same report with `would import` for `imported`, then `dry run: the register file stays unchanged`; write nothing.
+- `--dry-run`: print the same report with `would import` for `imported`, then the summary line `import: N would import, M skipped`; write nothing and print the same command without `--dry-run` as the Next step.
 
 ## Example
 
@@ -49,13 +49,24 @@ A second run on the same file imports nothing: every entry is skipped with a not
 $ okf glossary import birds.md
 imported Heron (grey) as draft
 imported Swift as draft
+imported Nest as draft
+imported Tab Row as draft
 skipped line 13: unreadable line: | broken row |
+skipped line 14: unreadable line: | Egg | | x |
+imported Pipe as draft
 imported Feder as draft
+import: 6 imported, 2 skipped
+Next: okf glossary validate
 $ okf glossary import birds.md
-skipped line 9: Heron (grey): name "Heron (grey)" is taken: name "Heron (grey)" of demo.trm.heron-grey#254a
-skipped line 10: Swift: name "Swift" is taken: name "Swift" of demo.trm.swift#3b4d
+skipped line 9: Heron (grey): name "Heron (grey)" is taken: name "Heron (grey)" of demo.trm.heron-grey#54c7
+skipped line 10: Swift: name "Swift" is taken: name "Swift" of demo.trm.swift#90ce
+skipped line 11: Nest: name "Nest" is taken: name "Nest" of demo.trm.nest#9a50
+skipped line 12: Tab Row: name "Tab Row" is taken: name "Tab Row" of demo.trm.tab-row#e274
 skipped line 13: unreadable line: | broken row |
-skipped line 27: Feder: name "Feder" is taken: name "Feder" of demo.trm.feder#602b
+skipped line 14: unreadable line: | Egg | | x |
+skipped line 15: Pipe: name "Pipe" is taken: name "Pipe" of demo.trm.pipe#34f8
+skipped line 27: Feder: name "Feder" is taken: name "Feder" of demo.trm.feder#5df4
+import: 8 skipped
 ```
 
 ## JSON output

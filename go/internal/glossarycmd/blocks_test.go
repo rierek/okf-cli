@@ -180,7 +180,7 @@ func TestDryRunWritesNothing(t *testing.T) {
 	root := blockRoot(t, map[string]string{"a.md": stale, "b.md": "text\n"})
 	for _, args := range [][]string{{"update", "--dry-run"}, {"insert", "b.md", "Entrances", "--dry-run"}} {
 		out := run(t, root, args...)
-		if !strings.Contains(out, "dry run") || !strings.Contains(out, "+++ b/") {
+		if !strings.Contains(out, "would be ") || !strings.Contains(out, "+++ b/") {
 			t.Errorf("%v: %s", args, out)
 		}
 	}

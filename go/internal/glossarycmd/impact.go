@@ -9,6 +9,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/glossary"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func impactVerb() cli.Verb {
@@ -44,16 +45,14 @@ func runImpact(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return rep.Obj(), nil
 	}
-	var text strings.Builder
-	fmt.Fprintf(&text, "%s#%s is used by %d:\n", cmp.Or(rep.Target.Handle, rep.Target.Scope), rep.Target.Record.ID, len(rep.Uses))
-	for _, u := range rep.Uses {
-		fmt.Fprintf(&text, "  %s  %s  %s  field %s", u.Kind, u.Register, u.Entry, u.Field)
-		if u.Route != "" {
-			text.WriteString("  (" + u.Route + ")")
-		}
-		text.WriteString("\n")
+	rows := make([][]string, len(rep.Uses))
+	for i, u := range rep.Uses {
+		rows[i] = []string{string(u.Kind), u.Register, u.Entry, u.Field, u.Route}
 	}
+	var text strings.Builder
+	text.WriteString(textout.Table([]string{"Kind", "Register", "Entry", "Field", "Route"}, rows))
 	text.WriteString("not checked: " + strings.Join(rep.NotChecked, "; ") + "\n")
+	fmt.Fprintf(&text, "impact: %s of %s#%s\n", textout.Plural(len(rep.Uses), "use", "uses"), cmp.Or(rep.Target.Handle, rep.Target.Scope), rep.Target.Record.ID)
 	stdio.Print(text.String())
 	return nil, nil
 }

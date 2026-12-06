@@ -3,6 +3,7 @@ package glossarycmd_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -55,7 +56,7 @@ func TestReferenceLeavesTheOriginUnchangedAndImpactSeesIt(t *testing.T) {
 	if err != nil || string(after) != string(before) {
 		t.Errorf("the origin register changed (%v):\n%s", err, after)
 	}
-	if out := run(t, a, "impact", "c.trm.grand"); !strings.Contains(out, "reference  a  a#") {
+	if out := run(t, a, "impact", "c.trm.grand"); !regexp.MustCompile(`reference +a +a#`).MatchString(out) {
 		t.Errorf("impact does not list the new reference of a:\n%s", out)
 	}
 }

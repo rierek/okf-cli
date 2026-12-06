@@ -44,7 +44,6 @@ A word that another term holds is refused and names that term: a new alias or `a
 ```text
 $ okf glossary set pattern status=approved --dry-run
 would change demo.trm.pattern#8d09  term  approved
-dry run: the register file stays unchanged
 --- a/b/register.jsonl
 +++ b/b/register.jsonl
 @@ -6,4 +6,4 @@
@@ -53,14 +52,16 @@ dry run: the register file stays unchanged
  {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
 -{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
 +{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "approved"}
+set: 1 would change
+Next: okf glossary set pattern status=approved
 ```
 
 ## JSON output
 
-`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `add` does: `data` holds `verb`, `scope`, `file`, `changes[]` (`op` is `replace`, `id` and the new `entry`), `refusals[]` (`message`, and `term` as `handle#id` when another term is in the way), `findings[]` (warnings of the write and of the check for dependent projects) and `applied`. A refused plan has `ok: false`, the refusals in `error.message` and exit code 2; `data` is the plan still. `--dry-run --json` has `applied: false`. Warnings go to `warnings` as well.
+`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, next, error}`, as `add` does: `data` holds `verb`, `scope`, `file`, `changes[]` (`op` is `replace`, `id` and the new `entry`), `refusals[]` (`message`, and `term` as `handle#id` when another term is in the way), `findings[]` (warnings of the write and of the check for dependent projects) and `applied`. A refused plan has `ok: false`, the refusals in `error.message` and exit code 2; `data` is the plan still. `--dry-run --json` has `applied: false`. Warnings go to `warnings` as well.
 
 ```json
-{"command": "glossary set", "ok": false, "data": {"verb": "set", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01"}}
+{"command": "glossary set", "ok": false, "data": {"verb": "set", "scope": "demo", "file": "b/register.jsonl", "changes": [], "refusals": [{"message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01", "term": "demo.trm.root#0a01"}], "findings": [], "applied": false}, "warnings": [], "next": null, "error": {"kind": "invalid_input", "code": 2, "message": "avoid entry \"base dir\" is taken: avoid entry \"base dir\" of demo.trm.root#0a01"}}
 ```
 
 ## Dependent warnings

@@ -18,4 +18,4 @@ $ okf glossary render demo.col.configuration
 
 ## JSON output
 
-`--json` prints one envelope `{command, ok, data, warnings, error}`. `data` holds `handle`, `id`, `content` (the text above) and `missing` (the scopes of registers the host does not give).
+`--json` prints one envelope `{command, ok, data, warnings, next, error}`. `data` holds `handle`, `id`, `content` (the text above) and `missing` (the scopes of registers the host does not give).

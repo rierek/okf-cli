@@ -36,4 +36,4 @@ The file `.okf.toml` of a root.
 
 ## JSON output
 
-`--json` prints one envelope `{command, ok, data, warnings, error}`. `data` holds `scope`, `counts` (`terms`, `collections`, `term_references`, `collection_references`) and `entries[]`: terms, collections, term references and collection references in the order of the Markdown. Each entry holds `handle`, `id`, `kind`, the full `entry` as the register stores it, and for a term the `parents` as handles. With `--out` the file is written too.
+`--json` prints one envelope `{command, ok, data, warnings, next, error}`. `data` holds `scope`, `counts` (`terms`, `collections`, `term_references`, `collection_references`) and `entries[]`: terms, collections, term references and collection references in the order of the Markdown. Each entry holds `handle`, `id`, `kind`, the full `entry` as the register stores it, and for a term the `parents` as handles. With `--out` the file is written too.

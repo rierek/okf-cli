@@ -1,5 +1,5 @@
 $ okf glossary remove Successor --dry-run --json
 exit: 0
 --- stdout
-{"command": "glossary remove", "ok": true, "data": {"verb": "remove", "scope": "a", "file": "a.jsonl", "changes": [{"op": "replace", "id": "0002", "entry": {"id": "0002", "kind": "removed"}}], "refusals": [], "findings": [], "applied": false, "impact": {"target": {"handle": "a.trm.successor", "id": "0002", "scope": "a", "kind": "term"}, "uses": [], "not_checked": ["registers this host does not map in okf.config.toml: not known, not checked", "documents of other roots: only the documents of this root are scanned"]}}, "warnings": [], "next": null, "error": null}
+{"command": "glossary remove", "ok": true, "data": {"verb": "remove", "scope": "a", "file": "a.jsonl", "changes": [{"op": "replace", "id": "0002", "entry": {"id": "0002", "kind": "removed"}}], "refusals": [], "findings": [], "applied": false, "impact": {"target": {"handle": "a.trm.successor", "id": "0002", "scope": "a", "kind": "term"}, "uses": [], "not_checked": ["registers this host does not map in okf.config.toml: not known, not checked", "documents of other roots: only the documents of this root are scanned"]}}, "warnings": [], "next": "okf glossary remove Successor", "error": null}
 --- stderr

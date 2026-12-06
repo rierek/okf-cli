@@ -46,7 +46,7 @@ func TestRemoveRefusesThenLeavesATombstoneThatShowReports(t *testing.T) {
 	impact := run(t, a, "impact", "Old")
 	places := 0
 	for _, line := range strings.Split(impact, "\n") {
-		if m := regexp.MustCompile(`^  (\S+)  (\S+)  (\S+)  field (\S+)`).FindStringSubmatch(line); m != nil {
+		if m := regexp.MustCompile(`^(parent|member|block|reference|pointer|enum|enum_from|inherited)\s+(\S+)\s+(\S+)\s+(\S+)`).FindStringSubmatch(line); m != nil {
 			places++
 			if want := m[1] + "  " + m[2] + "  " + m[3] + "  field " + m[4]; !strings.Contains(out, want) {
 				t.Errorf("remove lacks the place impact lists, %q:\n%s", want, out)
