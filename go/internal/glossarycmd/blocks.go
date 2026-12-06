@@ -229,10 +229,10 @@ func docsText(edits []*glossary.DocEdit, heal *healing, a *cli.Args) string {
 	if counts[glossary.BlockError] == 1 {
 		errWord = "error"
 	}
-	sb.WriteString(summaryLine(a, tally{healed, "healed", "heal"},
-		tally{counts[glossary.BlockInserted], "inserted", "be inserted"}, tally{counts[glossary.BlockUpdated], "updated", "be updated"},
-		tally{counts[glossary.BlockUnchanged], "unchanged", ""}, tally{counts[glossary.BlockSkipped], "skipped", ""},
-		tally{counts[glossary.BlockError], errWord, ""}))
+	sb.WriteString(summaryLine(a, tally{healed, "healed", true},
+		tally{counts[glossary.BlockInserted], "inserted", true}, tally{counts[glossary.BlockUpdated], "updated", true},
+		tally{counts[glossary.BlockUnchanged], "unchanged", false}, tally{counts[glossary.BlockSkipped], "skipped", false},
+		tally{counts[glossary.BlockError], errWord, false}))
 	return sb.String()
 }
 

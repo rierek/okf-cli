@@ -162,7 +162,7 @@ func TestRenameDryRunWritesNothingAndJSONNamesBothHandles(t *testing.T) {
 	root := renameRoot(t)
 	before := tree(t, root)
 	out := run(t, root, "rename", "Capability", "Ability", "--dry-run")
-	if !strings.Contains(out, "would rename demo.trm.capability to demo.trm.ability#0a01") || !strings.Contains(out, "rename: 1 would rename") ||
+	if !strings.Contains(out, "would rename demo.trm.capability to demo.trm.ability#0a01") || !strings.Contains(out, "rename: 1 would be renamed") ||
 		!strings.Contains(out, "+tier  = { type = \"enum\", enum_from = \"demo.trm.ability#0a01\" }") || tree(t, root) != before {
 		t.Fatalf("a dry run prints the plan and the diffs and writes nothing: %s", out)
 	}

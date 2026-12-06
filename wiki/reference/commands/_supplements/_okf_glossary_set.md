@@ -52,7 +52,7 @@ would change demo.trm.pattern#8d09  term  approved
  {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
 -{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
 +{"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "approved"}
-set: 1 would change
+set: 1 would be changed
 Next: okf glossary set pattern status=approved
 ```
 

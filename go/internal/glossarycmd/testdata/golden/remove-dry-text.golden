@@ -11,6 +11,6 @@ not checked: registers this host does not map in okf.config.toml: not known, not
 +{"id": "0002", "kind": "removed"}
  {"id": "0003", "kind": "term", "name": "Child", "summary": "Below Old.", "status": "approved", "parents": ["0001"]}
  {"id": "0004", "handle": "a.col.set", "kind": "collection", "name": "Set", "summary": "Holds.", "description": "Holds.", "members": ["0001"], "form": "list"}
-remove: 1 would remove
+remove: 1 would be removed
 Next: okf glossary remove Successor
 --- stderr

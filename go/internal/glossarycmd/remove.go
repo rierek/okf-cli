@@ -72,6 +72,6 @@ func removeText(plan *glossary.RemovePlan, a *cli.Args) string {
 	if a.Bool("dry_run") {
 		sb.WriteString(plan.Diff())
 	}
-	sb.WriteString(summaryLine(a, tally{1, "removed", "remove"}))
+	sb.WriteString(summaryLine(a, tally{1, "removed", true}))
 	return sb.String()
 }

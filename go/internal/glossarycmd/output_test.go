@@ -15,7 +15,7 @@ func TestWriteVerbsEndWithSummaryAndNext(t *testing.T) {
 		want string
 	}{
 		{"add", []string{"add", "--name", "Facet", "--summary", "S."}, "add: 1 added\nNext: okf glossary validate\n--- stderr"},
-		{"add-dry", []string{"add", "--name", "Facet", "--summary", "S.", "--dry-run"}, "add: 1 would add\nNext: okf glossary add --name Facet --summary S.\n--- stderr"},
+		{"add-dry", []string{"add", "--name", "Facet", "--summary", "S.", "--dry-run"}, "add: 1 would be added\nNext: okf glossary add --name Facet --summary S.\n--- stderr"},
 		{"set", []string{"set", "Root", "summary=Changed."}, "set: 1 changed\nNext: okf glossary validate\n--- stderr"},
 		{"remove", []string{"remove", "Template"}, "remove: 1 removed\nNext: okf glossary validate\n--- stderr"},
 		{"set-same", []string{"set", "Root", "summary=The catalogue directory a command works on."}, "set: 0 changes, the register already holds these values\n--- stderr"},
@@ -42,7 +42,7 @@ func TestWriteVerbsEndWithSummaryAndNext(t *testing.T) {
 		}
 	}
 	renamed := renameRoot(t)
-	if out := run(t, renamed, "rename", "Capability", "Ability", "--dry-run"); !strings.Contains(out, "rename: 1 would rename, ") || !strings.Contains(out, "\nNext: okf glossary rename Capability Ability\n--- stderr") {
+	if out := run(t, renamed, "rename", "Capability", "Ability", "--dry-run"); !strings.Contains(out, "rename: 1 would be renamed, ") || !strings.Contains(out, "\nNext: okf glossary rename Capability Ability\n--- stderr") {
 		t.Errorf("rename preview:\n%s", out)
 	}
 	if out := run(t, renamed, "rename", "Capability", "Ability"); !strings.Contains(out, "rename: 1 renamed, ") || !strings.Contains(out, "\nNext: okf glossary validate\n--- stderr") {
@@ -64,7 +64,7 @@ func TestWriteVerbsJSONCarryNext(t *testing.T) {
 
 func TestReferenceAndImportEndWithNext(t *testing.T) {
 	a, _, _ := refHost(t, ownRegister, nil)
-	if out := run(t, a, "reference", "b.trm.alpha", "--dry-run"); !strings.Contains(out, "reference: 1 would add\nNext: okf glossary reference b.trm.alpha\n--- stderr") {
+	if out := run(t, a, "reference", "b.trm.alpha", "--dry-run"); !strings.Contains(out, "reference: 1 would be added\nNext: okf glossary reference b.trm.alpha\n--- stderr") {
 		t.Errorf("reference preview:\n%s", out)
 	}
 	if out := run(t, a, "reference", "b.trm.alpha"); !strings.Contains(out, "reference: 1 added\nNext: okf glossary validate\n--- stderr") {

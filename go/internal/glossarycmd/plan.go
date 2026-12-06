@@ -47,11 +47,13 @@ func nextStep(a *cli.Args, changed bool) {
 	}
 }
 
-// tally is one count of a summary line. n things are worded as past ("added") or, in a preview, as
-// plan ("would add"); an empty plan is worded as past in both.
+// tally is one count of a summary line, worded by its past participle: "2 added" or, for a change
+// in a preview, "2 would be added". A count that is no change (skipped, unchanged) reads the same
+// in both.
 type tally struct {
-	n          int
-	past, plan string
+	n       int
+	done    string
+	planned bool
 }
 
 // summaryLine is `<verb>: <counts>`, the closing line of a write verb. In a preview the counts say
@@ -62,10 +64,10 @@ func summaryLine(a *cli.Args, tallies ...tally) string {
 	for _, t := range tallies {
 		switch {
 		case t.n == 0:
-		case dry && t.plan != "":
-			parts = append(parts, fmt.Sprintf("%d %s %s", t.n, paint("would"), t.plan))
+		case dry && t.planned:
+			parts = append(parts, fmt.Sprintf("%d %s be %s", t.n, paint("would"), t.done))
 		default:
-			parts = append(parts, fmt.Sprintf("%d %s", t.n, t.past))
+			parts = append(parts, fmt.Sprintf("%d %s", t.n, t.done))
 		}
 	}
 	if len(parts) == 0 {
@@ -139,7 +141,7 @@ func planText(plan *glossary.Plan, a *cli.Args) string {
 		sb.WriteString(strings.TrimSuffix(summaryLine(a), "\n") + ", the register already holds these values\n")
 		return sb.String()
 	}
-	sb.WriteString(summaryLine(a, tally{added, "added", "add"}, tally{changed, "changed", "change"}, tally{removed, "removed", "remove"}))
+	sb.WriteString(summaryLine(a, tally{added, "added", true}, tally{changed, "changed", true}, tally{removed, "removed", true}))
 	return sb.String()
 }
 

@@ -126,6 +126,6 @@ func importText(imp *glossary.Import, a *cli.Args) string {
 	for _, r := range rows {
 		sb.WriteString(r.text + "\n")
 	}
-	sb.WriteString(summaryLine(a, tally{len(imp.Imported), "imported", "import"}, tally{len(imp.Skipped), "skipped", ""}))
+	sb.WriteString(summaryLine(a, tally{len(imp.Imported), "imported", true}, tally{len(imp.Skipped), "skipped", false}))
 	return sb.String()
 }

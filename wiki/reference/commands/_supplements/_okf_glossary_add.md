@@ -50,7 +50,7 @@ would add demo.trm.facet#32cb  term  draft
  {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}
  {"id": "4e05", "handle": "demo.col.aos-methodology", "kind": "colref", "name": "AOS methodology", "target": "other.col.aos-methodology#d445"}
  {"id": "5f06", "kind": "removed"}
-add: 1 would add
+add: 1 would be added
 Next: okf glossary add --name Facet --summary 'A named function area.' --alias Facette@de --parent root
 ```
 

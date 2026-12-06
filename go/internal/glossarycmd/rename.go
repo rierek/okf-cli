@@ -77,6 +77,6 @@ func renameText(plan *glossary.RenamePlan, a *cli.Args) string {
 	if dry {
 		sb.WriteString(plan.Diff())
 	}
-	sb.WriteString(summaryLine(a, tally{1, "renamed", "rename"}, tally{rewrites, "rewrote", "rewrite"}))
+	sb.WriteString(summaryLine(a, tally{1, "renamed", true}, tally{rewrites, "rewritten", true}))
 	return sb.String()
 }
