@@ -1,7 +1,6 @@
 package ctx
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
@@ -12,6 +11,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func runInbound(root string, a *cli.Args) (any, error)  { return nav(root, a, "inbound") }
@@ -45,18 +45,19 @@ func (l navLink) obj(inbound bool) pyjson.Obj {
 	return pyjson.O("target", l.target, "link", l.raw, "exists", l.exists, "external", l.external)
 }
 
-func (l navLink) line(inbound bool) string {
+// cells is the table row of a link of member: its source (inbound), or its target and status.
+func (l navLink) cells(member string, inbound bool, paint textout.Painter) []string {
 	if inbound {
-		return fmt.Sprintf("  <- %s  (%s)", l.source, l.raw)
+		return []string{member, l.source, l.raw}
 	}
-	missing := ""
+	status := paint("ok")
 	switch {
 	case l.external:
-		missing = "  [external]"
+		status = "external"
 	case !l.exists:
-		missing = "  [missing]"
+		status = paint("missing")
 	}
-	return fmt.Sprintf("  -> %s  (%s)%s", l.target, l.raw, missing)
+	return []string{member, l.target, l.raw, status}
 }
 
 // nav is Python _ctx_nav, the shared body of `inbound` and `outbound`: per member, the files that
@@ -213,21 +214,26 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 	if include {
 		scope = "including internal links"
 	}
-	out := []string{fmt.Sprintf("%s — ctx %s, %d member(s), %s:", direction, slug, len(shown), scope)}
+	paint := textout.Stdout()
+	header := []string{"Member", "Source", "Link"}
+	if !inbound {
+		header = []string{"Member", "Target", "Link", "Status"}
+	}
+	var rows [][]string
+	nLinks := 0
 	for _, i := range shown {
 		m := ms[i]
 		if !inbound && !m.alive {
-			out = append(out, m.path+" [DEAD]")
+			rows = append(rows, []string{m.path, "(entry file missing)", "", paint("missing")})
 			continue
 		}
-		out = append(out, m.path)
 		for _, l := range links[i] {
-			out = append(out, l.line(inbound))
-		}
-		if len(links[i]) == 0 {
-			out = append(out, "  (none)")
+			nLinks++
+			rows = append(rows, l.cells(m.path, inbound, paint))
 		}
 	}
-	stdio.Println(strings.Join(out, "\n"))
+	stdio.Print(textout.Table(header, rows))
+	stdio.Printf("ctx %s: %s in %s, %s\n", direction, textout.Plural(nLinks, "link", "links"),
+		textout.Plural(len(shown), "member", "members"), scope)
 	return nil, nil
 }

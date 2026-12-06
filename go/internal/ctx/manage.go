@@ -12,6 +12,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/check"
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/indexwrite"
 	"github.com/rierek/okf-cli/go/internal/linkscan"
 	"github.com/rierek/okf-cli/go/internal/move"
@@ -19,6 +20,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // report is Python _ctx_report: the findings of the given bundles through the finding report.
@@ -138,6 +140,7 @@ func runRename(root string, a *cli.Args) (any, error) {
 	}
 	result.Set("old_slug", oldSlug)
 	result.Set("new_slug", newSlug)
+	envelope.Next("okf ctx show " + newSlug)
 	if a.JSON {
 		return result, nil
 	}
@@ -178,17 +181,23 @@ func runRemove(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		if len(sources) > 0 {
+			envelope.Next("okf check")
+		}
 		return pyjson.O("applied", true, "slug", slug, "path", ctxRel(slug),
 			"entries", len(c.Entries), "linked_from", sources), nil
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "removed %s (%d entries)\n", ctxRel(slug), len(c.Entries))
+	fmt.Fprintf(&sb, "removed %s (%s)\n", ctxRel(slug), textout.Plural(len(c.Entries), "entry", "entries"))
 	if len(sources) > 0 {
-		fmt.Fprintf(&sb, "warning: %d file(s) still link to %s:\n", len(sources), ctxRel(slug))
+		fmt.Fprintf(&sb, "warning: %s %s:\n", textout.Plural(len(sources), "file still links to", "files still link to"), ctxRel(slug))
 		for _, s := range sources {
 			sb.WriteString("  " + s + "\n")
 		}
 	}
 	stdio.Print(sb.String())
+	if len(sources) > 0 {
+		envelope.Next("okf check")
+	}
 	return nil, nil
 }
