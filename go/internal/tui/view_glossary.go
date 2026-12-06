@@ -394,7 +394,7 @@ func (m model) glossaryDetailSize() (cardsW, cardsH int) {
 	w, h := m.size()
 	_, _, avail := m.chrome(w, h)
 	_, dw := m.layout.widths(w - 2)
-	return dw - 2, max(avail-2, 1)
+	return previewW(dw), max(avail-2, 1)
 }
 
 // glossaryTree is the tree pane: one row per visible node, indented by depth.
@@ -470,13 +470,6 @@ func (g glossaryView) inheritedText() string {
 		}
 	}
 	return "inherited (descendant of a member)"
-}
-
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
 }
 
 // parentNames are the names of the own parents of an own term; a parent that is a term reference

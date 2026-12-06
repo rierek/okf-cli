@@ -75,7 +75,7 @@ func (m model) helpHeight() int {
 func (m model) helpLines() []string {
 	es := filterHelpEntries(helpEntries(m.screen), m.help.query)
 	if len(es) == 0 {
-		return []string{"  " + theme.Dim.Render("No matching key bindings")}
+		return []string{"  " + theme.Label.Render("No matching key bindings")}
 	}
 	keyW := 0
 	for _, e := range es {
@@ -95,9 +95,9 @@ func (m model) helpLines() []string {
 		pad := strings.Repeat(" ", keyW-lipgloss.Width(e.key))
 		for i, l := range strings.Split(wrapText(e.desc, descW), "\n") {
 			if i == 0 {
-				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Dim.Render(l))
+				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Label.Render(l))
 			} else {
-				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Dim.Render(l))
+				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Label.Render(l))
 			}
 		}
 	}
@@ -109,14 +109,14 @@ func (m model) helpBox() string {
 	lines := m.helpLines()
 	footer := renderBindings([]keybind.Binding{relabel(keys.Search, "search"), relabel(keys.Up, "scroll"), keys.PageUp, keys.PageDown, relabel(keys.Back, "close")})
 	if m.help.searching {
-		footer = theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
+		footer = theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
 	if h := m.helpHeight(); h > 0 && len(lines) > h {
 		off := min(max(m.help.scroll, 0), len(lines)-h)
-		footer += " · " + theme.Dim.Render(fmt.Sprintf("%d–%d/%d", off+1, off+h, len(lines))) // en dash: the wrap never breaks the range
+		footer += hintSep + theme.Label.Render(fmt.Sprintf("%d–%d/%d", off+1, off+h, len(lines))) // en dash: the wrap never breaks the range
 		lines = lines[off : off+h]
 	}
-	search := theme.Dim.Render("press / to search")
+	search := theme.Label.Render("press / to search")
 	switch {
 	case m.help.searching:
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.help.query) + theme.Accent.Render("▏")

@@ -156,7 +156,7 @@ func (m model) toastBox() string {
 	}
 	body := line1
 	if t.context != "" {
-		body += "\n" + theme.Dim.Render(wrapText(t.context, innerW))
+		body += "\n" + theme.Label.Render(wrapText(t.context, innerW))
 	}
 	if m.escDismissesToast() {
 		body += "\n" + renderBindings([]keybind.Binding{keys.ToastDismiss})

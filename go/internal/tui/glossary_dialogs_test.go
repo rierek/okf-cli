@@ -484,26 +484,45 @@ func headHints(m model) string {
 }
 
 // The footer depends on the view and the focus, not on the row under the cursor: the cursor on a
-// collection, a term, a term reference and the root gives the same hints in each focus, so the
-// footer keeps its height. R and O move into the head card instead.
+// collection, a term, a term reference and the root gives the same hints in the list and the filter
+// bar. In the Preview pane the one hint that follows the focused card field (enter edits) may come
+// and go with the node, but the footer keeps its height. R and O live in the head card instead.
+// The focus moves with tab, so the card field is set as in use.
 func TestGlossaryFooterIgnoresTheRow(t *testing.T) {
 	root := dialogRoot(t)
-	footer := func(m model) string { return ansi.Strip(renderBindings(m.glossaryFooter())) }
-	for _, focus := range []focusTarget{focusList, focusDetail, focusFilter} {
+	text := func(m model) string { return ansi.Strip(renderBindings(m.glossaryFooter())) }
+	rows := [][]string{nil, {"Basics"}, {"Basics", "Alpha"}, {"Basics", "Shared"}, {"Extcol"}}
+	for _, focus := range []focusTarget{focusList, focusFilter, focusDetail} {
 		var want string
-		for i, path := range [][]string{nil, {"Basics"}, {"Basics", "Alpha"}, {"Basics", "Shared"}, {"Extcol"}} {
+		var wantH int
+		fields := 0
+		for i, path := range rows {
 			m := dialogOn(t, root)
 			if path != nil {
 				m = walkTo(t, m, path...)
 			}
-			m.focus = focus
-			got := footer(m)
+			for range 20 { // tab walks the focus ring the way a user does, and sets the card field
+				if m.focus == focus {
+					break
+				}
+				m, _ = press(m, "tab")
+			}
+			if m.focus != focus {
+				t.Fatalf("cursor on %v: tab never reached focus %v", path, focus)
+			}
+			if focus == focusDetail && m.gloss.field != "" {
+				fields++
+			}
+			got, h := text(m), lipgloss.Height(footer(renderBindings(m.glossaryFooter()), 98))
 			if i == 0 {
-				want = got
+				want, wantH = got, h
 			}
-			if got != want {
-				t.Errorf("focus %v, cursor on %v: footer %q, want %q", focus, path, got, want)
+			if h != wantH || (focus != focusDetail && got != want) {
+				t.Errorf("focus %v, cursor on %v: footer %q (%d lines), want %q (%d lines)", focus, path, got, h, want, wantH)
 			}
+		}
+		if focus == focusDetail && (fields == 0 || fields == len(rows)) {
+			t.Errorf("detail focus: %d of %d rows have a card field, the test must cover rows with and without one", fields, len(rows))
 		}
 	}
 }

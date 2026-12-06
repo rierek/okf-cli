@@ -35,6 +35,10 @@ func wrapText(s string, w int) string {
 
 const nbsp = "\u00a0"
 
+// hintSep separates two key hints; its space before the dot is non-breaking, so a wrapped footer line
+// never starts with it.
+const hintSep = nbsp + "· "
+
 // renderBindings renders key hints as "key desc · key desc". Space inside a description and before
 // the separator is a non-breaking space so the footer wraps between hints, never inside one, and a
 // wrapped line never starts with the separator.
@@ -47,7 +51,7 @@ func renderBindings(bs []keybind.Binding) string {
 			parts = append(parts, theme.BindingKey.Render(h.Key)+nbsp+theme.BindingDesc.Render(desc))
 		}
 	}
-	return strings.Join(parts, nbsp+"· ")
+	return strings.Join(parts, hintSep)
 }
 
 // footer wraps the pre-rendered hint line to width.

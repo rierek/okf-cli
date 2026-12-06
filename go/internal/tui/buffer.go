@@ -30,15 +30,6 @@ type bufferEntry struct {
 	Note                 string // free text, empty for none
 }
 
-// statusText is the `status` value, with `superseded by <target>` behind it for a deprecated concept
-// that names a successor; "" when the concept has no status.
-func (e bufferEntry) statusText() string {
-	if e.Status == statusDeprecated && e.SupersededBy != "" {
-		return e.Status + ", superseded by " + e.SupersededBy
-	}
-	return e.Status
-}
-
 // fileID is the identity of a concept file (SPEC D5): its absolute path with symlinks resolved and
 // cleaned, so one file reached through a symlinked or differently spelled root is one entry. A
 // path that cannot be resolved (file gone) keeps its cleaned spelling.

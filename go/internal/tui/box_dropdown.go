@@ -34,9 +34,8 @@ func borderDashes(n int) string {
 // boxTopBorder builds the ╭─ label ─…─╮ row at exactly width cells: the label in its own style,
 // dashes and corners in frame.
 func boxTopBorder(label string, width int, frame lipgloss.Style) string {
-	labelStyle := lipgloss.NewStyle().Foreground(theme.Subtext)
-	labelText := clampVisible(label, width-6)
-	labelSeg := frame.Render("─ ") + labelStyle.Render(labelText) + frame.Render(" ")
+	labelText := truncate(label, width-6)
+	labelSeg := frame.Render("─ ") + theme.Label.Render(labelText) + frame.Render(" ")
 	topFill := width - 2 - (2 + lipgloss.Width(labelText) + 1)
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(topFill)) + frame.Render("╮")
 }
@@ -88,13 +87,13 @@ func boxTopBorderHotkey(label, hotkey string, width int, frame lipgloss.Style) s
 		return boxTopBorder(label, width, frame)
 	}
 	const minRightDashes, minLeftDashes = 3, 1
-	labelText := clampVisible(label, width-6)
+	labelText := truncate(label, width-6)
 	badge := hotkeyBadge(hotkey)
 	fill := width - 2 - (2 + lipgloss.Width(labelText) + 1) - lipgloss.Width(badge) - minRightDashes
 	if fill < minLeftDashes {
 		return boxTopBorder(label, width, frame)
 	}
-	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
+	labelSeg := frame.Render("─ ") + theme.Label.Render(labelText) + frame.Render(" ")
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╮")
 }
 

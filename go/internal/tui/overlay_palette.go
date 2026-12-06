@@ -175,7 +175,7 @@ func (m model) paletteBox() string {
 	b.WriteString(theme.Accent.Render("> ") + m.palette.query + "▏\n")
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w-4)) + "\n")
 	if len(items) == 0 {
-		b.WriteString(theme.Dim.Render("(no matches)") + "\n")
+		b.WriteString(theme.Label.Render("(no matches)") + "\n")
 	}
 	_, h := m.size()
 	visible := max(h-8, 3) // the box adds border, title, filter line, rule and footer
@@ -189,8 +189,8 @@ func (m model) paletteBox() string {
 		if sel {
 			name = theme.Header.Render(name)
 		}
-		return name + pad + theme.Dim.Render(hint)
+		return name + pad + theme.Label.Render(hint)
 	}))
-	footer := theme.Dim.Render("type to filter") + " · " + renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.ShowDetail, "run"), relabel(keys.Back, "close")})
+	footer := theme.Label.Render("type to filter") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.ShowDetail, "run"), relabel(keys.Back, "close")})
 	return modalPanel("Command center", b.String(), footer, w, theme.BorderFocus)
 }

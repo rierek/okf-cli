@@ -392,7 +392,7 @@ func (m model) filterMenuBox() string {
 	visible := m.filters.visible()
 	const rowChrome = 2 + 3 + 1 // cursor column, box, space
 	footerIdle := renderBindings([]keybind.Binding{relabel(keys.Toggle, "toggle"), relabel(keys.Search, "search"), relabel(keys.FilterClear, "clear"), relabel(keys.Back, "close")})
-	footerTyping := theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
+	footerTyping := theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	footer := footerIdle
 	if m.filters.search.typing {
 		footer = footerTyping
@@ -417,7 +417,7 @@ func (m model) filterMenuBox() string {
 		rows[i] = cursor + box + " " + label
 	}
 	if len(rows) == 0 {
-		rows = []string{theme.Dim.Render("  no match")}
+		rows = []string{theme.Label.Render("  no match")}
 	}
 	_, h := m.size()
 	lead := 1 // the footer

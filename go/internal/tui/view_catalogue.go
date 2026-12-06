@@ -291,7 +291,7 @@ func (m model) facetList(outerW, innerH int) string {
 	focused := m.focus == focusList
 	var note []string // the first row of the types list, no value: it cannot hold the cursor
 	if m.screen == screenTypes && v.typesMissing {
-		note = []string{theme.Dim.Render("(missing: TYPES.md)")}
+		note = []string{theme.Label.Render("(missing: TYPES.md)")}
 	}
 	if len(v.rows) == 0 {
 		return renderPane(pane{rows: append(note, theme.Label.Render(m.facetEmptyText()))}, title, outerW-2, innerH, focused)

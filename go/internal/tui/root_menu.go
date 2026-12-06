@@ -242,7 +242,7 @@ func (m model) rootMenuBox() string {
 	rows = append(rows, cursor+rm.input.View())
 	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Search, "search"), relabel(keys.Back, "close")})
 	if rm.search.typing {
-		footer = theme.Dim.Render("type to search") + " · " + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
+		footer = theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
 	_, h := m.size()
 	rows = windowAround(rows, max(3, h-9), rm.cursor) // FRM-14: the box fits the terminal

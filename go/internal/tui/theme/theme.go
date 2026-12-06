@@ -49,6 +49,8 @@ var (
 	Dim         = lipgloss.NewStyle()
 	// Label is the style of labels, sub-labels, list meta columns and empty states.
 	Label = lipgloss.NewStyle()
+	// WarnText is warning text (a deprecated concept): the Warn tone, darkened on latte until it reads.
+	WarnText = lipgloss.NewStyle()
 	// Placeholder is the style of the placeholder of a text input, in the fixed Hint colour.
 	Placeholder = lipgloss.NewStyle()
 	// Chevron is the structural marker of the header.
@@ -97,6 +99,7 @@ func rebuildStyles() {
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
 	Label = lipgloss.NewStyle().Foreground(Subtext)
 	Placeholder = lipgloss.NewStyle().Foreground(Hint)
+	WarnText = lipgloss.NewStyle().Foreground(ToneText("yellow"))
 	Chevron = lipgloss.NewStyle().Foreground(Peach)
 	BorderFocus, BorderIdle, Warn, Danger, Signal = Mauve, Overlay, Yellow, Red, Peach
 	Ok, Info = Green, Blue

@@ -366,7 +366,7 @@ func (m model) glossaryDialogBox() string {
 	if d.stage == stageName {
 		in := d.input
 		in.Width = m.nameWidth()
-		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
+		body := theme.Label.Render(d.shown) + "\n" + theme.Label.Render(nameLabel) + in.View()
 		return m.stableBox(d.title, body, renderBindings([]keybind.Binding{relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")}), theme.BorderFocus)
 	}
 	body := m.scrollBody(m.dialogLines(), d.scroll)

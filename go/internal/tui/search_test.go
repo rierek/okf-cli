@@ -514,9 +514,32 @@ func previewRow(e *bufferEntry, label string) string {
 	return ""
 }
 
+// The cells hold the short values only: the lifecycle of the 0.3 verdict stands in cards of its own,
+// so no cell is ever cut, at any width.
 func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
-	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified", VerifiedBeforeChange: true}, "Tier"); got != "unverified (verified before the last change)" {
-		t.Errorf("Tier card %q", got)
+	long := bufferEntry{Title: "T", Bundle: "handbook", Tier: "unverified", VerifiedBeforeChange: true,
+		Status: "deprecated", SupersededBy: "handbook/a/very/long/path/of/the/new/concept.md"}
+	for _, w := range []int{100, 40} {
+		rows := previewRows(&long, nil, w)
+		for _, r := range rows {
+			if got := ansi.StringWidth(r); got != w {
+				t.Errorf("width %d: line %q is %d cells wide", w, ansi.Strip(r), got)
+			}
+		}
+		text := ansi.Strip(strings.Join(rows, "\n"))
+		for _, want := range []string{"─ Tier ", "unverified", "─ Status ", "deprecated", "─ Verified ", "before the last change",
+			"─ Superseded by ", "handbook/a/very/long/path/", "concept.md"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("width %d: preview lacks %q:\n%s", w, want, text)
+			}
+		}
+		if strings.Contains(text, "…") {
+			t.Errorf("width %d: a value is cut:\n%s", w, text)
+		}
+	}
+	plain := ansi.Strip(strings.Join(previewRows(&bufferEntry{Title: "T", Tier: "unverified"}, nil, 100), "\n"))
+	if strings.Contains(plain, "Verified") || strings.Contains(plain, "Superseded") {
+		t.Errorf("a concept without the lifecycle shows its cards:\n%s", plain)
 	}
 	if got := previewRow(&bufferEntry{Title: "T", Tier: "unverified"}, "Tier"); got != "unverified" {
 		t.Errorf("Tier card %q", got)
@@ -525,10 +548,9 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 		e    bufferEntry
 		want string
 	}{
-		{bufferEntry{Title: "T", Status: "deprecated", SupersededBy: "handbook/new.md"}, "deprecated, superseded by handbook/new.md"},
-		{bufferEntry{Title: "T", Status: "deprecated"}, "deprecated"},
+		{bufferEntry{Title: "T", Status: "deprecated", SupersededBy: "handbook/new.md"}, "deprecated"},
 		{bufferEntry{Title: "T", Status: "maybe-later", SupersededBy: "x.md"}, "maybe-later"},
-		{bufferEntry{Title: "T"}, ""},
+		{bufferEntry{Title: "T"}, "-"},
 	} {
 		if got := previewRow(&c.e, "Status"); got != c.want {
 			t.Errorf("%+v: Status card %q, want %q", c.e, got, c.want)
@@ -536,12 +558,42 @@ func TestPreviewShowsTheLifecycleOfThe03Verdict(t *testing.T) {
 	}
 }
 
-// A deprecated status shows in the Warn role, any other status plain.
+// Wide, the cells stand two by two; below cardStackW they stack, as in the glossary. No bundle
+// shows a dash in the head card.
+func TestPreviewCellsStandTwoByTwo(t *testing.T) {
+	cardsOn := func(w int, label string) int {
+		n := 0
+		for _, r := range previewRows(&bufferEntry{Title: "T"}, nil, w) {
+			n += strings.Count(ansi.Strip(r), "╭─ "+label+" ")
+		}
+		return n
+	}
+	for _, w := range []int{100, cardStackW, cardStackW - 1} {
+		rows := previewRows(&bufferEntry{Title: "T"}, nil, w)
+		var tops []string
+		for _, r := range rows {
+			if l := ansi.Strip(r); strings.Count(l, "╭") == 2 {
+				tops = append(tops, l)
+			}
+		}
+		if wide := w >= cardStackW; wide != (len(tops) == 2) {
+			t.Errorf("width %d: %d lines with two cards, want two exactly when side by side:\n%s", w, len(tops), ansi.Strip(strings.Join(rows, "\n")))
+		}
+		if strings.Count(ansi.Strip(strings.Join(rows, "\n")), "╭") < 6 || cardsOn(w, "Tier") != 1 {
+			t.Errorf("width %d: cells missing", w)
+		}
+	}
+	if head := ansi.Strip(previewRows(&bufferEntry{Title: "T"}, nil, 80)[1]); !strings.Contains(head, "T · -") {
+		t.Errorf("head card %q lacks the dash for the bundle", head)
+	}
+}
+
+// A deprecated status shows in the Warn text role, any other status plain.
 func TestPreviewShowsDeprecatedInTheWarnRole(t *testing.T) {
 	warn := func(status string) bool {
 		for _, r := range previewRows(&bufferEntry{Title: "T", Status: status}, nil, cardStackW-1) {
 			if strings.Contains(ansi.Strip(r), status) {
-				return strings.Contains(r, lipgloss.NewStyle().Foreground(theme.Warn).Render(status))
+				return strings.Contains(r, theme.WarnText.Render(status))
 			}
 		}
 		return false
