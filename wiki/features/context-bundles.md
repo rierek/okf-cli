@@ -47,8 +47,8 @@ flowchart LR
   ```markdown title="_ctx/onboarding.md (excerpt)"
   | pos | mode | path | comment |
   |---|---|---|---|
-  | 1 | pflicht | [getting-started](/okf-cli/handbook/getting-started.md) |  |
-  | - | nachschlag | [security](/okf-cli/handbook/security.md) | Background on passwords |
+  | 1 | pflicht | [getting-started](/handbook/getting-started.md) |  |
+  | - | nachschlag | [security](/handbook/security.md) | Background on passwords |
   ```
 
 - **A short form.** `okf ctx <slug>` means `okf ctx show <slug>`. `okf ctx list` lists all bundles with their entry counts.

@@ -25,7 +25,7 @@ title:         Recipes overview
 type:          Concept
 path:          recipes/overview
 description:   Overview of the recipes
-body-snippet:  # Overview See [pasta](pasta.md), [bread](/okf-cli/recipes/bread.md), [soup](soup.md) and [[salad]].…
+body-snippet:  # Overview See [pasta](pasta.md), [bread](/recipes/bread.md), [soup](soup.md) and [[salad]].…
 provenance:    lexical
 
 rank:          2
@@ -33,7 +33,7 @@ title:         cooking
 type:          Context
 path:          _ctx/cooking
 description:   Cooking basics
-body-snippet:  …| |---|---|---|---| | 1 | pflicht | [bread](/okf-cli/recipes/bread.md) | | | 2 | pflicht | [pasta](/okf-cli/recipes/pasta.md) | | | 3 | pflicht | [soup](…
+body-snippet:  …| |---|---|---|---| | 1 | pflicht | [bread](/recipes/bread.md) | | | 2 | pflicht | [pasta](/recipes/pasta.md) | | | 3 | pflicht | [soup](…
 provenance:    lexical
 find: 2 hits
 [exit 0]
@@ -65,7 +65,7 @@ title:         Soup
 type:          Recipe
 path:          recipes/soup
 description:   Tomatensuppe
-body-snippet:  …weis Use a pot <size>. Compare with [bread](/okf-cli/recipes/bread.md).…
+body-snippet:  …weis Use a pot <size>. Compare with [bread](/recipes/bread.md).…
 provenance:    lexical
 find: 1 hit
 [exit 0]
