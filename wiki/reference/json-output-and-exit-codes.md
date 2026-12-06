@@ -19,7 +19,7 @@ Every command that takes `--json` prints exactly one line of JSON on stdout. The
 | `ok` | `true` on success |
 | `data` | the result, or `null` |
 | `warnings` | the notes that text mode prints on stderr as `note: ...` |
-| `next` | the one next command or action, as text; `null` when there is none (see the [output guideline](/okf-cli/reference/output-guideline/)) |
+| `next` | the one next command or action; `null` when none ([guideline](/okf-cli/reference/output-guideline/)) |
 | `error` | `null`, or `{"kind", "code", "message"}` |
 
 What `data` holds:
