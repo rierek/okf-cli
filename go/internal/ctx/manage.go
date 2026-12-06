@@ -125,7 +125,7 @@ func runRename(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	result, err := move.PerformRename(root, oldFile, newFile, true, false, "rename", nil, a.JSON)
+	result, err := move.PerformRename(root, oldFile, newFile, true, false, a.Name(), nil, a.JSON)
 	if err != nil {
 		return nil, err
 	}

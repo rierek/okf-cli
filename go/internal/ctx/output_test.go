@@ -85,3 +85,13 @@ func TestCtxOutputRemoveLinkedAndEmptyList(t *testing.T) {
 		t.Errorf("empty list: %q", got)
 	}
 }
+
+// rename moves the bundle through the shared move core, which prints no next step of its own: the
+// output ends in the ctx rename summary and the one Next line of ctx rename.
+func TestCtxOutputRename(t *testing.T) {
+	got := outputOf(t, outputRoot(t), "rename", "s", "t")
+	if !strings.Contains(got, "\nctx rename: moved 1 concept, ") || !strings.HasSuffix(got, "\nNext: okf ctx show t\n") ||
+		strings.Count(got, "Next:") != 1 {
+		t.Errorf("rename:\n%s", got)
+	}
+}
