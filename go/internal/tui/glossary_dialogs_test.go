@@ -171,8 +171,8 @@ func TestRenameDialogShowsTheRefusal(t *testing.T) {
 }
 
 // R and D act on entries of the own register: on a foreign term, a term reference and the root they
-// open no dialog, and the footer does not offer R (D stays out of the one-line footer, in the help
-// only). R takes no collection reference; D does.
+// open no dialog, and the head card does not offer R (D stays out of the footer and the head card, in
+// the help only). R takes no collection reference; D does.
 func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
 	for _, c := range []struct {
@@ -189,13 +189,12 @@ func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 		if c.path != nil {
 			m = walkTo(t, m, c.path...)
 		}
-		foot := ansi.Strip(renderBindings(m.glossaryFooter()))
 		for _, k := range []struct {
 			key  string
 			want bool
 		}{{"R", c.rename}, {"D", c.remove}} {
-			if got := strings.Contains(foot, k.key+nbsp); k.key == "R" && got != k.want {
-				t.Errorf("cursor on %v: footer offers R = %v, want %v", c.path, got, k.want)
+			if got := headHints(m); k.key == "R" && strings.Contains(got, "(R)") != k.want {
+				t.Errorf("cursor on %v: head card %q offers R, want %v", c.path, got, k.want)
 			}
 			next, _ := press(m, k.key)
 			if got := next.overlay == overlayGlossary; got != k.want {
@@ -471,5 +470,40 @@ func TestFailedRenameWriteKeepsTheTypedName(t *testing.T) {
 	}
 	if m.overlay != overlayGlossary || m.gdlg.stage != stageName || m.gdlg.input.Value() != "Fundamentals" || !m.gdlg.input.Focused() {
 		t.Errorf("overlay %v, stage %v, name %q: want the focused name field with the typed name", m.overlay, m.gdlg.stage, m.gdlg.input.Value())
+	}
+}
+
+// headHints is the bottom border of the head card of the node under the cursor, where R and O show.
+func headHints(m model) string {
+	for _, l := range m.glossaryCards(80, 40) {
+		if l = ansi.Strip(l); strings.HasPrefix(l, "╰") {
+			return l
+		}
+	}
+	return ""
+}
+
+// The footer depends on the view and the focus, not on the row under the cursor: the cursor on a
+// collection, a term, a term reference and the root gives the same hints in each focus, so the
+// footer keeps its height. R and O move into the head card instead.
+func TestGlossaryFooterIgnoresTheRow(t *testing.T) {
+	root := dialogRoot(t)
+	footer := func(m model) string { return ansi.Strip(renderBindings(m.glossaryFooter())) }
+	for _, focus := range []focusTarget{focusList, focusDetail, focusFilter} {
+		var want string
+		for i, path := range [][]string{nil, {"Basics"}, {"Basics", "Alpha"}, {"Basics", "Shared"}, {"Extcol"}} {
+			m := dialogOn(t, root)
+			if path != nil {
+				m = walkTo(t, m, path...)
+			}
+			m.focus = focus
+			got := footer(m)
+			if i == 0 {
+				want = got
+			}
+			if got != want {
+				t.Errorf("focus %v, cursor on %v: footer %q, want %q", focus, path, got, want)
+			}
+		}
 	}
 }

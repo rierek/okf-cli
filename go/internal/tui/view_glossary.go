@@ -312,9 +312,11 @@ func (m model) fixDetailFocus() model {
 	return m
 }
 
-// glossaryFooter are the key hints of the glossary view, chosen by the focus. In the list the shared
-// keys come in the order of the search footer. The card keys (s n c d i x p o u), NodeClose,
-// GlossaryRemove and BufferToggle stay out of it: the cards and the help overlay list them.
+// glossaryFooter are the key hints of the glossary view, chosen by the view and the focus alone, never
+// by the row under the cursor, so the footer keeps its height as the cursor moves. In the list the
+// shared keys come in the order of the search footer. The card keys (s n c d i x p o u), NodeClose,
+// GlossaryRemove and BufferToggle stay out of it: the cards and the help overlay list them. R and O
+// show in the head card of the node they act on.
 func (m model) glossaryFooter() []keybind.Binding {
 	switch m.focus {
 	case focusQuery:
@@ -330,16 +332,12 @@ func (m model) glossaryFooter() []keybind.Binding {
 			{keys.Back, m.escStep() != escNone},
 		})
 	}
-	n := m.gloss.focused()
-	_, _, jump := m.jumpTarget(n)
 	f := m.gloss.f
 	return pick([]binding{
 		{keys.ToastDismiss, m.escDismissesToast()},
 		{keys.Down, len(m.gloss.rows) > 0},
 		{keys.LayoutNext, true},
-		{keys.NodeToggle, n != nil && len(n.children) > 0},
-		{keys.GlossaryJump, jump},
-		{keys.GlossaryRename, m.renamable(n)},
+		{keys.NodeToggle, true},
 		{keys.FocusIn, len(m.focusStops()) > 1},
 		{keys.FocusOut, len(m.focusStops()) > 1},
 		{keys.Search, true},

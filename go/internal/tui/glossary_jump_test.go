@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -52,7 +51,7 @@ func TestGlossaryJumpRefused(t *testing.T) {
 		t.Fatalf("KC root: cursor on %v, want Shared", n)
 	}
 	if offersJump(m) {
-		t.Error("KC root: footer offers O")
+		t.Error("KC root: head card offers O")
 	}
 	if after, _ := press(m, "O"); after.root != m.root || after.toast != nil {
 		t.Error("KC root: O changed the view")
@@ -64,7 +63,7 @@ func TestGlossaryJumpRefused(t *testing.T) {
 	}
 	m = walkTo(t, glossaryOn(t, root), "Outer", "Basics", "Shared")
 	if !offersJump(m) {
-		t.Error("foreign term: footer lacks O")
+		t.Error("foreign term: head card lacks O")
 	}
 	old := m.root
 	m, _ = press(m, "O")
@@ -73,10 +72,8 @@ func TestGlossaryJumpRefused(t *testing.T) {
 	}
 }
 
-// offersJump tells whether the footer offers O.
-func offersJump(m model) bool {
-	return slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.GlossaryJump.Help().Desc })
-}
+// offersJump tells whether the head card of the node under the cursor offers O.
+func offersJump(m model) bool { return strings.Contains(headHints(m), "(O)") }
 
 // Verification 9: the list footer of every row fits two lines at width 100, as the search footer does.
 func TestGlossaryFooterTwoLines(t *testing.T) {

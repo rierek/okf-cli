@@ -252,13 +252,21 @@ func cutLines(lines []string, n, w int) []string {
 	return lines
 }
 
-// headCard is the head card of node n: `Name · Handle` with the kind badge.
+// headCard is the head card of node n: `Name · Handle` with the kind badge. R and O (rename, open in
+// its project) show as keys in its bottom border when they act on n, wherever the focus is.
 func (m model) headCard(n *gnode, handle string, w int) string {
 	badge := ""
 	if kind := badgeKind(n); kind != "" {
 		badge = kindBadge(kind)
 	}
-	return headBox(n.label, handle, "Name · Handle", badge, "", w)
+	var hot []string
+	if m.renamable(n) {
+		hot = append(hot, keys.GlossaryRename.Help().Key)
+	}
+	if _, _, ok := m.jumpTarget(n); ok {
+		hot = append(hot, keys.GlossaryJump.Help().Key)
+	}
+	return headBox(n.label, handle, "Name · Handle", badge, strings.Join(hot, " "), w)
 }
 
 // headBox is the head card of a pane: name in the header style, then handle on the same line; the
