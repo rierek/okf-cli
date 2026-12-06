@@ -85,7 +85,7 @@ Next: okf --root <catalogue> merge-tags misc --into food --apply
 [exit 0]
 ```
 
-Nothing is written until you add `--apply`. The merge skips a file whose frontmatter does not parse and reports it.
+Nothing is written until you add `--apply`. A file whose frontmatter does not parse is not a concept, so the merge leaves it alone without naming it [sh4s]; `okf check` reports it.
 
 ### Registry conversion preview
 

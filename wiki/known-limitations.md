@@ -29,6 +29,7 @@ Checked on okf-cli 0.3.0, 2026-12-06.
 - [6peo] After `rename --apply` of a canon owner, consumers keep the old path in the `> [!quote]` line and `sync-status` still says `synced`. Workaround: run `sync-update --apply`.
 - [gnnc] The substring fallback of `find` prints `provenance: lexical`, help says `substring`. Workaround: none needed, cosmetic.
 - [oyw7] `okf --help` does not say that `--json` is a per-command flag. Workaround: see the command pages.
+- [sh4s] `merge-tags`, `remove-tags` and `normalize-tags` skip a file whose frontmatter does not parse without naming it (`0 unparseable`). Workaround: run `okf check`, which reports the file.
 
 ## Fixed
 
