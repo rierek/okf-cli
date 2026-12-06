@@ -30,7 +30,7 @@ func TestAutoEmbedNewTagsUsesTheConfiguredEndpointAndModel(t *testing.T) {
 	root := t.TempDir()
 	var out bytes.Buffer
 	autoEmbedNewTags(&out, root, ep, []string{"alpha", "beta"})
-	if out.String() != "auto-embedded 2 new tag(s) (configured-model)\n" || calls != 1 || header != "" {
+	if out.String() != "auto-embedded 2 new tags (configured-model)\n" || calls != 1 || header != "" {
 		t.Fatalf("output %q, %d calls, Authorization %q", out.String(), calls, header)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".tagvec", "tag_vectors.sqlite")); err != nil {
@@ -54,7 +54,7 @@ func TestAutoEmbedFailureIsOneWarningWithCauseAndRemedy(t *testing.T) {
 		var out bytes.Buffer
 		autoEmbedNewTags(&out, root, ep, []string{"alpha"})
 		cause := map[string]string{"unreachable": "connection refused", "missing key": "OKF_TEST_TAG_KEY not set"}[name]
-		if strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), "warning: auto-embed skipped for new tag(s) ("+cause+")") ||
+		if strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), "warning: auto-embed skipped for 1 new tag ("+cause+")") ||
 			!strings.Contains(out.String(), "okf build-tagvec --produce") {
 			t.Errorf("%s: output %q; want one warning naming %q and the remedy", name, out.String(), cause)
 		}
