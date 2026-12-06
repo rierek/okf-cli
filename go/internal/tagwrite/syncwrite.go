@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/wikisync"
 )
 
@@ -108,6 +109,19 @@ func syncFilter(a *cli.Args, dest string) *string {
 	return &s
 }
 
+// syncVerbWidth is the width of the verb column of a sync row: `would reformat` fits.
+const syncVerbWidth = 15
+
+// syncVerb is the verb column of a sync row: `would <do>` with `would` painted in a preview, <done>
+// once applied.
+func syncVerb(apply bool, do, done string) string {
+	paint := textout.Stdout()
+	if apply {
+		return textout.Pad(paint(done), syncVerbWidth)
+	}
+	return textout.Pad(paint("would")+" "+do, syncVerbWidth)
+}
+
 // runSyncInsert is Python cmd_sync_insert: append the canon block `block-id` of the owner to the
 // consumer. The frontmatter is not touched; the text is cut at it only to find the body.
 func runSyncInsert(root string, a *cli.Args) (any, error) {
@@ -178,16 +192,24 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
+	step := a.Rerun("--apply")
+	if apply {
+		step = "okf sync-status"
+	}
 	if a.JSON {
+		envelope.Next(step)
 		return pyjson.O("applied", apply, "consumer", consumerRel, "source", source, "id", blockID,
 			"files", diffData(files)), nil
 	}
+	verb := "would insert"
 	if apply {
-		fmt.Fprintf(w, "inserted        %s   %s#%s\n", consumerRel, source, blockID)
-	} else {
-		fmt.Fprintf(w, "would insert    %s   %s#%s\n", consumerRel, source, blockID)
-		fmt.Fprintln(w, "sync-insert (dry-run): re-run with --apply.")
+		verb = "inserted"
 	}
+	fmt.Fprintf(w, "%s%s   %s#%s\nsync-insert: %s 1 block\n", syncVerb(apply, "insert", "inserted"), consumerRel, source, blockID, verb)
+	if err := w.Flush(); err != nil {
+		return nil, err
+	}
+	envelope.Next(step)
 	return nil, nil
 }
 
@@ -290,24 +312,20 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 
 	if !a.JSON {
 		w := newOut()
-		defer w.Flush()
 		printDiffs(w, files)
+		paint := textout.Stdout()
 		for _, h := range updated {
-			fmt.Fprintf(w, "%-14s %s   %s\n", verb, h.Rel, syncAddr(h.Block))
+			fmt.Fprintf(w, "%s%s   %s\n", syncVerb(apply, "update", "updated"), h.Rel, syncAddr(h.Block))
 		}
 		for _, h := range reformatted {
-			fmt.Fprintf(w, "%-14s %s   %s  (link form only)\n", map[bool]string{false: "would reformat", true: "reformatted"}[apply], h.Rel, syncAddr(h.Block))
+			fmt.Fprintf(w, "%s%s   %s  (link form only)\n", syncVerb(apply, "reformat", "reformatted"), h.Rel, syncAddr(h.Block))
 		}
 		for _, h := range refused {
-			fmt.Fprintf(w, "refused        %s   %s  (consumer copy modified — reconcile into the canon owner first, or --force to discard)\n",
-				h.Rel, syncAddr(h.Block))
+			fmt.Fprintf(w, "%s%s   %s  (consumer copy modified — reconcile into the canon owner first, or --force to discard)\n",
+				textout.Pad(paint("refused"), syncVerbWidth), h.Rel, syncAddr(h.Block))
 		}
 		for _, h := range unresolvable {
-			fmt.Fprintf(w, "%-14s %s   %s\n", h.Status, h.Rel, syncAddr(h.Block))
-		}
-		rerun := ""
-		if !apply {
-			rerun = " Re-run with --apply."
+			fmt.Fprintf(w, "%-*s%s   %s\n", syncVerbWidth, h.Status, h.Rel, syncAddr(h.Block))
 		}
 		for _, c := range readOnly {
 			fmt.Fprintln(w, c.Text())
@@ -316,7 +334,18 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		if len(reformatted) > 0 {
 			reformattedNote = fmt.Sprintf(", %d reformatted", len(reformatted))
 		}
-		fmt.Fprintf(w, "sync-update: %d %s%s, %d refused, %d unresolvable.%s\n", len(updated), verb, reformattedNote, len(refused), len(unresolvable), rerun)
+		fmt.Fprintf(w, "sync-update: %s %s%s, %d refused, %d unresolvable\n", verb, textout.Plural(len(updated), "block", "blocks"),
+			reformattedNote, len(refused), len(unresolvable))
+		if err := w.Flush(); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case len(updated)+len(reformatted) == 0:
+	case apply:
+		envelope.Next("okf sync-status")
+	default:
+		envelope.Next(a.Rerun("--apply"))
 	}
 	if len(refused) > 0 || len(unresolvable) > 0 {
 		return nil, okferr.WithResult(okferr.Drift, "", result)

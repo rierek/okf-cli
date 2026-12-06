@@ -11,6 +11,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func renderVerb() cli.Verb {
@@ -171,38 +172,44 @@ func answerDocs(root string, heal *healing, edits []*glossary.DocEdit, a *cli.Ar
 		}
 	}
 	if !a.JSON {
-		stdio.Print(docsText(edits, heal, dry))
+		stdio.Print(docsText(edits, heal, a))
 	}
 	if failed > 0 {
-		return nil, okferr.WithResult(okferr.InvalidInput, fmt.Sprintf("%d block(s) or marker(s) left as they were", failed), data)
+		return nil, okferr.WithResult(okferr.InvalidInput, textout.Plural(failed, "block or marker", "blocks or markers")+" left unchanged", data)
 	}
+	nextStep(a, heal.changed() || slices.ContainsFunc(edits, (*glossary.DocEdit).Changed))
 	if a.JSON {
 		return data, nil
 	}
 	return nil, nil
 }
 
-// docsText is a line per block, then for a dry run the diffs.
-func docsText(edits []*glossary.DocEdit, heal *healing, dry bool) string {
+// docsText is a line per block, then for a dry run the diffs, then the summary.
+func docsText(edits []*glossary.DocEdit, heal *healing, a *cli.Args) string {
+	dry, paint := a.Bool("dry_run"), textout.Stdout()
 	var sb strings.Builder
+	healed := 0
 	if heal != nil {
 		for _, s := range heal.stale {
 			word := "healed"
 			if dry {
-				word = "would heal"
+				word = paint("would") + " heal"
 			}
 			fmt.Fprintf(&sb, "%s %s  %s: %s to %s\n", word, s.Record.ID, s.Field, s.From, s.To)
+			healed++
 		}
 	}
+	counts := map[string]int{}
 	for _, e := range edits {
 		for _, b := range e.Blocks {
-			status := b.Status
-			if dry && (status == glossary.BlockUpdated || status == glossary.BlockInserted) {
-				status = "would be " + status
+			counts[b.Status]++
+			status := paint(b.Status)
+			if dry && (b.Status == glossary.BlockUpdated || b.Status == glossary.BlockInserted) {
+				status = paint("would") + " be " + b.Status
 			}
 			switch {
 			case b.Status == glossary.BlockError && b.Handle == "":
-				fmt.Fprintf(&sb, "%s:%d  error: %s\n", e.Path, b.Line, b.Message)
+				fmt.Fprintf(&sb, "%s:%d  %s: %s\n", e.Path, b.Line, status, b.Message)
 			case b.Message != "":
 				fmt.Fprintf(&sb, "%s:%d  %s  %s: %s\n", e.Path, b.Line, b.Handle, status, b.Message)
 			default:
@@ -211,11 +218,6 @@ func docsText(edits []*glossary.DocEdit, heal *healing, dry bool) string {
 		}
 	}
 	if dry {
-		if heal != nil {
-			sb.WriteString("dry run: the documents and the register stay unchanged\n")
-		} else {
-			sb.WriteString("dry run: the documents stay unchanged\n")
-		}
 		if heal.changed() {
 			sb.WriteString(heal.plan.Diff())
 		}
@@ -223,6 +225,14 @@ func docsText(edits []*glossary.DocEdit, heal *healing, dry bool) string {
 			sb.WriteString(e.Diff())
 		}
 	}
+	errWord := "errors"
+	if counts[glossary.BlockError] == 1 {
+		errWord = "error"
+	}
+	sb.WriteString(summaryLine(a, tally{healed, "healed", true},
+		tally{counts[glossary.BlockInserted], "inserted", true}, tally{counts[glossary.BlockUpdated], "updated", true},
+		tally{counts[glossary.BlockUnchanged], "unchanged", false}, tally{counts[glossary.BlockSkipped], "skipped", false},
+		tally{counts[glossary.BlockError], errWord, false}))
 	return sb.String()
 }
 

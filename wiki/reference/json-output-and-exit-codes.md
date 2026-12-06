@@ -10,7 +10,7 @@ Scripts, CI jobs and agents consume okf through the `--json` envelope and the ex
 Every command that takes `--json` prints exactly one line of JSON on stdout. The key order is fixed.
 
 ```json
-{"command": "find", "ok": true, "data": {"hits": ["..."], "nearest_tags": []}, "warnings": ["lexical index absent — falling back to substring scan; run `okf build-index` for BM25 ranking"], "error": null}
+{"command": "find", "ok": true, "data": {"hits": ["..."], "nearest_tags": []}, "warnings": ["lexical index absent — falling back to substring scan; run `okf build-index` for BM25 ranking"], "next": null, "error": null}
 ```
 
 | Key | Content |
@@ -19,6 +19,7 @@ Every command that takes `--json` prints exactly one line of JSON on stdout. The
 | `ok` | `true` on success |
 | `data` | the result, or `null` |
 | `warnings` | the notes that text mode prints on stderr as `note: ...` |
+| `next` | the one next command or action; `null` when none ([guideline](/okf-cli/reference/output-guideline/)) |
 | `error` | `null`, or `{"kind", "code", "message"}` |
 
 What `data` holds:

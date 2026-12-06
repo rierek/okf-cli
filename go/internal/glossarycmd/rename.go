@@ -8,6 +8,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/glossary"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func renameVerb() cli.Verb {
@@ -45,32 +46,37 @@ func runRename(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		nextStep(a, true)
 		return data, nil
 	}
-	stdio.Print(renameText(plan, a.Bool("dry_run")))
+	stdio.Print(renameText(plan, a))
+	nextStep(a, true)
 	return nil, nil
 }
 
 // renameText is the text answer: the rename, a line per other record whose pointers change and per
-// file that is rewritten, and for a dry run the diffs.
-func renameText(plan *glossary.RenamePlan, dry bool) string {
+// file that is rewritten, for a dry run the diffs, and the summary.
+func renameText(plan *glossary.RenamePlan, a *cli.Args) string {
+	dry, paint := a.Bool("dry_run"), textout.Stdout()
 	rename, rewrite := "renamed", "rewrote"
 	if dry {
-		rename, rewrite = "would rename", "would rewrite"
+		rename, rewrite = paint("would")+" rename", paint("would")+" rewrite"
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s %s to %s#%s\n", rename, plan.OldHandle, plan.NewHandle, plan.ID)
+	rewrites := len(plan.Files)
 	for _, c := range plan.Changes {
 		if c.ID != plan.ID {
 			fmt.Fprintf(&sb, "  %s the pointers of %s\n", rewrite, c.ID)
+			rewrites++
 		}
 	}
 	for _, e := range plan.Files {
 		fmt.Fprintf(&sb, "  %s %s\n", rewrite, e.Path)
 	}
 	if dry {
-		sb.WriteString("dry run: nothing is written\n")
 		sb.WriteString(plan.Diff())
 	}
+	sb.WriteString(summaryLine(a, tally{1, "renamed", true}, tally{rewrites, "rewritten", true}))
 	return sb.String()
 }

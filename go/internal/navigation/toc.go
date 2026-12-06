@@ -1,12 +1,16 @@
 package navigation
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func tocArgs() []cli.Arg {
@@ -42,24 +46,29 @@ func runToc(root string, a *cli.Args) (any, error) {
 		for i, h := range heads {
 			items[i] = pyjson.O("level", h.Level, "text", h.Text)
 		}
+		nextToc(a, len(heads))
 		return pyjson.O("path", conceptPath(root, ap), "title", title, "type", typ, "headings", items), nil
 	}
-	w := newOut()
-	defer w.Flush()
-	printf(w, "# %s  [%s]\n", title, typ)
+	stdio.Printf("# %s  [%s]\n", title, typ)
 	for _, h := range heads {
 		if level == 0 {
-			printf(w, "%s- %s\n", strings.Repeat("  ", h.Level-1), h.Text)
+			stdio.Printf("%s- %s\n", strings.Repeat("  ", h.Level-1), h.Text)
 		} else {
-			printf(w, "- %s\n", h.Text)
+			stdio.Printf("- %s\n", h.Text)
 		}
 	}
-	if len(heads) == 0 {
-		if level != 0 {
-			printf(w, "(no h%d headings)\n", level)
-		} else {
-			printf(w, "(no headings)\n")
-		}
+	noun, nouns := "heading", "headings"
+	if level != 0 {
+		noun, nouns = fmt.Sprintf("h%d heading", level), fmt.Sprintf("h%d headings", level)
 	}
+	stdio.Println("toc: " + textout.Plural(len(heads), noun, nouns))
+	nextToc(a, len(heads))
 	return nil, nil
+}
+
+// nextToc is the step after `toc`: read one section by its heading. No headings, no step.
+func nextToc(a *cli.Args, n int) {
+	if n > 0 {
+		envelope.Next("okf read " + cli.Quote(a.String("path")) + ` --section "<heading>"`)
+	}
 }

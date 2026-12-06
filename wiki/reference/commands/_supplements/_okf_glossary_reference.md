@@ -31,9 +31,11 @@ A target that the register already references, compared by ID, stays one entry: 
 
 ```text
 $ okf glossary reference b.trm.alpha
-added cba9  termref  b.trm.alpha#1111
+added 54c8  termref  b.trm.alpha#1111
   the reference brings 1 term
   brings: b.trm.alpha
+reference: 1 added
+Next: okf glossary validate
 ```
 
 ```text
@@ -43,10 +45,10 @@ term "9001" is ambiguous: a.trm.mine#9001, b.trm.dup#9001, c.trm.dup-two#9001
 
 ## JSON output
 
-`--json` prints the plan in the envelope `{command, ok, data, warnings, error}`, as `okf glossary assign` does: `data` holds `verb`, `scope`, `file`, `changes[]` (`op` is `add`, `id` and the new `entry`), `terms[]` with the handles of the terms the reference brings, `refusals[]`, `findings[]` and `applied`. A refused plan has `ok: false` and exit code 2; `data` is the plan still.
+`--json` prints the plan in the envelope `{command, ok, data, warnings, next, error}`, as `okf glossary assign` does: `data` holds `verb`, `scope`, `file`, `changes[]` (`op` is `add`, `id` and the new `entry`), `terms[]` with the handles of the terms the reference brings, `refusals[]`, `findings[]` and `applied`. A refused plan has `ok: false` and exit code 2; `data` is the plan still.
 
 ```json
-{"command": "glossary reference", "ok": true, "data": {"verb": "reference", "scope": "a", "file": "a.jsonl", "changes": [{"op": "add", "id": "cba9", "entry": {"id": "cba9", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}}], "terms": ["b.trm.alpha"], "refusals": [], "findings": [], "applied": false}, "warnings": [], "error": null}
+{"command": "glossary reference", "ok": true, "data": {"verb": "reference", "scope": "a", "file": "a.jsonl", "changes": [{"op": "add", "id": "511a", "entry": {"id": "511a", "kind": "termref", "target": "b.trm.alpha#1111", "reach": "term"}}], "terms": ["b.trm.alpha"], "refusals": [], "findings": [], "applied": false}, "warnings": [], "next": "okf glossary reference b.trm.alpha", "error": null}
 ```
 
 ## Dependent warnings

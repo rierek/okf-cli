@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -13,11 +14,13 @@ import (
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/complete"
 	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
@@ -32,20 +35,21 @@ var migrateStatus = map[string]string{
 // migrateStep is one named part of `migrate`: its edits of one file, and the findings it reports.
 type migrateStep struct {
 	name string
+	what string // what the step changes, one phrase for the step table of the text report
 	plan func(m *migrateRun, f *migrateFile) ([]yamlpatch.Edit, error)
 }
 
 // migrateSteps is the fixed migrate step order. `okf migrate` runs every step in this order;
 // --step narrows the run to the named ones, still in this order. A step is added here, at its place.
 var migrateSteps = []migrateStep{
-	{"status", (*migrateRun).statusStep},
-	{"sources", (*migrateRun).sourcesStep},
-	{"links", (*migrateRun).linksStep},
-	{"paths", (*migrateRun).pathsStep},
-	{"reserved", (*migrateRun).reservedStep},
-	{"tags", (*migrateRun).tagsStep},
-	{"timestamp", (*migrateRun).timestampStep},
-	{"version", (*migrateRun).versionStep},
+	{"status", "status values to their spec 0.3 decision", (*migrateRun).statusStep},
+	{"sources", "citation sections of the body into `sources`", (*migrateRun).sourcesStep},
+	{"links", "links to the spec 0.3 form", (*migrateRun).linksStep},
+	{"paths", "path fields to the form of spec 0.3", (*migrateRun).pathsStep},
+	{"reserved", "frontmatter off index.md of subdirectories and log.md", (*migrateRun).reservedStep},
+	{"tags", "comma-separated `tags` into a list", (*migrateRun).tagsStep},
+	{"timestamp", "`timestamp` into `generated: {by, at}`", (*migrateRun).timestampStep},
+	{"version", "`okf_version` of the bundle to 0.3", (*migrateRun).versionStep},
 }
 
 func migrateStepNames() []string {
@@ -370,7 +374,17 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 		}
 		mapping[i] = pyjson.O("old", old, "new", decision, "count", m.counts[old])
 	}
+	next := ""
+	switch {
+	case apply:
+		next = "okf check"
+	case len(files) > 0 && len(m.blocking) == 0: // --apply refuses a blocked plan
+		next = a.Rerun("--apply")
+	}
 	if a.JSON {
+		if next != "" {
+			envelope.Next(next)
+		}
 		stepData := make([]pyjson.Obj, len(steps))
 		for i, s := range steps {
 			stepData[i] = pyjson.O("step", s.name, "files", m.changed[s.name])
@@ -395,12 +409,14 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 			if d, ok := migrateStatus[old]; ok {
 				decision = d
 			}
-			fmt.Fprintf(w, "  %s -> %s (%d file(s))\n", old, decision, m.counts[old])
+			fmt.Fprintf(w, "  %s -> %s (%s)\n", old, decision, textout.Plural(m.counts[old], "file", "files"))
 		}
 	}
-	for _, s := range steps {
-		fmt.Fprintf(w, "step %s: %d file(s)\n", s.name, m.changed[s.name])
+	stepRows := make([][]string, len(steps))
+	for i, s := range steps {
+		stepRows[i] = []string{s.name, strconv.Itoa(m.changed[s.name]), s.what}
 	}
+	fmt.Fprint(w, textout.Table([]string{"Step", "Files", "Changes"}, stepRows))
 	printDiffs(w, files)
 	for _, v := range m.verified {
 		fmt.Fprintf(w, "verified %s: by %s at %s\n", v.path, v.by, v.at)
@@ -411,11 +427,17 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 	for _, c := range m.readOnly {
 		fmt.Fprintln(w, c.Text())
 	}
-	verb, tail := "would migrate", "; dry-run: re-run with --apply"
+	verb := "would migrate"
 	if apply {
-		verb, tail = "migrated", ""
+		verb = "migrated"
 	}
-	fmt.Fprintf(w, "migrate: %s %d file(s), %d finding(s)%s\n", verb, len(files), len(m.findings), tail)
+	fmt.Fprintf(w, "migrate: %s %s, %s\n", verb, textout.Plural(len(files), "file", "files"), textout.Plural(len(m.findings), "finding", "findings"))
+	if err := w.Flush(); err != nil {
+		return nil, err
+	}
+	if next != "" {
+		envelope.Next(next)
+	}
 	return nil, nil
 }
 

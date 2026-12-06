@@ -41,6 +41,8 @@ $ okf glossary rename demo.trm.capability "Fähigkeit"
 renamed demo.trm.capability to demo.trm.faehigkeit#0a01
   rewrote the pointers of 0a02
   rewrote b/register.schema.toml
+rename: 1 renamed, 2 rewritten
+Next: okf glossary validate
 ```
 
 ## JSON output

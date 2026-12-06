@@ -5,10 +5,13 @@ import (
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -55,17 +58,22 @@ func runList(root string, a *cli.Args) (any, error) {
 			out[i] = pyjson.O("title", h.title, "type", h.typ, "path", h.path, "description", h.desc,
 				"tier", h.tier, "staleness", h.staleness)
 		}
+		nextRead(len(hits))
 		return out, nil
 	}
-	w := newOut()
-	defer w.Flush()
-	if len(hits) == 0 {
-		printf(w, "(no matches)\n")
-		return nil, nil
+	rows := make([][]string, len(hits))
+	for i, h := range hits {
+		rows[i] = []string{h.title, h.typ, h.path, pytext.Collapse(h.desc)}
 	}
-	for _, h := range hits {
-		printf(w, "------\ntitle: %s\ntype: %s\npath: %s\ndescription: %s\n", h.title, h.typ, h.path, h.desc)
-	}
-	printf(w, "------\nlist: %d concept(s)\n", len(hits))
+	stdio.Print(textout.Table([]string{"Title", "Type", "Path", "Description"}, rows))
+	stdio.Println("list: " + textout.Plural(len(hits), "concept", "concepts"))
+	nextRead(len(hits))
 	return nil, nil
+}
+
+// nextRead is the step after a list of concepts: read one of them. An empty list has no step.
+func nextRead(n int) {
+	if n > 0 {
+		envelope.Next("okf read <path>")
+	}
 }

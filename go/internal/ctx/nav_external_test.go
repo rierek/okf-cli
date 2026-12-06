@@ -69,7 +69,7 @@ func external(t *testing.T) string {
 // ctx inbound does not list a file of an external bundle that links into the catalogue.
 func TestCtxInboundSkipsExternalBundleLinks(t *testing.T) {
 	out := ctxCmd(t, external(t), "inbound", "s", "--include-internal")
-	if !strings.Contains(out, "own/b.md") || strings.Contains(out, "ext/page.md  (") {
+	if !strings.Contains(out, "own/b.md") || strings.Contains(out, "ext/page.md") {
 		t.Errorf("inbound:\n%s", out)
 	}
 }
@@ -78,7 +78,7 @@ func TestCtxInboundSkipsExternalBundleLinks(t *testing.T) {
 func TestCtxOutboundMarksExternalLinks(t *testing.T) {
 	root := external(t)
 	out := ctxCmd(t, root, "outbound", "s", "--include-internal")
-	if strings.Count(out, "[external]") != 2 || strings.Contains(out, "[missing]") {
+	if strings.Count(out, "external") != 2 || strings.Contains(out, "missing") {
 		t.Errorf("outbound:\n%s", out)
 	}
 	js := ctxCmd(t, root, "outbound", "s", "--include-internal", "--json")

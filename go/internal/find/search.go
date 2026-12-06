@@ -12,6 +12,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/rank"
 	"github.com/rierek/okf-cli/go/internal/semantic"
 	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -132,7 +133,7 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 			return nil, err
 		}
 		if len(extra) > 0 {
-			note("query expanded with tag(s): " + strings.Join(extra, ", "))
+			note("query expanded with " + textout.Plural(len(extra), "tag", "tags") + ": " + strings.Join(extra, ", "))
 			known := terms
 			for _, t := range extra {
 				if !contains(known, t) {

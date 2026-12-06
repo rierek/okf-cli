@@ -11,10 +11,12 @@ import (
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // member is one entry of a ctx with the live metadata of its file (Python _ctx_members row).
@@ -177,23 +179,20 @@ func runList(root string, a *cli.Args) (any, error) {
 		for i, r := range rows {
 			objs[i] = r.obj()
 		}
+		if len(rows) > 0 {
+			envelope.Next("okf ctx show <slug>")
+		}
 		return objs, nil
 	}
-	if len(rows) == 0 {
-		if forPath == nil {
-			stdio.Printf("no ctx bundles under %s\n", catalogue.Join(root, catalogue.CtxDir))
-		}
-		return nil, nil
+	cells := make([][]string, len(rows))
+	for i, r := range rows {
+		cells[i] = []string{r.slug, r.description, strconv.Itoa(r.entries), strconv.Itoa(r.required)}
 	}
-	width := 0
-	for _, r := range rows {
-		width = max(width, utf8.RuneCountInString(r.slug))
+	stdio.Print(textout.Table([]string{"Slug", "Description", "Entries", "Required"}, cells))
+	stdio.Println("ctx list: " + textout.Plural(len(rows), "bundle", "bundles"))
+	if len(rows) > 0 {
+		envelope.Next("okf ctx show <slug>")
 	}
-	var sb strings.Builder
-	for _, r := range rows {
-		fmt.Fprintf(&sb, "  %-*s  %s  (%d entries, %d required)\n", width, r.slug, r.description, r.entries, r.required)
-	}
-	stdio.Print(sb.String())
 	return nil, nil
 }
 
@@ -241,6 +240,9 @@ func runShow(root string, a *cli.Args) (any, error) {
 		if dead > 0 {
 			return nil, okferr.WithResult(okferr.NonConformant, deadWarning(slug, dead), result)
 		}
+		if len(required) > 0 {
+			envelope.Next("okf ctx read " + slug)
+		}
 		return result, nil
 	}
 
@@ -281,14 +283,17 @@ func runShow(root string, a *cli.Args) (any, error) {
 			out = append(out, block(m, "  - ")...)
 		}
 	}
-	out = append(out, "", fmt.Sprintf("%d entries (%d required, %d reference), ~%d tokens for the required set",
-		len(ms), len(required), len(reference), tokensRequired))
+	out = append(out, "", fmt.Sprintf("ctx show: %s (%d required, %d reference), ~%d tokens for the required set",
+		textout.Plural(len(ms), "entry", "entries"), len(required), len(reference), tokensRequired))
 	if dead > 0 {
 		out = append(out, deadWarning(slug, dead))
 	}
 	stdio.Println(strings.Join(out, "\n"))
 	if dead > 0 {
 		return nil, okferr.New(okferr.NonConformant, "")
+	}
+	if len(required) > 0 {
+		envelope.Next("okf ctx read " + slug)
 	}
 	return nil, nil
 }
@@ -331,14 +336,10 @@ func runRead(root string, a *cli.Args) (any, error) {
 				sb.WriteByte('\n')
 			}
 		}
-		if refs > 0 {
-			plural := "ies"
-			if refs == 1 {
-				plural = "y"
-			}
-			fmt.Fprintf(&sb, "===== %d reference entr%s not printed — ctx show %s =====\n", refs, plural, slug)
-		}
 		stdio.Print(sb.String())
+	}
+	if refs > 0 {
+		envelope.Next("okf ctx show " + slug)
 	}
 	if !allAlive {
 		return nil, okferr.WithResult(okferr.NonConformant, "", result)

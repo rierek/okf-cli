@@ -6,16 +6,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
 	"github.com/rierek/okf-cli/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func registerTags(app *cli.App) {
@@ -72,28 +74,21 @@ func runTags(root string, a *cli.Args) (any, error) {
 		return pyjson.O("tags", list), nil
 	}
 	switch {
-	case len(counts) == 0:
-		fmt.Fprintln(w, "(no tags found)")
 	case len(rows) == 0:
-		fmt.Fprintln(w, "(no singleton tags)")
+		fmt.Fprintln(w, "tags: 0 tags")
 	default:
-		width := 0
-		for _, r := range rows {
-			width = max(width, utf8.RuneCountInString(r.Tag))
+		cells := make([][]string, len(rows))
+		for i, r := range rows {
+			cells[i] = []string{r.Tag, strconv.Itoa(r.Count)}
 		}
-		for _, r := range rows {
-			fmt.Fprintf(w, "  %s  %d\n", ljust(r.Tag, width), r.Count)
+		noun := "tag"
+		if a.Bool("singletons") {
+			noun = "singleton tag"
 		}
+		fmt.Fprint(w, textout.Table([]string{"Tag", "Count"}, cells))
+		fmt.Fprintf(w, "tags: %s\n", textout.Plural(len(rows), noun, noun+"s"))
 	}
 	return nil, nil
-}
-
-// ljust is str.ljust(width): padding counts code points.
-func ljust(s string, width int) string {
-	if n := utf8.RuneCountInString(s); n < width {
-		return s + strings.Repeat(" ", width-n)
-	}
-	return s
 }
 
 // tagsRegister is the --register branch of cmd_tags: registration in TAGS.md, then the best-effort
@@ -113,12 +108,12 @@ func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
 	}
 	if len(added) > 0 {
 		if !a.JSON {
-			stdio.Printf("registered %d new tag(s) in TAGS.md: %s\n", len(added), strings.Join(added, ", "))
+			stdio.Printf("tags: registered %s in TAGS.md: %s\n", textout.Plural(len(added), "new tag", "new tags"), strings.Join(added, ", "))
 		}
 		autoEmbedNewTags(os.Stderr, root, ep, added)
 	}
 	if len(already) > 0 && !a.JSON {
-		stdio.Printf("already registered: %s\n", strings.Join(already, ", "))
+		stdio.Printf("tags: already registered: %s\n", strings.Join(already, ", "))
 	}
 	return pyjson.O("registered", added, "already_registered", already), nil
 }
@@ -131,12 +126,12 @@ func tagsRegister(root string, a *cli.Args, entries [][]string) (any, error) {
 func autoEmbedNewTags(w io.Writer, root string, ep tagvec.Endpoint, tags []string) {
 	rows, err := embedNewTags(root, ep, tags)
 	if err != nil {
-		fmt.Fprintf(w, "warning: auto-embed skipped for new tag(s) (%s) \u2014 "+
-			"run okf build-tagvec --produce manually later\n", err)
+		fmt.Fprintf(w, "warning: auto-embed skipped for %s (%s) \u2014 "+
+			"run okf build-tagvec --produce manually later\n", textout.Plural(len(tags), "new tag", "new tags"), err)
 		return
 	}
 	if rows > 0 {
-		fmt.Fprintf(w, "auto-embedded %d new tag(s) (%s)\n", rows, ep.Model)
+		fmt.Fprintf(w, "auto-embedded %s (%s)\n", textout.Plural(rows, "new tag", "new tags"), ep.Model)
 	}
 }
 
@@ -176,7 +171,7 @@ func tagsValidate(root string, a *cli.Args) (any, error) {
 	}
 	if known == nil {
 		if !a.JSON {
-			stdio.Println("(no TAGS.md \u2014 closed vocabulary not enabled)")
+			stdio.Println("tags: no TAGS.md, closed vocabulary not enabled")
 		}
 		return pyjson.O("closed_vocabulary", false, "unknown", []string{}), nil
 	}
@@ -188,15 +183,20 @@ func tagsValidate(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if !a.JSON {
-		for _, t := range unknown {
-			stdio.Printf("UNKNOWN  %s\n", t)
+		paint := textout.Stdout()
+		rows := make([][]string, len(checked))
+		for i, t := range checked {
+			status := paint("ok")
+			if !known[t] {
+				status = paint("missing")
+			}
+			rows[i] = []string{t, status}
 		}
-		if len(unknown) == 0 {
-			stdio.Printf("OK \u2014 all %d known\n", len(checked))
-		} else {
-			stdio.Printf("%d UNKNOWN \u2014 register with: okf tags --register <tag> \"<description, max %d chars>\"\n",
-				len(unknown), tagDescMax)
-		}
+		stdio.Print(textout.Table([]string{"Tag", "Status"}, rows))
+		stdio.Printf("tags: %s checked, %d unknown\n", textout.Plural(len(checked), "tag", "tags"), len(unknown))
+	}
+	if len(unknown) > 0 {
+		envelope.Next(fmt.Sprintf("okf tags --register %s \"<description>\"", unknown[0]))
 	}
 	result := pyjson.O("closed_vocabulary", true, "unknown", unknown)
 	if len(unknown) > 0 {
@@ -235,15 +235,23 @@ func tagsSearch(w io.Writer, a *cli.Args, counts catalogue.TagCounts, queries []
 		}
 		return pyjson.O("searches", list), nil
 	}
-	for _, s := range searches {
-		fmt.Fprintf(w, "== searched: %s ==\n", s.query)
+	found := 0
+	for i, s := range searches {
+		if i > 0 {
+			fmt.Fprintln(w)
+		}
+		fmt.Fprintf(w, "searched: %s\n", s.query)
 		if len(s.matches) == 0 {
-			fmt.Fprintln(w, "  (no match \u2014 new tag)")
+			fmt.Fprintln(w, "no match \u2014 new tag")
+			continue
 		}
-		for _, m := range s.matches {
-			fmt.Fprintf(w, "  - %s  (%d)\n", m.tag, m.count)
+		rows := make([][]string, len(s.matches))
+		for k, m := range s.matches {
+			rows[k] = []string{m.tag, strconv.Itoa(m.count)}
 		}
-		fmt.Fprintln(w)
+		fmt.Fprint(w, textout.Table([]string{"Tag", "Count"}, rows))
+		found += len(s.matches)
 	}
+	fmt.Fprintf(w, "tags: %s for %s\n", textout.Plural(found, "match", "matches"), textout.Plural(len(queries), "query", "queries"))
 	return nil, nil
 }

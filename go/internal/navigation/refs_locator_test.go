@@ -72,17 +72,18 @@ func TestRefsResolvesPerSpec(t *testing.T) {
 			"[wrong](/cur/x.md) [out](../../docs/z.md)\n",
 	})
 	in := refs(t, root, "old/a.md", "--in")
-	for _, want := range []string{"old/q.md  ->  /old/a.md", "cur/p.md  ->  ../old/a.md"} {
-		if !strings.Contains(in, want) {
+	for _, want := range []string{"old/q.md /old/a.md", "cur/p.md ../old/a.md"} {
+		if !strings.Contains(strings.Join(strings.Fields(in), " "), want) {
 			t.Errorf("inbound of old/a.md lacks %q:\n%s", want, in)
 		}
 	}
 	in = refs(t, root, "cur/x.md", "--in")
-	if strings.Count(in, "cur/p.md  ->  x.md") != 3 || !strings.Contains(in, "cur/p.md  ->  /x.md") || strings.Contains(in, "/cur/x.md") {
+	if strings.Count(in, "cur/p.md  x.md") != 3 || !strings.Contains(in, "cur/p.md  /x.md") || strings.Contains(in, "/cur/x.md") {
 		t.Errorf("inbound of cur/x.md:\n%s", in)
 	}
 	out := refs(t, root, "cur/p.md", "--out")
-	if !strings.Contains(out, "../../docs/z.md") || !strings.Contains(out, "[external]") || strings.Contains(out, "z.md  [missing]") {
+	if !strings.Contains(out, "../../docs/z.md") || !strings.Contains(out, "external") ||
+		!strings.HasSuffix(strings.Split(out, "\n")[7], "external") {
 		t.Errorf("outbound of cur/p.md:\n%s", out)
 	}
 }
@@ -96,8 +97,8 @@ func TestRefsInSingleBundle(t *testing.T) {
 		"policies/ms.md":       "[gm](/metrics/gm.md)\n",
 	})
 	in := refs(t, root, "metrics/gm.md", "--in")
-	for _, want := range []string{"policies/ms.md  ->  /metrics/gm.md", "metrics/gm-legacy.md  ->  ./gm.md"} {
-		if !strings.Contains(in, want) {
+	for _, want := range []string{"policies/ms.md /metrics/gm.md", "metrics/gm-legacy.md ./gm.md"} {
+		if !strings.Contains(strings.Join(strings.Fields(in), " "), want) {
 			t.Errorf("inbound lacks %q:\n%s", want, in)
 		}
 	}
@@ -135,7 +136,7 @@ func TestRefsListsPathFieldEdges(t *testing.T) {
 	if want := `"field": "sources[0].resource"`; !strings.Contains(out, want) || !strings.Contains(out, `"field": "superseded_by"`) {
 		t.Errorf("outbound lacks path fields:\n%s", out)
 	}
-	if text := refs(t, root, "cur/new.md", "--in"); !strings.Contains(text, "cur/old.md  ->  /new.md  [superseded_by]") {
+	if text := refs(t, root, "cur/new.md", "--in"); !strings.Contains(strings.Join(strings.Fields(text), " "), "cur/old.md /new.md superseded_by") {
 		t.Errorf("text lacks the label:\n%s", text)
 	}
 }

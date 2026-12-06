@@ -9,11 +9,13 @@ import (
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func indexArgs() []cli.Arg {
@@ -111,14 +113,7 @@ func renderBundleLine(b okflink.Bundle) string {
 	return b.Name + " (" + strconv.Itoa(conceptCount(b.Root)) + " concepts)"
 }
 
-// renderBundleCompact is Python render_bundle_compact: name and one-line description, the
-// catalogue-wide default of `index`.
-func renderBundleCompact(b okflink.Bundle) (string, error) {
-	m, err := catalogue.ReadBundleMeta(b.Root, b.Name)
-	return b.Name + ": " + pytext.Collapse(m.Description), err
-}
-
-// renderBundleBlock is Python render_bundle_block.
+// renderBundleBlock is Python render_bundle_block (prime's bundle block).
 func renderBundleBlock(b okflink.Bundle, full bool) (string, error) {
 	bp := b.Root
 	m, err := catalogue.ReadBundleMeta(bp, b.Name)
@@ -197,6 +192,9 @@ func runIndex(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
+		if next := indexNext(bundle, false, len(bundles)); next != "" {
+			envelope.Next(next)
+		}
 		if bundle != nil {
 			concepts, err := conceptsJSON(bundle.Root)
 			if err != nil {
@@ -213,48 +211,113 @@ func runIndex(root string, a *cli.Args) (any, error) {
 		return pyjson.O("bundles", summaries), nil
 	}
 	w := newOut()
-	defer w.Flush()
 	if bundle != nil {
-		return nil, printBundle(w, *bundle, full)
+		err = printBundle(w, *bundle, full)
+	} else {
+		err = printCatalogue(w, bundles, full)
 	}
-	// catalogue TOC: compact by default (name + one-line description); --full restores the
-	// structured per-bundle block
-	for _, b := range bundles {
-		if !full {
-			line, err := renderBundleCompact(b)
-			if err != nil {
-				return nil, err
-			}
-			printf(w, "%s\n", line)
-			continue
-		}
-		block, err := renderBundleBlock(b, true)
-		if err != nil {
-			return nil, err
-		}
-		printf(w, "%s\n-----\n", block)
+	w.Flush()
+	if err != nil {
+		return nil, err
+	}
+	if next := indexNext(bundle, full, len(bundles)); next != "" {
+		envelope.Next(next)
 	}
 	return nil, nil
 }
 
-// printBundle prints one bundle: the structured block with full, else its entry file, else a
-// listing synthesised from its concepts.
-func printBundle(w io.Writer, b okflink.Bundle, full bool) error {
-	bp := b.Root
-	if full {
-		block, err := renderBundleBlock(b, true)
-		printf(w, "%s\n", block)
-		return err
+// indexNext is the step after `index`: pick a bundle from the catalogue TOC, or read a concept of a
+// synthesised bundle listing. A bundle's own index file and the --full block end without one.
+func indexNext(bundle *okflink.Bundle, full bool, nBundles int) string {
+	if bundle == nil {
+		if nBundles > 0 {
+			return "okf index <bundle>"
+		}
+		return ""
 	}
+	if full || bundleEntryFile(bundle.Root) != "" || conceptCount(bundle.Root) == 0 {
+		return ""
+	}
+	return "okf read <path>"
+}
+
+// bundleEntryFile is the bundle's own index file (INDEX-MAP.md, else index.md), "" when it has none.
+func bundleEntryFile(bp string) string {
 	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
 		if p := catalogue.Join(bp, fn); catalogue.RealFS.IsFile(p) {
-			text, err := catalogue.ReadFile(p)
-			printf(w, "%s\n", text)
-			return err
+			return p
 		}
 	}
+	return ""
+}
+
+// printCatalogue prints the catalogue TOC: a Bundle/Description table, or with full one block per
+// bundle, then the summary.
+func printCatalogue(w io.Writer, bundles []okflink.Bundle, full bool) error {
+	if full {
+		for _, b := range bundles {
+			pairs, err := bundleBlockPairs(b)
+			if err != nil {
+				return err
+			}
+			printf(w, "%s\n", textout.Block(pairs))
+		}
+	} else {
+		rows := make([][]string, len(bundles))
+		for i, b := range bundles {
+			m, err := catalogue.ReadBundleMeta(b.Root, b.Name)
+			if err != nil {
+				return err
+			}
+			rows[i] = []string{b.Name, pytext.Collapse(m.Description)}
+		}
+		printf(w, "%s", textout.Table([]string{"Bundle", "Description"}, rows))
+	}
+	printf(w, "index: %s\n", textout.Plural(len(bundles), "bundle", "bundles"))
+	return nil
+}
+
+// bundleBlockPairs is the `index --full` record of one bundle.
+func bundleBlockPairs(b okflink.Bundle) ([][2]string, error) {
+	m, err := catalogue.ReadBundleMeta(b.Root, b.Name)
+	if err != nil {
+		return nil, err
+	}
+	dirs, err := bundleTopDirs(b.Root)
+	if err != nil {
+		return nil, err
+	}
+	types, tags, err := bundleTypesAndTags(b.Root)
+	if err != nil {
+		return nil, err
+	}
+	pairs := [][2]string{
+		{"bundle", b.Name},
+		{"description", pytext.Collapse(m.Description)},
+		{"concepts", strconv.Itoa(conceptCount(b.Root))},
+	}
+	if len(dirs) > 0 {
+		pairs = append(pairs, [2]string{"directories", strings.Join(dirs, ", ")})
+	}
+	return append(pairs, [2]string{"types", strings.Join(types, ", ")}, [2]string{"tags", strings.Join(tags, ", ")}), nil
+}
+
+// printBundle prints one bundle: the structured block with full, else its own index file verbatim,
+// else a listing synthesised from its concepts with a summary.
+func printBundle(w io.Writer, b okflink.Bundle, full bool) error {
+	if full {
+		pairs, err := bundleBlockPairs(b)
+		printf(w, "%s", textout.Block(pairs))
+		return err
+	}
+	if p := bundleEntryFile(b.Root); p != "" {
+		text, err := catalogue.ReadFile(p)
+		printf(w, "%s\n", text)
+		return err
+	}
 	printf(w, "# %s\n\n", b.Name)
-	for _, e := range sortedConcepts(bp) {
+	entries := sortedConcepts(b.Root)
+	for _, e := range entries {
 		meta, err := catalogue.MetaOf(e.ap, catalogue.RealFS)
 		if err != nil {
 			return err
@@ -265,5 +328,6 @@ func printBundle(w io.Writer, b okflink.Bundle, full bool) error {
 		}
 		printf(w, "* [%s](%s.md) [%s]%s\n", meta.Title, e.cid, meta.Type, desc)
 	}
+	printf(w, "index: %s\n", textout.Plural(len(entries), "concept", "concepts"))
 	return nil
 }

@@ -15,11 +15,13 @@ import (
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/sqlstore"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // archiveDir is the directory of archived concepts under the root.
@@ -51,9 +53,11 @@ func run(root string, a *cli.Args) (any, error) {
 			}
 			if !stale {
 				if a.JSON {
+					envelope.Next("okf find <query>")
 					return pyjson.O("applied", false, "concepts", nil, "path", dbPath), nil
 				}
-				stdio.Printf("index is current, skipping rebuild -> %s\n", dbPath)
+				stdio.Printf("build-index: index is current, skipping rebuild -> %s\n", dbPath)
+				envelope.Next("okf find <query>")
 				return nil, nil
 			}
 		}
@@ -63,9 +67,11 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		envelope.Next("okf find <query>")
 		return pyjson.O("applied", true, "concepts", n, "path", dbPath), nil
 	}
-	stdio.Printf("indexed %d concept(s) -> %s\n", n, dbPath)
+	stdio.Printf("build-index: indexed %s -> %s\n", textout.Plural(n, "concept", "concepts"), dbPath)
+	envelope.Next("okf find <query>")
 	return nil, nil
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/sqlstore"
 	"github.com/rierek/okf-cli/go/internal/stdio"
 	"github.com/rierek/okf-cli/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -298,14 +299,19 @@ func build(root string, a *cli.Args) (any, error) {
 		}
 		if ok && cov.Embedded >= cov.Total {
 			if !a.JSON {
-				stdio.Printf("semantic index is current, skipping rebuild -> %s\n", dbPath)
+				stdio.Printf("build-semantic-index: index is current, skipping rebuild -> %s\n", dbPath)
 			}
+			envelope.Next("okf find <query>")
 			return result, nil
 		}
 	}
 	if v := ep.MissingKey(); v != "" {
 		envelope.Note("semantic index build skipped (" + v + " not set) -- run again once it is set, " +
 			"or set it before the next SessionStart hook run")
+		if !a.JSON {
+			stdio.Printf("build-semantic-index: embedded 0 concepts -> %s\n", dbPath)
+		}
+		envelope.Next("set " + v + ", then run okf build-semantic-index")
 		return result, nil
 	}
 	// The retry lines of embed_resilient are stdout in Python; under --json they would break the
@@ -322,11 +328,14 @@ func build(root string, a *cli.Args) (any, error) {
 	result.Set("applied", written > 0)
 	result.Set("embedded", written)
 	if !a.JSON {
-		stdio.Printf("embedded %d concept(s) -> %s\n", written, dbPath)
+		stdio.Printf("build-semantic-index: embedded %s -> %s\n", textout.Plural(written, "concept", "concepts"), dbPath)
 	}
 	if left > 0 {
-		envelope.Note(fmt.Sprintf("semantic index build incomplete -- %d concept(s) left unembedded after retries; "+
-			"rerun to pick up the rest", left))
+		envelope.Note(fmt.Sprintf("semantic index build incomplete -- %s left unembedded after retries; "+
+			"rerun to pick up the rest", textout.Plural(left, "concept", "concepts")))
+		envelope.Next("okf build-semantic-index")
+	} else {
+		envelope.Next("okf find <query>")
 	}
 	return result, nil
 }

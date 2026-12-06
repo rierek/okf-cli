@@ -15,7 +15,6 @@
 $ okf glossary unassign demo.col.configuration Root --dry-run
 would change demo.col.configuration#1b02  collection
   leaves: demo.trm.root
-dry run: the register file stays unchanged
 --- a/b/register.jsonl
 +++ b/b/register.jsonl
 @@ -1,5 +1,5 @@
@@ -25,11 +24,13 @@ dry run: the register file stays unchanged
  {"id": "2c03", "kind": "termref", "target": "other.trm.capability#9dc1", "reach": "term"}
  {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}
  {"id": "4e05", "handle": "demo.col.aos-methodology", "kind": "colref", "name": "AOS methodology", "target": "other.col.aos-methodology#d445"}
+unassign: 1 would be changed
+Next: okf glossary unassign demo.col.configuration Root
 ```
 
 ## JSON output
 
-`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, error}`, as `okf glossary add` does, and in addition `terms[]` with the pointers of the terms that leave the collection (the handle, `handle#id` for a term reference); it is empty when nothing leaves.
+`--json` prints the plan of the verb in the envelope `{command, ok, data, warnings, next, error}`, as `okf glossary add` does, and in addition `terms[]` with the pointers of the terms that leave the collection (the handle, `handle#id` for a term reference); it is empty when nothing leaves.
 
 ## Dependent warnings
 

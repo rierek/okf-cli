@@ -7,6 +7,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/glossary"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func removeVerb() cli.Verb {
@@ -48,26 +49,29 @@ func runRemove(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		nextStep(a, true)
 		return data, nil
 	}
-	stdio.Print(removeText(plan, a.Bool("dry_run")))
+	stdio.Print(removeText(plan, a))
+	nextStep(a, true)
 	return nil, nil
 }
 
-// removeText is the text answer: the tombstone, what was not checked and for a dry run the diff.
-func removeText(plan *glossary.RemovePlan, dry bool) string {
+// removeText is the text answer: the tombstone, what was not checked, for a dry run the diff, and
+// the summary.
+func removeText(plan *glossary.RemovePlan, a *cli.Args) string {
 	var sb strings.Builder
 	verb := "removed"
-	if dry {
-		verb = "would remove"
+	if a.Bool("dry_run") {
+		verb = textout.Stdout()("would") + " remove"
 	}
 	sb.WriteString(verb + " " + plan.Target() + ": the register keeps the tombstone " + plan.Changes[0].Entry.JSON() + "\n")
 	if len(plan.Report.NotChecked) > 0 {
 		sb.WriteString("not checked: " + strings.Join(plan.Report.NotChecked, "; ") + "\n")
 	}
-	if dry {
-		sb.WriteString("dry run: the register file stays unchanged\n")
+	if a.Bool("dry_run") {
 		sb.WriteString(plan.Diff())
 	}
+	sb.WriteString(summaryLine(a, tally{1, "removed", true}))
 	return sb.String()
 }

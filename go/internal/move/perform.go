@@ -16,6 +16,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Record is the JSON object a move answers with: Python's keys in Python's order. Callers append
@@ -264,9 +265,13 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 		}
 		printSkipped()
 		say("  reindex    %s", strings.Join(plan.Bundles, ", "))
-		say("rename (dry-run): %d inbound, %d outbound link(s), %d path field(s), %d wikilink(s) (%d skipped-ambiguous), "+
-			"%d bundle(s), %d sync source(s). Re-run with --apply.", len(plan.Inbound), len(plan.Outbound),
-			len(plan.PathFields), len(wlRewrite), len(wlSkipped), len(plan.Bundles), len(plan.SyncSources))
+		say("%s: would move 1 concept, rewrite %s, %s, %s, %s (%d skipped-ambiguous), %s, reindex %s", verb,
+			textout.Plural(len(plan.Inbound), "inbound link", "inbound links"),
+			textout.Plural(len(plan.Outbound), "outbound link", "outbound links"),
+			textout.Plural(len(plan.PathFields), "path field", "path fields"),
+			textout.Plural(len(wlRewrite), "wikilink", "wikilinks"), len(wlSkipped),
+			textout.Plural(len(plan.SyncSources), "sync source", "sync sources"),
+			textout.Plural(len(plan.Bundles), "bundle", "bundles"))
 		return result, nil
 	}
 
@@ -323,20 +328,24 @@ func PerformRename(root, oldAbs, newAbs string, apply, force bool, verb string, 
 			say("  the untracked change also touches %s (repository differs from --root)", gitRepo)
 		}
 	}
-	say("rewrote %d inbound link(s) in %d file(s), %d outbound link(s)", len(plan.Inbound), info.inboundFiles,
-		len(plan.Outbound))
-	say("rewrote %d path field(s) in %d file(s)", len(plan.PathFields), info.fieldFiles)
-	say("rewrote %d wikilink(s) in %d file(s)", len(wlRewrite), info.wikilinkFiles)
-	say("rewrote %d sync source(s) in %d file(s)", info.syncBlocks, len(plan.SyncSources))
+	say("rewrote %s in %s, %s", textout.Plural(len(plan.Inbound), "inbound link", "inbound links"),
+		textout.Plural(info.inboundFiles, "file", "files"), textout.Plural(len(plan.Outbound), "outbound link", "outbound links"))
+	say("rewrote %s in %s", textout.Plural(len(plan.PathFields), "path field", "path fields"),
+		textout.Plural(info.fieldFiles, "file", "files"))
+	say("rewrote %s in %s", textout.Plural(len(wlRewrite), "wikilink", "wikilinks"),
+		textout.Plural(info.wikilinkFiles, "file", "files"))
+	say("rewrote %s in %s", textout.Plural(info.syncBlocks, "sync source", "sync sources"),
+		textout.Plural(len(plan.SyncSources), "file", "files"))
 	if len(ctxWhere) > 0 {
-		say("listed in %d ctx bundle(s): %s", len(ctxWhere), strings.Join(ctxWhere, ", "))
+		say("listed in %s: %s", textout.Plural(len(ctxWhere), "ctx bundle", "ctx bundles"), strings.Join(ctxWhere, ", "))
 		for _, n := range info.ctxNotes {
-			say("  ctx        %s: not refreshed, %d parse problem(s) — run okf ctx check", n.Slug, n.Problems)
+			say("  ctx        %s: not refreshed, %s — run okf ctx check", n.Slug,
+				textout.Plural(n.Problems, "parse problem", "parse problems"))
 		}
 	}
 	printSkipped()
-	say("reindexed %d index file(s) across: %s", info.reindexed, strings.Join(plan.Bundles, ", "))
-	say("staged for commit — run `okf check` before committing.")
+	say("%s: moved 1 concept, reindexed %s across: %s", verb, textout.Plural(info.reindexed, "index file", "index files"),
+		strings.Join(plan.Bundles, ", "))
 
 	notRefreshed := make([]pyjson.Obj, 0, len(info.ctxNotes))
 	for _, n := range info.ctxNotes {

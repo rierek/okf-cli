@@ -74,6 +74,6 @@ func runVerify(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return pyjson.O("path", path, "entry", pyjson.O("by", by, "at", at)), nil
 	}
-	stdio.Printf("verified %s by %s at %s\n", path, by, at)
+	stdio.Printf("verify: verified %s by %s at %s\n", path, by, at)
 	return nil, nil
 }

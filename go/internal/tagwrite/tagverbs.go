@@ -10,9 +10,11 @@ import (
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/complete"
 	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
@@ -180,9 +182,22 @@ func writeResult(w io.Writer, root string, a *cli.Args, plan []diffs.PlanEntry, 
 // verbOf is the verb of the summary line: what the run did or would do.
 func verbOf(a *cli.Args) string {
 	if a.Bool("apply") {
-		return "rewrote"
+		return "rewritten"
 	}
-	return "would rewrite"
+	return textout.Stdout()("would") + " be rewritten"
+}
+
+// nextAfterWrite is the Next of a write verb that plans only with `--apply`: the same command line
+// with `--apply` after a preview, `okf check` after a write, nothing when no file changes. Call it
+// after the text output is flushed.
+func nextAfterWrite(a *cli.Args, files int) {
+	switch {
+	case files == 0:
+	case a.Bool("apply"):
+		envelope.Next("okf check")
+	default:
+		envelope.Next(a.Rerun("--apply"))
+	}
 }
 
 // runMergeTags is Python cmd_merge_tags: the source tags renamed to --into in place, one list item
@@ -244,11 +259,14 @@ func runMergeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		nextAfterWrite(a, len(files))
 		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly),
 			"from", sortedKeys(sources), "into", into, "files", diffData(files)), nil
 	}
-	fmt.Fprintf(w, "merge-tags: %d file(s) %s, %d unparseable \u2014 %s -> %s\n",
-		len(files), verbOf(a), len(unparseable), strings.Join(sortedKeys(sources), ", "), into)
+	fmt.Fprintf(w, "merge-tags: %s %s, %d unparseable \u2014 %s -> %s\n",
+		textout.Plural(len(files), "file", "files"), verbOf(a), len(unparseable), strings.Join(sortedKeys(sources), ", "), into)
+	w.Flush()
+	nextAfterWrite(a, len(files))
 	return nil, nil
 }
 
@@ -302,11 +320,14 @@ func runRemoveTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		nextAfterWrite(a, len(files))
 		return pyjson.O("applied", a.Bool("apply"), "emptied", emptied, "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly),
 			"removed", sortedKeys(targets), "files", diffData(files)), nil
 	}
-	fmt.Fprintf(w, "remove-tags: %d file(s) %s, %d emptied, %d unparseable \u2014 removed %s\n",
-		len(files), verbOf(a), len(emptied), len(unparseable), strings.Join(sortedKeys(targets), ", "))
+	fmt.Fprintf(w, "remove-tags: %s %s, %d emptied, %d unparseable \u2014 removed %s\n",
+		textout.Plural(len(files), "file", "files"), verbOf(a), len(emptied), len(unparseable), strings.Join(sortedKeys(targets), ", "))
+	w.Flush()
+	nextAfterWrite(a, len(files))
 	return nil, nil
 }
 
@@ -341,9 +362,12 @@ func runNormalizeTags(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
+		nextAfterWrite(a, len(files))
 		return pyjson.O("applied", a.Bool("apply"), "unparseable", relsOf(unparseable), "read_only", okflink.ReadOnlyData(readOnly), "files", diffData(files)), nil
 	}
-	fmt.Fprintf(w, "normalize-tags: %d file(s) %s, %d unparseable\n", len(files), verbOf(a), len(unparseable))
+	fmt.Fprintf(w, "normalize-tags: %s %s, %d unparseable\n", textout.Plural(len(files), "file", "files"), verbOf(a), len(unparseable))
+	w.Flush()
+	nextAfterWrite(a, len(files))
 	return nil, nil
 }
 

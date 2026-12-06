@@ -61,7 +61,7 @@ func TestImportDryRunPrintsTheReportAsPlanAndWritesNothing(t *testing.T) {
 	real := run(t, root, "import", importFixture("table.md"))
 	report := func(s string) string {
 		_, out, _ := strings.Cut(s, "--- stdout\n")
-		out, _, _ = strings.Cut(out, "dry run:")
+		out, _, _ = strings.Cut(out, "import: ")
 		out, _, _ = strings.Cut(out, "--- stderr\n")
 		return out
 	}

@@ -112,6 +112,7 @@ func TestReportOKLine(t *testing.T) {
 }
 
 // The totals line names the severities that count in parentheses; --strict counts the warnings too.
+// It is the last content line: only the Next step follows.
 func TestReportTotalsLine(t *testing.T) {
 	root := severalRules(t)
 	for args, want := range map[string]string{
@@ -123,7 +124,7 @@ func TestReportTotalsLine(t *testing.T) {
 			a = []string{args}
 		}
 		out, _ := run(t, root, a...)
-		if !strings.HasSuffix(out, want) {
+		if !strings.HasSuffix(out, want+"Next: okf migrate\n") {
 			t.Errorf("%q: last line\n%s", args, out)
 		}
 	}

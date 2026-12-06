@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/diffs"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // rewriteExts is Python REWRITE_EXTS: the file name suffixes rewrite-path touches (case-sensitive).
@@ -170,18 +171,20 @@ func runRewritePath(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
+		nextStep(a, dry, touched)
 		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "read_only", okflink.ReadOnlyData(readOnly)), nil
 	}
-	verb := "written"
+	verb := "wrote"
 	if dry {
-		verb = "affected (dry-run)"
+		verb = "would write"
 	}
 	var tail strings.Builder
 	for _, c := range readOnly {
 		tail.WriteString(c.Text() + "\n")
 	}
-	fmt.Fprintf(&tail, "%d file(s) %s\n", touched, verb)
+	fmt.Fprintf(&tail, "rewrite-path: %s %s\n", verb, textout.Plural(touched, "file", "files"))
 	printFixReport(files, skipped, tail.String())
+	nextStep(a, dry, touched)
 	return nil, nil
 }
 

@@ -8,4 +8,5 @@ demo.trm.okf-toml  okf.toml   draft
 demo.trm.groesse   Größe      approved
 demo.trm.template  Template   approved
 demo.trm.pattern   Pattern    draft
+list: 6 terms
 --- stderr

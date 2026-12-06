@@ -3,7 +3,6 @@ exit: 0
 --- stdout
 would remove a.trm.successor#0002: the register keeps the tombstone {"id": "0002", "kind": "removed"}
 not checked: registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned
-dry run: the register file stays unchanged
 --- a/a.jsonl
 +++ b/a.jsonl
 @@ -1,4 +1,4 @@
@@ -12,4 +11,6 @@ dry run: the register file stays unchanged
 +{"id": "0002", "kind": "removed"}
  {"id": "0003", "kind": "term", "name": "Child", "summary": "Below Old.", "status": "approved", "parents": ["0001"]}
  {"id": "0004", "handle": "a.col.set", "kind": "collection", "name": "Set", "summary": "Holds.", "description": "Holds.", "members": ["0001"], "form": "list"}
+remove: 1 would be removed
+Next: okf glossary remove Successor
 --- stderr

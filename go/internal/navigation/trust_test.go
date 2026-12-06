@@ -26,7 +26,7 @@ func TestListTierCountsOnlyCurrentEvents(t *testing.T) {
 		}
 	}
 	for where, path := range map[string]string{"tier = unverified": "b/stale", "tier = machine-confirmed": "b/team"} {
-		if got := list(t, root, where); !strings.Contains(got, "path: "+path+"\n") {
+		if got := list(t, root, where); !listsPath(got, path) {
 			t.Errorf("--where %q does not list %s:\n%s", where, path, got)
 		}
 	}

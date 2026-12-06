@@ -1,5 +1,5 @@
 $ okf glossary show Interface --available --json
 exit: 0
 --- stdout
-{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "softarch.trm.interface", "id": "5e5e", "kind": "term", "scope": "softarch", "origin": "available", "match": "name", "entry": {"id": "5e5e", "handle": "softarch.trm.interface", "kind": "term", "name": "Interface", "summary": "A boundary (softarch).", "status": "approved"}, "parents": [], "collections": []}], "removed": []}, "warnings": ["skip register 'tem': no entry in okf.config.toml"], "error": null}
+{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "softarch.trm.interface", "id": "5e5e", "kind": "term", "scope": "softarch", "origin": "available", "match": "name", "entry": {"id": "5e5e", "handle": "softarch.trm.interface", "kind": "term", "name": "Interface", "summary": "A boundary (softarch).", "status": "approved"}, "parents": [], "collections": []}], "removed": []}, "warnings": ["skip register 'tem': no entry in okf.config.toml"], "next": null, "error": null}
 --- stderr

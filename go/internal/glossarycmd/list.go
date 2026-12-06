@@ -2,9 +2,6 @@ package glossarycmd
 
 import (
 	"slices"
-	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/envelope"
@@ -12,6 +9,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func listVerb() cli.Verb {
@@ -45,23 +43,18 @@ func runList(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		return listData(index), nil
 	}
-	stdio.Print(listText(index, stdoutPainter()))
+	stdio.Print(listText(index, textout.Stdout()))
 	return nil, nil
 }
 
-// listText is the text answer: an aligned table, handle, name and status, under a header.
-func listText(index []glossary.IndexEntry, paint painter) string {
-	handleW, nameW := lipgloss.Width("Term Reference"), lipgloss.Width("Term")
-	for _, e := range index {
-		handleW = max(handleW, lipgloss.Width(e.Handle))
-		nameW = max(nameW, lipgloss.Width(e.Record.Name))
+// listText is the text answer: a table of handle, name and status, then the summary line.
+func listText(index []glossary.IndexEntry, paint textout.Painter) string {
+	rows := make([][]string, len(index))
+	for i, e := range index {
+		rows[i] = []string{e.Handle, e.Record.Name, paint(e.Record.Status)}
 	}
-	var text strings.Builder
-	text.WriteString(pad("Term Reference", handleW) + "  " + pad("Term", nameW) + "  Status\n")
-	for _, e := range index {
-		text.WriteString(pad(e.Handle, handleW) + "  " + pad(e.Record.Name, nameW) + "  " + paint(e.Record.Status) + "\n")
-	}
-	return text.String()
+	return textout.Table([]string{"Term Reference", "Term", "Status"}, rows) +
+		"list: " + textout.Plural(len(index), "term", "terms") + "\n"
 }
 
 // listData is the index for the envelope: the compact fields of each term, none of the long ones.

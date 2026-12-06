@@ -70,14 +70,6 @@ func stem(ap string) string {
 // charLen is Python len(s): the number of code points.
 func charLen(s string) int { return utf8.RuneCountInString(s) }
 
-// ljust is str.ljust(width).
-func ljust(s string, width int) string {
-	if n := charLen(s); n < width {
-		return s + strings.Repeat(" ", width-n)
-	}
-	return s
-}
-
 // count is the Python _count(minimum) argument type: an int of at least minimum.
 func count(minimum int) cli.Type {
 	return func(raw string) (any, string) {

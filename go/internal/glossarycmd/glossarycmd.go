@@ -18,6 +18,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 var handlers = map[string]cli.Handler{"show": runShow, "export": runExport, "list": runList, "validate": runValidate, "add": runAdd, "set": runSet,
@@ -83,14 +84,14 @@ func runShow(root string, a *cli.Args) (any, error) {
 		}
 		message := fmt.Sprintf("no hit for %q in %s", a.String("name"), where)
 		if found > 0 {
-			message = fmt.Sprintf("no hit for %q with --origin %s: %d hit(s) of other origins are filtered out (--origin all lists them)", a.String("name"), origin, found)
+			message = fmt.Sprintf("no hit for %q with --origin %s: %s of other origins filtered out (--origin all lists them)", a.String("name"), origin, textout.Plural(found, "hit", "hits"))
 		}
 		return nil, okferr.WithResult(okferr.NotFound, message, data)
 	}
 	if a.JSON {
 		return data, nil
 	}
-	stdio.Print(showText(set, res, stdoutPainter()))
+	stdio.Print(showText(set, res, textout.Stdout()))
 	return nil, nil
 }
 
@@ -137,7 +138,7 @@ func collectionHandles(set *glossary.Set, h glossary.Hit) []string {
 }
 
 // showText is the text answer: one block per hit, or the removed IDs.
-func showText(set *glossary.Set, res glossary.Result, paint painter) string {
+func showText(set *glossary.Set, res glossary.Result, paint textout.Painter) string {
 	var sb strings.Builder
 	for _, rec := range res.Removed {
 		fmt.Fprintf(&sb, "%s:%s  removed (tombstone): the entry left register %s; its ID is never given out again\n", rec.Scope, rec.ID, rec.Scope)
@@ -169,7 +170,7 @@ func originMark(h glossary.Hit) string {
 type field struct{ key, value string }
 
 // hitText is one hit: the head line, the summary, the description and the fields as aligned keys.
-func hitText(set *glossary.Set, h glossary.Hit, collections []string, paint painter) string {
+func hitText(set *glossary.Set, h glossary.Hit, collections []string, paint textout.Painter) string {
 	reg, rec := h.Register, h.Record
 	if rec.Kind == glossary.KindTermRef {
 		return fmt.Sprintf("%s  %s  [%s]\n  reference to %s (reach %s)", rec.ID, rec.Kind, h.Origin, rec.Target, rec.Reach)
@@ -237,7 +238,7 @@ func hitText(set *glossary.Set, h glossary.Hit, collections []string, paint pain
 		if f.key == "status" {
 			value = paint(value)
 		}
-		lines = append(lines, "  "+pad(f.key+":", keyW)+" "+value)
+		lines = append(lines, "  "+textout.Pad(f.key+":", keyW)+" "+value)
 	}
 	return strings.Join(lines, "\n")
 }

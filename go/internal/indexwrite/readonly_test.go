@@ -182,14 +182,14 @@ func TestReindexCheckLeavesReadOnlyOut(t *testing.T) {
 	if strings.Contains(out, "pub/") || strings.Contains(out, "ext/") {
 		t.Errorf("a read-only bundle is reported:\n%s", out)
 	}
-	for _, want := range []string{"STALE        own/", "read-only      pub  (published copy of /src/pub", "read-only      ext  (external bundle"} {
+	for _, want := range []string{"stale   own/sub/index.md\nreindex: 1 stale, 0 uncovered, 1 without markers\nNext: okf reindex .\n", "read-only      pub  (published copy of /src/pub", "read-only      ext  (external bundle"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
 	// a target in a read-only bundle: nothing is checked, and nothing is reported clean
 	out, err = reindexOut(t, root, "--check", "pub/sub")
-	if err != nil || strings.Contains(out, "STALE") || strings.Contains(out, "reindex --check:") ||
+	if err != nil || strings.Contains(out, "stale") || strings.Contains(out, "reindex:") ||
 		!strings.Contains(out, "nothing checked: pub is read-only (published copy of /src/pub)") {
 		t.Errorf("--check pub/sub: %v\n%s", err, out)
 	}

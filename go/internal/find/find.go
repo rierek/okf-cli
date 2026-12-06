@@ -7,6 +7,7 @@ package find
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/rank"
 	"github.com/rierek/okf-cli/go/internal/spec"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Register attaches the `find` command.
@@ -62,7 +64,7 @@ func run(root string, a *cli.Args) (any, error) {
 		if a.JSON {
 			return pyjson.O("hits", []any{}, "nearest_tags", []any{}), nil
 		}
-		stdio.Println("(empty query)")
+		stdio.Println("find: 0 hits (empty query)")
 		return nil, nil
 	}
 	breakdown := a.Bool("breakdown")
@@ -77,26 +79,37 @@ func run(root string, a *cli.Args) (any, error) {
 			if nearest, err = zeroHitSuggestions(root, query); err != nil {
 				return nil, err
 			}
+			nextTags(nearest)
 		}
 		return pyjson.O("hits", records, "nearest_tags", nearest), nil
 	}
 	if result.matched == 0 {
-		stdio.Printf("(no matches for: %s)\n", query)
 		near, err := zeroHitSuggestions(root, query)
 		if err != nil {
 			return nil, err
 		}
 		if len(near) > 0 {
 			stdio.Printf("nearest registered tags: %s\n", strings.Join(near, ", "))
-			stdio.Printf("try: okf find \"%s\"\n", strings.Join(rank.Cut(near, 2), " "))
 		}
+		stdio.Println("find: 0 hits")
+		nextTags(near)
 		return nil, nil
 	}
 	for i, h := range shown {
+		if i > 0 {
+			stdio.Println("")
+		}
 		printHit(i+1, h, breakdown, result.maxScore)
 	}
-	stdio.Println("------")
+	stdio.Printf("find: %s\n", textout.Plural(len(shown), "hit", "hits"))
 	return nil, nil
+}
+
+// nextTags is the next step of an answer without a hit: the search for the nearest registered tags.
+func nextTags(near []string) {
+	if len(near) > 0 {
+		envelope.Next(fmt.Sprintf("okf find \"%s\"", strings.Join(rank.Cut(near, 2), " ")))
+	}
 }
 
 func contains(list []string, s string) bool {
@@ -120,32 +133,27 @@ func zeroHitSuggestions(root, query string) ([]string, error) {
 
 // printHit is one hit block of the text answer.
 func printHit(n int, h *rank.Hit, breakdown bool, maxScore int) {
-	stdio.Println("------")
-	stdio.Printf("rank: %d\n", n)
-	stdio.Printf("title: %s\n", h.Title)
-	stdio.Printf("type: %s\n", h.Type)
+	pairs := [][2]string{{"rank", strconv.Itoa(n)}, {"title", h.Title}, {"type", h.Type}}
 	if h.SupersededBy != "" {
-		stdio.Printf("superseded_by: %s\n", h.SupersededBy)
+		pairs = append(pairs, [2]string{"superseded_by", h.SupersededBy})
 	}
-	stdio.Printf("path: %s\n", h.Path)
-	stdio.Printf("description: %s\n", h.Desc)
-	stdio.Printf("body-snippet: %s\n", h.Snip)
-	stdio.Printf("provenance: %s\n", provenance(h))
-	if !breakdown {
-		return
-	}
-	switch {
-	case h.Provenance == "semantic":
-		stdio.Printf("score: cosine %.2f\n", h.Cosine)
-		stdio.Printf("contrib: semantic-only (cosine=%.2f, no keyword field match)\n", h.Cosine)
-	default:
-		stdio.Printf("score: %d/%d\n", h.Score, maxScore)
-		if h.Contrib != nil {
-			stdio.Printf("contrib: %s\n", formatContrib(h.Contrib))
-		} else {
-			stdio.Println("contrib: bm25 (fts5 index; field-level breakdown not available)")
+	pairs = append(pairs, [2]string{"path", h.Path}, [2]string{"description", h.Desc},
+		[2]string{"body-snippet", h.Snip}, [2]string{"provenance", provenance(h)})
+	if breakdown {
+		switch {
+		case h.Provenance == "semantic":
+			pairs = append(pairs, [2]string{"score", fmt.Sprintf("cosine %.2f", h.Cosine)},
+				[2]string{"contrib", fmt.Sprintf("semantic-only (cosine=%.2f, no keyword field match)", h.Cosine)})
+		default:
+			pairs = append(pairs, [2]string{"score", fmt.Sprintf("%d/%d", h.Score, maxScore)})
+			if h.Contrib != nil {
+				pairs = append(pairs, [2]string{"contrib", formatContrib(h.Contrib)})
+			} else {
+				pairs = append(pairs, [2]string{"contrib", "bm25 (fts5 index; field-level breakdown not available)"})
+			}
 		}
 	}
+	stdio.Print(textout.Block(pairs))
 }
 
 // provenance is the arm that produced a hit; a hit without one is lexical.

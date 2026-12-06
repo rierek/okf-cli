@@ -10,9 +10,11 @@ import (
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 var (
@@ -272,19 +274,26 @@ func runRegistry(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
+	preview := !apply && text != old
 	if a.JSON {
+		if preview {
+			envelope.Next(a.Rerun("--apply"))
+		}
 		return pyjson.O("file", file, "to", to, "applied", apply, "converted", n, "files", diffData(files)), nil
 	}
 	w := newOut()
 	defer w.Flush()
 	printDiffs(w, files)
-	plural, verb := "ies", "would rewrite"
-	if n == 1 {
-		plural = "y"
-	}
+	verb := "would rewrite"
 	if apply {
 		verb = "rewrote"
 	}
-	fmt.Fprintf(w, "registry convert: %d entr%s in %s %s as %s\n", n, plural, file, verb, to)
+	fmt.Fprintf(w, "registry convert: %s %s in %s as %s\n", verb, textout.Plural(n, "entry", "entries"), file, to)
+	if preview {
+		if err := w.Flush(); err != nil {
+			return nil, err
+		}
+		envelope.Next(a.Rerun("--apply"))
+	}
 	return nil, nil
 }

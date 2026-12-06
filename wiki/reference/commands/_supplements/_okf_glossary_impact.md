@@ -61,11 +61,12 @@ Removing a mapping from `okf.config.toml` moves a register into that line only w
 
 ```text
 $ okf glossary impact c.trm.gamma
-c.trm.gamma#c001 is used by 5:
-  reference  a  a#0002  field target
-  member  a  a.col.mine#0003  field members  (through term reference a#0002)
-  reference  b  b#3333  field target
-  parent  b  b.trm.bchild#b0c1  field parents  (through term reference b#3333)
-  block  a  docs/x.md:1  field block  (shown by collection a.col.mine#0003)
+Kind       Register  Entry              Field    Route
+reference  a         a#0002             target
+member     a         a.col.mine#0003    members  through term reference a#0002
+reference  b         b#3333             target
+parent     b         b.trm.bchild#b0c1  parents  through term reference b#3333
+block      a         docs/x.md:1        block    shown by collection a.col.mine#0003
 not checked: registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned
+impact: 5 uses of c.trm.gamma#c001
 ```
