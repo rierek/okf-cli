@@ -1,6 +1,6 @@
 ---
 title: "okf tui: terminal UI"
-description: "okf tui opens a keyboard-first terminal UI on the catalogue root: search with result list and detail pane, keys, the [tui] settings and how to open it as a herdr popup."
+description: "okf tui opens a keyboard-first terminal UI on the catalogue root: search with result list and preview pane, keys, the [tui] settings and how to open it as a herdr popup."
 ---
 
 # `okf tui`
@@ -33,17 +33,20 @@ The search runs without a query: the list shows every concept of the root, sorte
 
 - The search runs in the background. The TUI keeps reacting to keys and shows a spinner and `searching` at the right end of the query row until the answer arrives.
 - After `enter` the focus moves to the result list. Press `/` to edit the query again. A new search replaces the list. The answer of an older search never replaces a newer one.
-- The warnings `okf find` prints as `note:` lines on stderr (an absent or stale index, a skipped semantic arm) show as a toast, each text once per session. The note that the semantic arm owns the ranking does not show; the provenance row of each hit says it.
+- The warnings `okf find` prints as `note:` lines on stderr (an absent or stale index, a skipped semantic arm) show as a toast, each text once per session. The note that the semantic arm owns the ranking does not show; the `Provenance` card of each hit says it.
 - A search without a hit says `No hits for "<query>".` in the list area.
 
-The result list shows title, type and bundle of every hit. The detail pane at the right shows the focused hit:
+The result list shows title, type and bundle of every hit. The `Preview` pane at the right shows the focused hit as read-only cards, laid out as the glossary preview:
 
-- type, bundle, tags (from the frontmatter), provenance (`lexical` or `semantic`), trust tier and stale flag. The tier reads `unverified (verified before the last change)` when every `verified` event is older than `generated.at`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A concept with a `status` shows it, and a deprecated one adds `superseded by <target>` when `superseded_by` is set; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists;
-- the absolute path `<root>/<path>.md`, which identifies the hit;
-- description and snippet;
-- the table of contents: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3.
+- a head card `Title · Bundle` with the type as a badge in its top border;
+- a row of cards: `Tier`, `Status` (only when the concept has a `status`), `Stale` and `Provenance` (`lexical` or `semantic`). The tier reads `unverified (verified before the last change)` when every `verified` event is older than `generated.at`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A deprecated status shows in the warning colour and adds `superseded by <target>` when `superseded_by` is set; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists. In a narrow pane the cards of the row stack;
+- the cards `Tags` (from the frontmatter), `Path` (the absolute path `<root>/<path>.md`, which identifies the hit), `Description` and `Snippet`;
+- the card `Marker`, only for a glossary marker or term entry in the buffer;
+- the card `Contents`, only for a concept with a file: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3, the H3 indented.
 
-`v` cycles the layout of every view: list and detail side by side (split), the detail alone, the wide list (list 65 %); `V` cycles back. `pgup` and `pgdn` page a detail pane that is taller than the screen. A change of layout keeps the focus in a region that is still shown.
+A value that is missing shows as `-`. The buffer view shows the same preview for the entry under the cursor.
+
+`v` cycles the layout of every view: list and preview side by side (split), the preview alone, the wide list (list 65 %); `V` cycles back. `pgup` and `pgdn` page a preview pane that is taller than the screen. A change of layout keeps the focus in a region that is still shown.
 
 ## Filters
 
@@ -87,7 +90,7 @@ The TUI remembers a root when it starts on it or switches to it. The list is in 
 
 ## Open a hit in the editor
 
-`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the detail pane shows the changed type, description, tags, snippet and headings. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
+`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the preview pane shows the changed type, description, tags, snippet and headings. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
 
 The editor is the first of these that is set:
 
@@ -181,7 +184,7 @@ Inside the query field the letter keys type, so `q` and `?` are text there; the 
 | `x`, `C` | In the buffer view: remove the entry, or clear the buffer after a confirm dialog. |
 | `enter`, `ctrl+j`/`alt+enter`, `ctrl+e` | In a text box: save, new line, edit the text in the editor. `esc` cancels. |
 | `v`, `V` | Next or previous layout: split, detail only, wide list. Every view. |
-| `pgup`, `pgdn` | Page the detail pane, or in the buffer view the preview pane. |
+| `pgup`, `pgdn` | Page the `Preview` pane. |
 | `/` | Focus the query field. |
 | `f` | Focus the filter bar, on its root field. Outside the query field only. |
 | `←`/`h`, `→`/`l` | In the filter bar: previous or next field. |
@@ -221,25 +224,26 @@ The command center lists only the commands that apply in the current view, so `v
 - A collection lists its nested collections and collection references, then its terms: the members, and below each member its descendants, dimmed and marked `inherited`. A term reference stands at its place as the term it points at, tagged with the origin project (`[ext] referenced`), and the own children of that term stand below it.
 - A collection reference lists the terms its origin collection brings, nested by their parents, members plain and descendants `inherited`. Its detail names the project the reference finally ends in and the write lock; a project the host does not give is a line `register X is not available`.
 - `Hierarchy (all terms)` holds every own term and term reference by its parents, so a term in no collection is found there. At a KC root it lists the published terms, as `okf glossary list` does.
-- The detail pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
+- The `Preview` pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
 - There is no root node for an included project, and no work list of the old model (no candidate, usage or undiscussed list, no status filter).
 
 | Key | Action |
 | --- | --- |
 | `j`/`k`, `g`/`G` | Move the cursor, jump to the first or last row. |
-| `enter` | Open or close the node under the cursor. |
+| `enter` | Open or close the node under the cursor; on a node without children it does nothing. |
 | `→`/`l`, `←`/`h` | Open the node. Close it; on a leaf or a closed node it does nothing. |
 | `f` | Focus the filter bar with the fields `Show` (All, Own only, Referenced only) and `Registers` (all registers, only with `Show: All`). `←`/`→` move between the fields, `enter` opens the value menu, `esc` leaves the bar. |
 | `X` | Reset `Show` and `Registers` to their defaults. |
 | `/` | Focus the query field of the view; it filters live, `esc` clears it, `tab` leaves it. |
-| `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. |
+| `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. The head card shows `(R)` when it acts. |
+| `O` | Open the project of the foreign term or collection reference under the cursor, with the cursor on the entry. The head card shows `(O)` when it acts. |
 | `D` | Remove the own entry under the cursor: the plan, then confirm, or the refusal with every place. |
 | `s`, `n` | Own term: set Status (draft term only) or Language-neutral in a value menu; saves at once. |
 | `c`, `d` | Own term: edit Summary or Description in the text box; `enter` saves at once. |
 | `i`, `x`, `u` | Own term: edit Aliases, Avoid or References in the line editor; `enter` saves at once. |
 | `p`, `o` | Own term: edit Parents or Collections (Relations card) in the line editor; `enter` saves at once. |
 | `space` | Put the term, or the marker pair of the collection or collection reference under the cursor, into the buffer; again removes it. |
-| `pgup`, `pgdn` | Page the detail pane. |
+| `pgup`, `pgdn` | Page the `Preview` pane. |
 | `v`, `V` | Next or previous layout: split, detail only, wide list; as in every view. The cursor stays on its node. |
 | `esc` | Walk the ladder: clear the query field, then the query, then back to the previous view (the search, or the jump origin). |
 
@@ -250,7 +254,7 @@ The command center lists only the commands that apply in the current view, so `v
 - **Remove** (`D`): the dialog shows the plan of `okf glossary remove` and always asks before it writes: `enter` or `y` leaves the tombstone `{id, kind: removed}` in the register, `esc` or `n` writes nothing. While `impact` lists a use of the entry (a child, a membership, a document block, a reference in another project), the dialog shows the refusal instead, with every place and what was not checked, and nothing is written; there is no force. `↑`/`↓` scroll a long list.
 - After a card save, a rename or a remove writes, the tree is read again, and the cursor keeps its row. This also holds when the register changed since the plan (the core then writes nothing and a message says so).
 - **Marker** (`space`): the collection under the cursor puts its empty marker pair, `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->`, into the buffer as an entry without a file. The TUI offers no document picker: place the pair in a Markdown document, from the buffer (`y`, `A`) or by hand, then run `okf glossary update`, which fills the block with what `okf glossary render <collection>` prints. A second `space` on the same collection removes the entry. `space` on a term puts the term, as `handle#id` with name and summary, into the buffer as an entry of type `glossary term`.
-- `R` and `D` act on entries of the own project only (`R` on a term or collection, `D` on any own entry); the footer shows them only there, and the core still decides.
+- `R` and `D` act on entries of the own project only (`R` on a term or collection, `D` on any own entry); the head card shows `(R)` only there and `(O)` on a foreign entry, the footer never changes with the row, and the core still decides.
 - The query field of the glossary view is its own; the search screen keeps its text. The query applies live and keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` clears it first, then leaves the view.
 
 ## Index dots and refresh
