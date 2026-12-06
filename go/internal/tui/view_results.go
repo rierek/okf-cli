@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/spec"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
@@ -194,19 +193,18 @@ const typeTone = "sky"
 func (m model) detailRows(w int) []string {
 	h := m.search.focused()
 	if h == nil {
-		return previewRows(nil, m.search.headings, w)
+		return previewRows(nil, w)
 	}
 	e := previewOf(*h)
-	return previewRows(&e, m.search.headings, w)
+	return previewRows(&e, w)
 }
 
 // previewRows are the lines of a preview pane, cards w cells wide: the head card `Title · Bundle`
 // with the type as badge; two rows of two cells, Tier | Status and Stale | Provenance; the cards
 // Superseded by (a superseded concept only) and Verified (a verdict older than the last change
-// only); then Tags, Path, Description, Snippet, Marker (a marker or term entry only) and Contents,
-// the H2/H3 table of contents (an entry with a file only). The cards are read-only; a missing value
-// shows as a dash.
-func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
+// only); then Tags, Path, Description and Marker (a marker or term entry only). The cards are
+// read-only; a missing value shows as a dash.
+func previewRows(e *bufferEntry, w int) []string {
 	if e == nil {
 		return []string{theme.Label.Render("(no hit selected)")}
 	}
@@ -238,17 +236,9 @@ func previewRows(e *bufferEntry, headings []catalogue.Heading, w int) []string {
 		textCard("Tags", strings.Join(e.Tags, ", "), inner),
 		textCard("Path", e.Abs, inner),
 		textCard("Description", e.Description, inner),
-		textCard("Snippet", e.Snippet, inner),
 	)
 	if e.Export != "" {
 		cards = append(cards, textCard("Marker", strings.TrimRight(e.Export, "\n"), inner))
-	}
-	if e.Abs != "" { // no file, no table of contents
-		toc := make([]string, len(headings))
-		for i, hd := range headings {
-			toc[i] = strings.Repeat("  ", hd.Level-2) + "- " + hd.Text
-		}
-		cards = append(cards, listCard("Contents", toc, inner))
 	}
 	for _, c := range cards {
 		rows = append(rows, c.box(nil, cardFocus{}, w)...)

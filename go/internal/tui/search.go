@@ -9,9 +9,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/find"
-	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
@@ -37,8 +35,7 @@ type searchState struct {
 	ids    []string // fileID of every hit, in order: the identity the buffer matches on
 	cursor int
 
-	headings     []catalogue.Heading // H2 and H3 of the focused hit, in document order
-	detailScroll int                 // rows the detail pane is scrolled down
+	detailScroll int // rows the detail pane is scrolled down
 }
 
 // snapshot is every concept of a root's search scope, listed once: the answer of an empty query
@@ -111,7 +108,7 @@ func previewOf(h find.Hit) bufferEntry {
 	return bufferEntry{
 		Abs: h.Abs, Ref: h.Path, Title: h.Title, Type: h.Type, Bundle: h.Bundle,
 		Tags: slices.Clone(h.Tags), Description: h.Description,
-		Snippet: h.Snippet, Provenance: h.Provenance, Tier: h.Tier, Staleness: h.Staleness,
+		Provenance: h.Provenance, Tier: h.Tier, Staleness: h.Staleness,
 		Status: h.Status, SupersededBy: h.SupersededBy, VerifiedBeforeChange: h.VerifiedBeforeChange,
 	}
 }
@@ -285,30 +282,10 @@ func (m model) moveCursor(i int) model {
 	return m.focusHit()
 }
 
-// focusHit loads the H2 and H3 headings of the focused hit and resets the detail scroll.
+// focusHit resets the detail scroll.
 func (m model) focusHit() model {
 	m.search.detailScroll = 0
-	m.search.headings = nil
-	if hit := m.search.focused(); hit != nil {
-		m.search.headings = headingsOf(hit.Abs)
-	}
 	return m
-}
-
-// headingsOf lists the H2 and H3 headings of the file at abs, as `okf toc <path> --level 0` lists
-// them. A file that cannot be read has none.
-func headingsOf(abs string) []catalogue.Heading {
-	text, err := catalogue.ReadFile(abs)
-	if err != nil {
-		return nil
-	}
-	var hs []catalogue.Heading
-	for _, h := range catalogue.IterHeadings(frontmatter.Read(text).Body) {
-		if h.Level == 2 || h.Level == 3 {
-			hs = append(hs, h)
-		}
-	}
-	return hs
 }
 
 // handleSpinner advances the running indicator; it stops ticking when the search ends.

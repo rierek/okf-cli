@@ -274,13 +274,6 @@ func TestBufferPreviewScrolls(t *testing.T) {
 	if len(rows) <= topH {
 		t.Fatal("preview fits the small terminal: the test proves nothing")
 	}
-	heads := headingsOf(m.buf.entries[0].Abs)
-	if len(heads) == 0 {
-		t.Fatal("the first entry has no H2 or H3 heading: the test proves nothing")
-	}
-	if !slices.ContainsFunc(rows, func(r string) bool { return strings.Contains(r, "- "+heads[0].Text) }) {
-		t.Errorf("preview lacks the heading %q of the file: %q", heads[0].Text, rows)
-	}
 	m, _ = press(m, "pgdn")
 	if m.bufScroll == 0 {
 		t.Fatal("pgdn did not scroll the buffer preview")

@@ -19,8 +19,7 @@ type bufferEntry struct {
 	Bundle               string
 	Tags                 []string
 	Description          string
-	Snippet              string // the preview shows these four as the search that found the hit did
-	Provenance           string
+	Provenance           string // the preview shows these three as the search that found the hit did
 	Tier                 string
 	Staleness            string // spec.Fresh, spec.Stale or spec.Malformed
 	Status               string // the `status` and `superseded_by` values as written, "" for none

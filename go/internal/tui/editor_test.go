@@ -115,7 +115,6 @@ cp `+replacement+` "$1"`)
 	}
 	edited := strings.Replace(string(original), "description: \"How to deploy: build, ship, verify\"", "description: \"Rewritten in the editor\"", 1)
 	edited = strings.Replace(edited, "  - deploy\n", "  - deploy\n  - freshly-tagged\n", 1)
-	edited += "\n## Added By Editor\n\ntext\n"
 	if edited == string(original) || strings.Contains(strings.Join(m.detailRows(200), "\n"), "Rewritten in the editor") {
 		t.Fatal("precondition: the fixture text differs from the test's expectation")
 	}
@@ -135,7 +134,7 @@ cp `+replacement+` "$1"`)
 		t.Errorf("editor opened %q, want %q", strings.TrimSpace(string(got)), hit.Abs)
 	}
 	rows := strings.Join(after.detailRows(200), "\n")
-	for _, want := range []string{"Rewritten in the editor", "freshly-tagged", "Added By Editor"} {
+	for _, want := range []string{"Rewritten in the editor", "freshly-tagged"} {
 		if !strings.Contains(rows, want) {
 			t.Errorf("detail pane lacks %q after the edit:\n%s", want, rows)
 		}
@@ -204,6 +203,11 @@ func TestReloadKeepsDetailScroll(t *testing.T) {
 	if same.search.detailScroll != scrolled {
 		t.Errorf("scroll after an unchanged reload = %d, want %d", same.search.detailScroll, scrolled)
 	}
+	long := "---\ntype: Runbook\ntitle: Deploy\ndescription: " + strings.Repeat("word ", 120) + "\n---\n\n## Only\n"
+	if err := os.WriteFile(hit.Abs, []byte(long), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = feed(m, fileEditedMsg{path: hit.Abs})
 	for m.search.detailScroll < len(m.detailRows(m.detailTextWidth()))-innerH {
 		m, _ = press(m, "pgdn")
 	}

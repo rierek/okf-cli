@@ -121,12 +121,9 @@ func (m model) viewBuffer(w, h int) string {
 	return outerBorder(content, innerW)
 }
 
-// focusBuffer loads the headings of the entry under the cursor and resets the preview scroll.
+// focusBuffer resets the preview scroll.
 func (m model) focusBuffer() model {
-	m.bufScroll, m.bufHeadings = 0, nil
-	if m.bufCursor < len(m.buf.entries) {
-		m.bufHeadings = headingsOf(m.buf.entries[m.bufCursor].Abs)
-	}
+	m.bufScroll = 0
 	return m
 }
 
@@ -157,7 +154,7 @@ func (m model) bufferPreviewRows(w int) []string {
 	if m.bufCursor >= len(m.buf.entries) {
 		return []string{theme.Label.Render("(no entry selected)")}
 	}
-	return previewRows(&m.buf.entries[m.bufCursor], m.bufHeadings, w)
+	return previewRows(&m.buf.entries[m.bufCursor], w)
 }
 
 // bufferPreview is the preview pane of the entry under the cursor, scrolled by the user.

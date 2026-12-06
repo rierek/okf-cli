@@ -5,7 +5,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 
-	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
@@ -67,8 +66,7 @@ type model struct {
 	buf       buffer // the session buffer: kept across searches, filter changes and root changes
 	bufCursor int    // entry under the cursor of screenBuffer
 
-	bufHeadings []catalogue.Heading // H2 and H3 of the entry under the cursor
-	bufScroll   int                 // rows the buffer preview is scrolled down
+	bufScroll int // rows the buffer preview is scrolled down
 
 	filters  filterState
 	rootMenu rootMenu // state of overlayRoot
