@@ -203,9 +203,11 @@ func (m model) openRefresh() (tea.Model, tea.Cmd) {
 // s the semantic one, r both. Both is the lexical rebuild, the snapshot reload, then the semantic
 // plan; handleIndexRefreshed continues the chain.
 func (m model) keyRefresh(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
-	case "esc":
+	if keybind.Matches(msg, keys.Back) {
 		m.overlay = overlayNone
+		return m, nil
+	}
+	switch msg.String() {
 	case "l":
 		m.overlay = overlayNone
 		return m.startLexical(false)

@@ -339,6 +339,25 @@ func TestBlankQueryListsTheSnapshot(t *testing.T) {
 	}
 }
 
+// A listing without a query, filters only, has no search mode: the title is plain Results.
+func TestFilterOnlyListingHasNoMode(t *testing.T) {
+	stateHome(t)
+	_, m := search(t, onFixture(t, 200, 40), "the")
+	if m.search.mode != "semantic" {
+		t.Fatalf("mode = %q after enter, want semantic", m.search.mode)
+	}
+	m.query.SetValue("") // a blank query with a filter lists without searching
+	m.search.asked = ""
+	m, cmd := choose(t, m, fieldType, "Recipe")
+	m = settle(t, m, cmd)
+	if m.search.query != "" || len(m.search.hits) == 0 || m.search.mode != "" {
+		t.Fatalf("query %q hits %d mode %q, want a filtered listing without a mode", m.search.query, len(m.search.hits), m.search.mode)
+	}
+	if pane := ansi.Strip(m.listPane(80, 10)); !strings.Contains(pane, "Results ─") || strings.Contains(pane, "Results ·") {
+		t.Errorf("list title is not exactly Results:\n%s", pane)
+	}
+}
+
 // v steps through split, detail and wide layouts and wraps; V steps back. The list shows unless the
 // layout is detail only; the preview shows in every layout, and the focus is never on a hidden pane.
 func TestLayoutCycle(t *testing.T) {

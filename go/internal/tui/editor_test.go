@@ -95,8 +95,7 @@ func TestEditorResolutionOrder(t *testing.T) {
 }
 
 // Criteria 1, 2 and 3: `e` opens the focused hit's file in the editor; afterwards root, query,
-// hit order and focus are as before, and the detail pane shows the changed description, tags and
-// headings.
+// hit order and focus are as before, and the detail pane shows the changed description and tags.
 func TestEditOpensHitAndReloadsIt(t *testing.T) {
 	dir := t.TempDir()
 	log, replacement := filepath.Join(dir, "log"), filepath.Join(dir, "new.md")

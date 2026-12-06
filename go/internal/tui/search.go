@@ -450,7 +450,7 @@ func (m model) keyPreview(msg tea.KeyMsg) model {
 }
 
 // handleFileEdited shows an editor failure as an error toast, and reads the edited hit again from
-// disk: description, tags, type, snippet and headings. The list order, the cursor and the detail
+// disk: description, tags, type and status. The list order, the cursor and the detail
 // scroll stay; a file gone or unreadable keeps the old row and says so in a toast. The snapshot
 // takes the edit too, so the empty query, the filters and the Tags and Types views show it.
 func (m model) handleFileEdited(msg fileEditedMsg) (model, tea.Cmd) {

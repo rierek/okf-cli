@@ -140,7 +140,7 @@ func newKeyMap() keyMap {
 		Open:        bind("open menu", "enter", "enter"),
 		Toggle:      bind("toggle value", "space", " "),
 		FilterClear: bind("clear filters", "X", "X"),
-		MenuClear:   bind("clear filters", "ctrl+x", "ctrl+x"),
+		MenuClear:   bind("clear filters (menu)", "ctrl+x", "ctrl+x"),
 		FacetApply:  bind("filter search", "enter", "enter"),
 
 		TextSave:    bind("save", "enter", "enter"),

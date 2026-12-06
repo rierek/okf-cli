@@ -245,7 +245,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 	}
 	next, _ := press(m, "j")
 	above, below = split(next)
-	// Only the Path card names the file: other cards (the snippet) may link to its neighbours.
+	// Only the Path card names the file: other cards (the description) may link to its neighbours.
 	pathRow := ""
 	rows := next.bufferPreviewRows(300)
 	for i, r := range rows {
@@ -262,7 +262,7 @@ func TestBufferViewPreviewBesideNote(t *testing.T) {
 }
 
 // pgdn scrolls the buffer preview, pgup and a move to another entry bring it back to the top;
-// the headings of the entry's file show in the preview.
+// the preview shows the entry under the cursor.
 func TestBufferPreviewScrolls(t *testing.T) {
 	m := searchedOnFixture(t, "unused")
 	m = feed(m, tea.WindowSizeMsg{Width: 100, Height: 12})

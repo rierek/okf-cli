@@ -198,6 +198,20 @@ func TestRefreshDialogChoosesTheIndex(t *testing.T) {
 	}
 }
 
+// With the key set, s plans the semantic refresh alone: no lexical rebuild, then the confirm.
+func TestRefreshDialogSemanticAsksThenConfirms(t *testing.T) {
+	withFake(t, true)
+	m := leaveField(started(t, fixtureRoot(t)))
+	m, cmd := press(m, "r", "s")
+	if m.overlay != overlayNone || !m.semantic.busy || m.lexical.busy || cmd == nil {
+		t.Fatalf("s: overlay %v busy %v/%v, want the semantic plan only", m.overlay, m.semantic.busy, m.lexical.busy)
+	}
+	m = settleIndex(m, cmd)
+	if m.overlay != overlayConfirm || m.confirm.kind != confirmSemanticRefresh {
+		t.Errorf("after the plan: overlay %v confirm %v, want the semantic confirm dialog", m.overlay, m.confirm.kind)
+	}
+}
+
 // Without the key the dialog says the semantic index is unavailable, and s only warns.
 func TestRefreshDialogSemanticNeedsTheKey(t *testing.T) {
 	withFake(t, false)
