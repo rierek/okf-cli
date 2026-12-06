@@ -107,7 +107,8 @@ func TestPreviewPrintsThePlanAndLinksAndChangesNothing(t *testing.T) {
 		"docs/other/note.md: ](../runbook.md) -> ](../shop/operations/restart-worker.md)",
 		"README.md: ](docs/runbook.md) -> ](docs/shop/operations/restart-worker.md)",
 		"docs/runbook.md: ](other/note.md#top) -> ](../../other/note.md#top)",
-		"Preview only",
+		"adopt: would move 2 files, rewrite 7 links\nNext: okf adopt --bundle shop --by agent/1 --move docs/runbook.md",
+		"Runbook --move docs/with-fm.md docs/shop/operations/with-fm.md Note --apply\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
@@ -154,7 +155,7 @@ func TestApplyMovesRewritesLinksRelativeAndAddsFrontmatter(t *testing.T) {
 			t.Errorf("%s holds a catalogue-rooted link", rel)
 		}
 	}
-	for _, want := range []string{"frontmatter added: docs/shop/operations/restart-worker.md", "okf --root", "README.md still mentions docs/runbook.md"} {
+	for _, want := range []string{"frontmatter added: docs/shop/operations/restart-worker.md", "okf --root", "adopt: moved 2 files, rewrote 7 links", "README.md still mentions docs/runbook.md"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}

@@ -44,7 +44,7 @@ func TestSyncUpdateReformatsLinkFormOnly(t *testing.T) {
 		t.Fatalf("link form made the block drift: %v\n%s", err, out)
 	}
 	out, err = runErr(t, root, "sync-update", "--apply")
-	if err != nil || !strings.Contains(out, "0 updated, 1 reformatted") {
+	if err != nil || !strings.Contains(out, "updated 0 blocks, 1 reformatted") {
 		t.Fatalf("sync-update: %v\n%s", err, out)
 	}
 	if got := read1(t, root, "cons/sub/c.md"); !strings.Contains(got, "[t](../../own/target.md)") || strings.Contains(got, "](/own/") {
@@ -159,10 +159,10 @@ func TestSyncUpdateRootedMissInSharedLegacyBundle(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	out, err := runErr(t, root, "sync-status")
-	if err != nil || !strings.Contains(out, "lg/sub/b.md") || strings.Contains(out, "consumer-modified  lg") {
+	if err != nil || !strings.Contains(out, "lg/sub/b.md") || strings.Contains(out, "consumer-modified  lg/") {
 		t.Errorf("sync-status: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "synced             lg/sub/b.md") {
+	if !strings.Contains(out, "synced  lg/sub/b.md") {
 		t.Errorf("lg/sub/b.md not synced:\n%s", out)
 	}
 }

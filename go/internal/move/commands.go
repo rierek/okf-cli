@@ -11,6 +11,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // runRename is Python cmd_rename: the paths resolved against the root, the guard on a source under
@@ -35,10 +36,24 @@ func runRename(root string, a *cli.Args) (any, error) {
 	}
 
 	result, err := PerformRename(root, oldAbs, newAbs, a.Bool("apply"), a.Bool("force"), "rename", nil, a.JSON)
-	if err != nil || !a.JSON {
+	if err != nil {
 		return nil, err
 	}
+	nextStep(a)
+	if !a.JSON {
+		return nil, nil
+	}
 	return result, nil
+}
+
+// nextStep is the Next line of rename and archive: a preview names the run that applies it, an
+// applied move names the check that closes it.
+func nextStep(a *cli.Args) {
+	if a.Bool("apply") {
+		envelope.Next("okf check")
+		return
+	}
+	envelope.Next(a.Rerun("--apply"))
 }
 
 // pruneEmptyArchiveDirs removes, after a restore vacated freedDir (the directory that held the
@@ -136,7 +151,7 @@ func runArchive(root string, a *cli.Args) (any, error) {
 		}
 		nConcepts = len(sources)
 		if !a.JSON {
-			stdio.Printf("%d active concept(s) still link to this concept\n", len(sources))
+			stdio.Printf("linked from %s\n", textout.Plural(len(sources), "active concept", "active concepts"))
 		}
 	}
 
@@ -156,6 +171,7 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	if restore && a.Bool("apply") {
 		pruneEmptyArchiveDirs(root, pyDirname(srcAbs))
 	}
+	nextStep(a)
 	if !a.JSON {
 		return nil, nil
 	}

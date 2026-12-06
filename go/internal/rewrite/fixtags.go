@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // scanTarget is the target gate of cmd_fix_xml_tags: a target that is not a
@@ -119,6 +120,7 @@ func runFixXMLTags(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
+		nextStep(a, dry, touched)
 		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "read_only", okflink.ReadOnlyData(readOnly)), nil
 	}
 	verb := "wrapped"
@@ -129,8 +131,9 @@ func runFixXMLTags(root string, a *cli.Args) (any, error) {
 	for _, c := range readOnly {
 		tail.WriteString(c.Text() + "\n")
 	}
-	fmt.Fprintf(&tail, "fix-xml-tags: %d file(s) %s, %d chain(s) total\n", touched, verb, chains)
+	fmt.Fprintf(&tail, "fix-xml-tags: %s %s in %s\n", verb, textout.Plural(chains, "chain", "chains"), textout.Plural(touched, "file", "files"))
 	printFixReport(files, skipped, tail.String())
+	nextStep(a, dry, touched)
 	return nil, nil
 }
 

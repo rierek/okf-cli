@@ -13,6 +13,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Register attaches reindex with its completer.
@@ -147,27 +148,34 @@ func runReindex(root string, a *cli.Args) (any, error) {
 	}
 	if !asJSON {
 		diffs.PrintFiles(stdio.Writer, files)
+		var rows [][]string
 		for _, rel := range info.Unreadable {
-			stdio.Printf("skipped (not valid UTF-8)  %s\n", rel)
-		}
-		for _, c := range readOnly {
-			stdio.Println(c.Text())
+			rows = append(rows, []string{statusCell("skipped"), rel + "  (not valid UTF-8)"})
 		}
 		if init {
 			for _, r := range info.Init {
 				switch r.Status {
 				case StatusConverted:
-					stdio.Printf("%-14s %s\n", verb, r.Rel)
+					rows = append(rows, []string{statusCell(verb), r.Rel})
 				case StatusAlreadyManaged:
 				default:
-					stdio.Printf("%-14s %s  (%s)\n", "skipped", r.Rel, r.Status)
+					rows = append(rows, []string{statusCell("skipped"), r.Rel + "  (" + r.Status + ")"})
 				}
 			}
+		}
+		printRows(rows)
+		for _, c := range readOnly {
+			stdio.Println(c.Text())
+		}
+		if init {
 			stdio.Printf("init: %d %s, %d skipped\n", nConv, verb, nSkip)
 		}
 	}
 	if check {
 		if init {
+			if nConv > 0 {
+				envelope.Next(a.Rerun("", "--check"))
+			}
 			return result, nil // --init --check = final-text preview of the write run
 		}
 		uncovered, err := UncoveredIndexDirs(root, tp)
@@ -180,28 +188,54 @@ func runReindex(root string, a *cli.Args) (any, error) {
 		})
 		result.Set("uncovered", uncovered)
 		if !asJSON {
+			var rows [][]string
 			for _, p := range stale {
-				stdio.Printf("STALE        %s\n", p)
+				rows = append(rows, []string{statusCell("stale"), p})
 			}
 			for _, p := range uncovered {
-				stdio.Printf("UNCOVERED    %s\n", p)
+				rows = append(rows, []string{statusCell("uncovered"), p})
 			}
-			stdio.Printf("reindex --check: %d stale, %d uncovered, %d without markers\n",
-				len(stale), len(uncovered), len(skipped))
+			printRows(rows)
+			stdio.Printf("reindex: %d stale, %d uncovered, %d without markers\n", len(stale), len(uncovered), len(skipped))
+		}
+		switch {
+		case len(stale) > 0:
+			envelope.Next(a.Rerun("", "--check"))
+		case len(uncovered) > 0:
+			envelope.Next(a.Rerun("--init", "--check"))
 		}
 		if len(stale) > 0 || len(uncovered) > 0 {
 			return nil, okferr.WithResult(okferr.Drift, "", result)
+		}
+		if !asJSON {
+			return nil, nil // the check summary above is the answer
 		}
 	}
 	if asJSON {
 		return result, nil
 	}
+	var rows [][]string
 	for _, p := range changed {
-		stdio.Printf("updated       %s\n", p)
+		rows = append(rows, []string{statusCell("updated"), p})
 	}
 	for _, p := range skipped {
-		stdio.Printf("skipped (no markers)  %s\n", p)
+		rows = append(rows, []string{statusCell("skipped"), p + "  (no markers)"})
 	}
+	printRows(rows)
 	stdio.Printf("reindex: %d updated, %d skipped\n", len(changed), len(skipped))
 	return nil, nil
+}
+
+// statusCell is a status word of a row, painted by its tone; `would convert` paints `would`.
+func statusCell(word string) string {
+	paint := textout.Stdout()
+	if rest, ok := strings.CutPrefix(word, "would "); ok {
+		return paint("would") + " " + rest
+	}
+	return paint(word)
+}
+
+// printRows prints the rows of a run as a table of status and path; none, no table.
+func printRows(rows [][]string) {
+	stdio.Print(textout.Table([]string{"Status", "Path"}, rows))
 }

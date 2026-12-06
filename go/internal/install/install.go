@@ -20,10 +20,12 @@ import (
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Register attaches the `install` command.
@@ -121,7 +123,7 @@ func execute(steps []*step) {
 	}
 }
 
-var planVerb = map[string]string{"create": "create", "update": "update", "remove": "remove", "ok": "unchanged",
+var planVerb = map[string]string{"create": "would create", "update": "would update", "remove": "would remove", "ok": "unchanged",
 	"skip": "skip", "blocked": "BLOCKED", "failed": "FAILED"}
 var doneVerb = map[string]string{"create": "created", "update": "updated", "remove": "removed", "ok": "unchanged",
 	"skip": "skip", "blocked": "BLOCKED", "failed": "FAILED"}
@@ -142,6 +144,46 @@ func pad(s string, width int) string {
 	return s
 }
 
+// verbWidth is the width of the verb column: `would update` fits.
+const verbWidth = 14
+
+// verbCell is the padded verb of a step row; `would` of a plan row is painted.
+func verbCell(verb string) string {
+	paint := textout.Stdout()
+	if rest, ok := strings.CutPrefix(verb, "would "); ok {
+		return textout.Pad(paint("would")+" "+rest, verbWidth)
+	}
+	return textout.Pad(paint(verb), verbWidth)
+}
+
+// tally counts the steps that change something (or did), the blocked or failed ones and the done ones.
+func tally(steps []*step) (changes, bad, done int) {
+	for _, s := range steps {
+		if isChange(s.status) || s.done {
+			changes++
+		}
+		if s.status == "blocked" || s.status == "failed" {
+			bad++
+		}
+		if s.done {
+			done++
+		}
+	}
+	return
+}
+
+// nextStep is the one Next line of a run: a plan names the run that applies it, an applied run the
+// restart that makes agents pick the change up; none when nothing changed.
+func nextStep(a *cli.Args, steps []*step, apply bool) {
+	changes, _, done := tally(steps)
+	switch {
+	case apply && done > 0:
+		envelope.Next("open a new shell and restart your agents")
+	case !apply && changes > 0:
+		envelope.Next(a.Rerun("--apply"))
+	}
+}
+
 func render(c *ctx, steps []*step, apply, un bool) {
 	head := "okf install"
 	if un {
@@ -150,7 +192,7 @@ func render(c *ctx, steps []*step, apply, un bool) {
 	if apply {
 		head += " - applied"
 	} else {
-		head += " - PLAN only, nothing is changed (add --apply to perform it)"
+		head += " - PLAN only, nothing is changed"
 	}
 	stdio.Println(head)
 	kind := "installed package, skills are copied"
@@ -177,38 +219,27 @@ func render(c *ctx, steps []*step, apply, un bool) {
 			verbs = doneVerb
 		}
 		lines := strings.Split(s.detail, "\n")
-		stdio.Println(pytext.Rstrip("  " + pad(verbs[s.status], 10) + pad(s.subject, width) + lines[0]))
+		stdio.Println(pytext.Rstrip("  " + verbCell(verbs[s.status]) + pad(s.subject, width) + lines[0]))
 		for _, line := range lines[1:] {
-			stdio.Println(strings.Repeat(" ", 12+width) + line)
+			stdio.Println(strings.Repeat(" ", 2+verbWidth+width) + line)
 		}
 	}
-	changes, bad, done := 0, 0, 0
-	for _, s := range steps {
-		if isChange(s.status) || s.done {
-			changes++
-		}
-		if s.status == "blocked" || s.status == "failed" {
-			bad++
-		}
-		if s.done {
-			done++
-		}
-	}
+	changes, bad, done := tally(steps)
 	stdio.Println()
 	if bad > 0 {
-		stdio.Printf("%d step(s) blocked or failed: read the marked lines above\n", bad)
+		stdio.Printf("install: %s blocked or failed, read the marked lines above\n", textout.Plural(bad, "step", "steps"))
 	}
 	switch {
 	case apply && done > 0:
-		stdio.Printf("done: %d step(s) changed. Open a new shell and restart your agents to pick it up.\n", done)
+		stdio.Printf("install: changed %s\n", textout.Plural(done, "step", "steps"))
 	case changes > 0:
-		stdio.Printf("%d step(s) planned. Run again with --apply to perform them.\n", changes)
+		stdio.Printf("install: would change %s\n", textout.Plural(changes, "step", "steps"))
 	case bad == 0:
 		verb := "do"
 		if un {
 			verb = "remove"
 		}
-		stdio.Printf("nothing to %s: already up to date\n", verb)
+		stdio.Printf("install: nothing to %s, already up to date\n", verb)
 	}
 }
 
@@ -255,6 +286,7 @@ func run(c *ctx, a *cli.Args) (any, error) {
 	if !a.JSON {
 		render(c, steps, apply, un)
 	}
+	nextStep(a, steps, apply)
 	data := report(c, steps, apply, un)
 	if code != 0 {
 		return nil, okferr.WithResult(okferr.Internal, "install failed with exit code "+strconv.Itoa(code), data)

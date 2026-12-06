@@ -5,9 +5,11 @@ import (
 
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // RegisterRule attaches `rule`: the registry texts of one rule or of all rules.
@@ -54,7 +56,11 @@ func runRule(_ string, a *cli.Args) (any, error) {
 		}
 		list = []Rule{*r}
 	}
+	listing := a.String("id") == ""
 	if a.JSON {
+		if listing {
+			envelope.Next("okf rule <id>")
+		}
 		rows := make([]pyjson.Obj, len(list))
 		for i := range list {
 			r := &list[i]
@@ -63,15 +69,20 @@ func runRule(_ string, a *cli.Args) (any, error) {
 		}
 		return rows, nil
 	}
-	if a.String("id") != "" {
+	paint := textout.Stdout()
+	if !listing {
 		r := &list[0]
-		stdio.Printf("id:       %s\nseverity: %s\nprofile:  %s\nspec:     %s\ncode:     %s\nsummary:  %s\nfix:      %s\n",
-			r.ID, r.Severity, r.profile(), dash(r.Spec), dash(r.Code), r.Summary, r.Fix)
+		stdio.Print(textout.Block([][2]string{{"id", r.ID}, {"severity", paint(r.Severity)}, {"profile", r.profile()},
+			{"spec", dash(r.Spec)}, {"code", dash(r.Code)}, {"summary", r.Summary}, {"fix", r.Fix}}))
 		return nil, nil
 	}
+	rows := make([][]string, len(list))
 	for i := range list {
 		r := &list[i]
-		stdio.Printf("%-34s %-8s %-7s %-5s %s\n", r.ID, r.Severity, dash(r.Spec), dash(r.Code), r.Summary)
+		rows[i] = []string{r.ID, paint(r.Severity), dash(r.Spec), dash(r.Code), r.Summary}
 	}
+	stdio.Print(textout.Table([]string{"Rule", "Severity", "Spec", "Code", "Summary"}, rows))
+	stdio.Printf("rule: %s\n", textout.Plural(len(list), "rule", "rules"))
+	envelope.Next("okf rule <id>")
 	return nil, nil
 }

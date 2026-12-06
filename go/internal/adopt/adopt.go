@@ -17,6 +17,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/check"
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
@@ -24,6 +25,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/rewrite"
 	"github.com/rierek/okf-cli/go/internal/spec"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Register attaches the `adopt` command.
@@ -100,13 +102,16 @@ func run(root string, a *cli.Args) (any, error) {
 	out.Set("links", linkRows(repo, edits))
 	out.Set("read_only", okflink.ReadOnlyData(readOnly))
 	if !a.JSON {
-		printPlan(moves, edits, readOnly)
+		printPlan(moves, edits, readOnly, apply)
 	}
+	files, links := textout.Plural(len(moves), "file", "files"), textout.Plural(len(edits), "link", "links")
 	if !apply {
 		if !a.JSON {
-			stdio.Print("\nPreview only. Repeat with --apply.\n")
+			stdio.Printf("adopt: would move %s, rewrite %s\n", files, links)
+			envelope.Next(a.Rerun("--apply"))
 			return nil, nil
 		}
+		envelope.Next(a.Rerun("--apply"))
 		return out, nil
 	}
 	log := &report{json: a.JSON}
@@ -118,7 +123,7 @@ func run(root string, a *cli.Args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		log.line("rewrite-path %s %s: %d file(s) written", m.old, m.new, touched)
+		log.line("rewrite-path %s %s: written %s", m.old, m.new, textout.Plural(touched, "file", "files"))
 		for _, c := range skipped {
 			log.line("mentions: %s", c.Text())
 		}
@@ -129,7 +134,7 @@ func run(root string, a *cli.Args) (any, error) {
 	}
 	if !a.JSON {
 		stdio.Printf("$ okf --root %s check %s\n", root, bundle)
-		_, _ = check.ReportFindings(findings, false, false, check.MigrateAdvised(root, "", findings)) // the findings are the report, not a failure of adopt
+		_, _ = check.ReportFindings(findings, false, false, false) // the findings are the report, not a failure of adopt
 	}
 	left, err := leftover(layout, repo, moves)
 	if err != nil {
@@ -144,8 +149,11 @@ func run(root string, a *cli.Args) (any, error) {
 				stdio.Printf("  %s\n", l)
 			}
 		}
+		stdio.Printf("adopt: moved %s, rewrote %s\n", files, links)
+		adviseMigrate(root, findings)
 		return nil, nil
 	}
+	adviseMigrate(root, findings)
 	out.Set("frontmatter", log.added)
 	out.Set("check", pyjson.O("findings", len(findings)))
 	out.Set("leftover", left)
@@ -387,19 +395,25 @@ func leftover(layout *okflink.Layout, repo string, moves []move) ([]string, erro
 	return left, err
 }
 
-func printPlan(moves []move, edits []linkEdit, readOnly []okflink.ReadOnlyCount) {
-	var sb strings.Builder
-	sb.WriteString("plan:\n")
-	for _, m := range moves {
-		fmt.Fprintf(&sb, "  %s -> %s (%s)\n", m.old, m.new, m.typ)
+// adviseMigrate ends a run with the Next step `okf migrate` when the bundle still sits below spec 0.3.
+func adviseMigrate(root string, findings []check.Finding) {
+	if check.MigrateAdvised(root, "", findings) {
+		envelope.Next("okf migrate")
 	}
-	if len(edits) == 0 {
-		sb.WriteString("link rewrites: none\n")
-	} else {
-		sb.WriteString("link rewrites:\n")
-		for _, e := range edits {
-			fmt.Fprintf(&sb, "  %s: ](%s) -> ](%s)\n", e.file, e.from, e.to)
-		}
+}
+
+// printPlan lists the moves and link rewrites; a preview names them with `would`.
+func printPlan(moves []move, edits []linkEdit, readOnly []okflink.ReadOnlyCount, apply bool) {
+	prefix := ""
+	if !apply {
+		prefix = textout.Stdout()("would") + " "
+	}
+	var sb strings.Builder
+	for _, m := range moves {
+		fmt.Fprintf(&sb, "%s%s%s -> %s (%s)\n", prefix, textout.Pad("move", 9), m.old, m.new, m.typ)
+	}
+	for _, e := range edits {
+		fmt.Fprintf(&sb, "%s%s%s: ](%s) -> ](%s)\n", prefix, textout.Pad("rewrite", 9), e.file, e.from, e.to)
 	}
 	for _, c := range readOnly {
 		sb.WriteString("links: " + c.Text() + "\n")

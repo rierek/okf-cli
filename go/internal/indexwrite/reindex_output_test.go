@@ -1,0 +1,30 @@
+package indexwrite_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A directory of notes with no index file is uncovered: --check names `--init` as the next step.
+func TestReindexCheckNamesInitForUncoveredDirectories(t *testing.T) {
+	root := t.TempDir()
+	for rel, text := range map[string]string{
+		"b/index.md": "---\nokf_version: \"0.3\"\n---\n# b\n",
+		"b/note.md":  "---\ntype: Note\ntitle: Note\ndescription: d\n---\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, _ := reindexOut(t, root, "b", "--check")
+	want := "Status     Path\nuncovered  b/index.md\nreindex: 0 stale, 1 uncovered, 1 without markers\nNext: okf reindex b --init\n"
+	if !strings.HasSuffix(out, want) {
+		t.Errorf("--check lacks %q:\n%s", want, out)
+	}
+}
