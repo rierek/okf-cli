@@ -84,7 +84,7 @@ func (m model) listPane(outerW, innerH int) string {
 	rowW := max(outerW-6, 1) // border, the cursor mark, and the margin renderPane keeps
 	rows := make([]string, len(s.hits))
 	for i, h := range s.hits {
-		rows[i] = listRow(bufferMark(m.buffered(i)), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, rowW)
+		rows[i] = listRow(bufferMark(m.buffered(i)), h.Title, "", h.Status == statusDeprecated, rowW)
 	}
 	start := windowStart(len(rows), innerH, s.cursor)
 	return renderPane(pane{rows: windowAround(rows, innerH, s.cursor), cursor: s.cursor - start, isList: true}, title, outerW-2, innerH, m.focus == focusList)
@@ -105,20 +105,27 @@ const statusDeprecated = "deprecated"
 const deprecatedBadge = "[deprecated]"
 
 // listRow is one list row: the two-cell mark, the title, the deprecated badge when the concept is
-// deprecated, then type and bundle dimmed.
-func listRow(mark, title, typ, bundle string, deprecated bool, w int) string {
+// deprecated, then meta in the label role. An empty meta gives the title the whole row: the search
+// and buffer lists show type and bundle in their preview (D126).
+func listRow(mark, title, meta string, deprecated bool, w int) string {
 	w -= 2
-	meta := truncate(typ+" · "+bundle, max(w/2, 1))
-	titleW := max(w-ansi.StringWidth(meta)-2, 1)
+	titleW := w
+	if meta != "" {
+		meta = truncate(meta, max(w/2, 1))
+		titleW = max(w-ansi.StringWidth(meta)-2, 1)
+	}
 	badgeW := 0
 	if deprecated {
 		badgeW = len(deprecatedBadge) + 1
 	}
 	title = truncate(title, max(titleW-badgeW, 1))
-	pad := strings.Repeat(" ", max(titleW-badgeW-ansi.StringWidth(title), 0)+2)
 	if deprecated {
 		title += " " + theme.WarnText.Render(deprecatedBadge)
 	}
+	if meta == "" {
+		return mark + title
+	}
+	pad := strings.Repeat(" ", max(titleW-ansi.StringWidth(title), 0)+2)
 	return mark + title + pad + theme.Label.Render(meta)
 }
 

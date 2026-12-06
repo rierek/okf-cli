@@ -604,17 +604,31 @@ func TestPreviewShowsDeprecatedInTheWarnRole(t *testing.T) {
 }
 
 func TestListRowMarksADeprecatedConcept(t *testing.T) {
-	plain := ansi.Strip(listRow("  ", "Old tool", "Guide", "handbook", false, 60))
-	badge := ansi.Strip(listRow("  ", "Old tool", "Guide", "handbook", true, 60))
+	plain := ansi.Strip(listRow("  ", "Old tool", "Guide · handbook", false, 60))
+	badge := ansi.Strip(listRow("  ", "Old tool", "Guide · handbook", true, 60))
 	if strings.Contains(plain, "[deprecated]") || !strings.Contains(badge, "Old tool [deprecated]") {
 		t.Errorf("rows %q and %q", plain, badge)
 	}
 	if ansi.StringWidth(plain) != ansi.StringWidth(badge) {
 		t.Errorf("the badge changes the row width: %d and %d", ansi.StringWidth(plain), ansi.StringWidth(badge))
 	}
-	long := ansi.Strip(listRow("  ", strings.Repeat("x", 80), "Guide", "handbook", true, 60))
-	if !strings.Contains(long, "[deprecated]") || ansi.StringWidth(long) > 60 {
-		t.Errorf("long title row %q", long)
+	for _, meta := range []string{"Guide · handbook", ""} {
+		long := ansi.Strip(listRow("  ", strings.Repeat("x", 80), meta, true, 60))
+		if !strings.Contains(long, "[deprecated]") || ansi.StringWidth(long) > 60 {
+			t.Errorf("long title row with meta %q: %q", meta, long)
+		}
+	}
+}
+
+// Without meta (search and buffer, D126) the title takes the whole row: a title that a meta column
+// would cut stands in full, and no type or bundle follows it.
+func TestListRowWithoutMetaGivesTheTitleTheRow(t *testing.T) {
+	title := "ANSI-sichere Breiten, Truncation und Zwei-Pass-Wrap"
+	if row := ansi.Strip(listRow("  ", title, "", false, 60)); row != "  "+title {
+		t.Errorf("row %q, want the whole title and nothing after it", row)
+	}
+	if row := ansi.Strip(listRow("  ", title, "Convention · software-patterns", false, 60)); strings.Contains(row, title) {
+		t.Errorf("row %q: with meta the title should be cut", row)
 	}
 }
 

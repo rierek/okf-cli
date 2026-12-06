@@ -36,7 +36,7 @@ The search runs without a query: the list shows every concept of the root, sorte
 - The warnings `okf find` prints as `note:` lines on stderr (an absent or stale index, a skipped semantic arm) show as a toast, each text once per session. The note that the semantic arm owns the ranking does not show; the `Provenance` card of each hit says it.
 - A search without a hit says `No hits for "<query>".` in the list area.
 
-The result list shows title, type and bundle of every hit. The `Preview` pane at the right shows the focused hit as read-only cards, laid out as the glossary preview:
+The result list shows the title of every hit; type and bundle stand in the preview. The `Preview` pane at the right shows the focused hit as read-only cards, laid out as the glossary preview:
 
 - a head card `Title · Bundle` with the type as a badge in its top border;
 - two rows of two cards: `Tier` and `Status`, then `Stale` and `Provenance` (`lexical` or `semantic`); a missing `status` shows `-`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A deprecated status shows in the warning colour; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists. In a narrow pane the cards of a row stack;

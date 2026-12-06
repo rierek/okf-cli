@@ -180,13 +180,14 @@ func TestBufferViewListsInInsertionOrder(t *testing.T) {
 		t.Fatalf("B did not open the buffer view:\n%s", view)
 	}
 	lines := strings.Split(view, "\n")
+	// The list row carries the title alone (D126); the preview head card shows "<title> · <bundle>".
 	row := func(i int) string {
 		for _, l := range lines {
-			if strings.Contains(l, order[i]) && strings.Contains(l, m.buf.entries[i].Type+" · "+m.buf.entries[i].Bundle) {
+			if strings.Contains(l, order[i]) && !strings.Contains(l, order[i]+" · ") {
 				return l
 			}
 		}
-		t.Fatalf("no row with title, type and bundle of entry %d (%q):\n%s", i, order[i], view)
+		t.Fatalf("no list row with the title of entry %d (%q):\n%s", i, order[i], view)
 		return ""
 	}
 	at := func(i int) int { return slices.Index(lines, row(i)) }

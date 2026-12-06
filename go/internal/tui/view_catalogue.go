@@ -355,7 +355,7 @@ func (m model) facetPreviewRows(w int) []string {
 	}
 	for _, i := range r.hits {
 		h := m.snap.hits[i]
-		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type, h.Bundle, h.Status == statusDeprecated, w-2))
+		rows = append(rows, listRow(bufferMark(buffered[h.Abs]), h.Title, h.Type+" · "+h.Bundle, h.Status == statusDeprecated, w-2))
 	}
 	if len(r.hits) == 0 {
 		rows = append(rows, theme.Label.Render("(no concept)"))
