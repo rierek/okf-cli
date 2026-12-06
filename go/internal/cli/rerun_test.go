@@ -14,6 +14,8 @@ func TestRerun(t *testing.T) {
 	}{
 		{[]string{"--root", "/tmp/a b", "migrate", "x", "--json"}, "--apply", nil, "okf --root '/tmp/a b' migrate x --apply"},
 		{[]string{"reindex", "b", "--check"}, "", []string{"--check"}, "okf reindex b"},
+		{[]string{"reindex", "b", "--chec", "--js"}, "", []string{"--check"}, "okf reindex b"},
+		{[]string{"glossary", "add", "--dry", "--name", "--d x"}, "", []string{"--dry-run"}, "okf glossary add --name '--d x'"},
 		{[]string{"migrate", "--apply"}, "--apply", nil, "okf migrate --apply"},
 		{[]string{"find", "it's"}, "", nil, `okf find 'it'\''s'`},
 	} {

@@ -43,12 +43,14 @@ type Args struct {
 var bareToken = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,-]+$`)
 
 // Rerun is the command line as typed, as a command to copy: `okf` and the tokens of Argv, shell
-// quoted, without --json and without the tokens in drop. add is appended when it is not empty and
-// not already on the line. A preview uses it for its Next step: Rerun("--apply"), Rerun("", "--check").
+// quoted, without --json and without the flags in drop, either also when abbreviated (`--chec`: the
+// parser takes a unique prefix of a long option). add is appended when it is not empty and not
+// already on the line. A preview uses it for its Next step: Rerun("--apply"), Rerun("", "--check").
 func (a *Args) Rerun(add string, drop ...string) string {
 	out := []string{"okf"}
 	for _, tok := range a.Argv {
-		if tok == "--json" || slices.Contains(drop, tok) {
+		abbreviates := func(flag string) bool { return strings.HasPrefix(flag, tok) }
+		if len(tok) > 2 && strings.HasPrefix(tok, "--") && (abbreviates("--json") || slices.ContainsFunc(drop, abbreviates)) {
 			continue
 		}
 		out = append(out, shellQuote(tok))
