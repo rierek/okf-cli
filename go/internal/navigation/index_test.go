@@ -55,7 +55,7 @@ func TestIndexAndPrimeReadBundleMetadata(t *testing.T) {
 		}
 	}
 	text := index(t, root)
-	for _, want := range []string{"fm: From frontmatter.\n", "intro: Intro text.\n", "bare: "} {
+	for _, want := range []string{"fm      From frontmatter.\n", "intro   Intro text.\n", "\nbare\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("index lacks %q:\n%s", want, text)
 		}
@@ -92,7 +92,7 @@ func TestIndexListsASingleBundleRootOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, want := index(t, root), "acme: Finance for Acme.\n"; got != want {
+	if got, want := index(t, root), "Bundle  Description\nacme    Finance for Acme.\nindex: 1 bundle\nNext: okf index <bundle>\n"; got != want {
 		t.Errorf("index = %q, want %q", got, want)
 	}
 	js := index(t, root, "--json")

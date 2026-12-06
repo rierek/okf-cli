@@ -19,6 +19,8 @@ import (
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -140,10 +142,10 @@ func rankRecent(entries []recentRow, limit int) []recentRow {
 	return ordered
 }
 
-// formatCreated is Python format_created: local time, or a placeholder padded to the same width.
+// formatCreated is Python format_created: local time, or a placeholder.
 func formatCreated(r recentRow) string {
 	if !r.has {
-		return ljust(uncommitted, len(createdFmt))
+		return uncommitted
 	}
 	return time.Unix(r.ts, 0).Format(createdFmt)
 }
@@ -309,7 +311,7 @@ func runRecent(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if undated > 0 {
-		envelope.Note(strconv.Itoa(undated) + " concept(s) have no commit that added them — listed undated at " +
+		envelope.Note(textout.Plural(undated, "concept has", "concepts have") + " no commit that added them — listed undated at " +
 			"the end; commit them to give them a creation date")
 	}
 
@@ -327,23 +329,17 @@ func runRecent(root string, a *cli.Args) (any, error) {
 				"type", m.meta.Type, "path", r.path, "description", m.meta.Description,
 				"tier", tier, "staleness", staleness)
 		}
+		nextRead(len(rows))
 		return out, nil
 	}
-	w := newOut()
-	defer w.Flush()
-	if len(rows) == 0 {
-		printf(w, "(no matches)\n")
-		return nil, nil
+	trows := make([][]string, len(rows))
+	for i, r := range rows {
+		trows[i] = []string{formatCreated(r), meta[r.path].meta.Type, r.path}
 	}
-	width := 0
-	for _, r := range rows {
-		width = max(width, charLen(meta[r.path].meta.Type))
-	}
-	for _, r := range rows {
-		printf(w, "%s  %s  %s\n", formatCreated(r), ljust(meta[r.path].meta.Type, width), r.path)
-	}
+	stdio.Print(textout.Table([]string{"Created", "Type", "Path"}, trows))
 	// `recent` truncates by default, so a bare count would read as the size of the catalogue:
 	// both numbers, always.
-	printf(w, "recent: %d of %d concept(s)\n", len(rows), total)
+	stdio.Println("recent: " + strconv.Itoa(len(rows)) + " of " + textout.Plural(total, "concept", "concepts"))
+	nextRead(len(rows))
 	return nil, nil
 }

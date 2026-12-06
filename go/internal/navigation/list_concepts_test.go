@@ -51,7 +51,7 @@ func TestListShowsReadmeOnlyWithType(t *testing.T) {
 	for path, want := range map[string]bool{
 		"b/README": false, "b/number-type": false, "b/sub/README": true, "b/note": true,
 	} {
-		if has := bytes.Contains([]byte(got), []byte("path: "+path+"\n")); has != want {
+		if has := listsPath(got, path); has != want {
 			t.Errorf("%s listed = %v, want %v\n%s", path, has, want, got)
 		}
 	}
@@ -80,7 +80,7 @@ func TestListReadsScalarTagsAsOneTag(t *testing.T) {
 	} {
 		got := list(t, root, where)
 		for path, listed := range want {
-			if has := bytes.Contains([]byte(got), []byte("path: "+path+"\n")); has != listed {
+			if has := listsPath(got, path); has != listed {
 				t.Errorf("--where %q: %s listed = %v, want %v\n%s", where, path, has, listed, got)
 			}
 		}
@@ -107,7 +107,7 @@ func TestListInstantLiterals(t *testing.T) {
 	}
 	got := list(t, root, "stale_after < 2026-12-01")
 	for path, want := range map[string]bool{"b/before": true, "b/on": false, "b/after": false, "b/nooffset": false} {
-		if has := bytes.Contains([]byte(got), []byte("path: "+path+"\n")); has != want {
+		if has := listsPath(got, path); has != want {
 			t.Errorf("%s listed = %v, want %v\n%s", path, has, want, got)
 		}
 	}
@@ -150,7 +150,7 @@ func TestListStaleness(t *testing.T) {
 	} {
 		got := list(t, root, where)
 		for name, listed := range want {
-			if has := strings.Contains(got, "path: b/"+name+"\n"); has != listed {
+			if has := listsPath(got, "b/"+name); has != listed {
 				t.Errorf("--where %q: %s listed = %v, want %v\n%s", where, name, has, listed, got)
 			}
 		}
