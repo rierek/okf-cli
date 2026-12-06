@@ -7,7 +7,7 @@ description: "Context management for AI agents: a ctx bundle is a curated readin
 
 **Print the pages a topic needs, in reading order, with their real titles and a token estimate, and give them to a session or an agent.**
 
-All outputs on this page come from okf 0.2.5 (`rel-0-2-4-115-g91f54bf`), run against a copy of the test catalogue.
+All outputs on this page come from okf-cli 0.3.0, run against a copy of the test catalogue.
 
 ## How it looks
 
@@ -25,7 +25,8 @@ reference — query when needed:
   - <catalogue>/handbook/security.md  [Gadget] Security basics  ~55 tok
      why: Background on passwords
 
-4 entries (3 required, 1 reference), ~370 tokens for the required set
+ctx show: 4 entries (3 required, 1 reference), ~370 tokens for the required set
+Next: okf ctx read onboarding
 ```
 
 ```mermaid
@@ -91,6 +92,8 @@ kc/ctx/empty-description (warning, 1)
   ```text title="okf --root <catalogue> ctx show legacy (excerpt)"
     3. [DEAD] <catalogue>/handbook/ops/gone.md
        why: removed long ago
+  …
+  ctx show: 5 entries (3 required, 2 reference), ~155 tokens for the required set
   WARNING: 1 dead entry — this list is incomplete; fix with `ctx edit legacy`
   [exit 4]
   ```

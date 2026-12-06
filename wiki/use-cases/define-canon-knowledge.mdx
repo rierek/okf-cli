@@ -7,7 +7,7 @@ import { Steps, Aside, LinkCard, CardGrid } from '@astrojs/starlight/components'
 
 # Define canon knowledge: reusable rules across projects with okf sync
 
-**Define a rule once and every project concept that carries it holds the same text.** The output below comes from okf 0.2.5 on a throwaway copy of the test catalogue.
+**Define a rule once and every project concept that carries it holds the same text.** The output below comes from okf-cli 0.3.0 on a throwaway copy of the test catalogue.
 
 ```mermaid
 flowchart LR
@@ -57,21 +57,24 @@ Put the catalogue under git so each change is one diff. Details of the markers: 
    +<!-- okf:sync-body -->
    +Names are lowercase, hyphenated, stable and unique.
    +<!-- /okf:sync -->
-   would insert    recipes/soup.md   /kc-gov/ownership.md#naming-rule
-   sync-insert (dry-run): re-run with --apply.
+   would insert   recipes/soup.md   /kc-gov/ownership.md#naming-rule
+   sync-insert: would insert 1 block
+   Next: okf --root <catalogue> sync-insert recipes/soup kc-gov/ownership naming-rule --apply
    [exit 0]
    ```
 
-   With `--apply` the same block is written and the last line reads `inserted        recipes/soup.md   /kc-gov/ownership.md#naming-rule`.
+   With `--apply` the same block is written and the output ends with `inserted       recipes/soup.md   /kc-gov/ownership.md#naming-rule`, the summary `sync-insert: inserted 1 block` and `Next: okf sync-status`.
 
 3. Change the owner text later, then see which copies lag. `sync-status` reads only and exits 5 on drift:
 
    ```text title="okf sync-status"
    $ okf sync-status
-   synced             handbook/ops/setup.md            /kc-gov/ownership.md#ownership-rule
-   source-changed     kc-gov/naming.md                 /kc-gov/ownership.md#naming-rule
-   synced             recipes/soup.md                  /kc-gov/ownership.md#naming-rule
+   Status          Consumer               Block
+   synced          handbook/ops/setup.md  /kc-gov/ownership.md#ownership-rule
+   source-changed  kc-gov/naming.md       /kc-gov/ownership.md#naming-rule
+   synced          recipes/soup.md        /kc-gov/ownership.md#naming-rule
    sync-status: 2 synced, 1 source-changed, 0 consumer-modified, 0 both-changed, 0 source-missing, 0 malformed
+   Next: okf sync-update
    [exit 5]
    ```
 
@@ -93,7 +96,8 @@ Put the catalogue under git so each change is one diff. Details of the markers: 
    +Names are lowercase, hyphenated, stable and unique.
     <!-- /okf:sync -->
    updated        kc-gov/naming.md   /kc-gov/ownership.md#naming-rule
-   sync-update: 1 updated, 0 refused, 0 unresolvable.
+   sync-update: updated 1 block, 0 refused, 0 unresolvable
+   Next: okf sync-status
    [exit 0]
    ```
 
@@ -105,14 +109,15 @@ Put the catalogue under git so each change is one diff. Details of the markers: 
 
 ```text title="Consumer copy modified"
 $ okf sync-status --source /kc-gov/ownership.md
-synced             handbook/ops/setup.md            /kc-gov/ownership.md#ownership-rule
-synced             kc-gov/naming.md                 /kc-gov/ownership.md#naming-rule
-consumer-modified  recipes/soup.md                  /kc-gov/ownership.md#naming-rule
+Status             Consumer               Block
+synced             handbook/ops/setup.md  /kc-gov/ownership.md#ownership-rule
+synced             kc-gov/naming.md       /kc-gov/ownership.md#naming-rule
+consumer-modified  recipes/soup.md        /kc-gov/ownership.md#naming-rule
 sync-status: 2 synced, 0 source-changed, 1 consumer-modified, 0 both-changed, 0 source-missing, 0 malformed
 [exit 5]
 $ okf sync-update --apply
 refused        recipes/soup.md   /kc-gov/ownership.md#naming-rule  (consumer copy modified — reconcile into the canon owner first, or --force to discard)
-sync-update: 0 updated, 1 refused, 0 unresolvable.
+sync-update: updated 0 blocks, 1 refused, 0 unresolvable
 [exit 5]
 ```
 

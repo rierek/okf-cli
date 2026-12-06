@@ -35,16 +35,16 @@ Change it with a plan first. `--dry-run` prints the plan and the diff, and write
 
 ```text title="okf glossary add --dry-run"
 $ okf glossary add --name Facet --summary "A named function area." --alias Facette@de --parent root --dry-run
-would add demo.trm.facet#83f7  term  draft
-dry run: the register file stays unchanged
+would add demo.trm.facet#b4c0  term  draft
 --- a/b/register.jsonl
 +++ b/b/register.jsonl
-@@ -6,4 +6,5 @@
- {"id": "5f06", "kind": "removed"}
+@@ -7,3 +7,4 @@
  {"id": "6a07", "handle": "demo.trm.groesse", "kind": "term", "name": "Größe", "language_neutral": true, "summary": "A size.", "status": "approved"}
  {"id": "7b08", "handle": "demo.trm.template", "kind": "term", "name": "Template", "aliases": [{"name": "Schablone"}], "summary": "A form to fill in.", "status": "approved"}
-+{"id": "83f7", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
  {"id": "8d09", "handle": "demo.trm.pattern", "kind": "term", "name": "Pattern", "aliases": [{"name": "Schablone"}], "summary": "A form to follow.", "description": "Draft: not yet agreed.", "status": "draft"}
++{"id": "b4c0", "handle": "demo.trm.facet", "kind": "term", "name": "Facet", "aliases": [{"name": "Facette", "lang": "de"}], "summary": "A named function area.", "status": "draft", "parents": ["0a01"]}
+add: 1 would be added
+Next: okf glossary add --name Facet --summary 'A named function area.' --alias Facette@de --parent root
 ```
 
 ## Why it matters

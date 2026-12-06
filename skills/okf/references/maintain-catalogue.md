@@ -30,10 +30,10 @@ okf --root <catalogue> recent --limit 20
 ```
 
 - `prime`: usage guide, command list, catalogue state and bundle list. `--compact` for a short form, `--full` adds types and tags per bundle, `--check-semantic` counts semantic index coverage exactly.
-- `index`: one line per bundle. `index <bundle>` prints its `index.md`; `--full` prints description, concept count, directories, types and tags.
+- `index`: a table with one row per bundle and the summary `index: <n> bundles`. `index <bundle>` prints its `index.md`; `--full` prints description, concept count, directories, types and tags.
 - `info`: `TYPES.md` and `PROPERTIES.md`.
 - `recent`: newest concepts first, dated by the git commit that added them. Needs git (exit 1 when the git binary is missing, exit 2 when the catalogue root is no git repository); uncommitted concepts appear undated at the end.
-- `--json` exists on every command and prints one line, the envelope `{command, ok, data, warnings, error}`, and nothing else on stdout. `data` is the result, `warnings` the notes that text mode prints as `note:` lines on stderr, `error` is `null` or `{kind, code, message}` with `code` equal to the exit code. A failure that has a result keeps it in `data` (`check` findings, `sync-status` rows, the candidates of an ambiguous `read --section`). Read success from `ok`.
+- `--json` exists on every command and prints one line, the envelope `{command, ok, data, warnings, next, error}`, and nothing else on stdout. `data` is the result, `warnings` the notes that text mode prints as `note:` lines on stderr, `next` the one next command or action (`null` when none), `error` is `null` or `{kind, code, message}` with `code` equal to the exit code. A failure that has a result keeps it in `data` (`check` findings, `sync-status` rows, the candidates of an ambiguous `read --section`). Read success from `ok`.
 
 ## 2. Retrieve
 
@@ -65,7 +65,7 @@ okf --root <catalogue> check <target> --types <path to TYPES.md>
 okf --root <hull>/okf check --mount <catalogue>/<bundle>   # a source outside the catalogue: catalogue profile, its TYPES.md and `.okf.toml`, links to its sibling bundles; paths stay source-relative
 ```
 
-Output: a summary table (rule, severity, count, what to do; errors first, then warnings, then info, each by count), the findings grouped by rule as tables of path and message, `Next: <command>` where one command clears a rule, then `OK — 0 violations` or `<n> VIOLATIONS (<counted severities>) · also listed: <the others>` as the last line; every group carries the rule ID of the table below. Only findings that count are numbered: an error always, a warning only under `--strict`. Exit 4 (non_conformant) when any finding counts. `--strict` counts warnings toward the exit code; every finding keeps its severity. `--json` prints the envelope, with the findings as `data.findings`, a list of `{rule, severity, path, message}`, and one row per rule as `data.summary`, a list of `{rule, severity, count, fix}`; a run with counting findings has `ok` false and `error.kind` `non_conformant`, and `data.findings` still lists them. `--ignore <pattern>` (repeatable) and the `.okf.toml` key `ignore_rules` (array of patterns) suppress rules: a pattern ending in `*` matches every rule ID with that prefix (`kc/*`, `okf/link/*`), any other pattern only the identical ID; a suppressed finding neither prints nor counts, with or without `--strict`. An `ignore_rules` that is not an array of strings suppresses nothing and prints a `note:` line on stderr (with `--json`: an entry of `warnings`). `--types` overrides the type vocabulary source. A target that is not a directory fails with `not a directory`. Fix the findings, then rerun `check` until it is clean.
+Output: a summary table (rule, severity, count, what to do; errors first, then warnings, then info, each by count), the findings grouped by rule as tables of path and message, then `OK — 0 violations` or `<n> VIOLATIONS (<counted severities>) · also listed: <the others>`, then `Next: <command>` as the last line where one command clears a rule; every group carries the rule ID of the table below. Only findings that count are numbered: an error always, a warning only under `--strict`. Exit 4 (non_conformant) when any finding counts. `--strict` counts warnings toward the exit code; every finding keeps its severity. `--json` prints the envelope, with the findings as `data.findings`, a list of `{rule, severity, path, message}`, and one row per rule as `data.summary`, a list of `{rule, severity, count, fix}`; a run with counting findings has `ok` false and `error.kind` `non_conformant`, and `data.findings` still lists them. `--ignore <pattern>` (repeatable) and the `.okf.toml` key `ignore_rules` (array of patterns) suppress rules: a pattern ending in `*` matches every rule ID with that prefix (`kc/*`, `okf/link/*`), any other pattern only the identical ID; a suppressed finding neither prints nor counts, with or without `--strict`. An `ignore_rules` that is not an array of strings suppresses nothing and prints a `note:` line on stderr (with `--json`: an entry of `warnings`). `--types` overrides the type vocabulary source. A target that is not a directory fails with `not a directory`. Fix the findings, then rerun `check` until it is clean.
 
 | Rule | Severity | Trigger | Fix |
 |---|---|---|---|
@@ -132,9 +132,9 @@ okf --root <catalogue> reindex <target> --init
 ```
 
 - `reindex` rewrites the block between `<!-- okf:index -->` and `<!-- /okf:index -->` in every `index.md` (one level) and `INDEX-MAP.md` (whole subtree) under the target, from each concept's `title` and `description`. Subdirectories are listed only when they carry an `index.md`.
-- `--check` writes nothing, prints `STALE` and `UNCOVERED` paths, and exits 5 (drift) when any exist. `UNCOVERED` = an `index.md` without markers in a directory that holds concepts.
+- `--check` writes nothing, prints a table of `stale` and `uncovered` paths and the summary `reindex: <n> stale, <n> uncovered, <n> without markers`, and exits 5 (drift) when any exist. `uncovered` = an `index.md` without markers in a directory that holds concepts.
 - `--init` creates a missing `index.md` for the named target and converts marker-less `index.md` files in the subtree that hold a single bullet-list section. It replaces that hand-written list with an empty marker block, then the normal run fills it. Multi-section indexes are skipped and flagged; `--force` also flattens pure heading-and-bullet multi-section lists. Preview with `--init --check`. When the target is a bundle root, a created `index.md` starts with `okf_version` and `title`; an existing one gets a missing `title` (from the H1) and `description` (from the intro paragraph) without any other change, and a root `index.md` without frontmatter also prints a note to run `okf migrate` for the version. Subdirectory indexes never get frontmatter.
-- A deliberately hand-curated `index.md` stays out of `UNCOVERED` when it contains `<!-- okf:index-exempt -->`.
+- A deliberately hand-curated `index.md` stays out of `uncovered` when it contains `<!-- okf:index-exempt -->`.
 - Run `reindex <bundle>` after adding, renaming or retitling a concept, and after creating a subdirectory.
 
 ## 5. Search indexes
@@ -167,7 +167,7 @@ okf --root <catalogue> normalize-tags --where "path ~ <target>/"
 
 - `tags`: every tag in use with its count. `--singletons`: tags used once, the merge candidates.
 - `tags <candidate>`: fuzzy search against the tags in use, `--limit` per candidate (default 8).
-- `TAGS.md` present = closed vocabulary. `--validate` exits 4 (non_conformant) and prints `UNKNOWN <tag>` for unregistered tags; without `TAGS.md` it prints `(no TAGS.md — closed vocabulary not enabled)`.
+- `TAGS.md` present = closed vocabulary. `--validate` exits 4 (non_conformant) and prints a table of tag and status (`ok` or `missing`) and `tags: <n> tags checked, <n> unknown`; without `TAGS.md` it prints `tags: no TAGS.md, closed vocabulary not enabled`.
 - `--register <tag> "<description>"` writes to `TAGS.md` at once, no preview (description required, one line, at most 150 characters, no `|`); repeat the option for several tags. It also tries a local embedding service; a stderr `warning: auto-embed skipped` is harmless.
 - `merge-tags`, `remove-tags` and `normalize-tags` preview; add `--apply` to write. `normalize-tags` converts inline `tags: [a, b]` to a block list.
 - After merging or removing, delete the obsolete entries (rows or blocks) from `TAGS.md` by hand, then run `check`.

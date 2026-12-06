@@ -24,7 +24,7 @@ Remove the stale launcher (`brew upgrade okf-cli`, `pipx uninstall okf-cli`, `uv
 
 **Fix.** Go in this order:
 
-1. Run `okf install --only zsh` (or `bash`, `fish`) and read the plan. `create` means the file or the rc block is missing: run `okf install --apply`.
+1. Run `okf install --only zsh` (or `bash`, `fish`) and read the plan. `would create` means the file or the rc block is missing: run `okf install --apply`.
 2. Check the file: `ls ~/.zsh/completions/_okf`. Check that `~/.zshrc` holds the block between `# >>> okf-cli >>>` and `# <<< okf-cli <<<`.
 3. Open a new shell (`exec zsh`).
 4. An alias must start with the word `okf`, resolved through `PATH`. `alias okf='okf --root ~/kc'` works. An alias that starts with an absolute path does not trigger completion.
@@ -34,7 +34,7 @@ Remove the stale launcher (`brew upgrade okf-cli`, `pipx uninstall okf-cli`, `uv
 
 **`source not found: …/skills/okf`.** The binary has no `skills/okf` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`. The MCP and shell steps do not need it.
 
-A blocked plan exits 1 and prints only `install failed with exit code 1` [fs8c]. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
+A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
 
 ## The MCP server starts the wrong binary or none
 
@@ -42,10 +42,10 @@ The server picks the binary in this order: `$OKF_BIN`, `<package>/bin/okf`, `<pa
 
 ## `find` prints `note: lexical index absent`
 
-```text title="okf --root kc find git (okf 0.2.5, no index built)"
+```text title="okf --root kc find git (okf-cli 0.3.0, no index built)"
 note: lexical index absent — falling back to substring scan; run `okf build-index` for BM25 ranking
 note: semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only
-(no matches for: git)
+find: 0 hits
 ```
 
 **Fix.** Run `okf build-index` once. Run it again after the catalogue changes. `note: semantic arm skipped` is normal without an embedding setup: the lexical results are complete. See [Search](/okf-cli/features/search/).

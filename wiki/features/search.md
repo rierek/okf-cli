@@ -7,7 +7,7 @@ description: "Ranked BM25 search over a Markdown knowledge base with okf find: F
 
 **Run `okf find` and get ranked concepts from the shell, narrowed by one `--where` filter. Add the semantic arm when you want embeddings.**
 
-The output below comes from okf 0.2.5, run against a throwaway copy of the test catalogue.
+The output below comes from okf-cli 0.3.0, run against a throwaway copy of the test catalogue.
 
 ## How it looks
 
@@ -15,37 +15,37 @@ Without an index, `find` falls back to a substring scan and says so on stderr. B
 
 ```text title="Build the index, then search"
 $ okf build-index
-indexed 25 concept(s) -> <catalogue>/.fts/fts.sqlite
+build-index: indexed 25 concepts -> <catalogue>/.fts/fts.sqlite
+Next: okf find <query>
 [exit 0]
 $ okf find recipe --limit 2
 note: semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only
-------
-rank: 1
-title: Recipes overview
-type: Concept
-path: recipes/overview
-description: Overview of the recipes
-body-snippet: # Overview See [pasta](pasta.md), [bread](/okf-cli/recipes/bread.md), [soup](soup.md) and [[salad]].…
-provenance: lexical
-------
-rank: 2
-title: cooking
-type: Context
-path: _ctx/cooking
-description: Cooking basics
-body-snippet: …| |---|---|---|---| | 1 | pflicht | [bread](/okf-cli/recipes/bread.md) | | | 2 | pflicht | [pasta](/okf-cli/recipes/pasta.md) | | | 3 | pflicht | [soup](…
-provenance: lexical
-------
+rank:          1
+title:         Recipes overview
+type:          Concept
+path:          recipes/overview
+description:   Overview of the recipes
+body-snippet:  # Overview See [pasta](pasta.md), [bread](/okf-cli/recipes/bread.md), [soup](soup.md) and [[salad]].…
+provenance:    lexical
+
+rank:          2
+title:         cooking
+type:          Context
+path:          _ctx/cooking
+description:   Cooking basics
+body-snippet:  …| |---|---|---|---| | 1 | pflicht | [bread](/okf-cli/recipes/bread.md) | | | 2 | pflicht | [pasta](/okf-cli/recipes/pasta.md) | | | 3 | pflicht | [soup](…
+provenance:    lexical
+find: 2 hits
 [exit 0]
 ```
 
 Every hit carries `rank`, its 1-based position in the list, and `provenance`, the arm that produced it. Add `--breakdown` to see the raw score per hit:
 
 ```text title="okf find recipe --limit 2 --breakdown (score lines only)"
-score: 100/100
-contrib: bm25 (fts5 index; field-level breakdown not available)
-score: 88/100
-contrib: bm25 (fts5 index; field-level breakdown not available)
+score:         100/100
+contrib:       bm25 (fts5 index; field-level breakdown not available)
+score:         88/100
+contrib:       bm25 (fts5 index; field-level breakdown not available)
 ```
 
 ## Why it matters
@@ -60,31 +60,23 @@ contrib: bm25 (fts5 index; field-level breakdown not available)
 - `okf list` returns the complete, unranked set that a `--where` selects.
 
 ```text title="okf find recipe --where 'type = Recipe' --limit 1"
-------
-rank: 1
-title: Soup
-type: Recipe
-path: recipes/soup
-description: Tomatensuppe
-body-snippet: …weis Use a pot <size>. Compare with [bread](/okf-cli/recipes/bread.md).…
-provenance: lexical
-------
+rank:          1
+title:         Soup
+type:          Recipe
+path:          recipes/soup
+description:   Tomatensuppe
+body-snippet:  …weis Use a pot <size>. Compare with [bread](/okf-cli/recipes/bread.md).…
+provenance:    lexical
+find: 1 hit
 [exit 0]
 ```
 
 ```text title="okf list --where 'tag = soup'"
-------
-title: Gazpacho
-type: Recipe
-path: recipes/seasonal/gazpacho
-description: Cold tomato soup
-------
-title: Soup
-type: Recipe
-path: recipes/soup
-description: Tomatensuppe
-------
-list: 2 concept(s)
+Title     Type    Path                       Description
+Gazpacho  Recipe  recipes/seasonal/gazpacho  Cold tomato soup
+Soup      Recipe  recipes/soup               Tomatensuppe
+list: 2 concepts
+Next: okf read <path>
 [exit 0]
 ```
 

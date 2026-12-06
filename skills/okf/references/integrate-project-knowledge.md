@@ -165,7 +165,7 @@ Done when:
 
 - `check <bundle>` ends `OK — 0 violations`.
 - `reindex --check` reports `0 stale, 0 uncovered`.
-- `rewrite-path --check` prints `0 file(s) affected (dry-run)` for every `<old>`.
+- `rewrite-path --check` prints `rewrite-path: would write 0 files` for every `<old>`.
 - `git grep` shows no stale reference (hits in history notes are fine).
 - The two `refs` calls together list every file from the step 5.1 `refs` output: outside the bundle via `--scan-root`, inside the bundle without it.
 - `find` returns the adopted concepts.

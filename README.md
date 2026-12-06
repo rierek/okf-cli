@@ -72,7 +72,8 @@ would move   notes/ref.md  ->  notes/reference.md
   inbound    _ctx/demo.md   /notes/ref.md  ->  /notes/reference.md
   ctx        demo (reference)
   reindex    notes
-rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
+rename: would move 1 concept, rewrite 1 inbound link, 0 outbound links, 0 path fields, 0 wikilinks (0 skipped-ambiguous), 0 sync sources, reindex 1 bundle
+Next: okf rename notes/ref.md notes/reference.md --apply
 ```
 
 ## How it differs

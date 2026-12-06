@@ -38,12 +38,12 @@ kc/asset/placement (error, 1)
   recipes/shopping.txt  non-md file outside assets/
 …
 
-Next: okf migrate
 1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
+Next: okf migrate
 [exit 4]
 ```
 
-The report has four parts. A **summary table** lists each failing rule with its severity, its count and what to do. Errors come first, then warnings, then info; within a severity the rule with the most findings comes first. Below it, the findings sit **grouped by rule** as a table of path and message, in the order of the summary. A **next step** follows where one command clears a rule, such as `okf migrate` for a bundle that declares an older `okf_version`. The last line gives the count and the severities behind it: in parentheses what counts, then `also listed` what only prints. Here the count is 1: only the `error` finding counts, and the 14 warnings and 4 info findings are listed. A run without a counting finding ends with `OK — 0 violations`. The layout has no colour and no escape sequence, so a pipe and a terminal show the same text. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
+The report has four parts. A **summary table** lists each failing rule with its severity, its count and what to do. Errors come first, then warnings, then info; within a severity the rule with the most findings comes first. Below it, the findings sit **grouped by rule** as a table of path and message, in the order of the summary. The count line gives the count and the severities behind it: in parentheses what counts, then `also listed` what only prints. A **next step** follows as the last line where one command clears a rule, such as `okf migrate` for a bundle that declares an older `okf_version`. Here the count is 1: only the `error` finding counts, and the 14 warnings and 4 info findings are listed. A run without a counting finding ends with `OK — 0 violations`. The layout has no colour and no escape sequence, so a pipe and a terminal show the same text. Run `okf check --strict` to count the warnings too, and `okf rule <rule-id>` for the spec section, the matching code of the reference validator and the fix hint of one rule.
 
 ## Why it matters
 
@@ -58,19 +58,23 @@ The report has four parts. A **summary table** lists each failing rule with its 
 - **A wikilink report.** `okf wikilinks` lists every Obsidian `[[…]]` link with its status: `resolved`, `ambiguous` or `unresolved`.
 
 ```text title="okf --root <catalogue> verify --by human:erik handbook/glossary"
-verified handbook/glossary by human:erik at 2026-12-03T05:02:32Z
+verify: verified handbook/glossary by human:erik at 2026-12-06T18:47:22Z
 ```
 
 ```yaml title="handbook/glossary.md, frontmatter after verify"
 verified:
   - by: human:erik
-    at: 2026-12-03T05:02:32Z
+    at: 2026-12-06T18:47:22Z
 ```
 
 ```text title="okf --root <catalogue> wikilinks (excerpt)"
-resolved   body        handbook/getting-started.md  [[glossary]]
-resolved   body        handbook/getting-started.md  [[deploy|the deploy page]]
-unresolved body        handbook/getting-started.md  [[does-not-exist]]
+Status      Region  Source                       Link
+resolved    body    handbook/getting-started.md  [[glossary]]
+resolved    body    handbook/getting-started.md  [[deploy|the deploy page]]
+unresolved  body    handbook/getting-started.md  [[does-not-exist]]
+…
+wikilinks: 13 links, 11 resolved, 0 ambiguous, 2 unresolved
+Next: okf --root <catalogue> wikilinks --unresolved
 ```
 
 `okf wikilinks` exits 0 even when links are unresolved. Use `--unresolved` to list only the broken ones. The rule `kc/link/wikilink-resolvable` raises them as warnings in `okf check`.

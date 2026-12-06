@@ -24,7 +24,7 @@ Copy into your task list (todo tool or scratch list), tick one by one. Each phas
 - [ ] Phase 1: rules -> done when the user named the actor for every file group (and, only if the user said so, the `verified` rule) -> on failure: ask; never invent an actor
 - [ ] Phase 2: apply -> done when `migrate --apply` ended with exit 0 and you reviewed `git diff` -> on failure: read the error, fix the cause, rerun the dry-run
 - [ ] Phase 3: findings -> done when every finding is fixed by hand or named in your report -> on failure: fix the file, rerun the dry-run
-- [ ] Phase 4: repeat -> done when the dry-run ends `would migrate 0 file(s)` -> on failure: back to phase 3
+- [ ] Phase 4: repeat -> done when the dry-run ends `would migrate 0 files` -> on failure: back to phase 3
 - [ ] Phase 5: verify -> done when every criterion in phase 5 holds -> on failure: back to the phase that owns the finding, rerun phase 5 until clean
 
 ## What 0.3 changes
@@ -37,7 +37,7 @@ Copy into your task list (todo tool or scratch list), tick one by one. Each phas
 
 ## What `okf migrate` does
 
-`okf --root <catalogue> migrate [<bundle>|<bundle>/<subdir>] [--step NAME] [--actor RULE] [--verified RULE] [--mount PATH] [--apply] [--json]`. Without `--apply` it only previews (exit 0): a status mapping, a count per step, the diff of every changed file, one line per finding and the last line `migrate: would migrate N file(s), M finding(s); dry-run: re-run with --apply`. No target means the whole catalogue. A second run after `--apply` plans nothing.
+`okf --root <catalogue> migrate [<bundle>|<bundle>/<subdir>] [--step NAME] [--actor RULE] [--verified RULE] [--mount PATH] [--apply] [--json]`. Without `--apply` it only previews (exit 0): a status mapping, a count per step, the diff of every changed file, one line per finding and the summary `migrate: would migrate N files, M findings`, then `Next:` with the same command plus `--apply`. No target means the whole catalogue. A second run after `--apply` plans nothing.
 
 The steps run in this order; `--step NAME` (repeatable) runs only the named ones, still in this order.
 
@@ -111,7 +111,7 @@ Fix by hand what the findings list:
 okf --root <catalogue> migrate <bundle> --actor '<rule>'
 ```
 
-Done when the last line reads `would migrate 0 file(s)` and no finding is left, or each remaining finding is named in your report.
+Done when the summary reads `would migrate 0 files` and no finding is left, or each remaining finding is named in your report.
 
 ### Phase 5: verify
 

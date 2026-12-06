@@ -7,7 +7,7 @@ description: "Onboard an AI agent to your knowledge base: okf prime gives a fres
 
 **An agent starts with the map of your catalogue and the pages that matter, in two calls.**
 
-Search terms covered: onboard AI agent to knowledge base, `okf prime`, Claude Code context, MCP knowledge base. Output below comes from okf 0.2.5 against a copy of the golden test catalogue; `<catalogue>` replaces the real path.
+Search terms covered: onboard AI agent to knowledge base, `okf prime`, Claude Code context, MCP knowledge base. Output below comes from okf-cli 0.3.0 against a copy of the golden test catalogue; `<catalogue>` replaces the real path.
 
 ## Set it up
 
@@ -36,6 +36,7 @@ ctx bundles: 3 — cooking · legacy · onboarding — `ctx show <slug>` lists o
 root docs: SPEC.md · TYPES.md · PROPERTIES.md · TAGS.md
 
 ## Bundles
+…
 [exit 0]
 ```
 
@@ -55,7 +56,8 @@ reference — query when needed:
   - <catalogue>/handbook/security.md  [Gadget] Security basics  ~55 tok
      why: Background on passwords
 
-4 entries (3 required, 1 reference), ~370 tokens for the required set
+ctx show: 4 entries (3 required, 1 reference), ~370 tokens for the required set
+Next: okf ctx read onboarding
 [exit 0]
 ```
 

@@ -74,7 +74,7 @@ Widen only when the cheaper step leaves the question open.
 
 ## Hard rules
 
-1. Run `okf --root <catalogue> check <bundle>` before every commit. Commit only when the last line reads `OK — 0 violations`. Exit code 4 (non_conformant) means violations, not a crash.
+1. Run `okf --root <catalogue> check <bundle>` before every commit. Commit only when the report reads `OK — 0 violations` (a `Next:` line may follow). Exit code 4 (non_conformant) means violations, not a crash.
 2. Never edit between `<!-- okf:index -->` and `<!-- /okf:index -->`. Run `reindex`.
 3. Never edit a consumer copy between `<!-- okf:sync ... -->` and `<!-- /okf:sync -->`. Change the canon owner, then run `sync-update`.
 4. Move, rename or retire concepts inside a catalogue with `rename` and `archive`, never with `mv`, `git mv` or `rm`. Exception: files adopted from outside the catalogue root move with `git mv` (integrate-project-knowledge.md). Change tags with `merge-tags`, `remove-tags` or `normalize-tags`, never with search-and-replace.
@@ -93,4 +93,4 @@ The okf MCP server (`okf mcp`) wraps the same CLI. Tool `okf_<verb>` runs CLI co
 
 CLI only: `archive`, `recent`, `visualize`, `fix-xml-tags`, `rewrite-path`, `merge-tags`, `remove-tags`, `normalize-tags`, `tags --register` and `--validate`, every ctx verb except list and show, and flags the MCP tools omit (`find --breakdown`, `check --strict`, `toc --level`, `reindex --check` and `--init`, `--if-stale`).
 
-MCP limits: a result above 120000 characters fails, so narrow the call (`okf_find` or a bundle argument). `okf_prime` renders the compact form. Every tool runs the CLI with `--json` and returns `{"data", "warnings"}`: the degradation notes arrive in `warnings`, so read them next to `data`. A failure that carries a result (`okf_check` findings, `okf_sync_status` rows, a dead ctx entry) returns `data` and `warnings` plus `error {kind, code, message}`; a failure without a result raises with `error.kind` and `error.message`.
+MCP limits: a result above 120000 characters fails, so narrow the call (`okf_find` or a bundle argument). `okf_prime` renders the compact form. Every tool runs the CLI with `--json` and returns `{"data", "warnings"}` plus `next` when the command names one: the degradation notes arrive in `warnings`, so read them next to `data`. A failure that carries a result (`okf_check` findings, `okf_sync_status` rows, a dead ctx entry) returns `data` and `warnings` (and `next`) plus `error {kind, code, message}`; a failure without a result raises with `error.kind` and `error.message`.

@@ -104,25 +104,26 @@ This is okf-cli 0.3.0 (OKF spec 0.3).
 Plan from a lone binary with no skill next to it:
 
 ```text title="okf install --only zsh,claude"
-okf install - PLAN only, nothing is changed (add --apply to perform it)
+okf install - PLAN only, nothing is changed
 source: /private/tmp/ovit (installed package, skills are copied)
 
 skills
-  BLOCKED   claude          source not found: /private/tmp/ovit/skills/okf
+  BLOCKED       claude          source not found: /private/tmp/ovit/skills/okf
 
 mcp
-  create    claude          mcpServers.okf in ~/.claude.json
+  would create  claude          run: claude mcp add --scope user --transport stdio okf -- /private/tmp/ovit/bin/okf mcp
 
 shell
-  skip      PATH            okf is already on PATH: /opt/homebrew/bin/okf
-  create    zsh completion  ~/.zsh/completions/_okf
-  create    zsh rc          ~/.zshrc (managed block)
+  skip          PATH            okf is already on PATH: /opt/homebrew/bin/okf
+  would create  zsh completion  ~/.zsh/completions/_okf
+  would create  zsh rc          ~/.zshrc (managed block)
 
 install: would change 3 steps, 1 step blocked or failed, read the marked lines above
+Next: okf install --only zsh,claude --apply
 install failed with exit code 1
 ```
 
-A blocked plan exits 1 and ends with only `install failed with exit code 1` [fs8c]. Read the plan above that line.
+A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line.
 
 ## Update and uninstall
 

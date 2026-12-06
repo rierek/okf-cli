@@ -21,4 +21,4 @@ On a terminal the status is coloured (Catppuccin Mocha: approved green, draft ye
 
 ## JSON output
 
-`--json` prints one envelope `{command, ok, data, warnings, error}`. `data.terms[]` holds, for each term, `handle`, `id`, `name`, `aliases` (`name`, `lang`), `avoid` (discouraged names), `summary`, `status`, `scope` and `origin` (`own` or `referenced`). It holds no description and no reference.
+`--json` prints one envelope `{command, ok, data, warnings, next, error}`. `data.terms[]` holds, for each term, `handle`, `id`, `name`, `aliases` (`name`, `lang`), `avoid` (discouraged names), `summary`, `status`, `scope` and `origin` (`own` or `referenced`). It holds no description and no reference.

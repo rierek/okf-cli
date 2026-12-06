@@ -42,7 +42,7 @@ A closed vocabulary kept in a catalogue file. `TAGS.md` is the tag registry, `TY
 
 ### Envelope
 
-The JSON object that every command prints with `--json`: `{command, ok, data, warnings, error}`. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
+The JSON object that every command prints with `--json`: `{command, ok, data, warnings, next, error}`. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
 
 ### Root
 
@@ -58,7 +58,7 @@ The embedding-based half of search. It uses vectors in `.tagvec/tag_vectors.sqli
 
 ### Dry run
 
-The default of most commands that change files, for example `install`, `migrate`, `merge-tags` and `sync-update`. okf prints what it would change and writes nothing. Not every changing command has a dry run: `tags --register` writes at once.
+The default of most commands that change files, for example `install`, `migrate`, `merge-tags` and `sync-update`. okf prints what it would change, in lines that start with `would`, and writes nothing. It ends with a `Next:` line that repeats the command with `--apply`. Not every changing command has a dry run: `tags --register` writes at once.
 
 ### Apply
 

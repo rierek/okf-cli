@@ -5,11 +5,11 @@ description: "Connect Claude Code, Codex, omp, opencode, Kimi Code, OpenClaw or 
 
 import { Steps, Tabs, TabItem, Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-{/* Facts: FACTS §Topic: install, §Topic: MCP server and `OKF_BIN`, §Topic: agent skill, §okf prime, §Defect list h and j. Runs measured with okf 0.2.5 in a throwaway HOME and a copy of the golden catalogue. */}
+{/* Facts: FACTS §Topic: install, §Topic: MCP server and `OKF_BIN`, §Topic: agent skill, §okf prime, §Defect list h and j. Runs measured with okf-cli 0.3.0 in a throwaway HOME and a copy of the golden catalogue. */}
 
 **After this page your agent calls okf through MCP tools or the shell: one `okf install` registers the skill and the MCP server, and `okf prime` teaches the agent the catalogue in one call.**
 
-This page covers the MCP server for a markdown knowledge base, the Claude Code setup, `okf prime` and the agent skill. Output below comes from okf 0.2.5.
+This page covers the MCP server for a markdown knowledge base, the Claude Code setup, `okf prime` and the agent skill. Output below comes from okf-cli 0.3.0.
 
 ## One command: okf install
 
@@ -39,9 +39,9 @@ A second `--apply` changes nothing. In a throwaway home directory:
 
 ```text title="okf install --apply --only opencode,kimi,hermes (second run)"
 $ okf install --apply --only opencode,kimi,hermes | tail -3
-  unchanged hermes    mcp_servers.okf in ~/.hermes/config.yaml
+  unchanged     hermes    mcp_servers.okf in ~/.hermes/config.yaml
 
-nothing to do: already up to date
+install: nothing to do, already up to date
 [exit 0]
 ```
 
@@ -55,7 +55,7 @@ A lone release binary installs the MCP server and shell completion. The skill li
 
 ## MCP server
 
-`okf mcp` is the MCP server: it speaks MCP on stdin and stdout, needs no catalogue and no other program. Each tool runs the `okf` executable with `--json` and returns the `data` and `warnings` of the envelope. Correctness stays in the binary. `okf install` registers `<okf> mcp` with every agent; an entry of an older okf version shows as an update and is replaced.
+`okf mcp` is the MCP server: it speaks MCP on stdin and stdout, needs no catalogue and no other program. Each tool runs the `okf` executable with `--json` and returns the `data`, `warnings` and `next` of the envelope. Correctness stays in the binary. `okf install` registers `<okf> mcp` with every agent; an entry of an older okf version shows as an update and is replaced.
 
 - 21 tools. Every tool takes `root` (catalogue path; default: search upward from the server's working directory, then `~/.config/okf/config.toml`) and `use_global`. Passing both fails with `invalid_input`.
 - Each tool starts the `okf` executable that runs `okf mcp`, never `uv` or Python.
@@ -70,14 +70,14 @@ Where `okf install` puts the entry:
     The plan runs the Claude Code CLI:
 
     ```text title="okf install --only claude (plan line)"
-    create    claude    run: claude mcp add --scope user --transport stdio okf -- <okf> mcp
+    would create  claude    run: claude mcp add --scope user --transport stdio okf -- <okf> mcp
     ```
 
     The skill goes to `~/.claude/skills/okf`. Without `claude` on PATH, install merges `mcpServers` into `~/.claude.json`.
   </TabItem>
   <TabItem label="Codex">
     ```text title="okf install --only codex (plan line)"
-    create    codex     run: codex mcp add okf -- <okf> mcp
+    would create  codex     run: codex mcp add okf -- <okf> mcp
     ```
 
     The skill goes to the shared `~/.agents/skills/okf`.
@@ -190,10 +190,14 @@ root docs: SPEC.md · TYPES.md · PROPERTIES.md · TAGS.md
 
 ## Bundles
 
+The catalogue TOC, as `index` renders it. Each name is a path: `toc <bundle>`,
+`index <bundle>`, `--where "path ~ <bundle>/"` on find and list.
+
 - _ctx (3 concepts)
-- handbook (10 concepts)
+- handbook (9 concepts)
 - kc-gov (2 concepts)
-- recipes (9 concepts)
+- recipes (10 concepts)
+(`prime` without --compact inlines each bundle's description and directories)
 ```
 
 - `--compact` lists bundles as name and count. `--full` adds types and tags per bundle. `--check-semantic` runs the exact semantic coverage check instead of only reporting whether the index exists.

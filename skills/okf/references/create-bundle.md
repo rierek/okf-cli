@@ -118,7 +118,7 @@ okf --root <catalogue> tags --register <tag> "<one-line description, max 150 cha
 ```
 
 - `tags <candidate>` fuzzy-matches against the tags in use, with usage counts. Reuse a close hit.
-- `tags --validate` exits 4 (non_conformant) and prints `UNKNOWN <tag>` for an unregistered tag.
+- `tags --validate` exits 4 (non_conformant) and prints the tag with status `missing` in a table, and `tags: <n> tags checked, <n> unknown`.
 - `tags --register` writes to `TAGS.md` at once, and creates the file when absent. Creating it closes the vocabulary for the whole catalogue, so do that only with the user's agreement. Repeat `--register <tag> "<description>"` for several tags. A stderr line `warning: auto-embed skipped` (no local embedding service) is harmless.
 
 ## 5. First concept
@@ -151,8 +151,8 @@ okf --root <catalogue> reindex <bundle> --check
 okf --root <catalogue> reindex <bundle>
 ```
 
-- `--check` prints `STALE <path>` for listings that would change, and exits 5 (drift) while any are stale.
-- The write run prints `updated <path>` per changed `index.md` and ends `reindex: <n> updated, 0 skipped`.
+- `--check` prints `stale <path>` rows for listings that would change, and exits 5 (drift) while any are stale.
+- The write run prints `updated <path>` per changed `index.md` and ends `reindex: <n> updated, <n> skipped`.
 - `skipped (no markers) <path>` names an `index.md` without the marker pair. Add the pair, or run `reindex <bundle> --init`.
 
 ## 7. Verify

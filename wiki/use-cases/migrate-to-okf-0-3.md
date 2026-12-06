@@ -25,44 +25,46 @@ description: "Migrate a catalogue or a single bundle to OKF 0.3 with okf migrate
 
 Run `okf migrate` without `--apply`. It is a dry run and exits 0:
 
-```text title="Dry run (first lines)"
+```text title="Dry run (shortened)"
 $ okf --root <catalogue> migrate recipes --actor '*=human:erik' --verified '*=human:erik'
 status mapping:
-  obsolete -> deprecated (1 file(s))
-  todo -> draft (1 file(s))
-step status: 2 file(s)
-step sources: 0 file(s)
-step links: 1 file(s)
-step paths: 1 file(s)
-step reserved: 0 file(s)
-step tags: 1 file(s)
-step timestamp: 2 file(s)
-step version: 1 file(s)
+  active -> stable (1 file)
+  obsolete -> deprecated (1 file)
+  todo -> draft (1 file)
+Step       Files  Changes
+status     3      status values to their spec 0.3 decision
+sources    1      citation sections of the body into `sources`
+links      5      links to the spec 0.3 form
+paths      0      path fields to the form of spec 0.3
+reserved   0      frontmatter off index.md of subdirectories and log.md
+tags       0      comma-separated `tags` into a list
+timestamp  2      `timestamp` into `generated: {by, at}`
+version    1      `okf_version` of the bundle to 0.3
 --- a/recipes/bread.md
 +++ b/recipes/bread.md
-@@ -2,12 +2,17 @@
- title: Bread
- type: Recipe
- description: How to bake bread
--tags: food, bread
+@@ -5,8 +5,13 @@
+ tags:
+   - food
+   - bread
 -timestamp: 2025-12-02T08:00:00Z
 -status: todo
--resource: /recipes/bread.md
-+tags: [food, bread]
 +generated:
 +  by: human:erik
 +  at: '2025-12-02T08:00:00Z'
 +status: draft
-+resource: /bread.md
 +verified:
 +  - by: human:erik
 +    at: '2025-12-02T08:00:00Z'
  ---
  
  # Bread
- 
--See [Soup](/recipes/soup.md).
-+See [Soup](soup.md).
+…
+verified recipes/bread.md: by human:erik at 2025-12-02T08:00:00Z
+verified recipes/pasta.md: by human:erik at 2025-12-01T08:00:00Z
+finding recipes/salad.md [paths/not-a-bundle-path]: superseded_by "recipes/soup" names no file of the bundle or the catalogue
+finding recipes/stew.md [paths/not-a-bundle-path]: superseded_by "handbook/ops/deploy" names no file of the bundle or the catalogue
+migrate: would migrate 7 files, 2 findings
+Next: okf --root <catalogue> migrate recipes --actor '*=human:erik' --verified '*=human:erik' --apply
 ```
 
 Without a target the run covers every own bundle of the catalogue. `recipes` narrows it to one bundle, `recipes/<subdir>` to a part of it.
@@ -72,22 +74,26 @@ Then:
 1. Read the status mapping and the `finding` lines. A finding names the file, the step and the kind. A status value without a recorded decision stays and is a finding of kind `no-decision`; edit that file by hand to `draft`, `stable` or `deprecated`.
 2. Write the changes with `--apply`, then review `git diff`.
 3. Run `okf check`. The rules `okf/trust/generated`, `okf/lifecycle/status` and `okf/link/path-field` report what is still wrong.
-4. Commit. Run the same `okf migrate` again: the second run plans 0 changes.
+4. Commit. Run the same `okf migrate` again: the second run plans 0 files. The two findings stay: they name a field that only you can fix.
 
 ```text title="Second run after the commit"
 $ okf --root <catalogue> migrate recipes --actor '*=human:erik' --verified '*=human:erik'
 status mapping:
-  deprecated -> deprecated (1 file(s))
-  draft -> draft (1 file(s))
-step status: 0 file(s)
-step sources: 0 file(s)
-step links: 0 file(s)
-step paths: 0 file(s)
-step reserved: 0 file(s)
-step tags: 0 file(s)
-step timestamp: 0 file(s)
-step version: 0 file(s)
-migrate: would migrate 0 file(s), 0 finding(s); dry-run: re-run with --apply
+  deprecated -> deprecated (1 file)
+  draft -> draft (1 file)
+  stable -> stable (1 file)
+Step       Files  Changes
+status     0      status values to their spec 0.3 decision
+sources    0      citation sections of the body into `sources`
+links      0      links to the spec 0.3 form
+paths      0      path fields to the form of spec 0.3
+reserved   0      frontmatter off index.md of subdirectories and log.md
+tags       0      comma-separated `tags` into a list
+timestamp  0      `timestamp` into `generated: {by, at}`
+version    0      `okf_version` of the bundle to 0.3
+finding recipes/salad.md [paths/not-a-bundle-path]: superseded_by "recipes/soup" names no file of the bundle or the catalogue
+finding recipes/stew.md [paths/not-a-bundle-path]: superseded_by "handbook/ops/deploy" names no file of the bundle or the catalogue
+migrate: would migrate 0 files, 2 findings
 ```
 
 ## Migrate a source repository with `--mount`

@@ -37,7 +37,8 @@ would move   handbook/overview.md  ->  handbook/intro.md
   wikilink   handbook/getting-started.md [body]   [[overview]]  ->  [[intro]]
   wikilink   handbook/wiki-notes.md [body]   [[overview]]  ->  [[intro]]
   reindex    handbook
-rename (dry-run): 1 inbound, 0 outbound link(s), 0 path field(s), 2 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
+rename: would move 1 concept, rewrite 1 inbound link, 0 outbound links, 0 path fields, 2 wikilinks (0 skipped-ambiguous), 0 sync sources, reindex 1 bundle
+Next: okf --root <catalogue> rename handbook/overview.md handbook/intro.md --apply
 ```
 
 After the dry run `git status --short` prints nothing: no file changed.
@@ -47,12 +48,12 @@ Step 2: apply.
 ```text title="okf rename --apply"
 $ okf --root <catalogue> rename handbook/overview.md handbook/intro.md --apply
 moved (git mv)  handbook/overview.md  ->  handbook/intro.md
-rewrote 1 inbound link(s) in 1 file(s), 0 outbound link(s)
-rewrote 0 path field(s) in 0 file(s)
-rewrote 2 wikilink(s) in 2 file(s)
-rewrote 0 sync source(s) in 0 file(s)
-reindexed 2 index file(s) across: handbook
-staged for commit — run `okf check` before committing.
+rewrote 1 inbound link in 1 file, 0 outbound links
+rewrote 0 path fields in 0 files
+rewrote 2 wikilinks in 2 files
+rewrote 0 sync sources in 0 files
+rename: moved 1 concept, reindexed 2 index files across: handbook
+Next: okf check
 ```
 
 ```text title="git status --short"
@@ -107,7 +108,8 @@ would move   handbook/ops/retired-tool.md  ->  _archive/handbook/ops/retired-too
   outbound   deploy.md  ->  ../../../handbook/ops/deploy.md
   ctx        legacy (pos 1)
   reindex    _archive/handbook, handbook
-rename (dry-run): 3 inbound, 1 outbound link(s), 0 path field(s), 0 wikilink(s) (0 skipped-ambiguous), 2 bundle(s), 0 sync source(s). Re-run with --apply.
+archive: would move 1 concept, rewrite 3 inbound links, 1 outbound link, 0 path fields, 0 wikilinks (0 skipped-ambiguous), 0 sync sources, reindex 2 bundles
+Next: okf --root <catalogue> archive handbook/ops/retired-tool --apply
 ```
 
 The dry run is not the same for every command:

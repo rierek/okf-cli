@@ -39,15 +39,21 @@ Details and the `.okf.toml` marker: [Configuration](/okf-cli/reference/configura
 Run the same command against two roots:
 
 ```text title="okf --root a index"
-_ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Team handbook: onboarding, operations, security
-kc-gov: Governance rules (canon owners)
-recipes: A few recipes in German and English
+Bundle    Description
+_ctx      Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
+handbook  Team handbook: onboarding, operations, security
+kc-gov    Governance rules (canon owners)
+recipes   A few recipes in German and English
+index: 4 bundles
+Next: okf index <bundle>
 ```
 
 ```text title="okf --root b index"
-_ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Team handbook: onboarding, operations, security
+Bundle    Description
+_ctx      Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
+handbook  Team handbook: onboarding, operations, security
+index: 2 bundles
+Next: okf index <bundle>
 ```
 
 Inside a catalogue you need no flag. From `a/handbook/ops`, `okf index` prints the catalogue `a`. With `root = "<path to b>"` in the config, `okf --global index` run from inside `a` prints the catalogue `b`.

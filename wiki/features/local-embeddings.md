@@ -9,7 +9,7 @@ description: "Set the embedding endpoint of okf in one config table: a local Oll
 
 The semantic arm of [`okf find`](/okf-cli/features/search/) ranks concepts by the cosine of embedding vectors. okf sends one request format to one endpoint: an OpenAI-compatible `/v1/embeddings` URL. You choose the endpoint, the model and the environment variable that holds the key.
 
-The outputs below come from a build of the 0.3 development line, run against a throwaway copy of the test catalogue and a local Ollama 0.40 with the model `bge-m3`.
+The outputs below come from okf-cli 0.3.0, run against a throwaway copy of the test catalogue and a local Ollama 0.40 with the model `bge-m3`.
 
 ## Settings
 
@@ -52,9 +52,11 @@ Build the lexical index and the semantic index once. The second command embeds e
 
 ```text
 $ okf --root /tmp/emb-demo build-index
-indexed 25 concept(s) -> /tmp/emb-demo/.fts/fts.sqlite
+build-index: indexed 25 concepts -> /tmp/emb-demo/.fts/fts.sqlite
+Next: okf find <query>
 $ okf --root /tmp/emb-demo build-semantic-index
-embedded 24 concept(s) -> /tmp/emb-demo/.tagvec/tag_vectors.sqlite
+build-semantic-index: embedded 24 concepts -> /tmp/emb-demo/.tagvec/tag_vectors.sqlite
+Next: okf find <query>
 ```
 
 Run `okf build-semantic-index` again after you change concepts; it embeds only the new and changed ones. `--if-stale` skips the run when every concept is embedded.
@@ -63,13 +65,15 @@ Now ask a question that shares no word with the page you want. Without the seman
 
 ```text
 $ okf --root /tmp/emb-demo find "release software to production servers" --limit 5
-rank: 1
-path: handbook/ops/retired-tool
-provenance: lexical
-rank: 2
-path: recipes/seasonal/gazpacho
-provenance: lexical
+rank:          1
+path:          handbook/ops/retired-tool
+provenance:    lexical
+
+rank:          2
+path:          recipes/seasonal/gazpacho
+provenance:    lexical
 …
+find: 5 hits
 note: semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only
 ```
 
@@ -77,15 +81,17 @@ With the index, the semantic arm answers (only the `rank`, `path`, `provenance` 
 
 ```text
 $ okf --root /tmp/emb-demo find "release software to production servers" --limit 5 --breakdown
-rank: 1
-path: handbook/ops/setup
-provenance: semantic
-score: cosine 0.44
-rank: 2
-path: handbook/ops/deploy
-provenance: semantic
-score: cosine 0.44
+rank:          1
+path:          handbook/ops/setup
+provenance:    semantic
+score:         cosine 0.44
+
+rank:          2
+path:          handbook/ops/deploy
+provenance:    semantic
+score:         cosine 0.44
 …
+find: 5 hits
 note: semantic arm owns this ranking (lexical top-1 lacked a clear margin)
 ```
 
@@ -97,8 +103,8 @@ The test catalogue is small and its pages are short, so the cosines are close. T
 
 ```text
 $ okf --root /tmp/emb-demo tags --register release-notes "Notes that describe a release"
-registered 1 new tag(s) in TAGS.md: release-notes
-auto-embedded 1 new tag(s) (bge-m3)
+tags: registered 1 new tag in TAGS.md: release-notes
+auto-embedded 1 new tag (bge-m3)
 $ okf --root /tmp/emb-demo build-tagvec --produce --target tags
 bge-m3: 13 tag(s) need embedding, 0 already cached
 bge-m3: wrote 13/13 tag row(s)
@@ -128,6 +134,8 @@ An invalid setting is exit 2 and the message names the key:
 ```text
 $ okf --root /tmp/emb-demo build-semantic-index      # key_env = "MY_EMBEDDING_KEY", variable not set
 note: semantic index build skipped (MY_EMBEDDING_KEY not set) -- run again once it is set, or set it before the next SessionStart hook run
+build-semantic-index: embedded 0 concepts -> /tmp/emb-demo/.tagvec/tag_vectors.sqlite
+Next: set MY_EMBEDDING_KEY, then run okf build-semantic-index
 $ okf --root /tmp/emb-demo build-tagvec --produce --target tags
 MY_EMBEDDING_KEY is not set: the configured embedding endpoint needs its key (key_env); nothing was embedded
 [exit 2]

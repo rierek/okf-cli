@@ -29,15 +29,13 @@ Precedence changes the result. Without parentheses `and` is applied first:
 
 ```text
 $ okf list --where 'type = Guide or type = Runbook and tag = nosuch'
-------
-title: Getting started
-type: Guide
-path: handbook/getting-started
-...
-list: 1 concept(s)
+Title            Type   Path                      Description
+Getting started  Guide  handbook/getting-started  First steps: accounts, tools, and where to find things
+list: 1 concept
+Next: okf read <path>
 
 $ okf list --where '(type = Guide or type = Runbook) and tag = nosuch'
-(no matches)
+list: 0 concepts
 ```
 
 Quoting rules:
@@ -73,11 +71,15 @@ Select by type, then by a list of tags (`--json` output is shortened to the path
 
 ```text
 $ okf list --where 'type = Runbook' --json
-{"command": "list", "ok": true, "data": [{"title": "Deploy", "type": "Runbook", "path": "handbook/ops/deploy", "description": "How to deploy: build, ship, verify", "tier": "human-reviewed", "staleness": "fresh"}, {"title": "Setup", "type": "Runbook", "path": "handbook/ops/setup", "description": "Local setup", "tier": "unverified", "staleness": "fresh"}], "warnings": [], "error": null}
+{"command": "list", "ok": true, "data": [{"title": "Deploy", "type": "Runbook", "path": "handbook/ops/deploy", "description": "How to deploy: build, ship, verify", "tier": "human-reviewed", "staleness": "fresh"}, {"title": "Setup", "type": "Runbook", "path": "handbook/ops/setup", "description": "Local setup", "tier": "unverified", "staleness": "fresh"}], "warnings": [], "next": "okf read <path>", "error": null}
 
 $ okf list --where 'tag in (deploy, glossary)'
-...
-list: 3 concept(s)
+Title       Type     Path                 Description
+Deploy      Runbook  handbook/ops/deploy  How to deploy: build, ship, verify
+Glossary    Concept  handbook/glossary    Terms used here: "bundle" and "concept"
+wiki-notes  Note     handbook/wiki-notes  Loose notes with many wikilinks
+list: 3 concepts
+Next: okf read <path>
 ```
 
 More runs, result as paths:
@@ -116,7 +118,7 @@ With `--json` the same failure is an error envelope:
 
 ```text
 $ okf list --where 'type == Note' --json
-{"command": "list", "ok": false, "data": null, "warnings": [], "error": {"kind": "invalid_input", "code": 2, "message": "--where: unknown operator '==' at position 6"}}
+{"command": "list", "ok": false, "data": null, "warnings": [], "next": null, "error": {"kind": "invalid_input", "code": 2, "message": "--where: unknown operator '==' at position 6"}}
 ```
 
 The parser accepts about 247 nested parentheses or 989 `not` in a row.

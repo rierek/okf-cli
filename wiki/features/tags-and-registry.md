@@ -7,37 +7,43 @@ description: "Tag management for Markdown frontmatter: usage counts, fuzzy searc
 
 **List, check, merge and register the tags of a catalogue from the shell, against one closed vocabulary in `TAGS.md`.**
 
-Output below comes from okf 0.2.5, run against a throwaway copy of the test catalogue.
+Output below comes from okf-cli 0.3.0, run against a throwaway copy of the test catalogue.
 
 ## How it looks
 
 ```text title="okf tags"
-  food            9
-  ops             5
-  glossary        2
-  governance      2
-  onboarding      2
-  soup            2
-  bread           1
-  deploy          1
-  incident        1
-  misc            1
-  pasta           1
-  security        1
-  x-experimental  1
+Tag             Count
+food            9
+ops             5
+glossary        2
+governance      2
+onboarding      2
+soup            2
+bread           1
+deploy          1
+incident        1
+misc            1
+pasta           1
+security        1
+x-experimental  1
+tags: 13 tags
 [exit 0]
 ```
 
 ```text title="okf tags sup --limit 3"
-== searched: sup ==
-  - soup  (2)
-
+searched: sup
+Tag   Count
+soup  2
+tags: 1 match for 1 query
 [exit 0]
 ```
 
 ```text title="okf tags --validate soup nonsense"
-UNKNOWN  nonsense
-1 UNKNOWN — register with: okf tags --register <tag> "<description, max 150 chars>"
+Tag       Status
+soup      ok
+nonsense  missing
+tags: 2 tags checked, 1 unknown
+Next: okf tags --register nonsense "<description>"
 [exit 4]
 ```
 
@@ -74,8 +80,8 @@ kc/tag/registered (warning, 1)
  superseded_by: handbook/ops/deploy
  ---
  
-unparseable    handbook/broken-yaml.md  (frontmatter does not parse: did not find expected ',' or ']' (line 3, column 9) — skipped)
-merge-tags: 1 file(s) would rewrite, 1 unparseable — misc -> food
+merge-tags: 1 file would be rewritten, 0 unparseable — misc -> food
+Next: okf --root <catalogue> merge-tags misc --into food --apply
 [exit 0]
 ```
 
@@ -100,7 +106,7 @@ Nothing is written until you add `--apply`. The merge skips a file whose frontma
 +Deployment procedures
 ```
 
-The last line of the real run is `registry convert: 11 entries in TAGS.md would rewrite as block`. Text outside the entries stays byte for byte. The `.okf.toml` key `registry_format` sets the form that `--register` writes.
+The last line of the real run is `registry convert: would rewrite 11 entries in TAGS.md as block`, then `Next:` with the same command and `--apply`. Text outside the entries stays byte for byte. The `.okf.toml` key `registry_format` sets the form that `--register` writes.
 
 ## Details
 
@@ -115,7 +121,7 @@ Register every tag in `TAGS.md`. Run `okf tags --validate` in CI: an unregistere
 ## Limits
 
 - `tags --validate` exits 4. The `--help` text says 1 [irxe].
-- `tags --register` then tries to embed the new tag with the endpoint and model of `[embedding]` in the user config (see [Configuration](/okf-cli/reference/configuration/)) and reports `auto-embedded N new tag(s) (<model>)`. If the endpoint does not answer, it warns `auto-embed skipped for new tag(s) (<cause>)` and names `okf build-tagvec --produce` as the remedy. The tag is registered anyway. `okf build-tagvec --produce` embeds the missing tags or concepts with the same endpoint; it has no `--model` option and fails with a message that names the variable when `key_env` is unset.
+- `tags --register` then tries to embed the new tag with the endpoint and model of `[embedding]` in the user config (see [Configuration](/okf-cli/reference/configuration/)) and reports `auto-embedded N new tags (<model>)`. If the endpoint does not answer, it warns `auto-embed skipped for N new tags (<cause>)` and names `okf build-tagvec --produce` as the remedy. The tag is registered anyway. `okf build-tagvec --produce` embeds the missing tags or concepts with the same endpoint; it has no `--model` option and fails with a message that names the variable when `key_env` is unset.
 
 ## Reference
 

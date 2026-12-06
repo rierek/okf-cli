@@ -32,18 +32,21 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
 
 2. **List the bundles with `okf index`.**
 
-   A bundle is a top-level directory of the catalogue. `okf index` prints one line per bundle.
+   A bundle is a top-level directory of the catalogue. `okf index` prints one row per bundle.
 
    ```text title="okf index"
    $ okf index
-   _ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-   handbook: Team handbook: onboarding, operations, security
-   kc-gov: Governance rules (canon owners)
-   recipes: A few recipes in German and English
+   Bundle    Description
+   _ctx      Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
+   handbook  Team handbook: onboarding, operations, security
+   kc-gov    Governance rules (canon owners)
+   recipes   A few recipes in German and English
+   index: 4 bundles
+   Next: okf index <bundle>
    [exit 0]
    ```
 
-   Three bundles hold concepts. `_ctx` holds [context bundles](/okf-cli/features/context-bundles/). Each line is the bundle name and the description of its `index.md`.
+   Three bundles hold concepts. `_ctx` holds [context bundles](/okf-cli/features/context-bundles/). Each row is the bundle name and the description of its `index.md`.
 
 3. **Search with `okf build-index` and `okf find`.**
 
@@ -52,23 +55,22 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
    ```text title="okf find without an index"
    $ okf find bread --limit 2
    note: lexical index absent — falling back to substring scan; run `okf build-index` for BM25 ranking
-   ------
-   rank: 1
-   title: Bread
-   type: Recipe
-   path: recipes/bread
-   description: Bread with a long rise
-   body-snippet: # Bread ## Steps Mix, rise, bake. Related: [pasta](pasta.md).…
-   provenance: lexical
-   ------
-   rank: 2
-   title: cooking
-   type: Context
-   path: _ctx/cooking
-   description: Cooking basics
-   body-snippet: …comment | |---|---|---|---| | 1 | pflicht | [bread](/recipes/bread.md) | | | 2 | pflicht | [pasta](/recipes/pasta.md) | | | 3 | pflicht |…
-   provenance: lexical
-   ------
+   rank:          1
+   title:         Bread
+   type:          Recipe
+   path:          recipes/bread
+   description:   Bread with a long rise
+   body-snippet:  # Bread ## Steps Mix, rise, bake. Related: [pasta](pasta.md).…
+   provenance:    lexical
+
+   rank:          2
+   title:         cooking
+   type:          Context
+   path:          _ctx/cooking
+   description:   Cooking basics
+   body-snippet:  …comment | |---|---|---|---| | 1 | pflicht | [bread](/recipes/bread.md) | | | 2 | pflicht | [pasta](/recipes/pasta.md) | | | 3 | pflicht |…
+   provenance:    lexical
+   find: 2 hits
    [exit 0]
    ```
 
@@ -76,27 +78,27 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
 
    ```text title="okf build-index, then okf find"
    $ okf build-index
-   indexed 25 concept(s) -> <catalogue>/.fts/fts.sqlite
+   build-index: indexed 25 concepts -> <catalogue>/.fts/fts.sqlite
+   Next: okf find <query>
    [exit 0]
    $ okf find bread --limit 2
    note: semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only
-   ------
-   rank: 1
-   title: Bread
-   type: Recipe
-   path: recipes/bread
-   description: Bread with a long rise
-   body-snippet: # Bread ## Steps Mix, rise, bake. Related: [pasta](pasta.md).…
-   provenance: lexical
-   ------
-   rank: 2
-   title: Recipes overview
-   type: Concept
-   path: recipes/overview
-   description: Overview of the recipes
-   body-snippet: # Overview See [pasta](pasta.md), [bread](/recipes/bread.md), [soup](soup.md) and [[salad]].…
-   provenance: lexical
-   ------
+   rank:          1
+   title:         Bread
+   type:          Recipe
+   path:          recipes/bread
+   description:   Bread with a long rise
+   body-snippet:  # Bread ## Steps Mix, rise, bake. Related: [pasta](pasta.md).…
+   provenance:    lexical
+
+   rank:          2
+   title:         Recipes overview
+   type:          Concept
+   path:          recipes/overview
+   description:   Overview of the recipes
+   body-snippet:  # Overview See [pasta](pasta.md), [bread](/recipes/bread.md), [soup](soup.md) and [[salad]].…
+   provenance:    lexical
+   find: 2 hits
    [exit 0]
    ```
 
@@ -155,8 +157,8 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
    okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules`
                                                       in .okf.toml.
    …
-   Next: okf migrate
    1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
+   Next: okf migrate
    [exit 4]
    ```
 
@@ -171,10 +173,13 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
 ```text title="--root before the command"
 $ cd /tmp
 $ okf --root /tmp/okf-try index
-_ctx: Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
-handbook: Team handbook: onboarding, operations, security
-kc-gov: Governance rules (canon owners)
-recipes: A few recipes in German and English
+Bundle    Description
+_ctx      Curated, ordered reading lists per topic — one file per ctx slug, managed by `okf ctx`.
+handbook  Team handbook: onboarding, operations, security
+kc-gov    Governance rules (canon owners)
+recipes   A few recipes in German and English
+index: 4 bundles
+Next: okf index <bundle>
 [exit 0]
 ```
 

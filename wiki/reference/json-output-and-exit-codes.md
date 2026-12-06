@@ -96,7 +96,7 @@ Failure without data:
 
 ```text
 $ okf read handbook/nope --json
-{"command": "read", "ok": false, "data": null, "warnings": [], "error": {"kind": "not_found", "code": 3, "message": "not found: handbook/nope"}}
+{"command": "read", "ok": false, "data": null, "warnings": [], "next": null, "error": {"kind": "not_found", "code": 3, "message": "not found: handbook/nope"}}
 [exit 3]
 ```
 
@@ -104,17 +104,17 @@ Failure with data (`check`, shortened):
 
 ```text
 $ okf check recipes --json
-{"command": "check", "ok": false, "data": {"findings": [{"rule": "okf/reserved/index-frontmatter", "severity": "error", "path": "recipes/soups/index.md", "message": "an index.md below the bundle root must have no frontmatter"}, ...]}, ...}
+{"command": "check", "ok": false, "data": {"findings": [{"rule": "kc/asset/placement", "severity": "error", "path": "recipes/shopping.txt", "message": "non-md file outside assets/", "spec": "", "fix": "Move the asset into `assets/`."}, ...]}, "warnings": [], "next": "okf migrate", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
 [exit 4]
 ```
 
 ```text
 $ okf tags --validate nosuchtag --json
-{"command": "tags", "ok": false, "data": {"closed_vocabulary": true, "unknown": ["nosuchtag"]}, "warnings": [], "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+{"command": "tags", "ok": false, "data": {"closed_vocabulary": true, "unknown": ["nosuchtag"]}, "warnings": [], "next": "okf tags --register nosuchtag \"<description>\"", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
 [exit 4]
 
 $ okf sync-status --json
-{"command": "sync-status", "ok": false, "data": {"blocks": [...], "totals": {"synced": 1, "source-changed": 1, ...}}, ...}
+{"command": "sync-status", "ok": false, "data": {"blocks": [...], "totals": {"synced": 1, "source-changed": 1, ...}}, "warnings": [], "next": "okf sync-update", "error": {"kind": "drift", "code": 5, "message": "drift"}}
 [exit 5]
 ```
 
