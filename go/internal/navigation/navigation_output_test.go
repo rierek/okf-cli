@@ -89,7 +89,7 @@ func TestNavigationTextOutput(t *testing.T) {
 func TestVisualizeNextOpensFile(t *testing.T) {
 	root := outputRoot(t)
 	out := filepath.Join(t.TempDir(), "viz.html")
-	want := "wrote " + out + " (2 nodes, 0 edges)\nNext: open " + out + " in a browser\n"
+	want := "visualize: wrote " + out + " (2 nodes, 0 edges)\nNext: open " + out + " in a browser\n"
 	if got := navText(t, root, "visualize", "b", "--out", out); got != want {
 		t.Errorf("got %q want %q", got, want)
 	}

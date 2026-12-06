@@ -174,7 +174,7 @@ func runRewritePath(root string, a *cli.Args) (any, error) {
 		nextStep(a, dry, touched)
 		return pyjson.O("applied", !dry, "files", diffs.JSONFiles(files), "skipped", skipped, "read_only", okflink.ReadOnlyData(readOnly)), nil
 	}
-	verb := "written"
+	verb := "wrote"
 	if dry {
 		verb = "would write"
 	}

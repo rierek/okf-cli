@@ -184,7 +184,7 @@ func verbOf(a *cli.Args) string {
 	if a.Bool("apply") {
 		return "rewritten"
 	}
-	return textout.Stdout()("would") + " rewrite"
+	return textout.Stdout()("would") + " be rewritten"
 }
 
 // nextAfterWrite is the Next of a write verb that plans only with `--apply`: the same command line

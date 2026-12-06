@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/okflink"
 	"github.com/rierek/okf-cli/go/internal/pyjson"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func visualizeArgs() []cli.Arg {
@@ -98,7 +99,7 @@ func runVisualize(root string, a *cli.Args) (any, error) {
 		envelope.Next("open " + out + " in a browser")
 		return pyjson.O("applied", true, "path", out, "nodes", len(nodes), "edges", len(edges)), nil
 	}
-	stdio.Printf("wrote %s (%d nodes, %d edges)\n", out, len(nodes), len(edges))
+	stdio.Printf("visualize: wrote %s (%s, %s)\n", out, textout.Plural(len(nodes), "node", "nodes"), textout.Plural(len(edges), "edge", "edges"))
 	envelope.Next("open " + out + " in a browser")
 	return nil, nil
 }

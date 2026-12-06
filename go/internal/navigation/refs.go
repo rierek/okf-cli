@@ -1,7 +1,6 @@
 package navigation
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -150,7 +149,7 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		if t := textout.Table([]string{"Source", "Link", "Field"}, rows); t != "" {
 			sections = append(sections, t)
 		}
-		counts = append(counts, fmt.Sprintf("%d inbound", len(hits)))
+		counts = append(counts, textout.Plural(len(hits), "inbound link", "inbound links"))
 	}
 	if wantOut {
 		rows := make([][]string, len(out))
@@ -167,7 +166,7 @@ func runRefs(root string, a *cli.Args) (any, error) {
 		if t := textout.Table([]string{"Link", "Target", "Field", "Status"}, rows); t != "" {
 			sections = append(sections, t)
 		}
-		counts = append(counts, fmt.Sprintf("%d outbound", len(out)))
+		counts = append(counts, textout.Plural(len(out), "outbound link", "outbound links"))
 	}
 	stdio.Print(strings.Join(sections, "\n"))
 	stdio.Printf("refs: %s\n", strings.Join(counts, ", "))

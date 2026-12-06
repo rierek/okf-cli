@@ -168,7 +168,11 @@ func runReindex(root string, a *cli.Args) (any, error) {
 			stdio.Println(c.Text())
 		}
 		if init {
-			stdio.Printf("init: %d %s, %d skipped\n", nConv, verb, nSkip)
+			done := "converted"
+			if check {
+				done = "would be converted"
+			}
+			stdio.Printf("init: %d %s, %d skipped\n", nConv, statusCell(done), nSkip)
 		}
 	}
 	if check {

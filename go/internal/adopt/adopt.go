@@ -123,7 +123,7 @@ func run(root string, a *cli.Args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		log.line("rewrite-path %s %s: written %s", m.old, m.new, textout.Plural(touched, "file", "files"))
+		log.line("rewrite-path %s %s: wrote %s", m.old, m.new, textout.Plural(touched, "file", "files"))
 		for _, c := range skipped {
 			log.line("mentions: %s", c.Text())
 		}

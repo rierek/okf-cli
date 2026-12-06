@@ -27,4 +27,15 @@ func TestReindexCheckNamesInitForUncoveredDirectories(t *testing.T) {
 	if !strings.HasSuffix(out, want) {
 		t.Errorf("--check lacks %q:\n%s", want, out)
 	}
+	// with a flat list the index can be converted: the preview of --init says what it would convert
+	// and names the run that writes it
+	flat := "---\nokf_version: \"0.3\"\n---\n# b\n\n## Contents\n\n- [Note](note.md)\n"
+	if err := os.WriteFile(filepath.Join(root, "b/index.md"), []byte(flat), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = reindexOut(t, root, "b", "--init", "--check")
+	want = "init: 1 would be converted, 0 skipped\nNext: okf reindex b --init\n"
+	if !strings.HasSuffix(out, want) {
+		t.Errorf("--init --check lacks %q:\n%s", want, out)
+	}
 }

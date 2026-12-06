@@ -44,11 +44,11 @@ func TestRewritePathOutputSummaryAndNext(t *testing.T) {
 		t.Errorf("check run lacks %q:\n%s", want, out)
 	}
 	out = runText(t, root, "rewrite-path", "docs/old.md", "docs/new.md")
-	if want := "rewrite-path: written 1 file\nNext: okf check\n"; !strings.HasSuffix(out, want) {
+	if want := "rewrite-path: wrote 1 file\nNext: okf check\n"; !strings.HasSuffix(out, want) {
 		t.Errorf("write run lacks %q:\n%s", want, out)
 	}
 	out = runText(t, root, "rewrite-path", "docs/old.md", "docs/new.md")
-	if want := "rewrite-path: written 0 files\n"; !strings.HasSuffix(out, want) {
+	if want := "rewrite-path: wrote 0 files\n"; !strings.HasSuffix(out, want) {
 		t.Errorf("empty run lacks %q (and no Next):\n%s", want, out)
 	}
 }

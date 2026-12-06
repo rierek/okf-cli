@@ -57,7 +57,7 @@ func TestTagsValidateNamesTheNextRegistration(t *testing.T) {
 func TestTagVerbsPreviewNamesApplyThenCheck(t *testing.T) {
 	root := tagsOutputRoot(t)
 	out := run(t, root, "merge-tags", "beta", "--into", "alpha")
-	if !strings.HasSuffix(out, "merge-tags: 1 file would rewrite, 0 unparseable \u2014 beta -> alpha\nNext: okf merge-tags beta --into alpha --apply\n") {
+	if !strings.HasSuffix(out, "merge-tags: 1 file would be rewritten, 0 unparseable \u2014 beta -> alpha\nNext: okf merge-tags beta --into alpha --apply\n") {
 		t.Errorf("preview:\n%s", out)
 	}
 	out = run(t, root, "merge-tags", "beta", "--into", "alpha", "--apply")
@@ -65,10 +65,10 @@ func TestTagVerbsPreviewNamesApplyThenCheck(t *testing.T) {
 		t.Errorf("apply:\n%s", out)
 	}
 	out = run(t, root, "remove-tags", "alpha")
-	if !strings.HasSuffix(out, "remove-tags: 2 files would rewrite, 2 emptied, 0 unparseable \u2014 removed alpha\nNext: okf remove-tags alpha --apply\n") {
+	if !strings.HasSuffix(out, "remove-tags: 2 files would be rewritten, 2 emptied, 0 unparseable \u2014 removed alpha\nNext: okf remove-tags alpha --apply\n") {
 		t.Errorf("remove-tags preview:\n%s", out)
 	}
-	if out := run(t, root, "remove-tags", "gone"); out != "remove-tags: 0 files would rewrite, 0 emptied, 0 unparseable \u2014 removed gone\n" {
+	if out := run(t, root, "remove-tags", "gone"); out != "remove-tags: 0 files would be rewritten, 0 emptied, 0 unparseable \u2014 removed gone\n" {
 		t.Errorf("remove-tags without a change must print no Next: %q", out)
 	}
 }
@@ -77,7 +77,7 @@ func TestNormalizeTagsPreviewNamesApply(t *testing.T) {
 	root := t.TempDir()
 	writeAll(t, root, map[string]string{"b/one.md": "---\ntype: Note\ntags: [a, b]\n---\n"})
 	out := run(t, root, "normalize-tags")
-	if !strings.HasSuffix(out, "normalize-tags: 1 file would rewrite, 0 unparseable\nNext: okf normalize-tags --apply\n") {
+	if !strings.HasSuffix(out, "normalize-tags: 1 file would be rewritten, 0 unparseable\nNext: okf normalize-tags --apply\n") {
 		t.Errorf("normalize-tags:\n%s", out)
 	}
 }
