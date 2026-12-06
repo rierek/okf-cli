@@ -151,13 +151,12 @@ func sortByTitle(hits []find.Hit) {
 	})
 }
 
-// mergeByRank mixes the ranked hit lists of several roots into one list of at most limit hits:
-// rank 0 of every list in root order, then rank 1, and so on; a concept already taken is skipped.
-// Hits carry no score and the scores of two indexes do not compare, so the rank is the fair mix.
-func mergeByRank(lists [][]find.Hit, limit int) []find.Hit {
+// mergeByRank mixes the ranked hit lists of several roots into one list: rank 0 of every list in
+// root order, then rank 1, and so on; a concept already taken is skipped. Hits carry no score and
+// the scores of two indexes do not compare, so the rank is the fair mix.
+func mergeByRank(lists [][]find.Hit) []find.Hit {
 	if len(lists) == 1 {
-		n := min(len(lists[0]), limit)
-		return lists[0][:n:n]
+		return lists[0]
 	}
 	var out []find.Hit
 	seen := map[string]bool{}
@@ -166,9 +165,6 @@ func mergeByRank(lists [][]find.Hit, limit int) []find.Hit {
 		for _, l := range lists {
 			if rank >= len(l) {
 				continue
-			}
-			if len(out) == limit {
-				return out
 			}
 			more = true
 			if id := fileID(l[rank].Abs); !seen[id] {
@@ -281,11 +277,7 @@ func (m model) runSearch(query string, lexical bool) (model, tea.Cmd) {
 		if query == "" { // a listing orders as the snapshot does
 			hits, done.total = capHits(unionByTitle(lists))
 		} else {
-			n := 0
-			for _, l := range lists {
-				n += len(l)
-			}
-			hits, done.total = capHits(mergeByRank(lists, n))
+			hits, done.total = capHits(mergeByRank(lists))
 		}
 		done.result = &find.Result{Hits: hits, Warnings: warnings}
 		return done

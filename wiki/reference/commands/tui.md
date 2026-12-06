@@ -73,7 +73,7 @@ The menus of Bundle, Type, Tag, Status and Tier are multi-select, and they filte
 
 A value matches when the letters of the query appear in it in order, case ignored, so long Bundle and Tag lists shrink to what you look for. A search that already ran starts again when the menu closes and the choice changed, so the list always shows the chosen filters. Before the first search the choice waits and applies to it.
 
-The box is as wide as its longest value, up to the terminal width, so no value wraps; a value or a query that is wider than the box ends in `…`. The hint line of each menu reads `space/enter toggle · ctrl+x clear · esc clear/close`.
+The box is as wide as its longest value, up to 72 cells (and never wider than the terminal); a value or a query that is wider than the box ends in `…`. The hint line of each menu reads `space/enter toggle · ctrl+x clear · esc clear/close`.
 
 The menus list only values that exist in the selected roots; with several roots they list the union:
 
@@ -111,7 +111,7 @@ When the menu closes with another selection, the TUI drops the query, the filter
 
 - Search, the Tags and Types views and the buffer use every selected root. A concept two roots share (a nested or linked root) shows once.
 - The hits of several roots are mixed into one list by rank: the first hit of each root in selection order, then the second, and so on. A list without a query is sorted by title. The preview names the root of a hit in the `Root` card.
-- A root that cannot be read or searched shows as a warning while another root answers; only when every root fails is it an error.
+- A root that cannot be read or searched shows as a warning while another root answers, once per session; only when every root fails is it an error.
 - The index dots and the refresh act on every selected root; a dot shows the worst state of the roots.
 - The glossary, the jump into a source project and every write use the first selected root. A maintenance task names the root that holds the hit.
 - The selection is not kept across sessions. A new start opens the root `okf tui` finds, alone.

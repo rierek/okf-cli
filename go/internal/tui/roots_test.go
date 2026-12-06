@@ -97,10 +97,10 @@ func TestMergeByRank(t *testing.T) {
 		}
 		return out
 	}
-	if got := abs(mergeByRank([][]find.Hit{hits("/a/1", "/a/2", "/a/3"), hits("/b/1")}, 3)); !slices.Equal(got, []string{"/a/1", "/b/1", "/a/2"}) {
-		t.Errorf("merge = %v, want [/a/1 /b/1 /a/2]", got)
+	if got := abs(mergeByRank([][]find.Hit{hits("/a/1", "/a/2", "/a/3"), hits("/b/1")})); !slices.Equal(got, []string{"/a/1", "/b/1", "/a/2", "/a/3"}) {
+		t.Errorf("merge = %v, want [/a/1 /b/1 /a/2 /a/3]", got)
 	}
-	if got := abs(mergeByRank([][]find.Hit{hits("/x", "/a/2"), hits("/x", "/b/2")}, 10)); !slices.Equal(got, []string{"/x", "/a/2", "/b/2"}) {
+	if got := abs(mergeByRank([][]find.Hit{hits("/x", "/a/2"), hits("/x", "/b/2")})); !slices.Equal(got, []string{"/x", "/a/2", "/b/2"}) {
 		t.Errorf("merge with a shared hit = %v, want [/x /a/2 /b/2]", got)
 	}
 }
@@ -217,6 +217,29 @@ func TestCheckIndexShowsTheWorstRoot(t *testing.T) {
 	}
 }
 
+// A stale root makes the dot stale; a root whose check fails names itself in the error.
+func TestCheckIndexStaleAndFailingRoot(t *testing.T) {
+	built, stale, broken := fixtureRoot(t), fixtureRoot(t), fixtureRoot(t)
+	for _, r := range []string{built, stale, broken} {
+		if _, err := fts.Refresh(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extra := "---\ntype: Rule\ndescription: Extra\n---\n\n# Extra\n"
+	if err := os.WriteFile(filepath.Join(stale, "kc-gov", "extra.md"), []byte(extra), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(broken, ".okf.toml"), []byte("= broken\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if msg := checkIndex([]string{built, stale}, indexLexical)().(indexCheckedMsg); msg.err != nil || msg.state != indexStale {
+		t.Errorf("a current and a stale root: state %v err %v, want stale", msg.state, msg.err)
+	}
+	if msg := checkIndex([]string{built, broken}, indexLexical)().(indexCheckedMsg); msg.err == nil || !strings.HasPrefix(msg.err.Error(), tildePath(broken)+": ") {
+		t.Errorf("a current and a broken root: err %v, want it prefixed with %s", msg.err, tildePath(broken))
+	}
+}
+
 // The menus and the Types view offer the union of the selected roots: a bundle or a type only the
 // second root has shows; a type both register keeps the description of the first.
 func TestOptionsAndTypesUnionOverRoots(t *testing.T) {
@@ -232,6 +255,10 @@ func TestOptionsAndTypesUnionOverRoots(t *testing.T) {
 	types = []byte(strings.Replace(string(types), "An explained idea", "Another meaning", 1) + "| `Zeta` | Only in b |\n")
 	if err := os.WriteFile(filepath.Join(b, "TYPES.md"), types, 0o644); err != nil {
 		t.Fatal(err)
+	}
+	bad := brokenRoot(t)
+	if _, err := loadOptions([]string{a, bad}, nil); err == nil || !strings.HasPrefix(err.Error(), tildePath(bad)+": ") {
+		t.Errorf("options of a and a broken root: err %v, want it prefixed with %s", err, tildePath(bad))
 	}
 	only, err := loadOptions([]string{a}, nil)
 	if err != nil || slices.Contains(only[fieldBundle], "recipes") || slices.Contains(only[fieldType], "Zeta") {
@@ -258,6 +285,14 @@ func TestOptionsAndTypesUnionOverRoots(t *testing.T) {
 func TestSnapshotUnionOverRoots(t *testing.T) {
 	stateHome(t)
 	a, b := fixtureRoot(t), fixtureRoot(t)
+	soup := filepath.Join(b, "recipes", "soup.md") // in b the soup sorts first, so title order is no rank order
+	page, err := os.ReadFile(soup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(soup, []byte(strings.Replace(string(page), "title: Soup", "title: Aaa soup", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(a, link); err != nil {
 		t.Fatal(err)
@@ -276,8 +311,8 @@ func TestSnapshotUnionOverRoots(t *testing.T) {
 	if len(got) != 2*len(want) || !slices.IsSortedFunc(got, byTitle) {
 		t.Fatalf("snapshot of a and b: %d hits, sorted %v; want %d in title order", len(got), slices.IsSortedFunc(got, byTitle), 2*len(want))
 	}
-	if !strings.HasPrefix(got[0].Abs, a+"/") || !strings.HasPrefix(got[1].Abs, b+"/") || got[0].Path != got[1].Path {
-		t.Errorf("first two hits %s, %s; want the same concept of a, then of b", got[0].Abs, got[1].Abs)
+	if got[0].Abs != soup || !strings.HasPrefix(got[1].Abs, a+"/") || !strings.HasPrefix(got[2].Abs, b+"/") || got[1].Path != got[2].Path {
+		t.Errorf("first three hits %s, %s, %s; want b's soup, then the same concept of a and of b", got[0].Abs, got[1].Abs, got[2].Abs)
 	}
 
 	listed := func(roots []string) model {
@@ -293,8 +328,17 @@ func TestSnapshotUnionOverRoots(t *testing.T) {
 	if linked := listed([]string{a, link}); linked.search.total != one.search.total || !slices.Equal(hitPaths(linked), hitPaths(one)) {
 		t.Errorf("listing of a and its link: total %d hits %v, want %d %v", linked.search.total, hitPaths(linked), one.search.total, hitPaths(one))
 	}
-	if two := listed([]string{a, b}); two.search.total != 2*one.search.total || !slices.IsSortedFunc(two.search.hits, byTitle) {
-		t.Errorf("listing of a and b: total %d, sorted %v; want %d in title order", two.search.total, slices.IsSortedFunc(two.search.hits, byTitle), 2*one.search.total)
+	// b's soup first, then every concept of a followed by the same one of b (b's soup already shown).
+	wantPaths := []string{"recipes/soup"}
+	for _, p := range hitPaths(one) {
+		wantPaths = append(wantPaths, p)
+		if p != "recipes/soup" {
+			wantPaths = append(wantPaths, p)
+		}
+	}
+	if two := listed([]string{a, b}); two.search.total != 2*one.search.total || !slices.Equal(hitPaths(two), wantPaths) ||
+		!strings.HasPrefix(two.search.hits[0].Abs, b+"/") {
+		t.Errorf("listing of a and b: total %d, hits %v; want %d, %v with b's soup first", two.search.total, hitPaths(two), 2*one.search.total, wantPaths)
 	}
 }
 
