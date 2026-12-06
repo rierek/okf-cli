@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, "milestone/**", "wt/**", "chore/**"]
+    branches: [main, "release/**", "milestone/**", "wt/**", "chore/**"]
   pull_request:
 
 permissions:

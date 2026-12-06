@@ -166,12 +166,12 @@ func (l *Layout) ReadOnly(abs string) (r ReadOnlyReason, ok bool) {
 			return r, true
 		}
 	}
-	if real := realPath(abs); real != abs {
-		for i, b := range l.bundles {
-			if within(l.realRoots[i], real) {
-				if r, ok := l.readOnlyBundle(b); ok {
-					return r, true
-				}
+	// No real != abs shortcut: a path given inside the target of a symlinked bundle is already real.
+	real := realPath(abs)
+	for i, b := range l.bundles {
+		if within(l.realRoots[i], real) {
+			if r, ok := l.readOnlyBundle(b); ok {
+				return r, true
 			}
 		}
 	}

@@ -105,8 +105,12 @@ func TestReadOnlyFollowsSymlinks(t *testing.T) {
 			t.Errorf("ReadOnly(%s) = %+v, %v", p, r, ro)
 		}
 	}
-	// an external bundle that is a symlink to a directory elsewhere
-	other := t.TempDir()
+	// an external bundle that is a symlink to a directory elsewhere; other is resolved, so the
+	// direct path into the target is already real on every OS (macOS /var is a symlink)
+	other, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	write(t, filepath.Join(other, "a.md"), "x")
 	root2 := t.TempDir()
 	write(t, filepath.Join(root2, ".okf.toml"), "external = [\"ext\"]\n")
