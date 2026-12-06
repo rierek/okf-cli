@@ -5,9 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
@@ -104,7 +102,7 @@ func TestGlossaryApprovedStatusIsNoStop(t *testing.T) {
 	if pane := ansi.Strip(alpha.glossaryDetail(100, 40)); !strings.Contains(pane, "approved · fixed") {
 		t.Errorf("Status card lacks the note:\n%s", pane)
 	}
-	m, _ := press(draftOn(t), "tab", "enter", "down", "enter")
+	m := pressWrite(draftOn(t), "tab", "enter", "down", "enter")
 	if m.gloss.focused().rec.Status != "approved" {
 		t.Fatalf("status %q after the save", m.gloss.focused().rec.Status)
 	}
@@ -116,8 +114,6 @@ func TestGlossaryApprovedStatusIsNoStop(t *testing.T) {
 // Verification 5: the filter bar takes f, enter and a menu choice: Own only lists no foreign term
 // and shows peach; X resets to All; a is no key any more.
 func TestGlossaryFilterBar(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	m := pickFilter(glossaryModel(t), glossShowField, 1)
 	var foreign []string
 	var walk func(n *gnode)
@@ -133,7 +129,7 @@ func TestGlossaryFilterBar(t *testing.T) {
 	if m.gloss.f.show != showOwn || len(foreign) > 0 {
 		t.Errorf("show %v lists foreign terms %q", m.gloss.f.show, foreign)
 	}
-	if bar := m.glossaryFilterBar(100); !strings.Contains(bar, peachText().Render("Own only")) || !hasColour(peachText().Render("x"), "38", string(theme.Peach)) {
+	if bar := m.glossaryFilterBar(100); !strings.Contains(bar, peachText().Render("Own only")) || !hasColour(peachText().Render("x"), "38", string(theme.Signal)) {
 		t.Errorf("Own only is not peach: %q", bar)
 	}
 	if all, _ := press(m, "X"); all.gloss.f.show != showAll {

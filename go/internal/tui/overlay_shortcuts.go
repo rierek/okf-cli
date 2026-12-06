@@ -59,14 +59,14 @@ func filterHelpEntries(es []helpEntry, term string) []helpEntry {
 }
 
 // helpWidth is the box width; helpHeight the number of content rows that fit the terminal (box =
-// rows + border 2 + title + search line + footer, one row margin). 0 means no limit (terminal
-// size unknown).
-func (m model) helpWidth() int { return clampModalWidth(72, m.width) }
+// rows + border 2 + title + search line + footer of up to two rows, one row margin). 0 means no
+// limit (terminal size unknown).
+func (m model) helpWidth() int { return m.modalWidth(modalMedium) }
 func (m model) helpHeight() int {
 	if m.height <= 0 {
 		return 0
 	}
-	return max(3, m.height-6)
+	return max(3, m.height-7)
 }
 
 // helpLines renders the filtered content, one string per row: group headers only for groups with
@@ -75,7 +75,7 @@ func (m model) helpHeight() int {
 func (m model) helpLines() []string {
 	es := filterHelpEntries(helpEntries(m.screen), m.help.query)
 	if len(es) == 0 {
-		return []string{"  " + theme.Dim.Render("No matching key bindings")}
+		return []string{"  " + theme.Label.Render("No matching key bindings")}
 	}
 	keyW := 0
 	for _, e := range es {
@@ -95,9 +95,9 @@ func (m model) helpLines() []string {
 		pad := strings.Repeat(" ", keyW-lipgloss.Width(e.key))
 		for i, l := range strings.Split(wrapText(e.desc, descW), "\n") {
 			if i == 0 {
-				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Dim.Render(l))
+				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Label.Render(l))
 			} else {
-				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Dim.Render(l))
+				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Label.Render(l))
 			}
 		}
 	}
@@ -107,23 +107,23 @@ func (m model) helpLines() []string {
 // helpBox is the help overlay: a scrollable, searchable list of every binding.
 func (m model) helpBox() string {
 	lines := m.helpLines()
-	footer := "/: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close"
+	footer := renderBindings([]keybind.Binding{relabel(keys.Search, "search"), relabel(keys.Up, "scroll"), keys.PageUp, keys.PageDown, relabel(keys.Back, "close")})
 	if m.help.searching {
-		footer = "type to search · enter: done · esc: clear"
+		footer = theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
 	if h := m.helpHeight(); h > 0 && len(lines) > h {
 		off := min(max(m.help.scroll, 0), len(lines)-h)
-		footer += fmt.Sprintf(" · %d-%d/%d", off+1, off+h, len(lines))
+		footer += hintSep + theme.Label.Render(fmt.Sprintf("%d–%d/%d", off+1, off+h, len(lines))) // en dash: the wrap never breaks the range
 		lines = lines[off : off+h]
 	}
-	search := theme.Dim.Render("press / to search")
+	search := theme.Label.Render("press / to search")
 	switch {
 	case m.help.searching:
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.help.query) + theme.Accent.Render("▏")
 	case m.help.query != "":
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.help.query)
 	}
-	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
+	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.BorderFocus)
 }
 
 // openHelp shows the help overlay.
@@ -150,31 +150,31 @@ func (m model) scrollHelp(delta int) model {
 // (printable keys are text, enter keeps the term, esc clears it); otherwise esc, ? and q close it
 // and ↑/↓/pgup/pgdn scroll.
 func (m model) keyHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc:
+	switch {
+	case keybind.Matches(msg, keys.Back):
 		if m.help.searching || m.help.query != "" {
 			m.help.query, m.help.searching, m.help.scroll = "", false, 0
 			return m, nil
 		}
 		return m.closeHelp(), nil
-	case tea.KeyUp:
+	case keybind.Matches(msg, keys.ArrowUp):
 		return m.scrollHelp(-1), nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		return m.scrollHelp(1), nil
-	case tea.KeyPgUp:
+	case keybind.Matches(msg, keys.PageUp):
 		return m.scrollHelp(-m.helpHeight()), nil
-	case tea.KeyPgDown:
+	case keybind.Matches(msg, keys.PageDown):
 		return m.scrollHelp(m.helpHeight()), nil
 	}
 	if m.help.searching {
-		switch msg.Type {
-		case tea.KeyEnter:
+		switch {
+		case keybind.Matches(msg, keys.ShowDetail):
 			m.help.searching = false
-		case tea.KeyBackspace:
+		case msg.Type == tea.KeyBackspace:
 			if r := []rune(m.help.query); len(r) > 0 {
 				m.help.query, m.help.scroll = string(r[:len(r)-1]), 0
 			}
-		case tea.KeyRunes, tea.KeySpace:
+		case msg.Type == tea.KeyRunes, msg.Type == tea.KeySpace:
 			m.help.query, m.help.scroll = m.help.query+string(msg.Runes), 0
 		}
 		return m, nil

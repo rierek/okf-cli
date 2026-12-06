@@ -355,10 +355,14 @@ func (b *treeBuilder) keep(terms []glossary.ShownTerm) []glossary.ShownTerm {
 	return b.keepQuery(terms)
 }
 
-// keepQuery keeps the terms whose name, alias or summary holds the query, ignoring case, and the
+// keepQuery keeps the terms whose name, alias or summary holds the query (entryMatch), and the
 // ones Set.Lookup finds for it.
+//
+// Deliberate deviation from SRC-7 (SHOULD in the TUI spec): the filtered tree shows no context
+// rows, neither the ancestors nor the siblings of a match; a match whose parent does not match
+// stands at the top level. See D118 and the lif item OKFT-q73e.
 func (b *treeBuilder) keepQuery(terms []glossary.ShownTerm) []glossary.ShownTerm {
-	q := strings.ToLower(strings.TrimSpace(b.f.query))
+	q := strings.TrimSpace(b.f.query)
 	if q == "" {
 		return terms
 	}
@@ -366,11 +370,10 @@ func (b *treeBuilder) keepQuery(terms []glossary.ShownTerm) []glossary.ShownTerm
 		if b.hits[tkey(t.Register, t.Record)] { // an ID, handle or discouraged name that Set.Lookup finds
 			return false
 		}
-		hay := []string{t.Record.Name, t.Record.Summary}
-		for _, a := range t.Record.Aliases {
-			hay = append(hay, a.Name)
+		if entryMatch(q, t.Record.Name) || entryMatch(q, t.Record.Summary) {
+			return false
 		}
-		return !strings.Contains(strings.ToLower(strings.Join(hay, "\n")), q)
+		return !slices.ContainsFunc(t.Record.Aliases, func(a glossary.Alias) bool { return entryMatch(q, a.Name) })
 	})
 }
 

@@ -34,9 +34,8 @@ func borderDashes(n int) string {
 // boxTopBorder builds the ╭─ label ─…─╮ row at exactly width cells: the label in its own style,
 // dashes and corners in frame.
 func boxTopBorder(label string, width int, frame lipgloss.Style) string {
-	labelStyle := lipgloss.NewStyle().Foreground(theme.Subtext)
-	labelText := clampVisible(label, width-6)
-	labelSeg := frame.Render("─ ") + labelStyle.Render(labelText) + frame.Render(" ")
+	labelText := truncate(label, width-6)
+	labelSeg := frame.Render("─ ") + theme.Label.Render(labelText) + frame.Render(" ")
 	topFill := width - 2 - (2 + lipgloss.Width(labelText) + 1)
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(topFill)) + frame.Render("╮")
 }
@@ -67,11 +66,11 @@ func boxBottomBorder(hotkey string, width int, frame lipgloss.Style) string {
 	return frame.Render("╰"+borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╯")
 }
 
-// boxBottomBorderNote is boxBottomBorder with a muted note in place of the hotkey badge, for a card
+// boxBottomBorderNote is boxBottomBorder with a Label note in place of the hotkey badge, for a card
 // that has no key and says why; a width too narrow for the note gives the plain border.
 func boxBottomBorderNote(note string, width int, frame lipgloss.Style) string {
 	const minRightDashes, minLeftDashes = 3, 1
-	text := theme.Muted.Render(" " + note + " ")
+	text := theme.Label.Render(" " + note + " ")
 	fill := width - 2 - lipgloss.Width(text) - minRightDashes
 	if fill < minLeftDashes {
 		return frame.Render("╰" + borderDashes(width-2) + "╯")
@@ -88,13 +87,13 @@ func boxTopBorderHotkey(label, hotkey string, width int, frame lipgloss.Style) s
 		return boxTopBorder(label, width, frame)
 	}
 	const minRightDashes, minLeftDashes = 3, 1
-	labelText := clampVisible(label, width-6)
+	labelText := truncate(label, width-6)
 	badge := hotkeyBadge(hotkey)
 	fill := width - 2 - (2 + lipgloss.Width(labelText) + 1) - lipgloss.Width(badge) - minRightDashes
 	if fill < minLeftDashes {
 		return boxTopBorder(label, width, frame)
 	}
-	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
+	labelSeg := frame.Render("─ ") + theme.Label.Render(labelText) + frame.Render(" ")
 	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(fill)) + badge + frame.Render(borderDashes(minRightDashes)+"╮")
 }
 
@@ -105,9 +104,9 @@ func dropdownBox(label, value string, width int, focused, menu bool) string {
 	if width < 8 {
 		width = 8
 	}
-	borderColor := theme.Overlay
+	borderColor := theme.BorderIdle
 	if focused {
-		borderColor = theme.Mauve
+		borderColor = theme.BorderFocus
 	}
 	frame := lipgloss.NewStyle().Foreground(borderColor)
 

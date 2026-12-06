@@ -1,9 +1,10 @@
-// The write dialogs of the glossary view: rename, remove and the marker entry. They are an adapter
-// on the core: the plan comes from (*Set).PlanRename and (*Set).PlanRemove, the write is the
-// plan's Apply, the same ones `okf glossary rename` and `okf glossary remove` run. The dialog adds
-// no rule of its own: what the core refuses it shows, what the core plans it lists before the
-// author confirms. The marker entry puts the empty marker pair into the session buffer and offers
-// no document: the author places the pair, `okf glossary update` fills the block.
+// The write dialogs of the glossary view: rename, remove and the buffer entries of the tree. They
+// are an adapter on the core: the plan comes from (*Set).PlanRename and (*Set).PlanRemove, the write
+// is the plan's Apply, the same ones `okf glossary rename` and `okf glossary remove` run. The dialog
+// adds no rule of its own: what the core refuses it shows, what the core plans it lists before the
+// author confirms. The buffer entries put the empty marker pair of a collection, or the pointer of a
+// term, into the session buffer and offer no document: the author places the pair, `okf glossary
+// update` fills the block.
 
 package tui
 
@@ -204,46 +205,50 @@ func (m model) keyGlossaryDialog(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.gdlg.input, cmd = d.input.Update(msg)
 		return m, cmd
 	}
+	if scroll, ok := m.scrolled(msg, d.scroll, len(m.dialogLines())); ok {
+		m.gdlg.scroll = scroll
+		return m, nil
+	}
 	switch {
-	case keybind.Matches(msg, keys.Up):
-		m.gdlg.scroll = max(d.scroll-1, 0)
-	case keybind.Matches(msg, keys.Down):
-		m.gdlg.scroll = min(d.scroll+1, max(len(m.dialogLines())-m.dialogRows(), 0))
 	case d.stage == stageReview && keybind.Matches(msg, keys.Confirm):
 		return m.applyGlossaryDialog()
 	case keybind.Matches(msg, keys.Cancel), d.stage == stageRefused && keybind.Matches(msg, keys.Confirm):
 		if d.remove {
 			return m.closeGlossaryDialog(), nil
 		}
-		m.gdlg = glossaryDialog{title: d.title, query: d.query, shown: d.shown, input: d.input} // back to the name
+		m.gdlg = d.nameStage()
 		return m, m.gdlg.input.Focus()
 	}
 	return m, nil
 }
 
-// applyGlossaryDialog writes the plan of the review with the plan's own Apply, then reads the
-// register again so that the tree shows what is on disk.
+// nameStage is the rename dialog back at its name field, with the name as typed.
+func (d glossaryDialog) nameStage() glossaryDialog {
+	return glossaryDialog{title: d.title, query: d.query, shown: d.shown, input: d.input}
+}
+
+// applyGlossaryDialog starts the write of the plan of the review with the plan's own Apply, off the
+// UI loop (handleRegisterWritten reads the register again so that the tree shows what is on disk).
+// A failed rename opens the name field again with the typed name. While another write runs the
+// dialog stays open and nothing is written.
 func (m model) applyGlossaryDialog() (tea.Model, tea.Cmd) {
 	d := m.gdlg
-	var err error
-	var done string
+	if m.writing { // the dialog stays: its plan was made on the register the running write changes
+		return m.refuseWrite(nil)
+	}
+	m.writing = true
+	w := registerWrite{root: m.root}
 	if d.remove {
-		err, done = d.rmPlan.Apply(m.root), "Removed "+d.rmPlan.Target()
+		w.steps, w.done = []func(string) error{d.rmPlan.Apply}, "Removed "+d.rmPlan.Target()
 	} else {
-		err, done = d.rename.Apply(m.root), fmt.Sprintf("Renamed %s to %s", d.rename.OldHandle, d.rename.NewHandle)
+		w.steps, w.done = []func(string) error{d.rename.Apply}, fmt.Sprintf("Renamed %s to %s", d.rename.OldHandle, d.rename.NewHandle)
+		w.retry = func(m model) (model, tea.Cmd) {
+			m.overlay, m.gdlg = overlayGlossary, d.nameStage()
+			focus := m.gdlg.input.Focus()
+			return m, focus
+		}
 	}
-	m = m.closeGlossaryDialog()
-	set, readErr := glossary.OpenAll(m.root) // after a write and after a drift alike, the tree shows the disk
-	if readErr == nil {
-		m = m.reloadGlossary(set)
-	}
-	switch {
-	case err != nil:
-		return m.showToast(toastError, "Nothing written", err.Error(), true)
-	case readErr != nil:
-		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
-	}
-	return m.showToast(toastInfo, done, "", false)
+	return m.closeGlossaryDialog(), writeRegisterCmd(w)
 }
 
 // reloadGlossary shows the tree of set; the cursor stays on its node. When the node is gone (its
@@ -294,24 +299,40 @@ func entryPath(n *gnode, scope, id string) []*gnode {
 	return nil
 }
 
-// addMarker is the marker key: the collection under the cursor puts its empty marker pair into the
-// buffer. The entry has no file; its export is the pair.
-func (m model) addMarker() (tea.Model, tea.Cmd) {
+// glossaryBufferToggle is the space key of the tree: a collection or collection reference puts its
+// empty marker pair into the buffer, a term puts its pointer; a second press takes the entry out
+// again. The entries have no file; the export is the pair, respectively the pointer. Any other node
+// ignores the key.
+func (m model) glossaryBufferToggle() (tea.Model, tea.Cmd) {
 	n := m.gloss.focused()
-	if n == nil || n.rec == nil || (n.kind != nodeCollection && n.kind != nodeColRef) {
-		return m.showToast(toastWarn, "Marker: no collection selected", "Put the cursor on a collection of this project.", false)
+	if n == nil || n.rec == nil {
+		return m, nil
 	}
-	handle := m.gloss.set.Own.HandleOf(n.rec)
-	e := bufferEntry{
-		id: "glossary-marker:" + handle, Title: n.rec.Name, Type: "glossary block marker",
-		Description: "Place both marker lines in a Markdown document, then run `okf glossary update`: it fills the block.",
-		Export:      glossary.MarkerPair(handle),
+	var e bufferEntry
+	var ptr string
+	switch n.kind {
+	case nodeCollection, nodeColRef:
+		ptr = m.gloss.set.Own.HandleOf(n.rec)
+		e = bufferEntry{
+			id: "glossary-marker:" + ptr, Title: n.rec.Name, Type: "glossary block marker",
+			Description: "Place both marker lines in a Markdown document, then run `okf glossary update`: it fills the block.",
+			Export:      glossary.MarkerPair(ptr),
+		}
+	case nodeTerm:
+		ptr = n.reg.HandleOf(n.rec) + "#" + n.rec.ID
+		e = bufferEntry{
+			id: "glossary-term:" + ptr, Title: n.rec.Name, Type: "glossary term",
+			Description: n.rec.Summary, Export: "`" + ptr + "`\n",
+		}
+	default:
+		return m, nil
 	}
-	if m.buf.has(e.id) {
-		return m.showToast(toastInfo, "Marker already in the buffer", handle, false)
-	}
+	added := !m.buf.has(e.id)
 	m.buf = m.buf.toggle(e)
-	return m.showToast(toastInfo, "Marker in the buffer", handle+": open the buffer (b) to place it", false)
+	if added {
+		return m.showToast(toastInfo, "Added to the buffer", ptr, false)
+	}
+	return m.showToast(toastInfo, "Removed from the buffer", ptr, false)
 }
 
 // dialogLines are the rows of the dialog wrapped to the box.
@@ -322,7 +343,7 @@ func (m model) dialogLines() []string {
 		if strings.HasPrefix(r, "- ") { // a wrapped place hangs under its text
 			indent = "  "
 		}
-		for i, l := range strings.Split(wrapText(r, m.stableWidth()-4-len(indent)), "\n") {
+		for i, l := range strings.Split(wrapText(r, m.modalWidth(modalLarge)-4-len(indent)), "\n") {
 			if i > 0 {
 				l = indent + l
 			}
@@ -332,69 +353,42 @@ func (m model) dialogLines() []string {
 	return lines
 }
 
-// dialogRows is the number of rows of text the box shows at once: the body of the stable box, less
-// the scroll line when the text is longer than the body.
-func (m model) dialogRows() int {
-	if len(m.dialogLines()) > m.stableRows() {
-		return m.stableRows() - 1
-	}
-	return m.stableRows()
-}
-
 const nameLabel = "New name: "
 
 // nameWidth is the width of the name field: the box less its label and the cursor. The field needs
 // it while it is edited, not only when it is drawn: only then does the end of a long name scroll
 // into view.
-func (m model) nameWidth() int { return m.stableWidth() - 2 - len(nameLabel) - 1 }
+func (m model) nameWidth() int { return m.modalWidth(modalLarge) - 2 - len(nameLabel) - 1 }
 
 // glossaryDialogBox is the glossary dialog.
 func (m model) glossaryDialogBox() string {
 	d := m.gdlg
-	hint := func(key, what string) string { return theme.Accent.Render(key) + theme.Dim.Render(": "+what+"   ") }
 	if d.stage == stageName {
 		in := d.input
 		in.Width = m.nameWidth()
-		body := theme.Dim.Render(d.shown) + "\n" + theme.Dim.Render(nameLabel) + in.View()
-		return m.stableBox(d.title, body, hint("enter", "show the plan")+hint("esc", "cancel"), theme.Mauve)
+		body := theme.Label.Render(d.shown) + "\n" + theme.Label.Render(nameLabel) + in.View()
+		return m.stableBox(d.title, body, renderBindings([]keybind.Binding{relabel(keys.Run, "show the plan"), relabel(keys.Back, "cancel")}), theme.BorderFocus)
 	}
-	lines := m.dialogLines()
-	rows := m.dialogRows()
-	start := min(d.scroll, max(len(lines)-rows, 0))
-	shown := lines[start:min(start+rows, len(lines))]
-	body := strings.Join(shown, "\n")
-	if len(lines) > m.stableRows() {
-		body += "\n" + theme.Muted.Render(fmt.Sprintf("↑/↓ rows %d-%d of %d", start+1, start+len(shown), len(lines)))
-	}
-	border := theme.Mauve
+	body := m.scrollBody(m.dialogLines(), d.scroll)
+	border := theme.BorderFocus
 	if d.remove {
-		border = theme.Red
+		border = theme.Danger
 	}
 	var footer string
 	switch {
 	case d.stage == stageRefused && d.remove:
-		footer = hint("esc", "close")
+		footer = renderBindings([]keybind.Binding{relabel(keys.Back, "close")})
 	case d.stage == stageRefused:
-		footer = hint("esc", "change the name")
+		footer = renderBindings([]keybind.Binding{relabel(keys.Back, "change the name")})
 	case d.remove:
-		footer = hint("enter/y", "remove") + hint("esc/n", "cancel")
+		footer = renderBindings([]keybind.Binding{relabel(keys.Confirm, "remove"), relabel(keys.Cancel, "cancel")})
 	default:
-		footer = hint("enter/y", "rename") + hint("esc/n", "change the name")
+		footer = renderBindings([]keybind.Binding{relabel(keys.Confirm, "rename"), relabel(keys.Cancel, "change the name")})
 	}
 	title := d.title
 	if d.stage == stageRefused {
 		title += ": refused"
-		border = theme.Red
+		border = theme.Danger
 	}
 	return m.stableBox(title, body, footer, border)
-}
-
-// pressInGlossary presses b in the glossary view, the only place where the key acts; the field of
-// the view gives up the focus first, the way the command center left it.
-func (m model) pressInGlossary(name string, b keybind.Binding) (tea.Model, tea.Cmd) {
-	if m.screen != screenGlossary {
-		return m.showToast(toastWarn, name, "Works in the glossary view, open it with view: glossary.", false)
-	}
-	next, _ := m.setFocus(focusList)
-	return next.(model).press(b)
 }

@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 )
@@ -101,7 +102,7 @@ func TestRenameDialogShowsPlanThenWritesWhatTheCoreWrites(t *testing.T) {
 		}
 	}
 
-	m, _ = press(m, "enter")
+	m = pressWrite(m, "enter")
 	if m.overlay != overlayNone {
 		t.Fatalf("overlay = %v after confirm, want none", m.overlay)
 	}
@@ -170,8 +171,8 @@ func TestRenameDialogShowsTheRefusal(t *testing.T) {
 }
 
 // R and D act on entries of the own register: on a foreign term, a term reference and the root they
-// open no dialog, and the footer does not offer R (D stays out of the one-line footer, in the help
-// only). R takes no collection reference; D does.
+// open no dialog, and the head card does not offer R (D stays out of the footer and the head card, in
+// the help only). R takes no collection reference; D does.
 func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
 	for _, c := range []struct {
@@ -188,13 +189,12 @@ func TestWriteKeysActOnOwnEntriesOnly(t *testing.T) {
 		if c.path != nil {
 			m = walkTo(t, m, c.path...)
 		}
-		foot := renderBindings(m.glossaryFooter())
 		for _, k := range []struct {
 			key  string
 			want bool
 		}{{"R", c.rename}, {"D", c.remove}} {
-			if got := strings.Contains(foot, k.key+nbsp); k.key == "R" && got != k.want {
-				t.Errorf("cursor on %v: footer offers R = %v, want %v", c.path, got, k.want)
+			if got := headHints(m); k.key == "R" && strings.Contains(got, "(R)") != k.want {
+				t.Errorf("cursor on %v: head card %q offers R, want %v", c.path, got, k.want)
 			}
 			next, _ := press(m, k.key)
 			if got := next.overlay == overlayGlossary; got != k.want {
@@ -216,8 +216,8 @@ func TestDialogDriftReloadsTheTree(t *testing.T) {
 	path := filepath.Join(root, "register.jsonl")
 	added := readText(t, root, "register.jsonl") + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
 	write(t, path, added)
-	m, _ = press(m, "enter")
-	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "Nothing written") {
+	m = pressWrite(m, "enter")
+	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.title, "Not written") {
 		t.Fatalf("toast = %+v, want the error that nothing was written", m.toast)
 	}
 	if got := readText(t, root, "register.jsonl"); got != added {
@@ -250,7 +250,7 @@ func TestRemoveUnusedTermAsksFirst(t *testing.T) {
 		t.Fatalf("esc: overlay = %v or the register changed", m.overlay)
 	}
 
-	m, _ = press(m, "D", "enter")
+	m = pressWrite(m, "D", "enter")
 	plan, err := glossary.PlanRemoveAt(core, "Gamma")
 	if err != nil || plan.Refused() {
 		t.Fatalf("core plan: %v, refused: %v", err, plan.Refused())
@@ -312,11 +312,14 @@ func TestRemoveRefusalScrollsToTheLastPlace(t *testing.T) {
 	root := glossaryFixture(t, own.String())
 	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Root")
 	m, _ = press(m, "D")
-	if m.gdlg.stage != stageRefused || len(m.dialogLines()) <= m.dialogRows() {
-		t.Fatalf("stage = %v, %d lines, %d rows: want a refusal longer than the box", m.gdlg.stage, len(m.dialogLines()), m.dialogRows())
+	if m.gdlg.stage != stageRefused || len(m.dialogLines()) <= m.bodyRows(len(m.dialogLines())) {
+		t.Fatalf("stage = %v, %d lines, %d rows: want a refusal longer than the box", m.gdlg.stage, len(m.dialogLines()), m.bodyRows(len(m.dialogLines())))
 	}
 	if strings.Contains(m.View(), "child30") {
 		t.Fatal("the last place shows before any scrolling")
+	}
+	if paged, _ := press(m, "pgdn"); paged.gdlg.scroll != m.bodyRows(len(m.dialogLines())) {
+		t.Errorf("pgdn scrolled to %d, want a page of %d rows", paged.gdlg.scroll, m.bodyRows(len(m.dialogLines())))
 	}
 	for range len(m.dialogLines()) {
 		m, _ = press(m, "j")
@@ -326,12 +329,12 @@ func TestRemoveRefusalScrollsToTheLastPlace(t *testing.T) {
 	}
 }
 
-// Criteria 5, 7: the marker key puts the pair, and only the pair, into the buffer: no overlay opens
-// and no document is asked for. The export has no path line.
+// Criteria 5, 7: space on a collection puts the pair, and only the pair, into the buffer: no overlay
+// opens and no document is asked for. The export has no path line.
 func TestMarkerEntryPutsThePairIntoTheBuffer(t *testing.T) {
 	root := dialogRoot(t)
 	m := walkTo(t, dialogOn(t, root), "Basics")
-	m, _ = press(m, "m")
+	m, _ = press(m, " ")
 	if m.overlay != overlayNone {
 		t.Fatalf("overlay = %v: the marker entry offers no picker", m.overlay)
 	}
@@ -347,33 +350,59 @@ func TestMarkerEntryPutsThePairIntoTheBuffer(t *testing.T) {
 	if !strings.Contains(out, "\n"+pair) || strings.Contains(out, "@") {
 		t.Errorf("export lacks the pair or names a path:\n%s", out)
 	}
-	m, _ = press(m, "m")
-	if len(m.buf.entries) != 1 {
-		t.Errorf("a second key press added the marker again: %d entries", len(m.buf.entries))
+	m, _ = press(m, " ")
+	if len(m.buf.entries) != 0 {
+		t.Errorf("a second key press left %d entries, want the marker taken out", len(m.buf.entries))
 	}
-	m, _ = press(m, "esc", "b")
+	m, _ = press(m, " ", "esc", "B")
 	if m.screen != screenBuffer {
 		t.Fatalf("screen = %v, want the buffer", m.screen)
 	}
 	goldenOf(t, "glossary-marker-buffer", m)
 }
 
-// The marker key acts on a collection or collection reference of this project only: the root and
-// a term get a toast and no entry.
-func TestMarkerEntryNeedsACollection(t *testing.T) {
+// Space acts on a collection, a collection reference and a term: the root and the hierarchy node
+// ignore it.
+func TestBufferToggleActsOnEntriesOnly(t *testing.T) {
 	root := dialogRoot(t)
 	for _, c := range []struct {
 		path []string
 		want int
-	}{{nil, 0}, {[]string{"Hierarchy (all terms)", "Alpha"}, 0}, {[]string{"Extcol"}, 1}} {
+	}{{nil, 0}, {[]string{"Hierarchy (all terms)"}, 0}, {[]string{"Hierarchy (all terms)", "Alpha"}, 1}, {[]string{"Extcol"}, 1}} {
 		m := dialogOn(t, root)
 		if c.path != nil {
 			m = walkTo(t, m, c.path...)
 		}
-		m, _ = press(m, "m")
+		m, _ = press(m, " ")
 		if len(m.buf.entries) != c.want || m.overlay != overlayNone {
 			t.Errorf("cursor on %v: %d entries, overlay %v; want %d entries and no overlay", c.path, len(m.buf.entries), m.overlay, c.want)
 		}
+	}
+}
+
+// Space on a term puts it into the buffer as a glossary term with its pointer; a second press takes
+// it out again. The export names the term, its type, the summary and the pointer.
+func TestSpaceOnATermTogglesItInTheBuffer(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Hierarchy (all terms)", "Alpha")
+	rec := m.gloss.focused().rec
+	m, _ = press(m, " ")
+	if len(m.buf.entries) != 1 {
+		t.Fatalf("buffer holds %d entries, want the term", len(m.buf.entries))
+	}
+	ptr := "demo.trm.alpha#" + rec.ID
+	e := m.buf.entries[0]
+	if e.Type != "glossary term" || e.Title != "Alpha" || e.Export != "`"+ptr+"`\n" || e.Abs != "" {
+		t.Errorf("entry = %+v, want a glossary term Alpha with pointer %s", e, ptr)
+	}
+	out := exportText(m.buf.Entries())
+	for _, want := range []string{"## Alpha\n", "type: glossary term", rec.Summary, "`" + ptr + "`"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("export lacks %q:\n%s", want, out)
+		}
+	}
+	if m, _ = press(m, " "); len(m.buf.entries) != 0 {
+		t.Errorf("a second press left %d entries, want the term taken out", len(m.buf.entries))
 	}
 }
 
@@ -382,7 +411,7 @@ func TestMarkerEntryNeedsACollection(t *testing.T) {
 func TestMarkerPairIsFilledByUpdate(t *testing.T) {
 	root := dialogRoot(t)
 	m := walkTo(t, dialogOn(t, root), "Basics")
-	m, _ = press(m, "m")
+	m, _ = press(m, " ")
 	pair := m.buf.entries[0].Export
 	write(t, filepath.Join(root, "docs", "placed.md"), "# Placed\n\n"+pair+"\nafter\n")
 
@@ -418,7 +447,82 @@ func TestRenameDialogShowsTheEndOfALongName(t *testing.T) {
 	if !strings.Contains(box, "END") {
 		t.Errorf("the end of the name is not visible:\n%s", box)
 	}
-	if lipgloss.Width(box) != m.stableWidth()+2 {
-		t.Errorf("box is %d wide, want %d", lipgloss.Width(box), m.stableWidth()+2)
+	if lipgloss.Width(box) != m.modalWidth(modalLarge)+2 {
+		t.Errorf("box is %d wide, want %d", lipgloss.Width(box), m.modalWidth(modalLarge)+2)
+	}
+}
+
+// A rename that the core stops at the write comes back as the name field with the typed name.
+func TestFailedRenameWriteKeepsTheTypedName(t *testing.T) {
+	root := dialogRoot(t)
+	m := walkTo(t, dialogOn(t, root), "Basics")
+	m, _ = press(m, "R")
+	m, _ = press(typeName(m, "Fundamentals"), "enter")
+	if m.gdlg.stage != stageReview {
+		t.Fatalf("stage = %v, want the review", m.gdlg.stage)
+	}
+	m, cmd := press(m, "enter")
+	added := readText(t, root, "register.jsonl") + `{"id":"a009","kind":"term","name":"Zeta","summary":"Added meanwhile.","status":"approved"}` + "\n"
+	write(t, filepath.Join(root, "register.jsonl"), added)
+	m = settleWrite(m, cmd)
+	if m.toast == nil || m.toast.title != "Not written" || readText(t, root, "register.jsonl") != added {
+		t.Fatalf("toast = %+v, register kept %v", m.toast, readText(t, root, "register.jsonl") == added)
+	}
+	if m.overlay != overlayGlossary || m.gdlg.stage != stageName || m.gdlg.input.Value() != "Fundamentals" || !m.gdlg.input.Focused() {
+		t.Errorf("overlay %v, stage %v, name %q: want the focused name field with the typed name", m.overlay, m.gdlg.stage, m.gdlg.input.Value())
+	}
+}
+
+// headHints is the bottom border of the head card of the node under the cursor, where R and O show.
+func headHints(m model) string {
+	for _, l := range m.glossaryCards(80, 40) {
+		if l = ansi.Strip(l); strings.HasPrefix(l, "╰") {
+			return l
+		}
+	}
+	return ""
+}
+
+// The footer depends on the view and the focus, not on the row under the cursor: the cursor on a
+// collection, a term, a term reference and the root gives the same hints in the list and the filter
+// bar. In the Preview pane the one hint that follows the focused card field (enter edits) may come
+// and go with the node, but the footer keeps its height. R and O live in the head card instead.
+// The focus moves with tab, so the card field is set as in use.
+func TestGlossaryFooterIgnoresTheRow(t *testing.T) {
+	root := dialogRoot(t)
+	text := func(m model) string { return ansi.Strip(renderBindings(m.glossaryFooter())) }
+	rows := [][]string{nil, {"Basics"}, {"Basics", "Alpha"}, {"Basics", "Shared"}, {"Extcol"}}
+	for _, focus := range []focusTarget{focusList, focusFilter, focusDetail} {
+		var want string
+		var wantH int
+		fields := 0
+		for i, path := range rows {
+			m := dialogOn(t, root)
+			if path != nil {
+				m = walkTo(t, m, path...)
+			}
+			for range 20 { // tab walks the focus ring the way a user does, and sets the card field
+				if m.focus == focus {
+					break
+				}
+				m, _ = press(m, "tab")
+			}
+			if m.focus != focus {
+				t.Fatalf("cursor on %v: tab never reached focus %v", path, focus)
+			}
+			if focus == focusDetail && m.gloss.field != "" {
+				fields++
+			}
+			got, h := text(m), lipgloss.Height(footer(renderBindings(m.glossaryFooter()), 98))
+			if i == 0 {
+				want, wantH = got, h
+			}
+			if h != wantH || (focus != focusDetail && got != want) {
+				t.Errorf("focus %v, cursor on %v: footer %q (%d lines), want %q (%d lines)", focus, path, got, h, want, wantH)
+			}
+		}
+		if focus == focusDetail && (fields == 0 || fields == len(rows)) {
+			t.Errorf("detail focus: %d of %d rows have a card field, the test must cover rows with and without one", fields, len(rows))
+		}
 	}
 }

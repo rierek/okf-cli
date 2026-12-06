@@ -1,6 +1,6 @@
 ---
 title: "okf tui: terminal UI"
-description: "okf tui opens a keyboard-first terminal UI on the catalogue root: search with result list and detail pane, keys, the [tui] settings and how to open it as a herdr popup."
+description: "okf tui opens a keyboard-first terminal UI on the catalogue root: search with result list and preview pane, keys, the [tui] settings and how to open it as a herdr popup."
 ---
 
 # `okf tui`
@@ -29,21 +29,25 @@ The TUI starts on the search screen. The header shows the active root. The query
 
 ## Search
 
-Type a query and press `enter`. The search runs only on `enter`, never while you type. It is `okf find <query> --limit 50` on the active root, run in the same process: the list shows the same hits in the same order, at most 50, and scrolls. The semantic arm and its embedding call run as for `okf find`.
+The search runs without a query: the list shows every concept of the root, sorted by title, at most 50. The title reads `Results · 50 of <total>` when the list is cut. Type a query and the search runs after a pause of 150 ms, lexically (no embedding call). `enter` searches hybrid: it is `okf find <query> --limit 50` on the active root, run in the same process, with the semantic arm and its embedding call as for `okf find`.
 
 - The search runs in the background. The TUI keeps reacting to keys and shows a spinner and `searching` at the right end of the query row until the answer arrives.
-- After `enter` the focus moves to the result list. Press `/` to edit the query again and `enter` to search again. A new search replaces the list. The answer of an older search never replaces a newer one.
-- The warnings `okf find` prints as `note:` lines on stderr (an absent or stale index, a skipped semantic arm) show as a toast, each text once per session. The note that the semantic arm owns the ranking does not show; the provenance row of each hit says it.
+- After `enter` the focus moves to the result list. Press `/` to edit the query again. A new search replaces the list. The answer of an older search never replaces a newer one.
+- The warnings `okf find` prints as `note:` lines on stderr (an absent or stale index, a skipped semantic arm) show as a toast, each text once per session. The note that the semantic arm owns the ranking does not show; the `Provenance` card of each hit says it.
 - A search without a hit says `No hits for "<query>".` in the list area.
 
-The result list shows title, type and bundle of every hit. The detail pane at the right shows the focused hit:
+The result list shows the title of every hit; type and bundle stand in the preview. The `Preview` pane at the right shows the focused hit as read-only cards, laid out as the glossary preview:
 
-- type, bundle, tags (from the frontmatter), provenance (`lexical` or `semantic`), trust tier and stale flag. The tier reads `unverified (verified before the last change)` when every `verified` event is older than `generated.at`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A concept with a `status` shows it, and a deprecated one adds `superseded by <target>` when `superseded_by` is set; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists;
-- the absolute path `<root>/<path>.md`, which identifies the hit;
-- description and snippet;
-- the table of contents: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3.
+- a head card `Title · Bundle` with the type as a badge in its top border;
+- two rows of two cards: `Tier` and `Status`, then `Stale` and `Provenance` (`lexical` or `semantic`); a missing `status` shows `-`. The stale flag is `no`, `yes` or `malformed` (a `stale_after` that is no timestamp). A deprecated status shows in the warning colour; a deprecated hit carries a `[deprecated]` badge in the result and buffer lists. In a narrow pane the cards of a row stack;
+- the card `Superseded by` with the target, when `superseded_by` is set, and the card `Verified` with `before the last change`, when every `verified` event is older than `generated.at`;
+- the cards `Tags` (from the frontmatter), `Path` (the absolute path `<root>/<path>.md`, which identifies the hit), `Description` and `Snippet`;
+- the card `Marker`, only for a glossary marker or term entry in the buffer;
+- the card `Contents`, only for a concept with a file: the H2 and H3 headings in document order, the headings of `okf toc <path> --level 0` at levels 2 and 3, the H3 indented.
 
-`v` cycles the body between list and detail side by side, the list alone and the detail alone; `V` cycles back. `ctrl+d` and `ctrl+u` scroll a detail pane that is taller than the screen.
+A value that is missing shows as `-`. The buffer view shows the same preview for the entry under the cursor.
+
+`v` cycles the layout of every view: list and preview side by side (split), the preview alone, the wide list (list 65 %); `V` cycles back. `pgup` and `pgdn` page a preview pane that is taller than the screen. A change of layout keeps the focus in a region that is still shown.
 
 ## Filters
 
@@ -87,7 +91,7 @@ The TUI remembers a root when it starts on it or switches to it. The list is in 
 
 ## Open a hit in the editor
 
-`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the detail pane shows the changed type, description, tags, snippet and headings. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
+`e` on a focused hit opens its file in the editor and suspends the TUI. When the editor exits, the TUI comes back with the same root, query, hit list, order and focus, and reads that one hit again from disk: the preview pane shows the changed type, description, tags, snippet and headings. If the editor exits with an error, the TUI shows a red message and keeps the session. If the file is gone afterwards, the row stays and a red message says so.
 
 The editor is the first of these that is set:
 
@@ -105,13 +109,13 @@ The session buffer collects hits across searches and roots, so that you can carr
 - `space` on the focused hit adds it to the buffer; a second `space` removes it. A buffered hit carries a `◆` in the result list. The header shows the number of entries as `buffer N`.
 - A file is one entry. The identity is the absolute path with symlinks resolved, so the same file found by a later search, or under another spelling of the root (a symlink, a trailing slash), shows as buffered and is never added twice.
 - The buffer keeps its entries across new searches, and across a change of the root. Every entry keeps a snapshot of title, absolute path, type, bundle, tags, description, snippet, provenance, tier, stale flag, status and `superseded_by`, so it survives a root change. Editing a buffered hit with `e` refreshes its snapshot.
-- `n` opens a text area for the note of the focused hit. A hit that is not buffered yet joins the buffer when you save a note that is not empty. `ctrl+s` saves, `esc` cancels, `ctrl+e` opens the text in the editor and puts the edited text back into the text area when the editor exits. Enter starts a new line. Saving an empty note removes the note and keeps the entry.
-- `b` opens the buffer view. It lists the entries in the order they were added, each with title, type, bundle and a `✎` marker when the entry has a note. At the right, the `Preview` pane shows the entry under the cursor as the search screen shows a hit: type, bundle, tags, provenance, tier, stale flag, the absolute path, description, snippet and the table of contents. Below, the `Note` pane shows only the note of that entry, or `No note, press n to write one.` when it has none. The path does not appear in the `Note` pane.
-- In the buffer view: `j`/`k` move (the preview scrolls back to the top), `ctrl+d` and `ctrl+u` scroll a preview that is taller than its pane, `x` removes the entry under the cursor, `n` writes its note, `c` clears the whole buffer after a red confirm dialog (`enter` or `y` clears, `esc` or `n` keeps the buffer), and `b` or `esc` goes back to the search.
+- `n` opens a text area for the note of the focused hit. A hit that is not buffered yet joins the buffer when you save a note that is not empty. `enter` saves, `ctrl+j` or `alt+enter` starts a new line, `esc` cancels, `ctrl+e` opens the text in the editor and puts the edited text back into the text area when the editor exits. Saving an empty note removes the note and keeps the entry.
+- `B` opens the buffer view. It lists the entries in the order they were added, each with title, type, bundle and a `✎` marker when the entry has a note. At the right, the `Preview` pane shows the entry under the cursor as the search screen shows a hit: type, bundle, tags, provenance, tier, stale flag, the absolute path, description, snippet and the table of contents. Below, the `Note` pane shows only the note of that entry, or `No note, press n to write one.` when it has none. The path does not appear in the `Note` pane.
+- In the buffer view: `j`/`k` move (the preview scrolls back to the top), `pgup` and `pgdn` page a preview that is taller than its pane, `x` removes the entry under the cursor, `n` writes its note, `C` clears the whole buffer after a red confirm dialog (`enter` or `y` clears, `esc` or `n` keeps the buffer), and `esc` goes back to the search.
 
 ## Hand-off
 
-`ctrl+s` hands the buffer to an agent, `y` copies it to the clipboard. Both work on the search screen (outside the query field for `y`, which types there) and in the buffer view. In the note text area `ctrl+s` still saves the note. An empty buffer sends and copies nothing; a message says so.
+`A` hands the buffer to an agent, `y` copies it to the clipboard. Both work in every view outside the text fields, which type the letters. An empty buffer sends and copies nothing; a message says so.
 
 The text is Markdown, one block per entry in buffer order, under the header `Fundstellen aus okf (<n>)`:
 
@@ -136,7 +140,7 @@ type: note · bundle: handbook
 - The note stands verbatim under a `## Notes` heading after a blank line. An entry without a note has no Notes heading.
 - The path is absolute (`@<path>`), so an agent opens the file from any directory. A glossary marker entry has no file: it has no `@` line, and the two marker lines stand where the description would.
 
-`ctrl+s` picks the target from what herdr reports:
+`A` picks the target from what herdr reports:
 
 1. The pane under the popup (`HERDR_ACTIVE_PANE_ID`) runs an agent: the text goes into that pane, **without Enter**, the pane gets the focus, and the TUI exits. A `working` agent gets the text too.
 2. The pane under the popup runs no agent: a picker lists the agents of `herdr agent list` with agent, status, title and directory; the agents of the current workspace come first. `↑`/`↓` choose, `enter` sends (text, focus, exit as above), `esc` closes the picker. Agents in state `blocked` wait at an approval or question dialog: the picker shows them grey and `enter` on one sends nothing. The same holds for a `blocked` agent under the popup: it is not sent to, and the picker opens.
@@ -148,40 +152,40 @@ The clipboard is set by an OSC 52 escape sequence (also inside tmux and screen) 
 
 ## Maintenance tasks
 
-Press `t` on a focused hit in the result list to record a maintenance task about that concept in your own tracker, without leaving the TUI. A text area opens: the first line is the title, the rest is the body. `ctrl+s` saves, `esc` cancels, `ctrl+e` edits the text in the editor. Enter starts a new line. A text without a title is refused with a message and the box stays open.
+Press `t` on a focused hit in the result list to record a maintenance task about that concept in your own tracker, without leaving the TUI. A text area opens: the first line is the title, the rest is the body. `enter` saves, `ctrl+j` or `alt+enter` starts a new line, `esc` cancels, `ctrl+e` edits the text in the editor. A text without a title is refused with a message and the box stays open.
 
 The tracker is the `[tui.tracker]` table of the user config; the section `[tui.tracker]` under Settings below describes the two kinds (`command` and `file`), the `OKF_TASK_*` variables and examples. Without a valid `[tui.tracker]`, `t` opens no text area and says what is wrong and which config file to change.
 
 - Saving runs in the background; the TUI keeps reacting to keys. A blue message reports the result: the first stdout line of the command, or the file that got the line.
 - Root, query, result list, focus and buffer stay as they were, and you are on the same hit afterwards. A task never enters the session buffer.
 - The `file` kind appends one Obsidian Tasks line, then the body as lines indented by two blanks; blank body lines are dropped: `- [ ] <title> [<bundle>/<id>](<absolute path>) ➕ <YYYY-MM-DD>`. A body line that starts like a task (`- [ ]`, `* [x]`, `1. [ ]`) gets its `[` escaped (`- \[ ]`), so one save is one task. A path with a blank or a parenthesis stands in `<...>` in the link.
-- If the command exits non-zero, a red message shows its stderr (shortened to 400 characters) and the text area opens again with the text you wrote, so `ctrl+s` retries. `esc` drops the text. If another overlay is open when the failure arrives (a note box, the help, a second task box), it stays as it is; the red message names the failed task and you write it again.
+- If the command exits non-zero, a red message shows its stderr (shortened to 400 characters) and the text area opens again with the text you wrote, so `enter` retries. `esc` drops the text. If another overlay is open when the failure arrives (a note box, the help, a second task box), it stays as it is; the red message names the failed task and you write it again.
 
 ## Keys
 
-Inside the query field the letter keys type, so `q` and `?` are text there; the header names `ctrl+k` for the command center, where `help` is one of the entries. Press `esc` to leave the field, then the global keys work.
+Inside the query field the letter keys type, so `q` and `?` are text there; the header names `ctrl+k` for the command center, where `show: help` is one of the entries. Press `esc` to clear the field and leave it, then the global keys work.
 
 | Key | Action |
 |---|---|
 | `ctrl+k` | Command center, from every view, also inside the query field. See below. |
-| `?` | Help overlay, generated from the key map. Outside the query field; the command center has `help` everywhere. |
+| `?` | Help overlay, generated from the key map. Outside the query field; the command center has `show: help` everywhere. |
 | `q` | Quit. A dialog asks first: `enter` or `y` quits, `esc` or `n` cancels. |
 | `ctrl+c` | Quit at once, without a dialog, from every state. |
 | `tab`, `shift+tab` | Move the focus to the next or previous part of the screen. |
-| `enter` | In the query field: search. |
+| `S`, `L`, `T`, `Y`, `B` | Switch to Search, Glossary, Tags, Types or Buffer from any view. Inert in text and filter fields. There is no key to go back; use the `esc` ladder. |
+| `enter` | In the query field: search hybrid. |
 | `j`, `k`, `↓`, `↑` | In the result list: focus the next or previous hit. |
 | `g`, `G` | In the result list: first or last hit. |
 | `e` | In the result list: open the focused hit in the editor. |
 | `t` | In the result list: record a maintenance task on the focused hit in the tracker. |
-| `space` | In the result list: add the focused hit to the buffer, or remove it. |
+| `space` | In the result list and in the glossary tree: add the focused hit, glossary term or collection marker to the buffer, or remove it. |
 | `n` | In the result list and in the buffer view: write the note of the focused hit or entry. |
-| `b` | In the result list: open the buffer view. In the buffer view: back to the search. |
-| `ctrl+s` | In the result list and in the buffer view: hand the buffer to an agent pane, else to the clipboard. |
-| `y` | In the result list and in the buffer view: copy the buffer to the clipboard. |
-| `x`, `c` | In the buffer view: remove the entry, or clear the buffer after a confirm dialog. |
-| `ctrl+s`, `ctrl+e` | In the note text area: save, or edit the text in the editor. `esc` cancels. |
-| `v`, `V` | Next or previous layout: list and detail, list, detail. |
-| `ctrl+d`, `ctrl+u` | Scroll the detail pane, or in the buffer view the preview pane, down or up. |
+| `A` | In every view: hand the buffer to an agent pane, else to the clipboard. |
+| `y` | In every view: copy the buffer to the clipboard. |
+| `x`, `C` | In the buffer view: remove the entry, or clear the buffer after a confirm dialog. |
+| `enter`, `ctrl+j`/`alt+enter`, `ctrl+e` | In a text box: save, new line, edit the text in the editor. `esc` cancels. |
+| `v`, `V` | Next or previous layout: split, detail only, wide list. Every view. |
+| `pgup`, `pgdn` | Page the `Preview` pane. |
 | `/` | Focus the query field. |
 | `f` | Focus the filter bar, on its root field. Outside the query field only. |
 | `←`/`h`, `→`/`l` | In the filter bar: previous or next field. |
@@ -189,20 +193,30 @@ Inside the query field the letter keys type, so `q` and `?` are text there; the 
 | `space`, `x` | In a value menu: select or deselect the value under the cursor. |
 | `/` | In a value menu or the root menu: type a query that narrows the list. |
 | `X` | Clear every filter but the root. Outside the query field only. |
-| `r` | Refresh an index: a dialog offers the lexical or the semantic index. Outside the query field only. |
-| `esc` | Leave the query field. Outside it, dismiss a sticky message. Close an overlay. |
+| `r` | Refresh both indexes: lexical, then semantic after a confirm. Outside the query field only. |
+| `esc` | Walk back one step: clear the query field and leave it, leave the filter bar, go from detail to list, clear query and filters, leave the view. At the search root it does nothing but dismiss a sticky message. Close an overlay. |
 
-A sticky message shows `esc: dismiss` and goes away by itself after 15 seconds.
+A sticky message shows `esc: dismiss` and stays until you press `esc`.
 
 One overlay is open at a time and takes every key until it closes. The help overlay scrolls with `↑`/`↓`/`pgup`/`pgdn`, and `/` searches it.
 
 ## Command center
 
-`ctrl+k` opens a floating list of every action of the key map and every view, named `<verb>: <object>` (`add: note`, `add: task`, `view: buffer`, `view: types`, `view: tags`, `refresh: index`, `copy: buffer`, `send: buffer`, `help`, `quit`, ...). The key of an action stands at the right of its row. Type to filter fuzzily (the letters of the filter must appear in the name in order), `↑`/`↓` select, `enter` runs the entry, `esc` or `ctrl+k` closes the list. An open overlay keeps `ctrl+k`: no second overlay opens on top of it.
+`ctrl+k` opens a floating list of every action of the key map and every view, named `<verb>: <object>` (`add: note`, `add: task`, `view: buffer`, `view: types`, `view: tags`, `refresh: indexes`, `copy: buffer`, `send: buffer`, `show: help`, `app: quit`, ...). The key of an action stands at the right of its row. Type to filter fuzzily (the letters of the filter must appear in the name in order), `↑`/`↓` select, `enter` runs the entry, `esc` or `ctrl+k` closes the list. An open overlay keeps `ctrl+k`: no second overlay opens on top of it.
 
-An entry runs what its key runs, wherever the focus was: `add: note` opens the note box of the focused hit, `help` opens the help. An entry that needs a hit says so in a message when there is none; the buffer-view entries `remove: entry` and `clear: buffer` say that they work in the buffer view. The glossary entries `rename: entry`, `remove: register entry` and `add: block marker` press `R`, `D` and `m` and say that they work in the glossary view when it is not open; like the keys, they act only on the entry under the cursor.
+An entry runs what its key runs, wherever the focus was: `add: note` opens the note box of the focused hit, `show: help` opens the help. An entry that needs a hit says so in a message when there is none; the buffer-view entries `remove: entry` and `clear: buffer` say that they work in the buffer view. The glossary entries `rename: entry`, and `remove: register entry` press `R` and `D` and say that they work in the glossary view when it is not open; like the keys, they act only on the entry under the cursor.
 
-The two views `view: types` and `view: tags` open only from the command center. `view: types` lists the types of the catalogue's `TYPES.md` with their descriptions, read as `okf info` reads the file. `view: tags` lists the tags with their usage counts, most used first, as `okf tags` lists them. Each view is one pane, titled `Types` or `Tags`, in the same frame as the other panes. `j`/`k` move, `g`/`G` jump, `esc` goes back to the search.
+The command center lists only the commands that apply in the current view, so `view: …` leaves out the open view and `edit: hit` is absent when the search has no hit.
+
+## Tags and Types views
+
+`T` opens the Tags view, `Y` the Types view, from any view. Both have a query box, a list and a preview, in the layouts of every view.
+
+- The list shows `tag  count` (Tags, most used first) or `name  count  description` (Types, from `TYPES.md`, read as `okf info` reads it). A type in use that `TYPES.md` lacks reads `(not in TYPES.md)`; a type with no concept has count 0. The preview titled `Concepts · <value>` lists the concepts with the value under the cursor; for a type it starts with the description.
+- `/` focuses the query box. Every change narrows the list live: a case-ignored substring match with `*` and `?`.
+- `enter` sets exactly that value as the filter of its field in the search (other fields stay) and goes to the search, with the focus on the list. A value the filter cannot express shows `Cannot filter by <value>` and stays in the view.
+- `space` does nothing here; select several values in the filter menu of the search.
+- `esc` follows the ladder: query box, preview to list, clear the query, back to the search.
 
 ## Glossary view
 
@@ -211,37 +225,38 @@ The two views `view: types` and `view: tags` open only from the command center. 
 - A collection lists its nested collections and collection references, then its terms: the members, and below each member its descendants, dimmed and marked `inherited`. A term reference stands at its place as the term it points at, tagged with the origin project (`[ext] referenced`), and the own children of that term stand below it.
 - A collection reference lists the terms its origin collection brings, nested by their parents, members plain and descendants `inherited`. Its detail names the project the reference finally ends in and the write lock; a project the host does not give is a line `register X is not available`.
 - `Hierarchy (all terms)` holds every own term and term reference by its parents, so a term in no collection is found there. At a KC root it lists the published terms, as `okf glossary list` does.
-- The detail pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
+- The `Preview` pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
 - There is no root node for an included project, and no work list of the old model (no candidate, usage or undiscussed list, no status filter).
 
 | Key | Action |
 | --- | --- |
 | `j`/`k`, `g`/`G` | Move the cursor, jump to the first or last row. |
-| `enter`, `space` | Open or close the node under the cursor. |
-| `→`/`l`, `←`/`h` | Open the node. Close it, or go to its parent when it is closed. |
-| `f` | Step the filter `Show`: All, Own only, Referenced only. |
-| `a` | Set or unset the search filter `all registers` (only with `Show: All`). |
-| `/` | Focus the query field of the view; `enter` applies it, `esc` drops it, `tab` leaves it. |
-| `R` | Rename the own term or collection under the cursor: name field, then the plan, then confirm. |
+| `enter` | Open or close the node under the cursor; on a node without children it does nothing. |
+| `→`/`l`, `←`/`h` | Open the node. Close it; on a leaf or a closed node it does nothing. |
+| `f` | Focus the filter bar with the fields `Show` (All, Own only, Referenced only) and `Registers` (all registers, only with `Show: All`). `←`/`→` move between the fields, `enter` opens the value menu, `esc` leaves the bar. |
+| `X` | Reset `Show` and `Registers` to their defaults. |
+| `/` | Focus the query field of the view; it filters live, `esc` clears it, `tab` leaves it. |
+| `R` | Rename the own entry: name field, plan, confirm; the head card shows `(R)` when it acts. |
+| `O` | Open the source project of a foreign entry; the head card shows `(O)` when it acts. |
 | `D` | Remove the own entry under the cursor: the plan, then confirm, or the refusal with every place. |
 | `s`, `n` | Own term: set Status (draft term only) or Language-neutral in a value menu; saves at once. |
-| `c`, `d` | Own term: edit Summary or Description in the text box; `ctrl+s` saves at once. |
-| `i`, `x`, `u` | Own term: edit Aliases, Avoid or References in the line editor; `ctrl+s` saves at once. |
-| `p`, `o` | Own term: edit Parents or Collections (Relations card) in the line editor; `ctrl+s` saves at once. |
-| `m` | Put the marker pair of the own collection or collection reference under the cursor into the buffer. |
-| `ctrl+d`, `ctrl+u` | Scroll the detail pane. |
-| `v`, `V` | Next or previous layout: narrow tree, cards only, wide tree. The cursor stays on its node. |
-| `b`, `esc` | Back to the search. |
+| `c`, `d` | Own term: edit Summary or Description in the text box; `enter` saves at once. |
+| `i`, `x`, `u` | Own term: edit Aliases, Avoid or References in the line editor; `enter` saves at once. |
+| `p`, `o` | Own term: edit Parents or Collections (Relations card) in the line editor; `enter` saves at once. |
+| `space` | Put the term, or the marker pair of the collection or collection reference under the cursor, into the buffer; again removes it. |
+| `pgup`, `pgdn` | Page the `Preview` pane. |
+| `v`, `V` | Next or previous layout: split, detail only, wide list; as in every view. The cursor stays on its node. |
+| `esc` | Walk the ladder: clear the query field, then the query, then back to the previous view (the search, or the jump origin). |
 
 - `all registers` lists the terms of included projects that the own project does not reference, as `available` under `Hierarchy (all terms)`. A foreign draft never shows.
-- **Edit in the cards**: an own term shows its keys in the card frames, `s` Status and `n` Language-neutral in the bottom frame (cards of fixed height, with a dropdown arrow `▾`), `c` Summary and `d` Description in the top frame (cards whose height follows the content). Part of, membership and the head card have no key, and a term of another register has none (write lock). `s` and `n` open a value menu: `↑`/`↓` move, `enter` saves the choice, `esc` closes; the status menu offers only what `set` takes (a draft can become approved). An approved term has no status to move to: its Status card shows no `(s)` and no `▾`, and `s` does nothing. `c` and `d` open the text box, which keeps line breaks: `ctrl+s` saves, `ctrl+e` hands the text to `$EDITOR`, `esc` drops it. Each save is one `okf glossary set` with that one field, the same plan and write as the CLI; no key renames. A save that breaks something in another register opens a confirmation box that lists those places: `enter` writes anyway, `esc` discards. A warning of the own register is written at once and named in the notice; a refusal writes nothing and shows its reasons.
-- **Line editor** (`i` Aliases, `x` Avoid, `p` Parents, `o` Collections, `u` References): the text box with one value per line, in the syntax of the CLI: an alias as `name@lang`, a reference as `type=target`, a parent or collection as its pointer (the handle, or `handle#id` of the term a term reference points at; a name or alias works too). Add, change or delete lines; blank lines are dropped. A value holds no comma: the CLI splits list values at commas, so a comma in a line makes two values. `ctrl+s` saves changed values at once as one `okf glossary set <term> <field>=<v1>, <v2>`, the same plan as the CLI; unchanged values write nothing. `esc` discards. Collections is no field of `set`, and its editor, titled `direct memberships`, lists and changes the direct memberships only (the Collections line of the Relations card marks a membership through a nested collection, a parent or a collection reference with ` (indirect)`, in plain text): the lines are compared by collection (a name and a handle of the same collection are equal, a collection named twice counts once); each dropped collection is one `okf glossary unassign`, each new one an `okf glossary assign`, in that order. All of them are planned before the first write: a refusal in any step writes nothing, and the findings of every step stand in one confirmation box, where `esc` discards them all. A failure while writing (the register changed, an I/O error) can leave earlier steps written; the notice then reads "Partly written: k of n steps". A refused value shows its reasons and writes nothing; a change that breaks another register opens the confirmation box. The keys stand only in the frames (Aliases and Avoid in the bottom frame, `(p) (o)` of Relations and `(u)` of References in the top frame); the footer leaves them out, and the help overlay (`?`) lists them. Only Status and Language-neutral, which open a value menu, show the dropdown arrow `▾`.
+- **Edit in the cards**: an own term shows its keys in the card frames, `s` Status and `n` Language-neutral in the bottom frame (cards of fixed height, with a dropdown arrow `▾`), `c` Summary and `d` Description in the top frame (cards whose height follows the content). Part of, membership and the head card have no key, and a term of another register has none (write lock). `s` and `n` open a value menu: `↑`/`↓` move, `enter` saves the choice, `esc` closes; the status menu offers only what `set` takes (a draft can become approved). An approved term has no status to move to: its Status card shows no `(s)` and no `▾`, and `s` does nothing. `c` and `d` open the text box, which keeps line breaks: `enter` saves, `ctrl+j` starts a new line, `ctrl+e` hands the text to `$EDITOR`, `esc` drops it. Each save is one `okf glossary set` with that one field, the same plan and write as the CLI; no key renames. A save that breaks something in another register opens a confirmation box that lists those places: `enter` writes anyway, `esc` discards. A warning of the own register is written at once and named in the notice; a refusal writes nothing and shows its reasons.
+- **Line editor** (`i` Aliases, `x` Avoid, `p` Parents, `o` Collections, `u` References): the text box with one value per line, in the syntax of the CLI: an alias as `name@lang`, a reference as `type=target`, a parent or collection as its pointer (the handle, or `handle#id` of the term a term reference points at; a name or alias works too). Add, change or delete lines; blank lines are dropped. A value holds no comma: the CLI splits list values at commas, so a comma in a line makes two values. `enter` saves changed values at once as one `okf glossary set <term> <field>=<v1>, <v2>`, the same plan as the CLI; unchanged values write nothing. `esc` discards. Collections is no field of `set`, and its editor, titled `direct memberships`, lists and changes the direct memberships only (the Collections line of the Relations card marks a membership through a nested collection, a parent or a collection reference with ` (inherited)`, in plain text): the lines are compared by collection (a name and a handle of the same collection are equal, a collection named twice counts once); each dropped collection is one `okf glossary unassign`, each new one an `okf glossary assign`, in that order. All of them are planned before the first write: a refusal in any step writes nothing, and the findings of every step stand in one confirmation box, where `esc` discards them all. A failure while writing (the register changed, an I/O error) can leave earlier steps written; the notice then reads "Partly written: k of n steps". A refused value shows its reasons and writes nothing; a change that breaks another register opens the confirmation box. The keys stand only in the frames (Aliases and Avoid in the bottom frame, `(p) (o)` of Relations and `(u)` of References in the top frame); the footer leaves them out, and the help overlay (`?`) lists them. Only Status and Language-neutral, which open a value menu, show the dropdown arrow `▾`.
 - **Rename** (`R`): the dialog asks for the new name, filled with the current one. `enter` shows the plan of `okf glossary rename`: the new and the old handle (the ID stays) and the files the rename rewrites, the register and every document or schema extension of the root that holds the old handle. `enter` or `y` writes it, the same changes as `okf glossary rename <entry> <name>`; `esc` or `n` goes back to the name field and `esc` there closes the dialog. A name the core refuses (a name another term holds, a collection slug in use) shows its reasons and writes nothing. The dialog plans on `enter`, not per keystroke, because the plan reads every Markdown file of the root.
 - **Remove** (`D`): the dialog shows the plan of `okf glossary remove` and always asks before it writes: `enter` or `y` leaves the tombstone `{id, kind: removed}` in the register, `esc` or `n` writes nothing. While `impact` lists a use of the entry (a child, a membership, a document block, a reference in another project), the dialog shows the refusal instead, with every place and what was not checked, and nothing is written; there is no force. `↑`/`↓` scroll a long list.
 - After a card save, a rename or a remove writes, the tree is read again, and the cursor keeps its row. This also holds when the register changed since the plan (the core then writes nothing and a message says so).
-- **Marker** (`m`): the collection under the cursor puts its empty marker pair, `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->`, into the buffer as an entry without a file. The TUI offers no document picker: place the pair in a Markdown document, from the buffer (`y`, `ctrl+s`) or by hand, then run `okf glossary update`, which fills the block with what `okf glossary render <collection>` prints. A second `m` on the same collection adds nothing.
-- `R` and `D` act on entries of the own project only (`R` on a term or collection, `D` on any own entry); the footer shows them only there, and the core still decides.
-- The query field of the glossary view is its own; the search screen keeps its text. Applied, the query keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` drops text that was not applied.
+- **Marker** (`space`): the collection under the cursor puts its empty marker pair, `<!-- okf:glossary <handle> -->` and `<!-- /okf:glossary -->`, into the buffer as an entry without a file. The TUI offers no document picker: place the pair in a Markdown document, from the buffer (`y`, `A`) or by hand, then run `okf glossary update`, which fills the block with what `okf glossary render <collection>` prints. A second `space` on the same collection removes the entry. `space` on a term puts the term, as `handle#id` with name and summary, into the buffer as an entry of type `glossary term`.
+- `R` and `D` act on entries of the own project only (`R` on a term or collection, `D` on any own entry); the head card shows `(R)` only there and `(O)` on a foreign entry, the footer never changes with the row, and the core still decides.
+- The query field of the glossary view is its own; the search screen keeps its text. The query applies live and keeps the terms whose name, alias or summary holds the text, and the ones `okf glossary show` finds for it (ID, handle, discouraged name). `esc` clears it first, then leaves the view.
 
 ## Index dots and refresh
 
@@ -254,12 +269,12 @@ The right part of the header shows two labelled dots, one for the lexical (FTS) 
 | red | absent | absent |
 | grey | not checked yet | unavailable: the variable named in `key_env` of `[embedding]` is not set |
 
-A half-filled dot (`◐`) means a check or a refresh of that index is running; it keeps its colour until the result is in. The dots are half filled from the start until the first check returns. Choosing a refresh while the check or another refresh of the same index is running starts nothing and shows a message; press `r` again when the dot is full.
+A half-filled dot (`◐`) means a check or a refresh of that index is running; it keeps its colour until the result is in. The dots are half filled from the start until the first check returns. Pressing `r` while a check or refresh is running starts nothing and shows a message; press `r` again when the dot is full.
 
-Press `r` outside the query field and choose:
+Press `r` outside the query field. It refreshes both indexes in a chain:
 
-- `l` rebuilds the lexical index at once, as `okf build-index` does. A new index keeps the choice of the current one (with or without topics).
-- `s` embeds the concepts without a current embedding, as `okf build-semantic-index` does. A dialog names the number of concepts first and sends nothing to the embedding endpoint until you confirm with `enter` or `y`. Without the variable named in `key_env` the choice shows a message that names it and nothing runs.
+- First the lexical index is rebuilt at once, as `okf build-index` does. A new index keeps the choice of the current one (with or without topics).
+- Then the concepts without a current embedding are embedded, as `okf build-semantic-index` does. A dialog names the number of concepts first and sends nothing to the embedding endpoint until you confirm with `enter` or `y`; `esc` or `n` skips it. Without the variable named in `key_env` the chain ends after the lexical step with a sticky warning that names the variable. With nothing to embed the message reads `Indexes current`.
 
 Both refreshes run in the background. A message reports the end and the dot is checked again, so it turns green on success. If a refresh fails, the dot keeps its colour and a red message shows the error; `esc` outside the query field dismisses it.
 

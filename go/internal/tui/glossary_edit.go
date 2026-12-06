@@ -122,52 +122,94 @@ func (m model) keyCard(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 // editField opens the editor of field f of the own term n: the value menu, the text box, or the
 // text box as a line editor. A card key and enter on the focused field both land here.
 func (m model) editField(n *gnode, f cardField) (tea.Model, tea.Cmd) {
-	edit := fieldEdit{term: m.gloss.set.Own.HandleOf(n.rec) + "#" + n.rec.ID, name: n.rec.Name, field: f.field}
-	save := func(m model, c string) (tea.Model, tea.Cmd) { return m.saveField(edit, c) }
+	save := func(m model, c string) (tea.Model, tea.Cmd) { return m.saveField(m.fieldEdit(n.rec, f), c) }
 	switch f.field {
 	case "status":
-		next := m.openValueMenu("Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status, saveHint, save)
+		next := m.openValueMenu("Status", []string{n.rec.Status, glossary.StatusApproved}, n.rec.Status, "save", save)
 		return next, nil
 	case "language_neutral":
-		next := m.openValueMenu("Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral), saveHint, save)
+		next := m.openValueMenu("Language-neutral", []string{"true", "false"}, fmt.Sprint(n.rec.LanguageNeutral), "save", save)
 		return next, nil
-	case "summary", "description":
-		was := n.rec.Summary
-		if f.field == "description" {
-			was = n.rec.Description
+	}
+	next, cmd := m.openCardText(n.rec.ID, f, m.cardText(n.rec, f))
+	return next, cmd
+}
+
+// fieldEdit names field f of the own term rec.
+func (m model) fieldEdit(rec *glossary.Record, f cardField) fieldEdit {
+	return fieldEdit{term: m.gloss.set.Own.HandleOf(rec) + "#" + rec.ID, name: rec.Name, field: f.field}
+}
+
+// ownTerm is the term of the own register with the ID, nil when the register holds none (any
+// more).
+func (m model) ownTerm(id string) *glossary.Record {
+	for _, rec := range m.gloss.set.Own.ByID(id) {
+		if rec.Kind == glossary.KindTerm {
+			return rec
 		}
-		next, cmd := m.openText("card", f.label+": "+n.rec.Name, was, func(m model, text string) (model, tea.Cmd) {
-			// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
-			if text == strings.ReplaceAll(was, "\t", "    ") {
+	}
+	return nil
+}
+
+// cardText is the text of the text field f of rec as the box shows it: the text itself, or the
+// values of a multi-value field, one per line.
+func (m model) cardText(rec *glossary.Record, f cardField) string {
+	switch f.field {
+	case "summary":
+		return rec.Summary
+	case "description":
+		return rec.Description
+	}
+	return strings.Join(m.listValues(rec, f.field), "\n")
+}
+
+// openCardText opens the text box of the field f of the own term with the ID id and the text
+// initial: the register's text on opening, the typed text when a save came back (FRM-39). A save
+// that the core refuses, or whose write fails, opens the box again with the text (fieldPlan.retry).
+// The closures hold values only and find the term again in the register of the moment: a term that
+// is gone is a toast that names the text, which the author keeps.
+func (m model) openCardText(id string, f cardField, initial string) (model, tea.Cmd) {
+	rec := m.ownTerm(id)
+	if rec == nil {
+		return m.showToast(toastError, "Not written: the term is gone", f.label+" text: "+initial, true)
+	}
+	edit, was := m.fieldEdit(rec, f), m.cardText(rec, f)
+	isText := f.field == "summary" || f.field == "description"
+	title := f.label + ": " + rec.Name
+	switch {
+	case f.field == "collections":
+		title = "Collections: " + rec.Name + " · direct memberships, one per line"
+	case !isText:
+		title = strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + rec.Name + " · one per line"
+	}
+	return m.openText("card", title, initial, func(m model, text string) (model, tea.Cmd) {
+		var r *fieldPlan
+		switch {
+		case !isText:
+			now := lineValues(text)
+			if slices.Equal(now, lineValues(was)) {
 				return m, nil
 			}
-			next, cmd := m.saveField(edit, text)
-			return next.(model), cmd
-		})
-		return next, cmd
-	}
-	was := m.listValues(n.rec, f.field)
-	title := strings.ToUpper(f.field[:1]) + f.field[1:] + ": " + n.rec.Name + " · one per line"
-	if f.field == "collections" {
-		title = "Collections: " + n.rec.Name + " · direct memberships, one per line"
-	}
-	next, cmd := m.openText("card", title, strings.Join(was, "\n"), func(m model, text string) (model, tea.Cmd) {
-		now := lineValues(text)
-		if slices.Equal(now, was) {
-			return m, nil
-		}
-		if f.field == "collections" {
-			changes := m.membershipChanges(n.rec.ID, now)
+			if f.field != "collections" {
+				r = m.planField(edit, strings.Join(now, ", "))
+				break
+			}
+			changes := m.membershipChanges(id, now)
 			if len(changes) == 0 { // the same collections, in another order or spelling
 				return m, nil
 			}
-			next, cmd := m.savePlan(m.planMembership(edit, changes))
-			return next.(model), cmd
+			r = m.planMembership(edit, changes)
+		// The text area shows a tab as four spaces: a text the author did not change keeps its tabs.
+		case text == strings.ReplaceAll(was, "\t", "    "):
+			return m, nil
+		default:
+			r = m.planField(edit, text)
 		}
-		next, cmd := m.saveField(edit, strings.Join(now, ", "))
+		r.draft = f.label + " text: " + text
+		r.retry = func(m model) (model, tea.Cmd) { return m.openCardText(id, f, text) }
+		next, cmd := m.savePlan(r)
 		return next.(model), cmd
 	})
-	return next, cmd
 }
 
 // listValues are the values of the multi-value field of rec, one per line, each as `set` (or
@@ -287,21 +329,18 @@ func (m model) planMembership(edit fieldEdit, changes []memberChange) *fieldPlan
 type fieldEdit struct{ term, name, field string }
 
 // valueMenu is the state of overlayValueMenu: the choices of one value, the cursor on one of them;
-// pick applies a new choice, hint is the footer of the box.
+// pick applies a new choice, verb is what enter does ("save" or "apply") in the footer of the box.
 type valueMenu struct {
 	pick    func(m model, choice string) (tea.Model, tea.Cmd)
-	hint    string
+	verb    string
 	title   string
 	options []string
 	current string
 	cursor  int
 }
 
-// saveHint is the hint of a value menu that saves its choice.
-const saveHint = "enter: save   esc: cancel"
-
-func (m model) openValueMenu(title string, options []string, current, hint string, pick func(model, string) (tea.Model, tea.Cmd)) model {
-	vm := valueMenu{pick: pick, hint: hint, title: title, options: options, current: current}
+func (m model) openValueMenu(title string, options []string, current, verb string, pick func(model, string) (tea.Model, tea.Cmd)) model {
+	vm := valueMenu{pick: pick, verb: verb, title: title, options: options, current: current}
 	for i, o := range options {
 		if o == current {
 			vm.cursor = i
@@ -341,11 +380,12 @@ func (m model) valueMenuBox() string {
 			row = theme.Accent.Render("▸ ") + theme.Header.Render(o)
 		}
 		if o == vm.current {
-			row += theme.Muted.Render(" (current)")
+			row += theme.Label.Render(" (current)")
 		}
 		rows[i] = row
 	}
-	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), vm.hint, clampModalWidth(32, m.width), theme.Mauve)
+	footer := renderBindings([]keybind.Binding{keys.Up, keys.Down, relabel(keys.Open, vm.verb), relabel(keys.Back, "cancel")})
+	return modalPanel("Set "+strings.ToLower(vm.title), strings.Join(rows, "\n"), footer, m.modalWidth(modalSmall), theme.BorderFocus)
 }
 
 // fieldPlan is the plan of one field save: one `set`, or for Collections the unassign and assign
@@ -353,6 +393,8 @@ func (m model) valueMenuBox() string {
 type fieldPlan struct {
 	edit  fieldEdit
 	plans []*glossary.Plan
+	retry func(model) (model, tea.Cmd) // reopens the box of the text; nil for a menu choice
+	draft string                       // names the typed text for a toast that cannot reopen the box
 }
 
 // refused is the first refused plan, nil when none is.
@@ -399,12 +441,18 @@ func (m model) saveField(edit fieldEdit, value string) (tea.Model, tea.Cmd) {
 	return m.savePlan(m.planField(edit, value))
 }
 
-// savePlan saves a planned field: a refusal is an error notice; a plan that breaks something in
-// another register waits in the confirmation box; any other plan is written at once.
+// savePlan saves a planned field: a refusal is an error notice and brings the typed text back; a
+// plan that breaks something in another register waits in the confirmation box; any other plan is
+// written at once.
 func (m model) savePlan(r *fieldPlan) (tea.Model, tea.Cmd) {
 	switch {
 	case r.refused() != nil:
-		return m.showToast(toastError, "Refused, nothing written", r.refused().RefusalText(), true)
+		m, toast := m.showToast(toastError, "Refused, nothing written", r.refused().RefusalText(), true)
+		if r.retry == nil {
+			return m, toast
+		}
+		m, box := r.retry(m)
+		return m, tea.Batch(toast, box)
 	case !r.changes():
 		return m.showToast(toastInfo, "No change", "The register already holds this value.", false)
 	case r.held():
@@ -414,24 +462,38 @@ func (m model) savePlan(r *fieldPlan) (tea.Model, tea.Cmd) {
 	return m.writeField(r)
 }
 
-// keyFieldConfirm handles a key while the confirmation box is open: enter writes, esc discards.
+// keyFieldConfirm handles a key while the confirmation box is open: enter or y writes, esc or n
+// discards (the box of the text comes back, where there is one), ↑/↓/pgup/pgdn scroll the findings.
+// While another write runs the box stays, so the plan is not lost.
 func (m model) keyFieldConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	r := m.pending
+	lines := m.fieldConfirmLines()
+	if scroll, ok := m.scrolled(msg, m.fieldScroll, len(lines)); ok {
+		m.fieldScroll = scroll
+		return m, nil
+	}
 	switch {
-	case keybind.Matches(msg, keys.Open):
-		m.overlay, m.pending = overlayNone, nil
+	case keybind.Matches(msg, keys.Confirm):
+		if m.writing {
+			return m.refuseWrite(nil)
+		}
+		m.overlay, m.pending, m.fieldScroll = overlayNone, nil, 0
 		return m.writeField(r)
-	case keybind.Matches(msg, keys.Back):
-		m.overlay, m.pending = overlayNone, nil
-		return m.showToast(toastInfo, "Discarded", "Nothing written.", false)
+	case keybind.Matches(msg, keys.Cancel):
+		m.overlay, m.pending, m.fieldScroll = overlayNone, nil, 0
+		m, toast := m.showToast(toastInfo, "Discarded", "Nothing written.", false)
+		if r.retry == nil {
+			return m, toast
+		}
+		m, box := r.retry(m)
+		return m, tea.Batch(toast, box)
 	}
 	return m, nil
 }
 
-// fieldConfirmBox lists what the held plan breaks in other registers; findings beyond the box end
-// in a count.
-func (m model) fieldConfirmBox() string {
-	w := m.stableWidth() - 4
+// fieldConfirmLines are the findings of the held plan, wrapped to the box.
+func (m model) fieldConfirmLines() []string {
+	w := m.modalWidth(modalLarge) - 4
 	var lines []string
 	for _, f := range m.pending.findings(true) {
 		for i, l := range strings.Split(wrapText(f, w-2), "\n") {
@@ -442,41 +504,139 @@ func (m model) fieldConfirmBox() string {
 			lines = append(lines, lead+l)
 		}
 	}
-	if rows := m.stableRows(); len(lines) > rows {
-		more := len(lines) - rows + 1
-		lines = append(lines[:rows-1], theme.Muted.Render(fmt.Sprintf("… %d more lines", more)))
-	}
-	footer := theme.Accent.Render("enter") + theme.Dim.Render(": write anyway   ") + theme.Accent.Render("esc") + theme.Dim.Render(": discard")
-	title := lipgloss.NewStyle().Foreground(theme.Yellow).Render("Changes in other registers: " + m.pending.edit.field + " of " + m.pending.edit.name)
-	return m.stableBox(title, strings.Join(lines, "\n"), footer, theme.Yellow)
+	return lines
 }
 
-// writeField applies the plans in order and reads the register again, after a write and after a
-// drift alike (the core then writes nothing), so the next save plans on the disk. The warnings of
-// the own register become the notice of the write.
+// fieldConfirmBox lists what the held plan breaks in other registers, scrolled by the user when
+// the findings are longer than the box.
+func (m model) fieldConfirmBox() string {
+	body := m.scrollBody(m.fieldConfirmLines(), m.fieldScroll)
+	footer := renderBindings([]keybind.Binding{relabel(keys.Confirm, "write anyway"), relabel(keys.Cancel, "discard")})
+	title := lipgloss.NewStyle().Foreground(theme.Warn).Render("Changes in other registers: " + m.pending.edit.field + " of " + m.pending.edit.name)
+	return m.stableBox(title, body, footer, theme.Warn)
+}
+
+// writeField starts the write of the plans in order, off the UI loop. The answer is
+// registerWrittenMsg (handleRegisterWritten).
 func (m model) writeField(r *fieldPlan) (tea.Model, tea.Cmd) {
-	var err error
-	written := 0
-	for _, p := range r.plans {
-		if err = p.Apply(m.root); err != nil {
-			break
+	next, cmd := m.startWrite(r.write(m.root))
+	return next, cmd
+}
+
+// registerWrite is one write to the registers of root: steps run in order and stop at the first
+// failure. done and context are the success toast, notices the non-blocking warnings that make it a
+// warning instead. retry, when set, puts back the box the user typed the text in: it runs when
+// the write failed and no other overlay is open, so the text is not lost (FRM-39); draft names
+// that text for the toast when it cannot.
+//
+// A write holds steps, not glossary.Plans: the rename is a glossary.RenamePlan, whose Apply also
+// rewrites documents and is no Plan. The glossary dialog is Large (modalLarge) because the plan
+// of a rename or remove is text that scrolls.
+type registerWrite struct {
+	root          string
+	steps         []func(root string) error
+	done, context string
+	notices       []string
+	retry         func(model) (model, tea.Cmd)
+	draft         string
+}
+
+// startWrite runs w off the UI loop. One write runs at a time: the plans of a second would be made
+// on a register the first is about to change, and the later answer would overwrite the earlier
+// one. While one runs, the new save is refused and its box comes back (refuseWrite).
+func (m model) startWrite(w registerWrite) (model, tea.Cmd) {
+	if m.writing {
+		return m.refuseWrite(w.retry)
+	}
+	m.writing = true
+	return m, writeRegisterCmd(w)
+}
+
+// refuseWrite is the toast of a save that came while a write runs. retry, when set, puts back the
+// box of the text; a box that stays open (a dialog) passes nil.
+func (m model) refuseWrite(retry func(model) (model, tea.Cmd)) (model, tea.Cmd) {
+	m, toast := m.showToast(toastWarn, "A write is still running", "Nothing written; save again when it has finished.", false)
+	if retry == nil || m.overlay != overlayNone {
+		return m, toast
+	}
+	m, box := retry(m)
+	return m, tea.Batch(toast, box)
+}
+
+// registerWrittenMsg is the answer of a registerWrite: how many steps landed, the failure of the
+// next one, and the registers read again from the disk (after a write and after a drift alike, the
+// core then writes nothing), so that the next save plans on the disk.
+type registerWrittenMsg struct {
+	registerWrite
+	written int
+	err     error
+	set     *glossary.Set
+	readErr error
+}
+
+// writeRegisterCmd runs w off the UI loop. It holds values only: the root and the plans, which
+// nothing else touches until the answer arrives.
+func writeRegisterCmd(w registerWrite) tea.Cmd {
+	return func() tea.Msg {
+		msg := registerWrittenMsg{registerWrite: w}
+		for _, step := range w.steps {
+			if msg.err = step(w.root); msg.err != nil {
+				break
+			}
+			msg.written++
 		}
-		written++
+		msg.set, msg.readErr = glossary.OpenAll(w.root)
+		return msg
 	}
-	set, readErr := glossary.OpenAll(m.root)
-	if readErr == nil {
-		m = m.reloadGlossary(set)
+}
+
+// handleRegisterWritten shows the result and ends the running write. An answer for another root
+// than the active one (fileID, as the root menu compares) only toasts, naming its root: the
+// glossary on screen is the one of the active root, and a box of the old root must not come back.
+// On a failure the box of the text comes back (registerWrite.retry); where another overlay is open,
+// that overlay stays and the toast names the text.
+func (m model) handleRegisterWritten(msg registerWrittenMsg) (model, tea.Cmd) {
+	m.writing = false
+	here := fileID(msg.root) == fileID(m.root)
+	if here && msg.readErr == nil {
+		m = m.reloadGlossary(msg.set)
 	}
+	kind, title, context, sticky := msg.outcome()
+	if !here {
+		context = strings.TrimSuffix(tildePath(msg.root)+"\n"+context, "\n")
+	}
+	if msg.err != nil && msg.draft != "" && (!here || msg.retry == nil || m.overlay != overlayNone) {
+		context += "\n" + msg.draft
+	}
+	m, toast := m.showToast(kind, title, context, sticky)
+	if msg.err == nil || !here || msg.retry == nil || m.overlay != overlayNone {
+		return m, toast
+	}
+	m, box := msg.retry(m)
+	return m, tea.Batch(toast, box)
+}
+
+// outcome is the toast of the answer.
+func (msg registerWrittenMsg) outcome() (kind toastKind, title, context string, sticky bool) {
 	switch {
-	case err != nil && written > 0:
-		return m.showToast(toastError, fmt.Sprintf("Partly written: %d of %d steps", written, len(r.plans)), err.Error(), true)
-	case err != nil:
-		return m.showToast(toastError, "Not written", err.Error(), true)
-	case readErr != nil:
-		return m.showToast(toastError, "Written, glossary not read again", readErr.Error(), true)
+	case msg.err != nil && msg.written > 0:
+		return toastError, fmt.Sprintf("Partly written: %d of %d steps", msg.written, len(msg.steps)), msg.err.Error(), true
+	case msg.err != nil:
+		return toastError, "Not written", msg.err.Error(), true
+	case msg.readErr != nil:
+		return toastError, "Written, glossary not read again", msg.readErr.Error(), true
+	case len(msg.notices) > 0:
+		return toastWarn, "Written with a warning", strings.Join(msg.notices, "\n"), true
 	}
-	if notices := r.findings(false); len(notices) > 0 {
-		return m.showToast(toastWarn, "Written with a warning", strings.Join(notices, "\n"), true)
+	return toastInfo, msg.done, msg.context, false
+}
+
+// write is the registerWrite of the plans on root: the warnings of the own register become the
+// notice of the write.
+func (r *fieldPlan) write(root string) registerWrite {
+	w := registerWrite{root: root, done: "Written", context: r.edit.name + ": " + r.edit.field + " changed", notices: r.findings(false), retry: r.retry, draft: r.draft}
+	for _, p := range r.plans {
+		w.steps = append(w.steps, p.Apply)
 	}
-	return m.showToast(toastInfo, "Written", r.edit.name+": "+r.edit.field+" changed", false)
+	return w
 }

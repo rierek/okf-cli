@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -52,7 +51,7 @@ func TestGlossaryJumpRefused(t *testing.T) {
 		t.Fatalf("KC root: cursor on %v, want Shared", n)
 	}
 	if offersJump(m) {
-		t.Error("KC root: footer offers O")
+		t.Error("KC root: head card offers O")
 	}
 	if after, _ := press(m, "O"); after.root != m.root || after.toast != nil {
 		t.Error("KC root: O changed the view")
@@ -64,7 +63,7 @@ func TestGlossaryJumpRefused(t *testing.T) {
 	}
 	m = walkTo(t, glossaryOn(t, root), "Outer", "Basics", "Shared")
 	if !offersJump(m) {
-		t.Error("foreign term: footer lacks O")
+		t.Error("foreign term: head card lacks O")
 	}
 	old := m.root
 	m, _ = press(m, "O")
@@ -73,10 +72,8 @@ func TestGlossaryJumpRefused(t *testing.T) {
 	}
 }
 
-// offersJump tells whether the footer offers O.
-func offersJump(m model) bool {
-	return slices.ContainsFunc(m.glossaryFooter(), func(b keybind.Binding) bool { return b.Help().Desc == keys.GlossaryJump.Help().Desc })
-}
+// offersJump tells whether the head card of the node under the cursor offers O.
+func offersJump(m model) bool { return strings.Contains(headHints(m), "(O)") }
 
 // Verification 9: the list footer of every row fits two lines at width 100, as the search footer does.
 func TestGlossaryFooterTwoLines(t *testing.T) {
@@ -105,7 +102,7 @@ func TestHelpPerView(t *testing.T) {
 		}
 		return out
 	}
-	if g := groups(screenGlossary); g["Search"] || g["Buffer"] {
+	if g := groups(screenGlossary); g["Search"] || g["Buffer entries"] {
 		t.Errorf("glossary help shows %v", g)
 	}
 	if g := groups(screenSearch); g["Glossary"] || g["Cards"] {
@@ -114,10 +111,12 @@ func TestHelpPerView(t *testing.T) {
 	context := map[string]string{
 		keys.Run.Help().Desc: "query", keys.Back.Help().Desc: "field",
 		keys.Confirm.Help().Desc: "dialog", keys.Cancel.Help().Desc: "dialog",
-		keys.TextSave.Help().Desc: "text", keys.TextEdit.Help().Desc: "text",
-		keys.FieldPrev.Help().Desc: "filter", keys.FieldNext.Help().Desc: "filter", keys.Open.Help().Desc: "filter", keys.Toggle.Help().Desc: "filter",
+		keys.TextSave.Help().Desc: "text", keys.TextNewline.Help().Desc: "text", keys.TextEdit.Help().Desc: "text",
+		keys.ArrowUp.Help().Desc: "menu", keys.ArrowDown.Help().Desc: "menu", keys.ShowDetail.Help().Desc: "menu", keys.Pick.Help().Desc: "menu",
+		keys.ToastDismiss.Help().Desc: "toast",
+		keys.FieldPrev.Help().Desc:    "filter", keys.FieldNext.Help().Desc: "filter", keys.Open.Help().Desc: "filter", keys.Toggle.Help().Desc: "filter",
 		keys.CardEdit.Help().Desc: "detail",
-		keys.DetailUp.Help().Desc: "any", keys.DetailDown.Help().Desc: "any", keys.Palette.Help().Desc: "any", keys.QuitNow.Help().Desc: "any", keys.Send.Help().Desc: "any",
+		keys.Palette.Help().Desc:  "any", keys.QuitNow.Help().Desc: "any", keys.Send.Help().Desc: "any",
 	}
 	seen := map[string]string{}
 	for _, g := range keys.helpGroups() {

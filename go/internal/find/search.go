@@ -24,6 +24,8 @@ type Options struct {
 	Filters *where.FindFilters
 	// ExpandTags is --expand-tags.
 	ExpandTags bool
+	// Lexical skips the semantic arm and tag expansion: no embedding call, every hit lexical.
+	Lexical bool
 }
 
 // Hit is one hit as a screen shows it.
@@ -124,7 +126,7 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 		return nil, err
 	}
 	ownedProvisionally := rank.Confident(hits)
-	if opts.ExpandTags && !ownedProvisionally {
+	if opts.ExpandTags && !opts.Lexical && !ownedProvisionally {
 		extra, err := semantic.ExpandQueryTags(root, query)
 		if err != nil {
 			return nil, err
@@ -144,7 +146,7 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 		}
 	}
 	var semanticHits []*rank.Hit
-	if !ownedProvisionally || len(hits) < limit {
+	if !opts.Lexical && (!ownedProvisionally || len(hits) < limit) {
 		if semanticHits, err = semanticHitList(root, query, limit, filters, note); err != nil {
 			return nil, err
 		}

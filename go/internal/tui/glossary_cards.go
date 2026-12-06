@@ -1,7 +1,7 @@
-// The detail pane of the glossary view as cards, after the lif detail view: a head card `Name ·
-// Handle` with the kind badge in its top border, rows of short fields, then text cards. Every node
-// kind shows only its own fields. Values are coloured text, several values in a row card join with
-// " · ", a text card holds one value per line.
+// The preview pane of the glossary view as cards, after the lif detail view: a head card `Name ·
+// Handle` with the kind badge in its top border, rows of short fields, then text cards (the
+// primitives are in cards.go). Every node kind shows only its own fields. Values are coloured text,
+// several values in a row card join with " · ", a text card holds one value per line.
 
 package tui
 
@@ -11,17 +11,13 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
 )
 
-// cardStackW is the card width below which the cards of a row stack one per line.
-const cardStackW = 64
-
-// valueSep joins several values in a row card.
-const valueSep = " · "
+// menuCards are the cells of an own term whose key opens a value menu: only they end in a dropdown arrow.
+var menuCards = []string{"Status", "Language-neutral"}
 
 // kindTone is the tone of a kind: project, collection, term and reference.
 func kindTone(kind string) string {
@@ -65,19 +61,6 @@ func kindBadge(kind string) string {
 	return theme.ToneBadge(kindTone(kind)).Render(" " + kind + " ")
 }
 
-// boxTopBorderBadge is boxTopBorder with the styled, non-empty badge right before the corner; a
-// border too narrow for the badge is plain boxTopBorder.
-func boxTopBorderBadge(label, badge string, width int, frame lipgloss.Style) string {
-	badgeW := ansi.StringWidth(badge)
-	if width < badgeW+9 {
-		return boxTopBorder(label, width, frame)
-	}
-	labelText := clampVisible(label, max(width-badgeW-9, 0))
-	labelSeg := frame.Render("─ ") + lipgloss.NewStyle().Foreground(theme.Subtext).Render(labelText) + frame.Render(" ")
-	fill := width - 2 - (2 + ansi.StringWidth(labelText) + 1) - (1 + badgeW + 2)
-	return frame.Render("╭") + labelSeg + frame.Render(borderDashes(fill)+" ") + badge + frame.Render(" ─╮")
-}
-
 // statusText is a status in the colour of its tone; an unknown status stays plain.
 func statusText(status string) string {
 	tone, ok := theme.StatusTones[status]
@@ -104,20 +87,14 @@ func (m model) memberIDs(n *gnode) []string {
 	return ids
 }
 
-// inheritedMark is inheritedSuffix, muted, for a collection (or collection reference) c that holds the
+// inheritedMark is inheritedSuffix in the Label style, for a collection (or collection reference) c that holds the
 // term only through a nested collection, a parent or a collection reference, "" for a collection that
 // lists one of ids as a member: the memberships the `o` editor of the Collections line changes.
 func inheritedMark(c *glossary.Record, ids []string) string {
 	if c.Kind == glossary.KindCollection && slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(c.Members, id) }) {
 		return ""
 	}
-	return theme.Muted.Render(inheritedSuffix)
-}
-
-// card is one card of the pane: its label in the top border and its content lines.
-type card struct {
-	label string
-	lines []string
+	return theme.Label.Render(inheritedSuffix)
 }
 
 // glossaryCards are the lines of the cards of the node under the cursor, each exactly w cells wide,
@@ -132,12 +109,12 @@ func (m model) glossaryCards(w, h int) []string {
 func (m model) cardLines(w, h int) (lines []string, tops map[string]int) {
 	n := m.gloss.focused()
 	if n == nil {
-		return strings.Split(panelBox("Glossary", theme.Muted.Render("(nothing selected)"), w), "\n"), nil
+		return []string{theme.Label.Render("(nothing selected)")}, nil
 	}
 	inner := max(w, 8) - 4
 	head, rows, before, desc, after := m.nodeCards(n, inner)
 	hot := m.cardKeys(n)
-	notes := m.cardNotes(n)
+	marks := cellMarks{keys: hot, notes: m.cardNotes(n), menus: menuCards}
 	focus := m.focusedCard()
 	tops = map[string]int{}
 	out := strings.Split(m.headCard(n, head, w), "\n")
@@ -148,7 +125,7 @@ func (m model) cardLines(w, h int) (lines []string, tops map[string]int) {
 				tops[c.label] += 3 * i
 			}
 		}
-		out = append(out, rowCards(r, hot, notes, focus, w)...)
+		out = append(out, rowCards(r, marks, focus, w)...)
 	}
 	add := func(c card, box []string) {
 		tops[cardName(c.label)] = len(out)
@@ -176,17 +153,7 @@ func (m model) cardLines(w, h int) (lines []string, tops map[string]int) {
 	return out, tops
 }
 
-// cardName is the label of a card before a count (`References · 2`).
-func cardName(label string) string {
-	name, _, _ := strings.Cut(label, valueSep)
-	return name
-}
-
-// cardFocus is the card that holds the focused card field: its label, and for the Relations card,
-// which holds two fields, the name of the field.
-type cardFocus struct{ label, sub string }
-
-// focusedCard is the card of the focused card field; zero while the Details pane has no focus.
+// focusedCard is the card of the focused card field; zero while the Preview pane has no focus.
 func (m model) focusedCard() cardFocus {
 	if m.focus != focusDetail {
 		return cardFocus{}
@@ -208,20 +175,7 @@ func cardOf(field string) cardFocus {
 	return cardFocus{}
 }
 
-// mark is the label a card shows in its top border and the style of its frame: a card with the
-// focus marks its label with ▸ (and names the field of Relations) in the accent frame (VIS-12).
-func (f cardFocus) mark(label string) (string, lipgloss.Style) {
-	if f.label == "" || cardName(label) != f.label {
-		return label, cardFrame()
-	}
-	label = "▸ " + label
-	if f.sub != "" {
-		label += " › " + f.sub
-	}
-	return label, lipgloss.NewStyle().Foreground(theme.Mauve)
-}
-
-// revealField scrolls the Details pane so that the card of the focused field shows (KEY-26).
+// revealField scrolls the Preview pane so that the card of the focused field shows (KEY-26).
 func (m model) revealField() model {
 	cw, ch := m.glossaryDetailSize()
 	lines, tops := m.cardLines(cw, ch)
@@ -235,136 +189,21 @@ func (m model) revealField() model {
 	return m
 }
 
-// box is the card in w cells as lines, its keys from hot by the label before a count (`References
-// · 2`); its height follows its content, so the keys go into the top border (R5).
-func (c card) box(hot map[string]string, focus cardFocus, w int) []string {
-	label, frame := focus.mark(c.label)
-	return strings.Split(panelBoxFramed(boxTopBorderHotkey(label, hot[cardName(c.label)], max(w, 8), frame), "", strings.Join(c.lines, "\n"), w, frame), "\n")
-}
-
-// cutLines keeps at most n lines (n ≥ 1); a cut text ends in "…" within w cells.
-func cutLines(lines []string, n, w int) []string {
-	if len(lines) <= n {
-		return lines
-	}
-	lines = slices.Clone(lines[:n])
-	lines[n-1] = ansi.Truncate(lines[n-1], w-1, "") + "…"
-	return lines
-}
-
-// headCard is `Name · Handle` with the kind badge; the handle goes to a line of its own when both do
-// not fit on one, and a line still too long ends in "…".
+// headCard is the head card of node n: `Name · Handle` with the kind badge. R and O (rename, open in
+// its project) show as keys in its bottom border when they act on n, wherever the focus is.
 func (m model) headCard(n *gnode, handle string, w int) string {
-	w = max(w, 8)
-	content := theme.Header.Render(truncate(n.label, w-4))
-	if handle != "" {
-		if ansi.StringWidth(n.label+valueSep+handle) <= w-4 {
-			content += valueSep + handle
-		} else {
-			content += "\n" + truncate(handle, w-4)
-		}
-	}
-	const label = "Name · Handle"
+	badge := ""
 	if kind := badgeKind(n); kind != "" {
-		return panelBoxWith(boxTopBorderBadge(label, kindBadge(kind), w, cardFrame()), "", content, w)
+		badge = kindBadge(kind)
 	}
-	return panelBox(label, content, w)
-}
-
-// rowCards draws cells as one row of single-line cards in w cells; below cardStackW the cards stack
-// one per line. keys maps the label of an editable cell to its key, notes the label of a locked cell
-// to the muted note that stands in place of its key.
-func rowCards(cells []gridCell, keys, notes map[string]string, focus cardFocus, w int) []string {
-	if w < cardStackW {
-		var out []string
-		for _, c := range cells {
-			out = append(out, strings.Split(cellCard(c, keys[c.label], notes[c.label], focus, w), "\n")...)
-		}
-		return out
+	var hot []string
+	if m.renamable(n) {
+		hot = append(hot, keys.GlossaryRename.Help().Key)
 	}
-	widths := gridColWidths(len(cells), w)
-	boxes := make([]string, 0, 2*len(cells))
-	for i, c := range cells {
-		if i > 0 {
-			boxes = append(boxes, " \n \n ")
-		}
-		boxes = append(boxes, cellCard(c, keys[c.label], notes[c.label], focus, widths[i]))
+	if _, _, ok := m.jumpTarget(n); ok {
+		hot = append(hot, keys.GlossaryJump.Help().Key)
 	}
-	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, boxes...), "\n")
-}
-
-// menuCards are the cards whose key opens a value menu: only they end in a dropdown arrow.
-var menuCards = []string{"Status", "Language-neutral"}
-
-// cellCard is one single-line card of a row in w cells. An editable cell has a fixed height, so its
-// key goes into the bottom border (R5); a cell with a value menu ends its value line in ▾. A locked
-// cell without a key carries note there instead.
-func cellCard(c gridCell, key, note string, focus cardFocus, w int) string {
-	w = max(w, 8)
-	label, frame := focus.mark(c.label)
-	if key == "" {
-		bot := ""
-		if note != "" {
-			bot = boxBottomBorderNote(note, w, frame)
-		}
-		return panelBoxFramed(boxTopBorder(label, w, frame), bot, truncate(c.value, w-4), w, frame)
-	}
-	content := truncate(c.value, w-4)
-	if slices.Contains(menuCards, c.label) {
-		val := truncate(c.value, w-6)
-		content = val + strings.Repeat(" ", max(w-6-ansi.StringWidth(val), 0)) + " " + theme.Chevron.Render("▾")
-	}
-	return panelBoxFramed(boxTopBorder(label, w, frame), boxBottomBorder(key, w, frame), content, w, frame)
-}
-
-// textCard is a card of wrapped text; no text shows as a dash.
-func textCard(label, text string, w int) card {
-	if text == "" {
-		return card{label, []string{"-"}}
-	}
-	return card{label, strings.Split(wrapText(text, w), "\n")}
-}
-
-// listCard is a card of one value per line at text width w; a longer value ends in "…", no value
-// shows as a dash.
-func listCard(label string, values []string, w int) card {
-	if len(values) == 0 {
-		return card{label, []string{"-"}}
-	}
-	lines := make([]string, len(values))
-	for i, v := range values {
-		lines[i] = truncate(v, w)
-	}
-	return card{label, lines}
-}
-
-// fieldsCard is a card of labelled fields at text width w, one value per line under a label column
-// as wide as the longest label; a field without values shows a dash.
-func fieldsCard(label string, w int, fields ...field) card {
-	labelW := 0
-	for _, f := range fields {
-		labelW = max(labelW, len(f.label)+2)
-	}
-	var lines []string
-	for _, f := range fields {
-		if len(f.values) == 0 {
-			f.values = []string{"-"}
-		}
-		head := theme.Muted.Render(f.label + strings.Repeat(" ", labelW-len(f.label)))
-		for _, v := range f.values {
-			for _, l := range strings.Split(wrapText(v, max(w-labelW, 1)), "\n") {
-				lines = append(lines, head+l)
-				head = strings.Repeat(" ", labelW)
-			}
-		}
-	}
-	return card{label, lines}
-}
-
-// field is one labelled field of fieldsCard.
-type field struct {
-	label  string
-	values []string
+	return headBox(n.label, handle, "Name · Handle", badge, strings.Join(hot, " "), w)
 }
 
 // nodeCards are the cards of node n at text width w: the handle of the head card, the row cards, the
@@ -482,7 +321,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	}
 	refs := make([]string, len(rec.References))
 	for i, r := range rec.References {
-		refs[i] = r.Target + "  " + theme.Muted.Render(r.Type)
+		refs[i] = r.Target + "  " + theme.Label.Render(r.Type)
 	}
 	refLabel := "References"
 	if len(refs) > 0 {
@@ -503,7 +342,7 @@ func (m model) termCards(n *gnode, w int) (string, [][]gridCell, []card, *card, 
 	return handle, rows, []card{textCard("Summary", rec.Summary, w)}, &desc, after
 }
 
-// lockReason says why node n cannot be edited here, for the title of the Details pane; "" for a node
+// lockReason says why node n cannot be edited here, for the title of the Preview pane; "" for a node
 // with nothing to say.
 func (m model) lockReason(n *gnode) string {
 	if n == nil {

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
 	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
 	"nas/volume1/data/git/okf-tools/go/internal/fts"
@@ -114,15 +116,38 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 // traversal (the active catalogue, plus the archive when the expression names `archived`) and
 // MatchesLoaded re-checks the assembled path against the whole expression.
 func substringRanking(root string, terms []string, limit int, filters *where.FindFilters) ([]*rank.Hit, error) {
-	scopes, err := catalogue.ResolveScopes(root, "", filters.IncludeArchive(), !filters.IncludeTopics())
+	var hits []*rank.Hit
+	err := eachConcept(root, filters, func(path, cid string, fm *yaml.Node, body string) error {
+		title := frontmatter.Text(fm, "title", cid)
+		score, contrib := rank.ScoreSubstring(title, strings.Join(frontmatter.Tags(fm), " "), body, terms)
+		if score == 0 {
+			return nil
+		}
+		hits = append(hits, &rank.Hit{
+			Score: score, Path: path, Title: title, Type: frontmatter.Text(fm, "type", ""),
+			Desc: frontmatter.Text(fm, "description", ""), Snip: makeSnippet(body, terms),
+			Contrib: &contrib, Provenance: "lexical", FM: fm,
+			SupersededBy: pytext.Strip(frontmatter.Text(fm, "superseded_by", "")),
+		})
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	var hits []*rank.Hit
+	return rank.OrderSubstring(hits, limit), nil
+}
+
+// eachConcept calls fn for every concept of root's search scope that filters select: its path
+// (as a hit carries it), concept id within its bundle, frontmatter and body.
+func eachConcept(root string, filters *where.FindFilters, fn func(path, cid string, fm *yaml.Node, body string) error) error {
+	scopes, err := catalogue.ResolveScopes(root, "", filters.IncludeArchive(), !filters.IncludeTopics())
+	if err != nil {
+		return err
+	}
 	for _, scope := range scopes {
 		rel, err := filepath.Rel(root, scope.Path)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		// The prefix is the bundle's position under root (`_archive/<b>` for an archived one, none
 		// for a root that is itself the bundle), so a hit's path is one `okf read` resolves.
@@ -133,7 +158,7 @@ func substringRanking(root string, terms []string, limit int, filters *where.Fin
 		for cid, ap := range catalogue.IterConcepts(scope.Path, true) {
 			text, err := catalogue.ReadFile(ap)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			doc := frontmatter.Read(text)
 			fm, body := doc.Data(), doc.Body
@@ -141,18 +166,10 @@ func substringRanking(root string, terms []string, limit int, filters *where.Fin
 			if !filters.MatchesLoaded(path, fm) {
 				continue
 			}
-			title := frontmatter.Text(fm, "title", cid)
-			score, contrib := rank.ScoreSubstring(title, strings.Join(frontmatter.Tags(fm), " "), body, terms)
-			if score == 0 {
-				continue
+			if err := fn(path, cid, fm, body); err != nil {
+				return err
 			}
-			hits = append(hits, &rank.Hit{
-				Score: score, Path: path, Title: title, Type: frontmatter.Text(fm, "type", ""),
-				Desc: frontmatter.Text(fm, "description", ""), Snip: makeSnippet(body, terms),
-				Contrib: &contrib, Provenance: "lexical", FM: fm,
-				SupersededBy: pytext.Strip(frontmatter.Text(fm, "superseded_by", "")),
-			})
 		}
 	}
-	return rank.OrderSubstring(hits, limit), nil
+	return nil
 }

@@ -61,13 +61,26 @@ const (
 func (s indexState) color() lipgloss.Color {
 	switch s {
 	case indexCurrent:
-		return theme.Green
+		return theme.Ok
 	case indexStale:
-		return theme.Yellow
+		return theme.Warn
 	case indexAbsent:
-		return theme.Red
+		return theme.Danger
 	}
 	return theme.Overlay
+}
+
+// glyph is a shape per state, so the state reads without colour (VIS-9).
+func (s indexState) glyph() string {
+	switch s {
+	case indexCurrent:
+		return "●"
+	case indexStale:
+		return "◐"
+	case indexAbsent:
+		return "○"
+	}
+	return "·"
 }
 
 // indexDot is one dot: its state and whether a check or a refresh of that index is running.
@@ -95,12 +108,13 @@ type indexCheckedMsg struct {
 }
 
 // indexRefreshedMsg is the end of a refresh. left counts concepts a semantic refresh could not
-// embed.
+// embed. chain asks for the semantic refresh after a lexical one.
 type indexRefreshedMsg struct {
-	root string
-	kind indexKind
-	left int
-	err  error
+	chain bool
+	root  string
+	kind  indexKind
+	left  int
+	err   error
 }
 
 // semanticPlanMsg is the number of concepts a semantic refresh would embed.
@@ -165,39 +179,18 @@ func (m model) handleIndexChecked(msg indexCheckedMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// refreshBox is the dialog the `r` key opens: the choice of the index to refresh.
-func (m model) refreshBox() string {
-	sem := theme.Accent.Render("s") + "  semantic index: embed the missing concepts"
-	if v := m.refreshKeyVar; v != "" {
-		sem = theme.Dim.Render("s  semantic index: unavailable, " + v + " is not set")
-	}
-	body := "\n" + theme.Accent.Render("l") + "  lexical index: rebuild\n" + sem + "\n\n" +
-		theme.Accent.Render("esc") + theme.Dim.Render(": cancel")
-	return modalPanel("Refresh index", body, "", 56, theme.Mauve)
-}
-
-// keyRefresh handles input while the refresh dialog is open (full capture).
-func (m model) keyRefresh(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case msg.Type == tea.KeyEsc:
-		m.overlay = overlayNone
-	case msg.String() == "l":
-		m.overlay = overlayNone
-		return m.startLexical()
-	case msg.String() == "s":
-		m.overlay = overlayNone
-		return m.startSemanticPlan()
-	}
-	return m, nil
-}
+// startRefresh refreshes both indexes: the lexical rebuild first; handleIndexRefreshed then
+// reloads the snapshot and plans the semantic refresh.
+func (m model) startRefresh() (model, tea.Cmd) { return m.startLexical(true) }
 
 // running is the toast of a refresh that is already running.
 func (m model) running(k indexKind) (model, tea.Cmd) {
 	return m.showToast(toastWarn, "The "+k.label()+" index is busy", "A check or a refresh is still running.", false)
 }
 
-// startLexical rebuilds the FTS index off the UI loop.
-func (m model) startLexical() (model, tea.Cmd) {
+// startLexical rebuilds the FTS index off the UI loop. chain continues with the semantic index
+// once the build ends.
+func (m model) startLexical(chain bool) (model, tea.Cmd) {
 	if m.lexical.busy || m.lexical.checking {
 		return m.running(indexLexical)
 	}
@@ -205,18 +198,15 @@ func (m model) startLexical() (model, tea.Cmd) {
 	root := m.root
 	run := func() tea.Msg {
 		_, err := fts.Refresh(root)
-		return indexRefreshedMsg{root: root, kind: indexLexical, err: err}
+		return indexRefreshedMsg{root: root, kind: indexLexical, chain: chain, err: err}
 	}
 	m, toast := m.showToast(toastInfo, "Rebuilding the lexical index…", "", false)
 	return m, tea.Batch(toast, run)
 }
 
-// startSemanticPlan counts the concepts to embed; the confirm dialog follows. Without the key the
-// configured endpoint needs, nothing runs and the toast names the variable.
+// startSemanticPlan counts the concepts to embed; the confirm dialog follows. The caller has
+// checked that the key of the configured endpoint is set.
 func (m model) startSemanticPlan() (model, tea.Cmd) {
-	if v := missingKeyVar(); v != "" {
-		return m.showToast(toastWarn, "Semantic refresh unavailable", v+" is not set", false)
-	}
 	if m.semantic.busy || m.semantic.checking {
 		return m.running(indexSemantic)
 	}
@@ -239,11 +229,17 @@ func (m model) handleSemanticPlan(msg semanticPlanMsg) (tea.Model, tea.Cmd) {
 	case msg.err != nil:
 		return m.showToast(toastError, "Semantic refresh failed", msg.err.Error(), true)
 	case msg.pending == 0:
-		return m.showToast(toastInfo, "The semantic index is current", "No concept to embed.", false)
+		return m.showToast(toastInfo, "Indexes current", "No concept to embed.", false)
 	}
 	ep, err := tagvec.LoadEndpoint()
 	if err != nil {
 		return m.showToast(toastError, "Semantic refresh failed", err.Error(), true)
+	}
+	// The answer arrives while the user works on. A confirm that pops up under typing or over an
+	// open box could be answered by a stray key (and would drop a draft): offer it again with r.
+	if m.overlay != overlayNone || m.focus == focusQuery || m.focus == focusFilter {
+		return m.showToast(toastWarn, "Semantic index incomplete",
+			fmt.Sprintf("%d concept(s) not embedded; press r to review and embed", msg.pending), true)
 	}
 	return m.openConfirm(confirmDialog{
 		kind:  confirmSemanticRefresh,
@@ -286,18 +282,33 @@ func (m model) handleIndexRefreshed(msg indexRefreshedMsg) (tea.Model, tea.Cmd) 
 	}
 	m, toast := m.showToast(kind, title, ctx, false)
 	m.dot(msg.kind).busy, m.dot(msg.kind).checking = false, true
-	return m, tea.Batch(toast, checkIndex(msg.root, msg.kind))
+	cmds := []tea.Cmd{toast, checkIndex(msg.root, msg.kind)}
+	if msg.kind == indexLexical {
+		var load tea.Cmd
+		m, load = m.reloadSnapshot()
+		cmds = append(cmds, load)
+		if msg.chain {
+			if v := missingKeyVar(); v != "" {
+				m, toast = m.showToast(toastWarn, "Lexical index rebuilt", "Semantic skipped: "+v+" is not set", true)
+				cmds = append(cmds, toast)
+			} else {
+				var plan tea.Cmd
+				m, plan = m.startSemanticPlan()
+				cmds = append(cmds, plan)
+			}
+		}
+	}
+	return m, tea.Batch(cmds...)
 }
 
-// dots renders the two labelled dots of the header. A dot of a running check or refresh is half
-// filled.
+// dots renders the two labelled dots of the header. A running check or refresh shows …
 func (m model) dots() string {
 	one := func(k indexKind, d indexDot) string {
-		glyph := "●"
+		glyph := d.state.glyph()
 		if d.busy || d.checking {
-			glyph = "◐"
+			glyph = "…"
 		}
-		return theme.Muted.Render(k.label()) + " " + lipgloss.NewStyle().Foreground(d.state.color()).Render(glyph)
+		return theme.Label.Render(k.label()) + " " + lipgloss.NewStyle().Foreground(d.state.color()).Render(glyph)
 	}
 	return one(indexLexical, m.lexical) + "  " + one(indexSemantic, m.semantic)
 }

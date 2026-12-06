@@ -51,10 +51,10 @@ func validateRoot(input string) (string, error) {
 // file.
 type rootRememberedMsg struct{ err error }
 
-// rememberStartRoot remembers the root the TUI started on for later sessions, off the UI loop. A
-// root that fails validateRoot (no directory, no catalogue marker) is not remembered, so the menu
-// never offers a root the user could not switch to.
-func rememberStartRoot(root string) tea.Cmd {
+// rememberRootCmd remembers root for later sessions, off the UI loop; the answer is
+// rootRememberedMsg. A root that fails validateRoot (no directory, no catalogue marker) is not
+// remembered and gives no answer, so the menu never offers a root the user could not switch to.
+func rememberRootCmd(root string) tea.Cmd {
 	return func() tea.Msg {
 		valid, err := validateRoot(root)
 		if err != nil {
@@ -97,7 +97,7 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 	in.Prompt = "path: "
 	in.PromptStyle = theme.Accent
 	in.Placeholder = "another catalogue"
-	in.PlaceholderStyle = theme.Muted
+	in.PlaceholderStyle = theme.Placeholder
 	m.rootMenu = rootMenu{roots: roots, input: in}
 	m.overlay = overlayRoot
 	if len(problems) > 0 {
@@ -123,7 +123,7 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	// The path field types every key, but a query that left no root stays editable from it.
-	if !inField || rm.search.typing || (msg.Type == tea.KeyEsc && rm.search.query != "") {
+	if !inField || rm.search.typing || (keybind.Matches(msg, keys.Back) && rm.search.query != "") {
 		if search, before, handled := rm.search.edit(msg); handled {
 			rm.search = search
 			if search.query != before {
@@ -138,13 +138,13 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.overlay = overlayNone
 		return m, nil
-	case msg.Type == tea.KeyUp, msg.Type == tea.KeyShiftTab, !inField && keybind.Matches(msg, keys.Up):
+	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut), !inField && keybind.Matches(msg, keys.Up):
 		move(rm.cursor - 1)
 		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
-	case msg.Type == tea.KeyDown, msg.Type == tea.KeyTab, !inField && keybind.Matches(msg, keys.Down):
+	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), !inField && keybind.Matches(msg, keys.Down):
 		move(rm.cursor + 1)
 		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
-	case keybind.Matches(msg, keys.Open), !inField && msg.String() == " ":
+	case keybind.Matches(msg, keys.Open), !inField && keybind.Matches(msg, keys.Pick):
 		input := rm.input.Value()
 		if !inField {
 			input = roots[rm.cursor]
@@ -183,59 +183,40 @@ func (m model) pickRoot(input string) (tea.Model, tea.Cmd) {
 	return m.switchRoot(root)
 }
 
-// switchRoot makes root the active root (enterRoot) and remembers it for later sessions.
+// switchRoot makes root the active root (enterRoot) and remembers it for later sessions, off the
+// UI loop; a state file that cannot be written shows as a toast (handleRootRemembered).
 func (m model) switchRoot(root string) (tea.Model, tea.Cmd) {
 	m, cmd := m.enterRoot(root)
-	if err := rememberRoot(root); err != nil {
-		var toast tea.Cmd
-		m, toast = m.showToast(toastWarn, "Could not remember the root", err.Error(), false)
-		cmd = tea.Batch(cmd, toast)
-	}
-	return m, cmd
+	return m, tea.Batch(cmd, rememberRootCmd(root))
 }
 
-// enterRoot makes root the active root: the index dots are rechecked, the list of the old root is
-// dropped, filter values that the new root does not hold are dropped (a toast names them), and the
-// newest query runs again on the new root.
+// enterRoot makes root the active root: the index dots are rechecked, and the query, the filters,
+// the glossary filter, the list of the old root and the toast are dropped (SRC-27). The concepts
+// of the new root are read into the snapshot, which lists them.
 func (m model) enterRoot(root string) (model, tea.Cmd) {
-	query, running := m.search.asked, m.search.running
 	m, check := m.setRoot(root)
-	seq, spin := m.search.seq, m.search.spinner
-	m.search = newSearchState()
-	m.search.seq = seq // a late answer of the old root keeps being dropped
-	// a running search keeps its spinner: a new one would drop the ticks of the running chain
-	m.search.running, m.search.spinner = running, spin
-	cmds := []tea.Cmd{check}
-
+	m = m.resetSearch()
+	m.snap = snapshot{}
+	m, load := m.reloadSnapshot()
+	m.filters.selected = [filterFieldCount][]string{}
 	m.filters.loaded = false
-	var notice []string
-	if m.filters.active() {
-		var toast tea.Cmd
-		if m, toast = m.ensureOptions(); m.filters.loaded {
-			m, notice = m.dropMissing()
-		} else { // the new root's values are unknown: the old root's choices do not carry over
-			m.filters.selected = [filterFieldCount][]string{}
-			cmds = append(cmds, toast)
-		}
+	m.gloss.input.SetValue("")
+	m.gloss.f = gFilter{}
+	m.toast = nil
+	m.tags, m.types = newCatalogueView(), newCatalogueView()
+	if m.isFacet() { // the open view lists the values of the new root
+		var view tea.Cmd
+		m, view = m.showView(m.screen)
+		return m, tea.Batch(check, load, view)
 	}
-	if len(notice) > 0 {
-		var toast tea.Cmd
-		m, toast = m.showToast(toastInfo, "Filters not in this root are dropped", strings.Join(notice, " · "), false)
-		cmds = append(cmds, toast)
-	}
-	if query != "" {
-		var run tea.Cmd
-		m, run = m.runSearch(query)
-		cmds = append(cmds, run)
-	}
-	return m, tea.Batch(cmds...)
+	return m, tea.Batch(check, load)
 }
 
 // rootMenuBox renders the root menu; a long path shows its tail. The query line shows once `/`
 // is pressed or a query stands.
 func (m model) rootMenuBox() string {
 	rm := m.rootMenu
-	w := clampModalWidth(72, m.width)
+	w := m.modalWidth(modalMedium)
 	const active = " (active)"
 	roots := rm.visible()
 	rows := make([]string, 0, len(roots)+2)
@@ -249,7 +230,7 @@ func (m model) rootMenuBox() string {
 			cursor, label = theme.Accent.Render("▸ "), theme.Header.Render(label)
 		}
 		if r == m.root {
-			label += theme.Muted.Render(active)
+			label += theme.Label.Render(active)
 		}
 		rows = append(rows, cursor+label)
 	}
@@ -259,13 +240,15 @@ func (m model) rootMenuBox() string {
 	}
 	rm.input.Width = max(w-2-len(rm.input.Prompt)-4, 8)
 	rows = append(rows, cursor+rm.input.View())
-	hint := "↑/↓ choose · enter/space switch · / search · esc"
+	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Search, "search"), relabel(keys.Back, "close")})
 	if rm.search.typing {
-		hint = "type to search · enter done · esc clear"
+		footer = theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
 	}
-	head := theme.Muted.Render(hint)
+	_, h := m.size()
+	rows = windowAround(rows, max(3, h-9), rm.cursor) // FRM-14: the box fits the terminal
+	body := strings.Join(rows, "\n")
 	if rm.search.shown() {
-		head += "\n" + rm.search.line()
+		body = rm.search.line() + "\n" + body
 	}
-	return modalPanel("Root", head+"\n"+strings.Join(rows, "\n"), "", w, theme.Mauve)
+	return modalPanel("Root", body, footer, w, theme.BorderFocus)
 }

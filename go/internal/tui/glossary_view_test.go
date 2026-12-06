@@ -10,9 +10,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"nas/volume1/data/git/okf-tools/go/internal/glossary"
 	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
@@ -152,7 +150,7 @@ func childLabels(n *gnode) []string {
 func detailText(m model) string {
 	var out []string
 	for _, l := range m.glossaryCards(cardStackW-1, 1000) {
-		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(l, " "))
+		l = strings.TrimSpace(regexp.MustCompile(`[─│╭╮╰╯ ]+`).ReplaceAllString(ansi.Strip(l), " "))
 		if l != "" {
 			out = append(out, l)
 		}
@@ -262,7 +260,7 @@ func TestGlossaryHierarchyHoldsAllTerms(t *testing.T) {
 }
 
 // A collection reference stands as a child of the root with the terms its origin collection brings,
-// no foreign draft among them; the detail names the origin project, the Details title the lock.
+// no foreign draft among them; the detail names the origin project, the Preview title the lock.
 func TestGlossaryCollectionReference(t *testing.T) {
 	m := glossaryModel(t)
 	m = walkTo(t, m, "Extcol", "Brought")
@@ -306,14 +304,14 @@ func TestGlossaryTreeRowsEndWithTheName(t *testing.T) {
 	open(m.gloss.root)
 	m = m.reflowGlossary()
 	for _, r := range m.gloss.rows {
-		row := m.treeRow(r, 200)
+		row := ansi.Strip(m.treeRow(r, 200))
 		if !strings.HasSuffix(row, r.n.label) || strings.Trim(strings.TrimSuffix(row, r.n.label), " +-↳") != "" {
 			t.Errorf("row %q: want only indent, marker and the name %q", row, r.n.label)
 		}
 	}
 }
 
-// Criterion 9: the detail of a referenced term names its origin project, the title of the Details
+// Criterion 9: the detail of a referenced term names its origin project, the title of the Preview
 // pane the lock; no toast says so.
 func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 	m := glossaryModel(t)
@@ -324,8 +322,8 @@ func TestGlossaryReferencedTermShowsOriginAndLock(t *testing.T) {
 			t.Errorf("detail of Shared lacks %q:\n%s", want, d)
 		}
 	}
-	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Details · read-only · term of project ext") {
-		t.Errorf("Details title lacks the lock:\n%s", pane)
+	if pane := ansi.Strip(m.glossaryDetail(80, 40)); !strings.Contains(pane, "Preview · read-only · term of project ext") {
+		t.Errorf("Preview title lacks the lock:\n%s", pane)
 	}
 	if m.toast != nil {
 		t.Errorf("a toast shows: %+v", m.toast)
@@ -445,8 +443,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 	m := newModel(root, defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
 	m = next.(model)
-	next, cmd := m.openGlossary()
-	m = next.(model)
+	m, cmd := m.showView(screenGlossary)
 	if cmd != nil || m.toast != nil || m.screen != screenGlossary {
 		t.Fatalf("open: screen %v, toast %+v", m.screen, m.toast)
 	}
@@ -459,8 +456,7 @@ func TestGlossaryReadsInProcess(t *testing.T) {
 func TestGlossaryOpenWithoutRegister(t *testing.T) {
 	m := newModel(t.TempDir(), defaultSettings(), nil)
 	next, _ := m.Update(tea.WindowSizeMsg{Width: goldenWidth, Height: goldenHeight})
-	next, _ = next.(model).openGlossary()
-	m = next.(model)
+	m, _ = next.(model).showView(screenGlossary)
 	if m.screen != screenGlossary || !strings.Contains(detailText(m), "no register declared") {
 		t.Errorf("screen %v, detail:\n%s", m.screen, detailText(m))
 	}
@@ -477,13 +473,13 @@ func TestGlossaryOpensFromPalette(t *testing.T) {
 	if m.screen != screenGlossary {
 		t.Fatalf("screen = %v after view: glossary", m.screen)
 	}
-	m, _ = press(m, "b")
+	m, _ = press(m, "esc")
 	if m.screen != screenSearch {
-		t.Errorf("screen = %v after b", m.screen)
+		t.Errorf("screen = %v after esc", m.screen)
 	}
 }
 
-// Key handling: right opens, left closes and then goes to the parent, enter toggles.
+// Key handling: right opens, left closes an open node and does nothing on a closed one, enter toggles.
 func TestGlossaryNodeKeys(t *testing.T) {
 	m := glossaryModel(t)
 	m, _ = press(m, "j", "l") // Basics opens
@@ -495,10 +491,10 @@ func TestGlossaryNodeKeys(t *testing.T) {
 		t.Fatalf("rows after close = %q", got)
 	}
 	m, _ = press(m, "h")
-	if m.gloss.cursor != 0 {
-		t.Errorf("cursor = %d, want the parent (root)", m.gloss.cursor)
+	if m.gloss.cursor != 1 || len(labels(m)) != 5 {
+		t.Errorf("cursor = %d, rows %q: h on a closed node must do nothing", m.gloss.cursor, labels(m))
 	}
-	m, _ = press(m, "j", "enter")
+	m, _ = press(m, "enter")
 	if got := labels(m); len(got) != 7 {
 		t.Errorf("rows after enter = %q", got)
 	}
@@ -549,8 +545,6 @@ func hasColour(s, ground, hex string) bool {
 // The badge of each kind has a colour of its own, and a status the colour of its status, from the
 // active flavour: on latte too, where the status tones differ from mocha.
 func TestGlossaryBadgeAndStatusColoursFollowTheFlavour(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	defer func() { p, _ := theme.ByName("mocha"); theme.Apply(p) }()
 	for _, flavour := range []string{"mocha", "latte"} {
 		p, _ := theme.ByName(flavour)

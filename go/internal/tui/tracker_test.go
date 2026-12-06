@@ -109,9 +109,9 @@ func TestCommandTrackerGetsTaskInEnvironment(t *testing.T) {
 	hit := *m.search.focused()
 
 	m = writeTask(t, m, title+"\n"+body)
-	m, cmd := pressKey(m, tea.KeyCtrlS)
+	m, cmd := pressKey(m, tea.KeyEnter)
 	if m.overlay != overlayNone {
-		t.Fatalf("overlay %v after ctrl+s, want the box closed", m.overlay)
+		t.Fatalf("overlay %v after enter, want the box closed", m.overlay)
 	}
 	m = answer(t, m, cmd)
 
@@ -151,7 +151,7 @@ echo recorded`)
 	}
 	text := "title line\nbody line"
 	m := writeTask(t, r.m, text)
-	m, cmd := pressKey(m, tea.KeyCtrlS)
+	m, cmd := pressKey(m, tea.KeyEnter)
 	m = answer(t, m, cmd)
 
 	if m.toast == nil || m.toast.kind != toastError || !strings.Contains(m.toast.context, "tracker down: try later") {
@@ -163,7 +163,7 @@ echo recorded`)
 	if err := os.Remove(gate); err != nil {
 		t.Fatal(err)
 	}
-	m, cmd = pressKey(m, tea.KeyCtrlS)
+	m, cmd = pressKey(m, tea.KeyEnter)
 	m = answer(t, m, cmd)
 	if m.overlay != overlayNone || m.toast == nil || m.toast.kind != toastInfo || m.toast.context != "recorded" {
 		t.Errorf("retry: overlay %v, toast %+v, want the task recorded", m.overlay, m.toast)
@@ -183,7 +183,7 @@ func TestFileTrackerAppendsTaskLine(t *testing.T) {
 	file := filepath.Join(home, "vault", "Tasks", "okf.md")
 
 	m = writeTask(t, m, "Check deploy steps\nfirst detail\n\nsecond detail")
-	m, cmd := pressKey(m, tea.KeyCtrlS)
+	m, cmd := pressKey(m, tea.KeyEnter)
 	m = answer(t, m, cmd)
 	if m.toast == nil || m.toast.kind != toastInfo || !strings.Contains(m.toast.context, file) {
 		t.Errorf("toast = %+v, want an info toast naming %s", m.toast, file)
@@ -205,7 +205,7 @@ func TestFileTrackerAppendsTaskLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = writeTask(t, m, "Second task")
-	m, cmd = pressKey(m, tea.KeyCtrlS)
+	m, cmd = pressKey(m, tea.KeyEnter)
 	answer(t, m, cmd)
 	data, _ = os.ReadFile(file)
 	second := regexp.MustCompile(`^- \[ \] older\n- \[ \] Second task ` + regexp.QuoteMeta(link) + date + `\n$`)
@@ -266,7 +266,7 @@ func TestTrackerProblemNamesPathInsteadOfSaving(t *testing.T) {
 func TestTaskWithoutTitleIsRefused(t *testing.T) {
 	r := newTrackerRig(t, "echo ran")
 	m := writeTask(t, r.m, "  \n ")
-	m, _ = pressKey(m, tea.KeyCtrlS)
+	m, _ = pressKey(m, tea.KeyEnter)
 	if m.toast == nil || m.toast.kind != toastWarn || m.overlay != overlayText {
 		t.Errorf("toast %+v, overlay %v: want a warning and the box open", m.toast, m.overlay)
 	}
@@ -286,7 +286,7 @@ func commandModel(t *testing.T, body string) model {
 func saveTask(t *testing.T, m model, text string) (model, taskDoneMsg) {
 	t.Helper()
 	m = writeTask(t, m, text)
-	m, cmd := pressKey(m, tea.KeyCtrlS)
+	m, cmd := pressKey(m, tea.KeyEnter)
 	msg, ok := cmd().(taskDoneMsg)
 	if !ok {
 		t.Fatalf("the save command answered %T, want taskDoneMsg", cmd())

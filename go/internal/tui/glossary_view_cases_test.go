@@ -94,8 +94,8 @@ func TestGlossaryRegistersFilterOnlyUnderAll(t *testing.T) {
 	}
 }
 
-// tab in the query field of the glossary view steps to the filter bar, shift+tab back to the tree
-// (the root has no card fields).
+// tab in the query field of the glossary view steps to the filter bar, shift+tab wraps to the
+// Preview pane (the root has no card fields: the pane itself is the stop).
 func TestGlossaryTabLeavesQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/")
 	if m.focus != focusQuery {
@@ -104,8 +104,8 @@ func TestGlossaryTabLeavesQuery(t *testing.T) {
 	if next, _ := press(m, "tab"); next.focus != focusFilter || next.gloss.ffield != glossShowField {
 		t.Errorf("after tab: focus %v, field %d", next.focus, next.gloss.ffield)
 	}
-	if next, _ := press(m, "shift+tab"); next.focus != focusList || next.screen != screenGlossary {
-		t.Errorf("after shift+tab: focus %v, screen %v", next.focus, next.screen)
+	if next, _ := press(m, "shift+tab"); next.focus != focusDetail || next.gloss.field != "" || next.screen != screenGlossary {
+		t.Errorf("after shift+tab: focus %v, field %q, screen %v", next.focus, next.gloss.field, next.screen)
 	}
 }
 
@@ -127,15 +127,15 @@ func pickFilter(m model, field, steps int) model {
 	return m
 }
 
-// esc in the query field drops text that was never applied.
-func TestGlossaryEscDropsUnappliedQuery(t *testing.T) {
+// esc in the query field empties it and leaves the field, whether the text was applied or not.
+func TestGlossaryEscClearsTheQuery(t *testing.T) {
 	m, _ := press(glossaryModel(t), "/", "third", "esc")
 	if m.gloss.input.Value() != "" || m.focus != focusList {
 		t.Errorf("input %q, focus %v", m.gloss.input.Value(), m.focus)
 	}
 	m, _ = press(glossaryModel(t), "/", "third", "enter", "/", "zz", "esc")
-	if m.gloss.input.Value() != "third" {
-		t.Errorf("esc leaves %q, want the applied query", m.gloss.input.Value())
+	if m.gloss.input.Value() != "" || m.gloss.f.query != "" || m.focus != focusList {
+		t.Errorf("esc leaves input %q, query %q, focus %v; want both empty", m.gloss.input.Value(), m.gloss.f.query, m.focus)
 	}
 }
 
@@ -256,14 +256,14 @@ func TestGlossaryLeavesTheSearchQueryAlone(t *testing.T) {
 	m := sized(t, nil)
 	m.root = root
 	m, _ = press(m, "kubernetes")
-	next, _ := m.openGlossary()
-	m = next.(model)
-	m, _ = press(m, "/", "third", "enter", "b")
+	m, _ = m.showView(screenGlossary)
+	m, _ = press(m, "/", "third", "enter")
+	if m.query.Value() != "kubernetes" || m.gloss.f.query != "third" {
+		t.Errorf("search query %q, glossary query %q", m.query.Value(), m.gloss.f.query)
+	}
+	m, _ = press(m, "esc", "esc")
 	if m.screen != screenSearch || m.query.Value() != "kubernetes" {
 		t.Errorf("screen %v, search query %q", m.screen, m.query.Value())
-	}
-	if m.gloss.f.query != "third" {
-		t.Errorf("the glossary query is %q", m.gloss.f.query)
 	}
 }
 
@@ -325,9 +325,8 @@ func TestGlossaryLeavingByPaletteReleasesTheField(t *testing.T) {
 func TestGlossaryReopenDropsUnappliedText(t *testing.T) {
 	root := glossaryFixture(t, ownRegister)
 	m := glossaryOn(t, root)
-	m, _ = press(m, "/", "draft text", "tab", "b")
-	next, _ := m.openGlossary()
-	m = next.(model)
+	m, _ = press(m, "/", "draft text", "tab", "esc", "esc")
+	m, _ = m.showView(screenGlossary)
 	if m.gloss.input.Value() != "" {
 		t.Errorf("the field shows %q on reopening, want the applied query", m.gloss.input.Value())
 	}

@@ -8,7 +8,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 )
 
 // cardsRegister is ownRegister with every field of the term Alpha filled, for the card frames.
@@ -44,7 +43,7 @@ func TestGlossaryHeadCardCarriesTheKindBadge(t *testing.T) {
 		{[]string{"Basics", "Shared"}, " reference "},
 		{[]string{"Extcol"}, " reference "},
 	} {
-		top := walkTo(t, m, c.path...).glossaryCards(60, 30)[0]
+		top := ansi.Strip(walkTo(t, m, c.path...).glossaryCards(60, 30)[0])
 		if !strings.HasPrefix(top, "╭─ Name · Handle ") || !strings.HasSuffix(top, c.badge+" ─╮") || lipgloss.Width(top) != 60 {
 			t.Errorf("head card of %v = %q, want the badge %q before the corner at width 60", c.path, top, c.badge)
 		}
@@ -103,7 +102,7 @@ func TestGlossaryRowCardsStackBelowCardStackW(t *testing.T) {
 	m := walkTo(t, glossaryModel(t), "Basics", "Alpha")
 	statusLine := func(w int) string {
 		for _, l := range m.glossaryCards(w, 1000) {
-			if strings.Contains(l, "╭─ Status ") {
+			if strings.Contains(ansi.Strip(l), "╭─ Status ") {
 				return l
 			}
 		}
@@ -139,8 +138,6 @@ func TestGlossaryDescriptionCutToTheRest(t *testing.T) {
 // R11: the cards of a project, a term, a collection and a term reference in colour, on a pane wide
 // enough for rows side by side, in the light and the dark theme.
 func TestGlossaryCardGoldens(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	defer defaultSettings().apply()
 	for _, flavour := range []string{"latte", "mocha"} {
 		Settings{Theme: flavour, Accent: defaultSettings().Accent}.apply()
@@ -167,19 +164,19 @@ func TestGlossaryDescriptionStaysWholeWhenCardsOverflow(t *testing.T) {
 	}
 }
 
-// ctrl+d scrolls the detail pane to its last card at the width the glossary screen draws, whatever
+// pgdn scrolls the detail pane to its last card at the width the glossary screen draws, whatever
 // layout the search screen left behind.
 func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
 	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
 	m.layout = layoutDetail // geometry's detail pane is the full width: fewer card lines
 	for range 20 {
-		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
 		m = next.(model)
 	}
 	cw, ch := m.glossaryDetailSize()
 	pane := strings.Split(ansi.Strip(m.glossaryDetail(cw+2, ch)), "\n")
-	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Details frame
-		t.Errorf("after ctrl+d the pane ends in %q, not the bottom of the last card", last)
+	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Preview frame
+		t.Errorf("after pgdn the pane ends in %q, not the bottom of the last card", last)
 	}
 }
 

@@ -14,7 +14,7 @@ import (
 // update rewrites the golden frames: go test ./internal/tui -update
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
 
-// Golden frames are rendered at a fixed size and colour profile (no colour escapes), so they do
+// Golden frames are rendered at a fixed size and colour profile (TrueColor), so they do
 // not depend on the terminal that runs the tests.
 const (
 	goldenWidth  = 100
@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", home+"/.config")
 	os.Setenv("XDG_STATE_HOME", home+"/.local/state")
-	lipgloss.SetColorProfile(termenv.Ascii)
+	lipgloss.SetColorProfile(termenv.TrueColor)
 	defaultSettings().apply()
 	code := m.Run()
 	os.RemoveAll(home)
@@ -53,6 +53,14 @@ func key(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyCtrlC}
 	case "ctrl+k":
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
+	case "pgup":
+		return tea.KeyMsg{Type: tea.KeyPgUp}
+	case "pgdn":
+		return tea.KeyMsg{Type: tea.KeyPgDown}
+	case "ctrl+j":
+		return tea.KeyMsg{Type: tea.KeyCtrlJ}
+	case "alt+enter":
+		return tea.KeyMsg{Type: tea.KeyEnter, Alt: true}
 	case "f1":
 		return tea.KeyMsg{Type: tea.KeyF1}
 	}
@@ -102,9 +110,9 @@ func writeConfig(t *testing.T, content string) string {
 	return path
 }
 
-// assertGolden compares the view with testdata/<name>.golden, which -update rewrites. It also
-// checks that the frame fills the terminal exactly.
-func assertGolden(t *testing.T, name string, m model) {
+// assertFits renders m and checks that the frame fills the terminal exactly: m.height lines, none
+// wider than m.width (GEN-1, VIS-18). It returns the frame.
+func assertFits(t *testing.T, m model) string {
 	t.Helper()
 	out := m.View()
 	if h := lipgloss.Height(out); h != m.height {
@@ -115,6 +123,14 @@ func assertGolden(t *testing.T, name string, m model) {
 			t.Errorf("line %d is %d cells wide, want at most %d: %q", i, w, m.width, line)
 		}
 	}
+	return out
+}
+
+// assertGolden compares the view with testdata/<name>.golden, which -update rewrites. It also
+// checks that the frame fills the terminal exactly.
+func assertGolden(t *testing.T, name string, m model) {
+	t.Helper()
+	out := assertFits(t, m)
 	path := "testdata/" + name + ".golden"
 	if *update {
 		if err := os.MkdirAll("testdata", 0o755); err != nil {
