@@ -2,9 +2,6 @@ package glossarycmd
 
 import (
 	"slices"
-	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/rierek/okf-cli/go/internal/cli"
 	"github.com/rierek/okf-cli/go/internal/envelope"
@@ -50,19 +47,13 @@ func runList(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
-// listText is the text answer: an aligned table, handle, name and status, under a header.
+// listText is the text answer: a table of handle, name and status.
 func listText(index []glossary.IndexEntry, paint textout.Painter) string {
-	handleW, nameW := lipgloss.Width("Term Reference"), lipgloss.Width("Term")
-	for _, e := range index {
-		handleW = max(handleW, lipgloss.Width(e.Handle))
-		nameW = max(nameW, lipgloss.Width(e.Record.Name))
+	rows := make([][]string, len(index))
+	for i, e := range index {
+		rows[i] = []string{e.Handle, e.Record.Name, paint(e.Record.Status)}
 	}
-	var text strings.Builder
-	text.WriteString(textout.Pad("Term Reference", handleW) + "  " + textout.Pad("Term", nameW) + "  Status\n")
-	for _, e := range index {
-		text.WriteString(textout.Pad(e.Handle, handleW) + "  " + textout.Pad(e.Record.Name, nameW) + "  " + paint(e.Record.Status) + "\n")
-	}
-	return text.String()
+	return textout.Table([]string{"Term Reference", "Term", "Status"}, rows)
 }
 
 // listData is the index for the envelope: the compact fields of each term, none of the long ones.
