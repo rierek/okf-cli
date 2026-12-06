@@ -108,8 +108,8 @@ func (m model) openRootMenu() (model, tea.Cmd) {
 
 // keyRoot handles input while the root menu is open (full capture): up and down (tab, shift+tab)
 // walk the roots and the path field, enter or space takes the root under the cursor, enter also
-// the typed path, / types a query that narrows the roots, esc clears a query or else closes. In
-// the path field every other key types, space and / too.
+// the typed path, printable keys on a root row type a query that narrows the roots, esc clears a
+// query or else closes. In the path field every other key types, space and / too.
 func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	rm := m.rootMenu
 	roots := rm.visible()
@@ -122,8 +122,9 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			rm.input.Blur()
 		}
 	}
-	// The path field types every key, but a query that left no root stays editable from it.
-	if !inField || rm.search.typing || (keybind.Matches(msg, keys.Back) && rm.search.query != "") {
+	// A root row types every printable key into the query; the path field types them itself. A
+	// query that left no root stays editable from the field, and esc clears it from anywhere.
+	if !inField || len(roots) == 0 || (keybind.Matches(msg, keys.Back) && rm.search.query != "") {
 		if search, before, handled := rm.search.edit(msg); handled {
 			rm.search = search
 			if search.query != before {
@@ -138,12 +139,10 @@ func (m model) keyRoot(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.overlay = overlayNone
 		return m, nil
-	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut), !inField && keybind.Matches(msg, keys.Up):
+	case keybind.Matches(msg, keys.ArrowUp), keybind.Matches(msg, keys.FocusOut):
 		move(rm.cursor - 1)
-		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
-	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn), !inField && keybind.Matches(msg, keys.Down):
+	case keybind.Matches(msg, keys.ArrowDown), keybind.Matches(msg, keys.FocusIn):
 		move(rm.cursor + 1)
-		rm.search.typing = rm.search.typing && rm.cursor < len(roots)
 	case keybind.Matches(msg, keys.Open), !inField && keybind.Matches(msg, keys.Pick):
 		input := rm.input.Value()
 		if !inField {
@@ -240,15 +239,9 @@ func (m model) rootMenuBox() string {
 	}
 	rm.input.Width = max(w-2-len(rm.input.Prompt)-4, 8)
 	rows = append(rows, cursor+rm.input.View())
-	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Search, "search"), relabel(keys.Back, "close")})
-	if rm.search.typing {
-		footer = theme.Label.Render("type to search") + hintSep + renderBindings([]keybind.Binding{relabel(keys.ShowDetail, "done"), relabel(keys.Back, "clear")})
-	}
+	footer := renderBindings([]keybind.Binding{relabel(keys.ArrowUp, "up"), relabel(keys.ArrowDown, "down"), relabel(keys.Open, "switch"), relabel(keys.Back, "clear/close")})
 	_, h := m.size()
-	rows = windowAround(rows, max(3, h-9), rm.cursor) // FRM-14: the box fits the terminal
-	body := strings.Join(rows, "\n")
-	if rm.search.shown() {
-		body = rm.search.line() + "\n" + body
-	}
+	rows = windowAround(rows, max(3, h-10), rm.cursor) // FRM-14: the box fits the terminal, with the footer and the query line
+	body := rm.search.line() + "\n" + strings.Join(rows, "\n")
 	return modalPanel("Root", body, footer, w, theme.BorderFocus)
 }

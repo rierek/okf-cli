@@ -127,15 +127,19 @@ func TestFilterMenuFitsTheLongestOption(t *testing.T) {
 	}
 }
 
-// EARS 2: / shows a query line and lists the fuzzy matches; esc clears, a second esc closes.
-func TestFilterMenuSlashNarrowsTheList(t *testing.T) {
+// Printable keys type into the always-visible query line and list the fuzzy matches; esc clears
+// the query, a second esc closes the menu. Letters that are keys elsewhere type too.
+func TestFilterMenuTypesTheQuery(t *testing.T) {
 	stateHome(t)
 	m := openMenu(t, modelOn(t, longRoot(t), 200, 40), fieldTag)
 	all := len(m.filters.visible())
 	if all < 3 {
 		t.Fatalf("tag menu = %v, want the fixture tags", m.filters.options[fieldTag])
 	}
-	m, _ = press(m, "/", "zbra")
+	if view := ansi.Strip(m.filterMenuBox()); lineWith(view, "/ ") == "" || !strings.Contains(view, "type to filter") {
+		t.Errorf("an empty menu query shows no query line with its hint:\n%s", view)
+	}
+	m, _ = press(m, "zbra")
 	if got := m.filters.visible(); !slices.Equal(got, []string{"zebra-tag"}) {
 		t.Errorf("tags matching zbra = %v, want [zebra-tag]", got)
 	}
@@ -143,33 +147,60 @@ func TestFilterMenuSlashNarrowsTheList(t *testing.T) {
 	if lineWith(view, "/ zbra") == "" || lineWith(view, "zebra-tag") == "" || strings.Contains(view, "food") {
 		t.Errorf("the menu shows no query line or does not list only the matches:\n%s", view)
 	}
-	// Letters that are keys elsewhere (x, k, X, space) type into the query.
-	m, _ = press(m, "x", "k", "X", " ")
-	if got := m.filters.search.query; got != "zbraxkX " || len(m.filters.selected[fieldTag]) != 0 {
+	// x, X, j, k and / are keys elsewhere; here they type and choose nothing.
+	m, _ = press(m, "x", "k", "X", "j", "/")
+	if got := m.filters.search.query; got != "zbraxkXj/" || len(m.filters.selected[fieldTag]) != 0 {
 		t.Errorf("query = %q, tags = %v; want the keys typed, nothing chosen", got, m.filters.selected[fieldTag])
+	}
+	for range 5 {
+		m, _ = pressKey(m, tea.KeyBackspace)
+	}
+	if got := m.filters.search.query; got != "zbra" {
+		t.Errorf("after five backspaces query = %q, want zbra", got)
 	}
 	m, _ = press(m, "esc")
 	if m.filters.search.query != "" || m.overlay != overlayFilterMenu || len(m.filters.visible()) != all {
 		t.Errorf("first esc: query = %q, overlay = %v, visible = %d; want a cleared query in the open menu", m.filters.search.query, m.overlay, len(m.filters.visible()))
-	}
-	m, _ = press(m, "/", "zebra", "enter", "esc")
-	if m.filters.search.query != "" || m.overlay != overlayFilterMenu {
-		t.Errorf("esc on a kept query: query = %q, overlay = %v; want it cleared, menu open", m.filters.search.query, m.overlay)
 	}
 	if m, _ = press(m, "esc"); m.overlay != overlayNone {
 		t.Errorf("second esc: overlay = %v, want the menu closed", m.overlay)
 	}
 }
 
-// EARS 3: in the filtered list space, x and enter flip the option under the cursor.
+// The Tag menu on the fixture narrows to the tags that fuzzy-match what is typed; enter flips the
+// first match, esc closes the menu with that tag chosen.
+func TestValueMenuFiltersAsYouType(t *testing.T) {
+	stateHome(t)
+	m := openMenu(t, modelOn(t, fixtureRoot(t), 200, 40), fieldTag)
+	options := m.filters.options[fieldTag]
+	want := slices.DeleteFunc(slices.Clone(options), func(o string) bool { return !fuzzyMatch("so", o) })
+	if len(want) == 0 || len(want) == len(options) {
+		t.Fatalf("tags %v, matching so %v: the test proves nothing", options, want)
+	}
+	m, _ = press(m, "so")
+	if got := m.filters.visible(); !slices.Equal(got, want) {
+		t.Fatalf("visible after typing so = %v, want %v", got, want)
+	}
+	m, _ = press(m, "enter")
+	if got := m.filters.selected[fieldTag]; !slices.Equal(got, want[:1]) {
+		t.Errorf("enter chose %v, want the first match %v", got, want[:1])
+	}
+	m, _ = press(m, "esc", "esc")
+	if m.overlay != overlayNone || !slices.Equal(m.filters.selected[fieldTag], want[:1]) {
+		t.Errorf("overlay = %v, chosen %v; want the menu closed with %v chosen", m.overlay, m.filters.selected[fieldTag], want[:1])
+	}
+}
+
+// Space and enter flip the option under the cursor of the filtered list; ctrl+x clears every
+// filter.
 func TestFilterMenuTogglesTheFilteredOption(t *testing.T) {
 	stateHome(t)
-	for _, k := range []string{" ", "x", "enter"} {
+	for _, k := range []string{" ", "enter"} {
 		m := openMenu(t, modelOn(t, longRoot(t), 200, 40), fieldTag)
 		if m.filters.options[fieldTag][0] == "zebra-tag" {
 			t.Fatal("the test needs zebra-tag not first in the menu")
 		}
-		m, _ = press(m, "/", "zebra", "enter", k)
+		m, _ = press(m, "zebra", k)
 		if got := m.filters.selected[fieldTag]; !slices.Equal(got, []string{"zebra-tag"}) {
 			t.Errorf("%q in the filtered menu chose %v, want [zebra-tag]", k, got)
 		}
@@ -180,22 +211,29 @@ func TestFilterMenuTogglesTheFilteredOption(t *testing.T) {
 	}
 	// With no match nothing happens and nothing panics.
 	m := openMenu(t, modelOn(t, longRoot(t), 200, 40), fieldTag)
-	m, _ = press(m, "/", "qqqqqq", "enter", " ", "enter", "x")
+	m, _ = press(m, "qqqqqq", " ", "enter")
 	if len(m.filters.selected[fieldTag]) != 0 {
 		t.Errorf("a menu without a match chose %v", m.filters.selected[fieldTag])
 	}
 	// The cursor walks the filtered list.
 	m = openMenu(t, modelOn(t, longRoot(t), 200, 40), fieldTag)
-	m, _ = press(m, "/", "tag", "enter", "j", " ")
+	m, _ = press(m, "tag")
+	m, _ = pressKey(m, tea.KeyDown)
+	m, _ = press(m, " ")
 	vis := m.filters.visible()
 	if len(vis) < 2 || !slices.Equal(m.filters.selected[fieldTag], []string{vis[1]}) {
-		t.Errorf("j then space chose %v, want the second match of %v", m.filters.selected[fieldTag], vis)
+		t.Errorf("down then space chose %v, want the second match of %v", m.filters.selected[fieldTag], vis)
+	}
+	// ctrl+x drops every chosen value, whatever the query shows.
+	m, _ = pressKey(m, tea.KeyCtrlX)
+	if got := m.filters.selected[fieldTag]; len(got) != 0 {
+		t.Errorf("ctrl+x left %v chosen, want none", got)
 	}
 }
 
-// EARS 4: space picks the root under the cursor as enter does, / narrows the roots, and in the
-// path field space and / type.
-func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
+// Space picks the root under the cursor as enter does, typing narrows the roots, and in the path
+// field space and / type.
+func TestRootMenuSpaceSelectsAndTypingNarrows(t *testing.T) {
 	stateHome(t)
 	configured := filepath.Join(t.TempDir(), "zqxv-root")
 	if err := os.CopyFS(configured, os.DirFS(filepath.Join("..", "..", "..", "tests", "catalogue"))); err != nil {
@@ -216,19 +254,19 @@ func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
 		t.Errorf("space: root = %q, overlay = %v; want %q chosen", picked.root, picked.overlay, configured)
 	}
 
-	// / narrows the list; the cursor starts on the first match.
-	narrowed, _ := press(menu, "/", "zqxv")
+	// Typing narrows the list; the cursor starts on the first match.
+	narrowed, _ := press(menu, "zqxv")
 	if got := narrowed.rootMenu.visible(); !slices.Equal(got, []string{configured}) {
 		t.Errorf("roots matching the configured one = %v, want only it", got)
 	}
 	if view := ansi.Strip(narrowed.View()); lineWith(view, "/ "+"zqxv") == "" {
 		t.Errorf("the root menu shows no query line:\n%s", view)
 	}
-	narrowed, _ = press(narrowed, "enter", " ")
+	narrowed, _ = press(narrowed, " ")
 	if narrowed.root != configured {
 		t.Errorf("space on the filtered list: root = %q, want %q", narrowed.root, configured)
 	}
-	if cleared, _ := press(menu, "/", "zzz", "esc"); cleared.overlay != overlayRoot || cleared.rootMenu.search.query != "" {
+	if cleared, _ := press(menu, "zzz", "esc"); cleared.overlay != overlayRoot || cleared.rootMenu.search.query != "" {
 		t.Errorf("esc on a query: overlay = %v, query = %q; want it cleared, menu open", cleared.overlay, cleared.rootMenu.search.query)
 	}
 
@@ -243,14 +281,14 @@ func TestRootMenuSpaceSelectsAndSlashNarrows(t *testing.T) {
 	}
 }
 
-// The box keeps its width when / starts the search, and a long query is cut instead of wrapped.
+// The box keeps its width while a query is typed, and a long query is cut instead of wrapped.
 func TestFilterMenuWidthIsStableWhileSearching(t *testing.T) {
 	stateHome(t)
 	m := openMenu(t, modelOn(t, longRoot(t), 200, 40), fieldStatus)
 	before := lipgloss.Width(m.filterMenuBox())
-	m, _ = press(m, "/")
+	m, _ = press(m, "d")
 	if after := lipgloss.Width(m.filterMenuBox()); after != before {
-		t.Errorf("box width = %d after /, want the %d of the idle menu", after, before)
+		t.Errorf("box width = %d after typing, want the %d of the empty query", after, before)
 	}
 	m, _ = press(m, strings.Repeat("d", 120))
 	box := m.filterMenuBox()

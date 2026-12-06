@@ -25,7 +25,7 @@ func pickCmd(m model, filter string) model {
 func TestPaletteCoversKeyMap(t *testing.T) {
 	notCommands := []string{"Up", "Down", "Top", "Bottom", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "ShowDetail", "Pick", "FocusIn", "FocusOut",
 		"Palette", "Back", "ToastDismiss", "Confirm", "Cancel", "QuitNow",
-		"FieldPrev", "FieldNext", "Open", "Toggle", "FacetApply", "TextSave", "TextNewline", "TextEdit",
+		"FieldPrev", "FieldNext", "Open", "Toggle", "MenuClear", "FacetApply", "TextSave", "TextNewline", "TextEdit",
 		"NodeToggle", "NodeOpen", "NodeClose", "CardEdit",
 		"GlossaryStatus", "GlossaryNeutral", "GlossarySummary", "GlossaryDescription",
 		"GlossaryAliases", "GlossaryAvoid", "GlossaryParents", "GlossaryCollections", "GlossaryReferences"}

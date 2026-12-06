@@ -58,8 +58,9 @@ type keyMap struct {
 	FieldPrev   keybind.Binding // left, h: previous filter field
 	FieldNext   keybind.Binding // right, l: next filter field
 	Open        keybind.Binding // enter: open the menu of the focused filter field, take a menu row
-	Toggle      keybind.Binding // space, x: flip a menu value
+	Toggle      keybind.Binding // space: flip a menu value
 	FilterClear keybind.Binding // X: clear every filter but the root
+	MenuClear   keybind.Binding // ctrl+x: clear every filter inside a value menu
 	FacetApply  keybind.Binding // enter: make the value under the cursor the filter of the search
 
 	TextSave    keybind.Binding // enter: save the text box
@@ -137,8 +138,9 @@ func newKeyMap() keyMap {
 		FieldPrev:   bind("previous field", "←/h", "left", "h"),
 		FieldNext:   bind("next field", "→/l", "right", "l"),
 		Open:        bind("open menu", "enter", "enter"),
-		Toggle:      bind("toggle value", "space/x", " ", "x"),
+		Toggle:      bind("toggle value", "space", " "),
 		FilterClear: bind("clear filters", "X", "X"),
+		MenuClear:   bind("clear filters", "ctrl+x", "ctrl+x"),
 		FacetApply:  bind("filter search", "enter", "enter"),
 
 		TextSave:    bind("save", "enter", "enter"),
@@ -197,7 +199,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Menus", nil, []keybind.Binding{k.ArrowUp, k.ArrowDown, k.ShowDetail, k.Pick}},
 		{"Global", nil, []keybind.Binding{k.Palette, k.Help, k.Quit, k.QuitNow, k.Send, k.Copy, k.ToastDismiss}},
 		{"Index", nil, []keybind.Binding{k.Refresh}},
-		{"Filters", nil, []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear}},
+		{"Filters", nil, []keybind.Binding{k.Filter, k.FieldPrev, k.FieldNext, k.Open, k.Toggle, k.FilterClear, k.MenuClear}},
 		{"Facets", []screenKind{screenTags, screenTypes}, []keybind.Binding{k.FacetApply}},
 		{"Glossary", gloss, []keybind.Binding{k.NodeToggle, k.NodeOpen, k.NodeClose, k.GlossaryRename, k.GlossaryRemove, k.GlossaryJump}},
 		{"Cards", gloss, []keybind.Binding{k.CardEdit, k.GlossaryStatus, k.GlossaryNeutral, k.GlossarySummary, k.GlossaryDescription,
