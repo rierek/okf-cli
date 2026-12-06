@@ -1,0 +1,95 @@
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: term demo.trm.upper (b/register.jsonl, line 1) has the ID "0A07", which is not four hex digits
+  fix: change the ID to four lowercase hex digits (0-9, a-f) that no other entry uses
+error: term demo.trm.root (b/register.jsonl, line 2) has the field colour, which the schema does not define
+  fix: delete the field colour from the line, or define it in the schema extension beside the register
+warning: term demo.trm.root (b/register.jsonl, line 2) has a summary of 4 sentences; 3 at most are expected
+  fix: shorten the summary to 3 sentences or fewer
+error: term demo.trm.root (b/register.jsonl, line 2) has the field parents pointing to 0a09, which no entry of this register has
+  fix: correct the ID in parents, or delete the field
+error: term demo.trm.root (b/register.jsonl, line 2) has the field flag with the wrong kind of value; it must be true or false
+  fix: rewrite the value of flag as true or false
+error: term demo.trm.root (b/register.jsonl, line 2) has the value "c" in the field level, which is not allowed
+  fix: set level to one of a, b
+error: term demo.trm.root (b/register.jsonl, line 2) has the field owner with the wrong kind of value; it must be text
+  fix: rewrite the value of owner as text
+error: term demo.trm.root (b/register.jsonl, line 2) has the field see pointing to 0b01, which is a collection, not one of the kinds it may point to (term)
+  fix: point see to an entry of the allowed kind
+error: term demo.trm.root (b/register.jsonl, line 2) has the field tags with the wrong kind of value; it must be a list of texts
+  fix: rewrite the value of tags as a list of texts
+error: term demo.trm.root (b/register.jsonl, line 2) has reference 1 with the type "bogus", which does not exist
+  fix: use one of the types documentation, architecture, code
+error: term demo.trm.root (b/register.jsonl, line 2) has reference 1 with the target "docs/missing.md", which does not exist in the repository
+  fix: correct the path, or delete the reference
+error: term demo.trm.root (b/register.jsonl, line 2) has reference 2 without a target
+  fix: add the target (a URL or a file path) or delete the reference
+error: term demo.trm.root (b/register.jsonl, line 2) has reference 3 with the target "../outside.md", which points outside the repository
+  fix: use a path inside the repository
+error: term demo.trm.dup (b/register.jsonl, line 5) has the status deprecated, which the register does not have
+  fix: set the status to one of draft, approved, or remove the term with okf glossary remove
+error: term demo.trm.bare (b/register.jsonl, line 7) is missing the required field summary
+  fix: add a value for summary to the line
+error: term demo.trm.unreachable (b/register.jsonl, line 9) has the field sees, which the schema does not define
+  fix: delete the field sees from the line, or define it in the schema extension beside the register
+error: collection demo.col.set (b/register.jsonl, line 11) has the field status, which does not belong to a collection
+  fix: delete the field status from the line
+error: collection demo.col.set (b/register.jsonl, line 11) has the field members pointing to 0a09, which no entry of this register has
+  fix: correct the ID in members, or delete the field
+error: collection demo.col.set (b/register.jsonl, line 11) has the field members pointing to 0c02, which was removed
+  fix: point members to an entry that still exists, or delete the field
+error: collection demo.col.set (b/register.jsonl, line 11) has the value "grid" in the field form, which is not allowed
+  fix: set form to one of list, table
+error: collection demo.col.set (b/register.jsonl, line 11) is missing the required field req
+  fix: add a value for req to the line
+error: removed entry 0c03 (b/register.jsonl, line 15) has the field name, which does not belong to a removed entry
+  fix: delete the field name from the line
+error: term demo.trm.root (b/register.jsonl, line 2) has the field part, whose value is not allowed: demo.trm.kinds#0a10 is the term the field starts from, and the field accepts only its children
+  fix: clear part, or add terms below demo.trm.kinds#0a10 first; the schema takes the values from the children of demo.trm.kinds#0a10 (enum_from)
+error: term demo.trm.dup (b/register.jsonl, line 5) shares the ID 0a04 with another entry (lines 5, 6)
+  fix: give one of the entries another unused ID
+error: term demo.trm.back (b/register.jsonl, line 13) uses the ID 0c01, which belonged to an entry that was removed (lines 12, 13) and is never reused
+  fix: give this entry another unused ID, or restore the removed entry's line
+error: term demo.trm.child (b/register.jsonl, line 3) is approved, but its parent term demo.trm.parent is still a draft
+  fix: approve demo.trm.parent first, or set this term back to draft
+error: term demo.trm.child (b/register.jsonl, line 3) is part of a loop of parent links: demo.trm.child -> demo.trm.parent -> demo.trm.child
+  fix: remove one parent link in the loop
+error: term demo.trm.bare (b/register.jsonl, line 7) shares a word with other places in the register, but every word may belong to one term only: name "Bare" of demo.trm.bare; avoid entry "Bare" of demo.trm.twin
+  fix: change or remove one of the names, aliases or avoid words so each is used once
+validate data: 27 errors, 1 warning
+--- stderr
+
+$ okf glossary validate data
+exit: 0
+--- stdout
+warning: term dep.trm.local (register.jsonl, line 1) has the field needs pointing to another register by the handle orig.trm.old-name#aa11, but that entry is now called orig.trm.new-name#aa11
+  fix: run okf glossary update to correct the handle
+warning: term reference 3333 (register.jsonl, line 3) has the field target pointing to another register by the handle orig.trm.old-name#aa11, but that entry is now called orig.trm.new-name#aa11
+  fix: run okf glossary update to correct the handle
+validate data: 0 errors, 2 warnings
+--- stderr
+
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: terms of different registers are part of a loop of parent links: a.trm.top#0001 -> b.trm.mid#b002 -> a.trm.top#0001
+  fix: remove one parent link in the loop
+validate data: 1 error, 0 warnings
+--- stderr
+
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: the other registers that this one includes could not be opened (include entry 7 in .okf.toml has no valid scope name: write a lowercase scope like `softarch`), so loops of parent links, enumeration values and outdated handles across registers were not checked
+  fix: correct the cause named in brackets, then run okf glossary validate data again
+validate data: 1 error, 0 warnings
+--- stderr
+
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: term ham.trm.thing (ham.jsonl, line 1) has the field part, whose value is not allowed: the term softarch.trm.draft-child#4c04 is still a draft in register softarch, and drafts of other registers are not allowed as values
+  fix: set part to one of softarch.trm.child#1c01; the schema takes the values from the children of softarch.trm.aos#6b1b (enum_from)
+validate data: 1 error, 0 warnings
+--- stderr

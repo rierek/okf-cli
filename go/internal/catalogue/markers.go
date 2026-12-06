@@ -3,7 +3,7 @@ package catalogue
 import (
 	"regexp"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The marker literals and patterns of the catalogue layer. B owns them; every consumer imports
@@ -29,17 +29,12 @@ const (
 	CtxDir = "_ctx"
 )
 
-// reserved is Python RESERVED: the file names that are not concepts, compared in lower case.
-var reserved = map[string]bool{"index.md": true, "log.md": true, "readme.md": true, "index-map.md": true}
+// IsReserved reports whether a file name is `index.md` or `log.md`, the files OKF §3.1 reserves;
+// names compare case-sensitively (§6).
+func IsReserved(name string) bool { return name == "index.md" || name == "log.md" }
 
-// IsReserved reports whether a file name is one of the reserved names (index.md, log.md,
-// readme.md, index-map.md), case-insensitively.
-func IsReserved(name string) bool { return reserved[pytext.Lower(name)] }
-
-// ReservedNames is the reserved file names in lower case, sorted.
-func ReservedNames() []string {
-	return []string{"index-map.md", "index.md", "log.md", "readme.md"}
-}
+// ReservedNames is the reserved file names, sorted.
+func ReservedNames() []string { return []string{"index.md", "log.md"} }
 
 // FindReservedName is Python _find_reserved_name: the case-insensitive lookup of a reserved file
 // name in a directory listing. It returns the actual on-disk name, preserving its case.
@@ -65,6 +60,4 @@ var (
 	// SyncSpanRE matches a materialised sync span from its opening `<!-- okf:sync ` through the
 	// first `<!-- /okf:sync -->`.
 	SyncSpanRE = pytext.Regexp(`<!--\s*okf:sync\s[\s\S]*?` + regexp.QuoteMeta(SyncEnd))
-	// CrosslinkRE matches a markdown link `[text](target)`; group 1 is the text, group 2 the target.
-	CrosslinkRE = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 )

@@ -6,15 +6,17 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/indexwrite"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // exists is Python os.path.exists: the path names something, symbolic links followed.
@@ -118,9 +120,11 @@ func runCreate(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", ctxRel(slug), "entries", len(entries)), nil
+		envelope.Next("okf ctx show " + slug)
+		return pyjson.O("applied", true, "slug", slug, "path", ctxRel(slug), "entries", len(entries)), nil
 	}
-	stdio.Printf("created %s (%d entries)\n", ctxRel(slug), len(entries))
+	stdio.Printf("created %s (%s)\n", ctxRel(slug), textout.Plural(len(entries), "entry", "entries"))
+	envelope.Next("okf ctx show " + slug)
 	return nil, nil
 }
 
@@ -133,7 +137,7 @@ func editable(root, slug string) (c ctxfile.LoadedCtx, required, rest []*ctxfile
 	}
 	if len(c.Problems) > 0 {
 		return c, nil, nil, die(okferr.InvalidInput,
-			"%s has %d parse problem(s) — fix with okf ctx edit, see okf ctx check", slug, len(c.Problems))
+			"%s has %s — fix with okf ctx edit, see okf ctx check", slug, textout.Plural(len(c.Problems), "parse problem", "parse problems"))
 	}
 	for i := range c.Entries {
 		if e := &c.Entries[i]; e.Mode == "pflicht" {
@@ -236,9 +240,11 @@ func runAdd(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm, "where", at), nil
+		envelope.Next("okf ctx show " + slug)
+		return pyjson.O("applied", true, "slug", slug, "path", norm, "where", at), nil
 	}
 	stdio.Printf("added %s to %s (%s)\n", norm, slug, at)
+	envelope.Next("okf ctx show " + slug)
 	return nil, nil
 }
 
@@ -258,9 +264,11 @@ func runDrop(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm), nil
+		envelope.Next("okf ctx show " + slug)
+		return pyjson.O("applied", true, "slug", slug, "path", norm), nil
 	}
 	stdio.Printf("dropped %s from %s\n", norm, slug)
+	envelope.Next("okf ctx show " + slug)
 	return nil, nil
 }
 
@@ -293,8 +301,10 @@ func runMove(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", norm, "where", at), nil
+		envelope.Next("okf ctx show " + slug)
+		return pyjson.O("applied", true, "slug", slug, "path", norm, "where", at), nil
 	}
 	stdio.Printf("moved %s in %s to %s\n", norm, slug, at)
+	envelope.Next("okf ctx show " + slug)
 	return nil, nil
 }

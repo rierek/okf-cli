@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
 )
 
 // Requested says whether the environment asks for a completion run instead of a command: the

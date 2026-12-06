@@ -44,36 +44,49 @@ ERROR: no catalogue found in cwd or its ancestors and no root in /tmp/okf-facts/
 
 ## Config files
 
-| File | Scope | Keys |
-|---|---|---|
-| `<root>/.okf.toml` | one catalogue | `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `[git_authors]` |
-| `~/.config/okf/config.toml` | the user | `root`, `[tui]` |
+**`<root>/.okf.toml`**
+- Scope: one catalogue
+- Keys: `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `external`, `[published]`
+
+**`~/.config/okf/config.toml`**
+- Scope: the user
+- Keys: `root`, `[tui]`
 
 ### `.okf.toml`
 
-| Key | Type | Effect |
-|---|---|---|
-| `bundle` | string | Names the one real bundle among scaffolding directories. Narrows index and search to it. |
-| `types_source` | path | Location of `TYPES.md`. `okf check --types` overrides it. |
-| `ignore_rules` | list | Rule ids that `check` skips. An entry ending in `*` is a prefix. |
-| `registry_format` | `"table"` or `"block"` | Form that `okf tags --register` writes. Any other value is exit 2: `registry_format must be "table" or "block"`. |
-| `wikilink_checked_bundles` | list | Bundles in which wikilinks are checked. |
-| `[git_authors]` | table | Maps an e-mail address to an actor (`human:<id>`). [`okf migrate`](/okf-cli/reference/commands/okf-migrate/) uses it. |
+**`bundle`** (string)
+- Effect: names the one real bundle among scaffolding directories. Narrows index and search to it.
+
+**`types_source`** (path)
+- Effect: location of `TYPES.md`. `okf check --types` overrides it.
+
+**`ignore_rules`** (list)
+- Effect: rule ids that `check` skips. An entry ending in `*` is a prefix.
+
+**`registry_format`** (`"table"` or `"block"`)
+- Effect: form that `okf tags --register` writes. Any other value is exit 2: `registry_format must be "table" or "block"`.
+
+**`wikilink_checked_bundles`** (list)
+- Effect: bundles in which wikilinks are checked.
+
+**`external`** (list)
+- Effect: bundles of the catalogue that belong to another repository. A name is the directory name, or `_archive/<name>` for an archived bundle. `okf` reads these bundles and never writes into them.
+
+**`[published]`** (table)
+- Effect: bundle name to the source path it is copied from. Such a copy is read-only like an external bundle.
 
 Example:
 
 ```toml title=".okf.toml"
 registry_format = "table"
 wikilink_checked_bundles = ["handbook"]
+external = ["vendor-docs"]
 ignore_rules = ["kc/asset/entry-file-description"]
-
-[git_authors]
-"golden@example.org" = "human:golden"
 ```
 
 ### `~/.config/okf/config.toml`
 
-The key `root` is an absolute path or a path that starts with `~/`. The table `[tui]` holds the settings of [`okf tui`](/okf-cli/reference/commands/tui/).
+The key `root` is an absolute path or a path that starts with `~/`. The table `[tui]` holds the settings of [`okf tui`](/okf-cli/reference/commands/tui/). The table `[embedding]` holds the embedding service of the semantic arm.
 
 ```toml title="~/.config/okf/config.toml"
 root = "~/knowledge"
@@ -88,17 +101,40 @@ ERROR: /tmp/okf-facts/home/.config/okf/config.toml: root must be an absolute pat
 
 With this file set, a command run from any directory finds the catalogue (step 4 above), and `--global` forces it even inside another catalogue.
 
+#### `[embedding]`
+
+The semantic arm of `okf find`, `okf build-semantic-index`, the coverage in `okf prime` and the semantic refresh of `okf tui` send one OpenAI-compatible `/v1/embeddings` request: `{"model": <model>, "input": [...]}`, answered with `data[].embedding`.
+
+```toml title="~/.config/okf/config.toml"
+[embedding]
+endpoint = "http://localhost:11434/v1/embeddings"
+model = "bge-m3"
+# key_env = "MY_EMBEDDING_KEY"
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `endpoint` | `https://api.voyageai.com/v1/embeddings` | An http or https URL. |
+| `model` | `voyage-3-large` | The model to ask for. Must not be empty. Vectors of another model stay in the store and are not read. |
+| `key_env` | `VOYAGE_API_KEY` | The name of the environment variable that holds the key. okf sends it as `Authorization: Bearer <value>`. Without `key_env` no header is sent. |
+
+Without an `[embedding]` table all three defaults apply, so an existing Voyage setup keeps working. With a table, set `endpoint` and `model`; `key_env` is then empty unless you name it.
+
+For a local Ollama or LM Studio setup, the commands and what leaves your machine, see [Local embeddings](/okf-cli/features/local-embeddings/).
+
+A key value never belongs in a file. Another key in the table, such as `api_key`, is exit 2 and the message names the key and says to name an environment variable in `key_env`. An `endpoint` that is not an http or https URL, an `endpoint` with a user name or password in it, an empty `model` and a value that is not a string are exit 2. With a `key_env`, a plain `http` endpoint is exit 2 unless the host is `localhost`, an address of `127.0.0.0/8` or `::1`: a key is sent over `https` only, or to your own machine. If the variable named in `key_env` is unset or empty, `okf build-semantic-index` writes nothing and notes `semantic index build skipped (<VAR> not set)`, and `okf find` returns lexical results with one note.
+
 ## Environment variables
 
 | Variable | Read by | Effect |
 |---|---|---|
 | `XDG_CONFIG_HOME` | okf | Moves the user config to `$XDG_CONFIG_HOME/okf/config.toml`. A relative value is ignored. Default: `~/.config`. |
-| `VOYAGE_API_KEY` | `okf build-semantic-index` | API key for the Voyage embeddings (`voyage-3-large`). Without it the command exits 0 and writes nothing. A CI job cannot detect a missing key from the exit code. |
+| `VOYAGE_API_KEY` | `okf build-semantic-index`, `okf find`, `okf tui` | The default `key_env` of `[embedding]`: the key for the Voyage embeddings. Without it `okf build-semantic-index` exits 0 and writes nothing. A CI job cannot detect a missing key from the exit code. |
 | `COLUMNS` | `okf --help` and command help | Width for wrapping help text, when it is a positive integer. |
 | `OKF_BIN` | the MCP server | Path of the `okf` binary the server runs. Any non-empty value is used as is. Otherwise the server tries `<package>/bin/okf`, then `<package>/go/bin/okf`, then `okf` on `PATH`. |
 | `OKF_MCP_MAX_CHARS` | the MCP server | Output ceiling, default `120000`. A longer result is an error that asks the caller to narrow the call. |
 
-Embeddings come from two places today: the Voyage API (`voyage-3-large`, needs `VOYAGE_API_KEY`) and a local Ollama server with `bge-m3` at `http://localhost:11434/api/embed` (1024 dimensions). The endpoint, model and key are not configurable.
+One embedding endpoint serves concepts and tags: the semantic arm, `okf build-semantic-index`, `okf tags --register` and `okf build-tagvec` all read `[embedding]`. Stored vectors keep the model that made them; a model change embeds again.
 
 ## Files okf writes
 

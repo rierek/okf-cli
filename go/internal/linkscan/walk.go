@@ -3,9 +3,10 @@ package linkscan
 import (
 	"iter"
 	"os"
+	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // IterRenameScanMd is every .md file the rename inbound scan must see, as absolute paths in scan
@@ -25,15 +26,17 @@ import (
 // pruning here would leave a file with its markdown link updated and its wikilink dangling in the
 // same line.
 func IterRenameScanMd(root string) (iter.Seq[string], error) {
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
 	starts := []string{root}
 	for _, b := range bundles {
-		p := catalogue.Join(root, b)
-		if info, err := os.Lstat(p); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			starts = append(starts, p)
+		if abs, _ := filepath.Abs(root); b.Root == abs {
+			continue // a root that is one bundle is the root walk itself
+		}
+		if info, err := os.Lstat(b.Root); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			starts = append(starts, b.Root)
 		}
 	}
 	return func(yield func(string) bool) {

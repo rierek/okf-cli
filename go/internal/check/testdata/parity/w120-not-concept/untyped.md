@@ -1,0 +1,7 @@
+---
+title: Untyped
+---
+
+# Untyped
+
+Text.

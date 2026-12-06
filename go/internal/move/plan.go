@@ -2,23 +2,29 @@ package move
 
 import (
 	"os"
-	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/wikisync"
 )
 
 // The statuses of a WikilinkRecord. A `rewrite` is spliced into its file; the other two are only
 // reported.
 const (
-	StatusRewrite           = "rewrite"
-	StatusSkippedAmbiguous  = "skipped-ambiguous"
+	StatusRewrite          = "rewrite"
+	StatusSkippedAmbiguous = "skipped-ambiguous"
+	// StatusReadOnly marks an occurrence the move would rewrite in a read-only bundle: left as it is.
+	StatusReadOnly          = "readonly"
 	StatusCollisionAffected = "collision-affected"
 )
 
@@ -49,35 +55,43 @@ type WikilinkRecord struct {
 	TurnsAmbiguous bool
 }
 
+// PathFieldRewrite is one path field of a concept's frontmatter the move rewrites: Source is the file
+// before the move (catalogue-relative), Label the field as `check` names it (`superseded_by`,
+// `sources[0].resource`), Path its key path for yamlpatch.SetPath.
+type PathFieldRewrite struct {
+	Source, Label, Old, New string
+	Path                    []any
+}
+
+// ReadonlyInbound is one reference the move does not rewrite because its file is read-only: Kind is
+// `link`, `wikilink`, `path-field` or `sync`, Old the reference as written, New what it would become.
+type ReadonlyInbound struct{ Source, Kind, Old, New, Reason string }
+
 // RenamePlan is the reference rewrites a move requires, computed without touching the disk (Python
 // plan_rename).
 type RenamePlan struct {
 	// Inbound are the markdown links pointing at the moved file, the file itself excluded.
 	Inbound []InboundRewrite
-	// Outbound are the moved file's own links; only for a move across bundles, within a bundle
-	// they stay valid.
+	// Outbound are the moved file's own links that resolve to another path from the new location
+	// (and a link to itself), each rewritten so that it keeps its target.
 	Outbound []LinkRewrite
+	// PathFields are the path fields that name the moved file (inbound) or that the moved file itself
+	// holds, each with its new value.
+	PathFields []PathFieldRewrite
+	// ReadonlyInbound are the links and wikilinks to the moved file that lie in a published or
+	// external bundle: left unchanged, listed with the reason.
+	ReadonlyInbound []ReadonlyInbound
+	// Deprecate marks the moved file `status: deprecated` (archive): the edit joins the file's planned text.
+	Deprecate bool
 	// Wikilinks are the occurrences with status rewrite, skipped-ambiguous or collision-affected.
 	Wikilinks []WikilinkRecord
 	// WikilinkCollisions are the concepts that already carry the new basename.
 	WikilinkCollisions []string
-	// Bundles are the affected bundle names, sorted: the reindex targets.
-	Bundles []string
+	// Bundles are the affected bundle names, sorted, and BundleRoots their roots: the reindex targets.
+	Bundles     []string
+	BundleRoots []string
 	// SyncSources are the consumers whose canon blocks name the moved file as source.
 	SyncSources []SyncSource
-}
-
-// bundleOf is the top-level bundle directory a path lives in: its first part under root.
-func bundleOf(root, abspath string) string {
-	first, _, _ := strings.Cut(pyRelpath(pyAbspath(abspath), root), "/")
-	return first
-}
-
-// linkExpr is the canonical OKF link string to dstAbs: catalogue-root-absolute
-// (`/bundle/subdir/concept.md`). The leading `/` is the catalogue root, which is the Obsidian vault
-// root, so one form addresses same- and cross-bundle targets and resolves for okf and Obsidian alike.
-func linkExpr(root, dstAbs string) string {
-	return "/" + pyRelpath(pyAbspath(dstAbs), root)
 }
 
 // splitLinkSuffix splits a link target into its path and its #anchor/?query tail, kept verbatim
@@ -87,22 +101,6 @@ func splitLinkSuffix(raw string) (path, suffix string) {
 		return raw[:i], raw[i:]
 	}
 	return raw, ""
-}
-
-var urlSchemeRE = regexp.MustCompile(`^[a-z][a-z0-9+.-]*://`)
-
-// resolveLinkTarget is the absolute path a markdown link target raw, written in srcAbs, resolves
-// to: catalogue-root-absolute (`/...`, the Obsidian vault root rather than the bundle root) or
-// relative to the source's directory. ok is false for an external, anchor-only or non-.md link.
-func resolveLinkTarget(root, srcAbs, raw string) (string, bool) {
-	path, _ := splitLinkSuffix(pytext.Strip(raw))
-	if !strings.HasSuffix(path, ".md") || urlSchemeRE.MatchString(path) || strings.HasPrefix(path, "mailto:") {
-		return "", false
-	}
-	if strings.HasPrefix(path, "/") {
-		return pyAbspath(catalogue.Join(root, strings.TrimLeft(path, "/"))), true
-	}
-	return pyAbspath(catalogue.Join(pyDirname(srcAbs), path)), true
 }
 
 // dedupe drops repeats and keeps the first occurrence of each, in order.
@@ -173,7 +171,7 @@ func dropMd(name string) string {
 func lastSegment(page string) string { return page[strings.LastIndex(page, "/")+1:] }
 
 // rewriteWikilinkRaw is `[[old|Label]]` -> `[[new|Label]]`, given the target's new
-// catalogue-root-absolute path. Alias, heading/block suffix and an explicit `.md` carry over
+// catalogue-rooted path. Alias, heading/block suffix and an explicit `.md` carry over
 // verbatim, so a deep link survives the rename.
 //
 // A path-qualified link keeps a path of the same depth, re-derived from the NEW location: carrying
@@ -338,60 +336,189 @@ func planWikilinkRewrites(root, oldAbs, newAbs string) ([]WikilinkRecord, []stri
 
 // PlanRename computes the reference rewrites a move oldAbs -> newAbs requires WITHOUT touching
 // disk, so it also drives the dry-run preview. The paths are absolute.
+//
+// Every link is read and written through the locator. An inbound link keeps its form: a relative one
+// becomes the relative path from its source to the new location, a rooted one stays rooted inside
+// the bundle, one in the legacy `/<bundle>/…` form or one across bundles becomes relative. A link of
+// the moved file itself is rewritten only when it resolves to another path from the new location
+// (a link to the file itself follows it), keeping its form, a trailing slash and its suffix.
 func PlanRename(root, oldAbs, newAbs string) (*RenamePlan, error) {
 	oldAbs, newAbs = pyAbspath(oldAbs), pyAbspath(newAbs)
 	plan := &RenamePlan{}
-	refs, err := linkscan.BuildRefMatrix(root, oldAbs)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := linkscan.BuildRefMatrix(layout, oldAbs)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range refs {
-		if pyAbspath(catalogue.Join(root, r.Source)) == oldAbs {
-			continue // self-reference: handled by the outbound pass
+		srcAbs := pyAbspath(catalogue.Join(layout.Root(), r.Source))
+		if srcAbs == oldAbs {
+			continue // a self-reference is the outbound pass's
+		}
+		if r.Field != "" {
+			if f, err := inboundPathField(layout, srcAbs, r, newAbs); err != nil {
+				return nil, err
+			} else if f != nil {
+				plan.PathFields = append(plan.PathFields, *f)
+			}
+			continue
 		}
 		_, suffix := splitLinkSuffix(r.Raw)
-		if newRaw := linkExpr(root, newAbs) + suffix; newRaw != r.Raw {
+		t := layout.Resolve(srcAbs, r.Raw, okflink.BodyLink)
+		rooted := strings.HasPrefix(r.Raw, "/") && t.Fallback != okflink.LegacyCatalogue
+		if newRaw := layout.Link(srcAbs, newAbs, rooted) + suffix; newRaw != r.Raw {
 			plan.Inbound = append(plan.Inbound, InboundRewrite{r.Source, r.Raw, newRaw})
 		}
 	}
-	if bundleOf(root, oldAbs) != bundleOf(root, newAbs) {
-		src := oldAbs
-		if !pyExists(oldAbs) {
-			src = newAbs
+	src := oldAbs
+	if !pyExists(oldAbs) {
+		src = newAbs
+	}
+	srcText, err := catalogue.ReadFile(src)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range linkscan.MdLinks(frontmatter.Read(srcText).Body) {
+		if newRaw, ok := ownLinkAfterMove(layout, oldAbs, newAbs, m.Target, okflink.BodyLink); ok && newRaw != m.Target {
+			plan.Outbound = append(plan.Outbound, LinkRewrite{m.Target, newRaw})
 		}
-		srcText, err := catalogue.ReadFile(src)
-		if err != nil {
-			return nil, err
-		}
-		// Same mask the applier uses, or the plan reports rewrites the applier then declines to
-		// make: the old ```-only strip left inline-code and indented examples in the plan and out
-		// of the file.
-		masked := linkscan.WikilinkScanText(srcText)
-		for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatchIndex(masked, -1) {
-			raw := srcText[m[4]:m[5]]
-			tgt, ok := resolveLinkTarget(root, oldAbs, raw)
-			if !ok || !catalogue.RealFS.IsFile(tgt) {
+	}
+	plan.Outbound = dedupe(plan.Outbound)
+	if catalogue.IsConcept(pyBasename(newAbs), frontmatter.Read(srcText).Data()) {
+		for _, f := range spec.PathFields(frontmatter.Read(srcText).Data(), false) {
+			// a value that names no file (host path, hull-relative, prose) is none of ours (D78)
+			if oldT := layout.Resolve(oldAbs, f.Value.Value, okflink.PathField); !oldT.Exists {
 				continue
 			}
-			_, suffix := splitLinkSuffix(raw)
-			if newRaw := linkExpr(root, tgt) + suffix; newRaw != raw {
-				plan.Outbound = append(plan.Outbound, LinkRewrite{raw, newRaw})
+			if newRaw, ok := ownLinkAfterMove(layout, oldAbs, newAbs, f.Value.Value, okflink.PathField); ok && newRaw != f.Value.Value {
+				plan.PathFields = append(plan.PathFields, PathFieldRewrite{pyRelpath(oldAbs, root), f.Label, f.Value.Value, newRaw, yamlPath(f.KeyPath)})
 			}
 		}
-		plan.Outbound = dedupe(plan.Outbound)
 	}
-	bundles := []string{bundleOf(root, oldAbs), bundleOf(root, newAbs)}
-	sort.Strings(bundles)
-	plan.Bundles = slices.Compact(bundles)
+	var bundles, roots []string
+	for _, p := range []string{oldAbs, newAbs} {
+		if b, ok := layout.BundleOf(p); ok && !slices.Contains(bundles, b.Name) {
+			bundles, roots = append(bundles, b.Name), append(roots, b.Root)
+		}
+	}
+	plan.Bundles, plan.BundleRoots = bundles, roots
+	sort.Strings(plan.Bundles)
+	sort.Strings(plan.BundleRoots)
 	plan.Wikilinks, plan.WikilinkCollisions, err = planWikilinkRewrites(root, oldAbs, newAbs)
 	if err != nil {
 		return nil, err
 	}
-	plan.SyncSources, err = findSyncSourceRefs(root, "/"+pyRelpath(oldAbs, root))
+	oldSource := "/" + pyRelpath(oldAbs, root)
+	plan.SyncSources, err = findSyncSourceRefs(root, oldSource)
 	if err != nil {
 		return nil, err
 	}
+	plan.dropReadOnly(layout, oldSource, "/"+pyRelpath(newAbs, root))
 	return plan, nil
+}
+
+// dropReadOnly moves every inbound link, rewritable wikilink and sync consumer (its `source=` oldSource
+// would become newSource) whose file is read-only (published copy or external bundle) from the edits
+// to ReadonlyInbound: such a file is never written.
+func (p *RenamePlan) dropReadOnly(layout *okflink.Layout, oldSource, newSource string) {
+	why := func(source string) (string, bool) {
+		r, ro := layout.ReadOnly(catalogue.Join(layout.Root(), source))
+		return r.Bundle + ": " + r.String(), ro
+	}
+	p.Inbound = slices.DeleteFunc(p.Inbound, func(in InboundRewrite) bool {
+		reason, ro := why(in.Source)
+		if ro {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{in.Source, "link", in.Old, in.New, reason})
+		}
+		return ro
+	})
+	p.PathFields = slices.DeleteFunc(p.PathFields, func(f PathFieldRewrite) bool {
+		reason, ro := why(f.Source)
+		if ro {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{f.Source, "path-field", f.Label + ": " + f.Old, f.New, reason})
+		}
+		return ro
+	})
+	p.SyncSources = slices.DeleteFunc(p.SyncSources, func(s SyncSource) bool {
+		reason, ro := why(s.Consumer)
+		if ro {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{s.Consumer, "sync", "source=" + oldSource, "source=" + newSource, reason})
+		}
+		return ro
+	})
+	for i := range p.Wikilinks {
+		r := &p.Wikilinks[i]
+		if reason, ro := why(r.Source); ro && r.Status == StatusRewrite {
+			p.ReadonlyInbound = append(p.ReadonlyInbound, ReadonlyInbound{r.Source, "wikilink", r.Raw, r.NewRaw, reason})
+			r.Status = StatusReadOnly
+		}
+	}
+}
+
+// yamlPath is a key path of spec.PathField as yamlpatch.SetPath takes it: the step after `sources` is a
+// list index.
+func yamlPath(keyPath []string) []any {
+	path := make([]any, len(keyPath))
+	for i, k := range keyPath {
+		path[i] = k
+		if i > 0 && keyPath[i-1] == "sources" {
+			if n, err := strconv.Atoi(k); err == nil {
+				path[i] = n
+			}
+		}
+	}
+	return path
+}
+
+// inboundPathField is the rewrite of the path field r of the file srcAbs that names the moved file:
+// the new value in the form the old one had (rooted stays rooted inside the bundle, D68; a legacy
+// catalogue-form value too; across bundles it is relative), or nil when the value stays.
+func inboundPathField(layout *okflink.Layout, srcAbs string, r linkscan.Ref, newAbs string) (*PathFieldRewrite, error) {
+	text, err := catalogue.ReadFile(srcAbs)
+	if err != nil {
+		return nil, err
+	}
+	_, suffix := splitLinkSuffix(r.Raw)
+	newRaw := layout.Link(srcAbs, newAbs, strings.HasPrefix(r.Raw, "/")) + suffix
+	if newRaw == r.Raw {
+		return nil, nil
+	}
+	for _, f := range spec.PathFields(frontmatter.Read(text).Data(), false) {
+		if f.Label == r.Field {
+			return &PathFieldRewrite{r.Source, f.Label, r.Raw, newRaw, yamlPath(f.KeyPath)}, nil
+		}
+	}
+	return nil, nil
+}
+
+// ownLinkAfterMove is the text of the link raw of the moved file after the move: raw itself when it
+// resolves to the same path from the new location, else the link to the same target written for the
+// new location in the form raw had. ok is false for a value that names no file (URL, fragment).
+func ownLinkAfterMove(layout *okflink.Layout, oldAbs, newAbs, raw string, form okflink.Form) (string, bool) {
+	oldT := layout.Resolve(oldAbs, raw, form)
+	if oldT.Kind == okflink.URL || oldT.Kind == okflink.Empty {
+		return "", false
+	}
+	target := oldT.Abs
+	if target == oldAbs {
+		target = newAbs // a link to the file itself follows the file
+	}
+	if newT := layout.Resolve(newAbs, raw, form); norm.NFC.String(newT.Abs) == norm.NFC.String(target) &&
+		newT.Kind != okflink.URL && newT.Kind != okflink.Empty {
+		return raw, true
+	}
+	path, suffix := splitLinkSuffix(raw)
+	// a body link in the legacy catalogue form becomes relative; a path field of that form is rooted
+	// in the bundle (D68)
+	rooted := strings.HasPrefix(raw, "/") && (form == okflink.PathField || oldT.Fallback != okflink.LegacyCatalogue)
+	newRaw := layout.Link(newAbs, target, rooted)
+	if strings.HasSuffix(path, "/") && !strings.HasSuffix(newRaw, "/") {
+		newRaw += "/" // a directory keeps its trailing slash
+	}
+	return newRaw + suffix, true
 }
 
 // findSyncSourceRefs lists every concept carrying at least one materialised canon block whose

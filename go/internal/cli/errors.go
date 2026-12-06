@@ -9,11 +9,11 @@ type UsageError struct{ Text string }
 // Error is Text, so the value reads as the message it carries.
 func (e *UsageError) Error() string { return e.Text }
 
-// HelpOutput is a -h/--help request. It is no failure: the caller prints Text to stdout as it is
-// and exits 0. It travels in the error result of Parse because the parse ends there.
+// HelpOutput is a -h/--help or --version request. It is no failure: the caller prints Text to
+// stdout as it is and exits 0. It travels in the error result of Parse because the parse ends there.
 type HelpOutput struct{ Text string }
 
-// Error is Text; a help request is no failure, see the type.
+// Error is Text; a help or version request is no failure, see the type.
 func (h *HelpOutput) Error() string { return h.Text }
 
 // argError is argparse's ArgumentError: a message about one argument (act) or, when act is nil,

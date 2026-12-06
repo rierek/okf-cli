@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // Settings are the `[tui]` keys of the okf user config (~/.config/okf/config.toml):

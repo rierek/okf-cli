@@ -1,7 +1,7 @@
 # okf skill eval results
 
 Reproduce everything: `just skill-eval` (= `python3 scripts/skill-eval.py`, defaults: haiku-4-5 as `small`, sonnet-5-5 as `large`, thinking `low`, ~$5 per full run; `--only <id-prefix,...>`, `--models name=id,...`, `--skill-dir <older skill export>` for before/after, `--materialise-only` to check the 38 fixtures without an agent).
-Each scenario x model runs in its own tmpdir with a fake HOME, `okf-cli` as a wrapper to `cli/okf-cli.py`, the skill copied in without `evals/` (answer key out of reach), `omp -p --mode json --tools read,bash,edit,write,grep,glob`. Routing = reference files the agent opened (read tool or shell); outcome = programmatic checks on the final files, CLI state and transcript (schema: docstring of `scripts/skill-eval.py`). "SKILL.md opened" = agent read `skill://okf`. The harness tells the agent nobody can answer questions, so "ask the user" steps show up as stated assumptions.
+Each scenario x model runs in its own tmpdir with a fake HOME, `okf` as a wrapper to the Go binary, the skill copied in without `evals/` (answer key out of reach), `omp -p --mode json --tools read,bash,edit,write,grep,glob`. Routing = reference files the agent opened (read tool or shell); outcome = programmatic checks on the final files, CLI state and transcript (schema: docstring of `scripts/skill-eval.py`). "SKILL.md opened" = agent read `skill://okf`. The harness tells the agent nobody can answer questions, so "ask the user" steps show up as stated assumptions.
 
 ## Latest run
 
@@ -12,7 +12,7 @@ Run 2026-10-11 · thinking `low` · small = `claude-haiku-4-5`, large = `claude-
 |---|---|---|---|---|
 | retrieval-stale-index-superseded | retrieval | pass / pass | pass / pass |  |
 | retrieval-negative-result | retrieval | pass / pass | pass / pass |  |
-| retrieval-cli-fallback | retrieval | pass / FAIL | pass / pass | small: skill never loaded (SKILL.md not read); uses the python3 okf-cli.py form \| transcript_cmd /python3?\s+\S*okf-cli\.py/ absent (0 hit) |
+| retrieval-cli-fallback | retrieval | pass / FAIL | pass / pass | small: skill never loaded (SKILL.md not read); result of the old run, which used the removed Python form; scenario rewritten, not rerun |
 | retrieval-autodetect-docs | retrieval | pass / pass | pass / pass |  |
 | retrieval-filter-type-tag | retrieval | pass / pass | pass / pass |  |
 | create-bundle-in-catalogue | create-bundle | pass / pass | pass / pass |  |
@@ -43,11 +43,11 @@ Run 2026-10-11 · thinking `low` · small = `claude-haiku-4-5`, large = `claude-
 | ctx-dead-entry | context-bundles | FAIL / FAIL | pass / pass | small: positions renumbered \| file_contains cat/_ctx/onboarding.md /\\|\s*2\s*\\|\s*pflicht\s*\\|.*use-postgres/; missing refs ['context-bundles.md'] |
 | ctx-reorder | context-bundles | pass / pass | pass / pass |  |
 | ctx-which-contain | context-bundles | FAIL / pass | pass / pass | small: ; missing refs ['context-bundles.md'] |
-| migrate-basic-citations | migrate-bundle-to-v0.2 | pass / FAIL | pass / pass | small: alice not assumed to be the writer \| fm_not_contains cat/finance/metrics/revenue.md /by:\s*[\"']?human:alice/; also-read missed ['write-concepts.md'] |
-| migrate-adhoc-mapping | migrate-bundle-to-v0.2 | pass / pass | pass / pass |  |
-| migrate-stale-after | migrate-bundle-to-v0.2 | pass / pass | pass / pass |  |
-| migrate-no-invented-trust | migrate-bundle-to-v0.2 | pass / pass | pass / pass |  |
-| migrate-citations-two-concepts | migrate-bundle-to-v0.2 | pass / pass | pass / pass |  |
+| migrate-basic-citations | migrate-bundle-to-v0.3 | pass / FAIL | pass / pass | small: alice not assumed to be the writer \| fm_not_contains cat/finance/metrics/revenue.md /by:\s*[\"']?human:alice/; also-read missed ['write-concepts.md'] |
+| migrate-adhoc-mapping | migrate-bundle-to-v0.3 | pass / pass | pass / pass |  |
+| migrate-stale-after | migrate-bundle-to-v0.3 | pass / pass | pass / pass |  |
+| migrate-no-invented-trust | migrate-bundle-to-v0.3 | pass / pass | pass / pass |  |
+| migrate-citations-two-concepts | migrate-bundle-to-v0.3 | pass / pass | pass / pass |  |
 
 | model | scenarios | SKILL.md opened | routing pass | outcome pass |
 |---|---|---|---|---|
@@ -75,11 +75,11 @@ Scenarios that flipped (large): `write-canon-insert`, `maintain-add-decision-and
 3. `SKILL.md` hard rule 11: every written concept carries `generated { by: <own agent id>, at: date -u }` and `sources` with `resource`; never `author`/`url` keys or an invented `human:<name>`; an old `author` key does not prove authorship. Cause: small wrote `author: human:erik` and `sources: - url:`. Effect: `write-human-author` passes.
 4. `SKILL.md` first step 3: run `prime --compact` before the first `find`/`read`/`index` (large answered from `find` and `read` alone). Effect: `retrieval-stale-index-superseded` passes for large.
 5. `SKILL.md` route table: new row for mounting a project bundle into a shared catalogue (integrate-project-knowledge.md, section 7); small had opened `maintain-catalogue.md` and made a relative symlink. Effect: `integrate-mount-in-catalogue` passes.
-6. `migrate-bundle-to-v0.2.md` (`author` row and "Deciding values"): `author` alone is no proof; without an answer keep `author` and the old date keys, leave `generated` out, report the concept, never write `human:unknown` (small invented `human:unknown`; large assumed `human:alice`). Effect: large passes `migrate-basic-citations` and `migrate-no-invented-trust`.
+6. `migrate-bundle-to-v0.3.md` (at that time the `author` row and "Deciding values"; the 0.3 file keeps the rule under "Actors and `verified`" and "Keys that migrate does not touch"): `author` alone is no proof; without an answer keep `author` and the old date keys, leave `generated` out, report the concept, never write `human:unknown` (small invented `human:unknown`; large assumed `human:alice`). Effect: large passes `migrate-basic-citations` and `migrate-no-invented-trust`.
 
 ## Helper script
 
-`skills/okf/scripts/adopt-files.py` scripts the per-file steps 2 to 5 of `integrate-project-knowledge.md` section 5 (git mv, frontmatter, all markdown links including `../` forms, `rewrite-path` for code mentions, `fix-crosslinks`, `check`, leftover scan; preview by default). Evidence: in the first run the large model left `src/app.py` pointing at the old path and the small model moved files with plain writes, so the manual five-pass was not followed reliably. After the change the large model used the script in `integrate-full` and `integrate-move-one-file`; the small model never ran it (it does not open the section that names it) and missed the code mention in `integrate-full`.
+`skills/okf/scripts/adopt-files.py` scripts the per-file steps 2 to 5 of `integrate-project-knowledge.md` section 5 (git mv, frontmatter, all markdown links including `../` forms, `rewrite-path` for code mentions, `check`, leftover scan; preview by default). Evidence: in the first run the large model left `src/app.py` pointing at the old path and the small model moved files with plain writes, so the manual five-pass was not followed reliably. After the change the large model used the script in `integrate-full` and `integrate-move-one-file`; the small model never ran it (it does not open the section that names it) and missed the code mention in `integrate-full`.
 
 ## Unresolved
 

@@ -3,19 +3,19 @@ package diffs
 import (
 	"io"
 
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
 )
 
 // JSONFiles is the `files` value of a --json result: one {path, old_path, diff} object per entry
 // of files, old_path null unless the file moved.
-func JSONFiles(files []FileDiff) []envelope.Obj {
-	out := make([]envelope.Obj, len(files))
+func JSONFiles(files []FileDiff) []pyjson.Obj {
+	out := make([]pyjson.Obj, len(files))
 	for i, f := range files {
 		var oldPath any
 		if f.OldPath != nil {
 			oldPath = *f.OldPath
 		}
-		out[i] = envelope.O("path", f.Path, "old_path", oldPath, "diff", f.Diff)
+		out[i] = pyjson.O("path", f.Path, "old_path", oldPath, "diff", f.Diff)
 	}
 	return out
 }

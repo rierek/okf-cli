@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // This file is json.loads and json.dumps of Python, to the byte: the parser keeps the order of

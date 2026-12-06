@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The registry writer: the one place a TAGS.md is written (Python catalogue.register_tags and the

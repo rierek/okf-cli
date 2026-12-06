@@ -13,7 +13,7 @@ import (
 )
 
 // The state file keeps the roots most recent first, without duplicates and capped. A corrupt file
-// is an error that names its path, and it is not overwritten.
+// is an error that names its path when read; remembering a root replaces it.
 func TestStateFileRemembersRoots(t *testing.T) {
 	home := stateHome(t)
 	for i := range maxRememberedRoots + 2 {
@@ -39,11 +39,11 @@ func TestStateFileRemembersRoots(t *testing.T) {
 	if _, err := loadState(); err == nil || !strings.Contains(err.Error(), path) {
 		t.Errorf("corrupt state file: err = %v, want one naming %s", err, path)
 	}
-	if err := rememberRoot("/r0"); err == nil {
-		t.Error("remembering a root into a corrupt state file did not fail")
+	if err := rememberRoot("/r0"); err != nil {
+		t.Fatalf("remembering into a broken state file failed for good: %v", err)
 	}
-	if data, _ := os.ReadFile(path); string(data) != "{" {
-		t.Errorf("the corrupt state file was overwritten: %q", data)
+	if s, err := loadState(); err != nil || !slices.Equal(s.Roots, []string{"/r0"}) {
+		t.Errorf("after the repair: roots %v, err %v; want the broken file replaced by /r0 alone", s.Roots, err)
 	}
 }
 
@@ -97,10 +97,7 @@ func TestStartRootIsRememberedOnlyWhenValid(t *testing.T) {
 // A state file that cannot be written shows as a sticky toast, but never replaces another message.
 func TestStartRootWriteFailureShowsAToast(t *testing.T) {
 	home := stateHome(t)
-	if err := os.MkdirAll(filepath.Join(home, "okf"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "okf", "tui.json"), []byte("{"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "okf"), nil, 0o644); err != nil { // a file where the directory belongs
 		t.Fatal(err)
 	}
 	root := fixtureRoot(t)

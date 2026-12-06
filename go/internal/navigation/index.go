@@ -2,16 +2,20 @@ package navigation
 
 import (
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func indexArgs() []cli.Arg {
@@ -25,18 +29,6 @@ func indexArgs() []cli.Arg {
 				"bundle summary instead of the raw index.md"},
 		cli.JSON(),
 	}
-}
-
-// bundleDescription is Python bundle_description: the intro paragraph of a bundle's entry file
-// (INDEX-MAP.md, else index.md).
-func bundleDescription(bp string) (string, error) {
-	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
-		if fp := catalogue.Join(bp, fn); catalogue.RealFS.IsFile(fp) {
-			_, desc, err := catalogue.IndexH1AndDesc(fp, catalogue.RealFS)
-			return desc, err
-		}
-	}
-	return "", nil
 }
 
 // bundleTopDirs is Python bundle_top_dirs: the immediate subdirectories of a bundle, sorted,
@@ -92,26 +84,43 @@ func conceptCount(bp string) int {
 	return n
 }
 
+// topBundles is the bundles of root per the D80 layout: the bundle directories of a catalogue, or the
+// root itself as the one bundle of a single-bundle root. Archived bundles are not part of it.
+func topBundles(root string) ([]okflink.Bundle, error) {
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(layout.Bundles(), func(b okflink.Bundle) bool {
+		return strings.HasPrefix(b.Name, "_archive/")
+	}), nil
+}
+
+// findBundle is the bundle called name: one of bundles, else a directory of root that
+// catalogue.RequireBundleDir accepts, else that function's error.
+func findBundle(root string, bundles []okflink.Bundle, name string) (*okflink.Bundle, error) {
+	if i := slices.IndexFunc(bundles, func(b okflink.Bundle) bool { return b.Name == name }); i >= 0 {
+		return &bundles[i], nil
+	}
+	if err := catalogue.RequireBundleDir(root, name); err != nil {
+		return nil, err
+	}
+	return &okflink.Bundle{Name: name, Root: catalogue.Join(root, name)}, nil
+}
+
 // renderBundleLine is Python render_bundle_line: name and concept count, prime's compact form.
-func renderBundleLine(root, b string) string {
-	return b + " (" + strconv.Itoa(conceptCount(catalogue.Join(root, b))) + " concepts)"
+func renderBundleLine(b okflink.Bundle) string {
+	return b.Name + " (" + strconv.Itoa(conceptCount(b.Root)) + " concepts)"
 }
 
-// renderBundleCompact is Python render_bundle_compact: name and one-line description, the
-// catalogue-wide default of `index`.
-func renderBundleCompact(root, b string) (string, error) {
-	desc, err := bundleDescription(catalogue.Join(root, b))
-	return b + ": " + pytext.Collapse(desc), err
-}
-
-// renderBundleBlock is Python render_bundle_block.
-func renderBundleBlock(root, b string, full bool) (string, error) {
-	bp := catalogue.Join(root, b)
-	desc, err := bundleDescription(bp)
+// renderBundleBlock is Python render_bundle_block (prime's bundle block).
+func renderBundleBlock(b okflink.Bundle, full bool) (string, error) {
+	bp := b.Root
+	m, err := catalogue.ReadBundleMeta(bp, b.Name)
 	if err != nil {
 		return "", err
 	}
-	lines := []string{"bundle: " + b, "description: " + pytext.Collapse(desc), "concepts: " + strconv.Itoa(conceptCount(bp))}
+	lines := []string{"bundle: " + b.Name, "description: " + pytext.Collapse(m.Description), "concepts: " + strconv.Itoa(conceptCount(bp))}
 	dirs, err := bundleTopDirs(bp)
 	if err != nil {
 		return "", err
@@ -134,13 +143,13 @@ func renderBundleBlock(root, b string, full bool) (string, error) {
 
 // bundleSummaryJSON is Python _bundle_summary_json: compact by default, concept count and
 // directories only with full.
-func bundleSummaryJSON(root, b string, full bool) (envelope.Obj, error) {
-	bp := catalogue.Join(root, b)
-	desc, err := bundleDescription(bp)
+func bundleSummaryJSON(b okflink.Bundle, full bool) (pyjson.Obj, error) {
+	bp := b.Root
+	m, err := catalogue.ReadBundleMeta(bp, b.Name)
 	if err != nil {
 		return nil, err
 	}
-	summary := envelope.O("bundle", b, "description", pytext.Collapse(desc))
+	summary := pyjson.O("bundle", b.Name, "title", pytext.Collapse(m.Title), "description", pytext.Collapse(m.Description))
 	if full {
 		dirs, err := bundleTopDirs(bp)
 		if err != nil {
@@ -153,93 +162,162 @@ func bundleSummaryJSON(root, b string, full bool) (envelope.Obj, error) {
 }
 
 // conceptsJSON is Python _concepts_json: every concept under bp, sorted by concept id.
-func conceptsJSON(bp string) ([]envelope.Obj, error) {
+func conceptsJSON(bp string) ([]pyjson.Obj, error) {
 	now := spec.Utcnow()
 	entries := sortedConcepts(bp)
-	concepts := make([]envelope.Obj, 0, len(entries))
+	concepts := make([]pyjson.Obj, 0, len(entries))
 	for _, e := range entries {
 		meta, fm, err := catalogue.MetaAndFm(e.ap, catalogue.RealFS)
 		if err != nil {
 			return nil, err
 		}
-		tier, stale := spec.TrustFields(fm, now)
-		concepts = append(concepts, envelope.O("id", e.cid, "title", meta.Title, "type", meta.Type,
-			"description", meta.Description, "tier", tier, "stale", stale))
+		tier, staleness := spec.TrustFields(fm, now)
+		concepts = append(concepts, pyjson.O("id", e.cid, "title", meta.Title, "type", meta.Type,
+			"description", meta.Description, "tier", tier, "staleness", staleness))
 	}
 	return concepts, nil
 }
 
 // runIndex is Python cmd_index.
 func runIndex(root string, a *cli.Args) (any, error) {
-	bundle, full := a.String("bundle"), a.Bool("full")
-	if bundle != "" {
-		if err := catalogue.RequireBundleDir(root, bundle); err != nil {
-			return nil, err
-		}
-	}
-	bundles, err := catalogue.ListBundles(root)
+	bundleName, full := a.String("bundle"), a.Bool("full")
+	bundles, err := topBundles(root)
 	if err != nil {
 		return nil, err
 	}
-	if a.JSON {
-		if bundle != "" {
-			concepts, err := conceptsJSON(catalogue.Join(root, bundle))
-			if err != nil {
-				return nil, err
-			}
-			return envelope.O("bundle", bundle, "concepts", concepts), nil
-		}
-		summaries := make([]envelope.Obj, len(bundles))
-		for i, b := range bundles {
-			if summaries[i], err = bundleSummaryJSON(root, b, full); err != nil {
-				return nil, err
-			}
-		}
-		return envelope.O("bundles", summaries), nil
-	}
-	w := newOut()
-	defer w.Flush()
-	if bundle != "" {
-		return nil, printBundle(w, root, bundle, full)
-	}
-	// catalogue TOC: compact by default (name + one-line description); --full restores the
-	// structured per-bundle block
-	for _, b := range bundles {
-		if !full {
-			line, err := renderBundleCompact(root, b)
-			if err != nil {
-				return nil, err
-			}
-			printf(w, "%s\n", line)
-			continue
-		}
-		block, err := renderBundleBlock(root, b, true)
-		if err != nil {
+	var bundle *okflink.Bundle
+	if bundleName != "" {
+		if bundle, err = findBundle(root, bundles, bundleName); err != nil {
 			return nil, err
 		}
-		printf(w, "%s\n-----\n", block)
+	}
+	if a.JSON {
+		if next := indexNext(bundle, false, len(bundles)); next != "" {
+			envelope.Next(next)
+		}
+		if bundle != nil {
+			concepts, err := conceptsJSON(bundle.Root)
+			if err != nil {
+				return nil, err
+			}
+			return pyjson.O("bundle", bundle.Name, "concepts", concepts), nil
+		}
+		summaries := make([]pyjson.Obj, len(bundles))
+		for i, b := range bundles {
+			if summaries[i], err = bundleSummaryJSON(b, full); err != nil {
+				return nil, err
+			}
+		}
+		return pyjson.O("bundles", summaries), nil
+	}
+	w := newOut()
+	if bundle != nil {
+		err = printBundle(w, *bundle, full)
+	} else {
+		err = printCatalogue(w, bundles, full)
+	}
+	w.Flush()
+	if err != nil {
+		return nil, err
+	}
+	if next := indexNext(bundle, full, len(bundles)); next != "" {
+		envelope.Next(next)
 	}
 	return nil, nil
 }
 
-// printBundle prints one bundle: the structured block with full, else its entry file, else a
-// listing synthesised from its concepts.
-func printBundle(w io.Writer, root, bundle string, full bool) error {
-	bp := catalogue.Join(root, bundle)
-	if full {
-		block, err := renderBundleBlock(root, bundle, true)
-		printf(w, "%s\n", block)
-		return err
+// indexNext is the step after `index`: pick a bundle from the catalogue TOC, or read a concept of a
+// synthesised bundle listing. A bundle's own index file and the --full block end without one.
+func indexNext(bundle *okflink.Bundle, full bool, nBundles int) string {
+	if bundle == nil {
+		if nBundles > 0 {
+			return "okf index <bundle>"
+		}
+		return ""
 	}
+	if full || bundleEntryFile(bundle.Root) != "" || conceptCount(bundle.Root) == 0 {
+		return ""
+	}
+	return "okf read <path>"
+}
+
+// bundleEntryFile is the bundle's own index file (INDEX-MAP.md, else index.md), "" when it has none.
+func bundleEntryFile(bp string) string {
 	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
 		if p := catalogue.Join(bp, fn); catalogue.RealFS.IsFile(p) {
-			text, err := catalogue.ReadFile(p)
-			printf(w, "%s\n", text)
-			return err
+			return p
 		}
 	}
-	printf(w, "# %s\n\n", bundle)
-	for _, e := range sortedConcepts(bp) {
+	return ""
+}
+
+// printCatalogue prints the catalogue TOC: a Bundle/Description table, or with full one block per
+// bundle, then the summary.
+func printCatalogue(w io.Writer, bundles []okflink.Bundle, full bool) error {
+	if full {
+		for _, b := range bundles {
+			pairs, err := bundleBlockPairs(b)
+			if err != nil {
+				return err
+			}
+			printf(w, "%s\n", textout.Block(pairs))
+		}
+	} else {
+		rows := make([][]string, len(bundles))
+		for i, b := range bundles {
+			m, err := catalogue.ReadBundleMeta(b.Root, b.Name)
+			if err != nil {
+				return err
+			}
+			rows[i] = []string{b.Name, pytext.Collapse(m.Description)}
+		}
+		printf(w, "%s", textout.Table([]string{"Bundle", "Description"}, rows))
+	}
+	printf(w, "index: %s\n", textout.Plural(len(bundles), "bundle", "bundles"))
+	return nil
+}
+
+// bundleBlockPairs is the `index --full` record of one bundle.
+func bundleBlockPairs(b okflink.Bundle) ([][2]string, error) {
+	m, err := catalogue.ReadBundleMeta(b.Root, b.Name)
+	if err != nil {
+		return nil, err
+	}
+	dirs, err := bundleTopDirs(b.Root)
+	if err != nil {
+		return nil, err
+	}
+	types, tags, err := bundleTypesAndTags(b.Root)
+	if err != nil {
+		return nil, err
+	}
+	pairs := [][2]string{
+		{"bundle", b.Name},
+		{"description", pytext.Collapse(m.Description)},
+		{"concepts", strconv.Itoa(conceptCount(b.Root))},
+	}
+	if len(dirs) > 0 {
+		pairs = append(pairs, [2]string{"directories", strings.Join(dirs, ", ")})
+	}
+	return append(pairs, [2]string{"types", strings.Join(types, ", ")}, [2]string{"tags", strings.Join(tags, ", ")}), nil
+}
+
+// printBundle prints one bundle: the structured block with full, else its own index file verbatim,
+// else a listing synthesised from its concepts with a summary.
+func printBundle(w io.Writer, b okflink.Bundle, full bool) error {
+	if full {
+		pairs, err := bundleBlockPairs(b)
+		printf(w, "%s", textout.Block(pairs))
+		return err
+	}
+	if p := bundleEntryFile(b.Root); p != "" {
+		text, err := catalogue.ReadFile(p)
+		printf(w, "%s\n", text)
+		return err
+	}
+	printf(w, "# %s\n\n", b.Name)
+	entries := sortedConcepts(b.Root)
+	for _, e := range entries {
 		meta, err := catalogue.MetaOf(e.ap, catalogue.RealFS)
 		if err != nil {
 			return err
@@ -250,5 +328,6 @@ func printBundle(w io.Writer, root, bundle string, full bool) error {
 		}
 		printf(w, "* [%s](%s.md) [%s]%s\n", meta.Title, e.cid, meta.Type, desc)
 	}
+	printf(w, "index: %s\n", textout.Plural(len(entries), "concept", "concepts"))
 	return nil
 }

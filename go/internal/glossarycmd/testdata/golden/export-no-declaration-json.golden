@@ -1,0 +1,5 @@
+$ okf glossary export --json
+exit: 3
+--- stdout
+{"command": "glossary export", "ok": false, "data": null, "warnings": [], "next": null, "error": {"kind": "not_found", "code": 3, "message": "no register declared: the .okf.toml of the root has no [register] table"}}
+--- stderr

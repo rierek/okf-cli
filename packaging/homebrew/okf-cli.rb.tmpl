@@ -1,0 +1,69 @@
+# Template of the tap formula rierek/homebrew-tap Formula/okf-cli.rb. scripts/render-formula.sh fills it;
+# the release workflow pushes the result at each rel-* tag, scripts/brew-local-check.sh checks it locally.
+# It installs the prebuilt release binary of the platform and the agent skill; nothing is built.
+class OkfCli < Formula
+  desc "CLI and MCP server for Open Knowledge Format (OKF) catalogues"
+  homepage "https://github.com/rierek/okf-cli"
+  version "@VERSION@"
+  license "Apache-2.0"
+
+  on_macos do
+    on_arm do
+      url "@BASE@/okf-darwin-arm64"
+      sha256 "@SHA_DARWIN_ARM64@"
+    end
+    on_intel do
+      url "@BASE@/okf-darwin-amd64"
+      sha256 "@SHA_DARWIN_AMD64@"
+    end
+  end
+  on_linux do
+    on_arm do
+      url "@BASE@/okf-linux-arm64"
+      sha256 "@SHA_LINUX_ARM64@"
+    end
+    on_intel do
+      url "@BASE@/okf-linux-amd64"
+      sha256 "@SHA_LINUX_AMD64@"
+    end
+  end
+
+  conflicts_with "okf-memory/tap/okf", because: "both install a binary named okf"
+
+  resource "skill" do
+    url "@BASE@/okf-skill.tar.gz"
+    sha256 "@SHA_SKILL@"
+  end
+
+  def install
+    bin.install Dir["okf-*"].first => "okf"
+    chmod 0755, bin/"okf"
+    # `okf install` finds its package root as the nearest ancestor of the binary that holds
+    # skills/okf/SKILL.md; here that is the keg prefix, next to bin/okf.
+    resource("skill").stage { (prefix/"skills/okf").install Dir["*"] }
+  end
+
+  def caveats
+    <<~EOS
+      Wire okf into your coding agents and shells (previews first, changes nothing):
+        okf install
+      Then perform it:
+        okf install --apply
+    EOS
+  end
+
+  test do
+    assert_match "usage:", shell_output("#{bin}/okf --help")
+    # the package root of the binary is the keg: skills/okf sits next to bin/
+    assert_path_exists prefix/"skills/okf/SKILL.md"
+    # a stub `claude` makes the plan name the MCP command: the keg's own binary, with `mcp`
+    (testpath/"stub").mkpath
+    (testpath/"stub/claude").write "#!/bin/sh\nexit 0\n"
+    chmod 0755, testpath/"stub/claude"
+    plan = with_env(PATH: "#{testpath}/stub:#{ENV.fetch("PATH")}") do
+      shell_output("#{bin}/okf install --json --only claude")
+    end
+    assert_match "\"source\": \"#{opt_prefix}\"", plan
+    assert_match "okf -- #{opt_bin}/okf mcp", plan
+  end
+end

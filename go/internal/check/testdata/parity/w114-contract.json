@@ -1,0 +1,24 @@
+{
+  "bundle": "w114-contract",
+  "okf_version": "0.3",
+  "files_checked": 5,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W114",
+      "message": "executor.receipt lists the fields that a run returns (section 10.2)"
+    },
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W114",
+      "message": "attester is a mapping with a resource field (section 10.2)"
+    }
+  ]
+}

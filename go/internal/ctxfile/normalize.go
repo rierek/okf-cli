@@ -3,8 +3,8 @@ package ctxfile
 import (
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // CtxEntryAbspath is Python ctx_entry_abspath: the file an entry path names. A path that starts
@@ -93,17 +93,17 @@ func (n *normalizer) filesystem(p string) string {
 		return pyRelpath(ap, n.rootAbs)
 	}
 	real := pyRealpath(ap)
-	bundles, err := catalogue.ListBundles(n.root)
+	bundles, err := catalogue.TopBundles(n.root)
 	if err != nil && n.err == nil {
 		n.err = err
 	}
 	for _, b := range bundles {
-		bp := catalogue.Join(n.root, b)
+		bp := b.Root
 		if !pyIslink(bp) {
 			continue
 		}
 		if target := pyRealpath(bp); pyUnder(real, target) {
-			return b + "/" + pyRelpath(real, target)
+			return catalogue.IDPrefix(n.root, b) + pyRelpath(real, target)
 		}
 	}
 	home := pyAbspath(catalogue.ExpandUser("~"))

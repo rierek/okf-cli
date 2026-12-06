@@ -1,0 +1,1 @@
+- **Zork** — a term of the Markdown glossary only.

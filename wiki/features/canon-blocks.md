@@ -7,7 +7,7 @@ description: "Canon blocks keep one text in sync across many concepts. Write a r
 
 **Write a rule once in its owner concept. okf copies it into other concepts and tells you when a copy drifts.**
 
-The measured version is okf 0.2.5. The runs below use a throwaway copy of the test catalogue.
+The measured version is okf-cli 0.3.0. The runs below use a throwaway copy of the test catalogue.
 
 ## How it looks
 
@@ -15,9 +15,11 @@ The measured version is okf 0.2.5. The runs below use a throwaway copy of the te
 
 ```text title="okf sync-status"
 $ okf --root <catalogue> sync-status
-synced             handbook/ops/setup.md            /kc-gov/ownership.md#ownership-rule
-source-changed     kc-gov/naming.md                 /kc-gov/ownership.md#naming-rule
+Status          Consumer               Block
+synced          handbook/ops/setup.md  /kc-gov/ownership.md#ownership-rule
+source-changed  kc-gov/naming.md       /kc-gov/ownership.md#naming-rule
 sync-status: 1 synced, 1 source-changed, 0 consumer-modified, 0 both-changed, 0 source-missing, 0 malformed
+Next: okf sync-update
 [exit 5]
 ```
 
@@ -36,11 +38,13 @@ $ okf --root <catalogue> sync-update --apply
 +Names are lowercase, hyphenated, stable and unique.
  <!-- /okf:sync -->
 updated        kc-gov/naming.md   /kc-gov/ownership.md#naming-rule
-sync-update: 1 updated, 0 refused, 0 unresolvable.
+sync-update: updated 1 block, 0 refused, 0 unresolvable
+Next: okf sync-status
 [exit 0]
 $ okf --root <catalogue> sync-status
-synced             handbook/ops/setup.md            /kc-gov/ownership.md#ownership-rule
-synced             kc-gov/naming.md                 /kc-gov/ownership.md#naming-rule
+Status  Consumer               Block
+synced  handbook/ops/setup.md  /kc-gov/ownership.md#ownership-rule
+synced  kc-gov/naming.md       /kc-gov/ownership.md#naming-rule
 sync-status: 2 synced, 0 source-changed, 0 consumer-modified, 0 both-changed, 0 source-missing, 0 malformed
 [exit 0]
 ```
@@ -110,8 +114,9 @@ $ okf --root <catalogue> sync-insert handbook/glossary kc-gov/ownership naming-r
 +<!-- okf:sync-body -->
 +Names are lowercase, hyphenated, stable and unique.
 +<!-- /okf:sync -->
-would insert    handbook/glossary.md   /kc-gov/ownership.md#naming-rule
-sync-insert (dry-run): re-run with --apply.
+would insert   handbook/glossary.md   /kc-gov/ownership.md#naming-rule
+sync-insert: would insert 1 block
+Next: okf --root <catalogue> sync-insert handbook/glossary kc-gov/ownership naming-rule --apply
 ```
 
 `sync-update` takes an optional target (`<bundle>` or `<bundle>/<subdir>`), `--source` and `--block` to narrow the blocks, and `--force` to discard local edits of a consumer.

@@ -2,17 +2,19 @@ package navigation
 
 import (
 	"os"
-	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func visualizeArgs() []cli.Arg {
@@ -23,24 +25,20 @@ func visualizeArgs() []cli.Arg {
 	}
 }
 
-var (
-	vizLinkRE  = regexp.MustCompile(`\[[^\]]+\]\(([^)]+)\)`)
-	vizFenceRE = regexp.MustCompile("(?s)```.*?```")
-)
-
 type vizNode struct{ id, title, typ, body string }
 
 // bundleGraph is Python bundle_graph: the nodes (concepts, by concept id) and edges (in-bundle
-// markdown links, as written, duplicates kept) of one bundle.
-func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
+// markdown links read through the layout (§6), as often as written) of the bundle b.
+func bundleGraph(layout *okflink.Layout, b okflink.Bundle) ([]pyjson.Obj, []pyjson.Obj, error) {
 	concepts := map[string]string{} // cid -> abspath
+	byPath := map[string]string{}   // abspath -> cid
 	var ids []string
-	for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, bundle), true) {
-		concepts[cid] = ap
+	for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+		concepts[cid], byPath[ap] = ap, cid
 		ids = append(ids, cid)
 	}
 	sort.Strings(ids)
-	nodes, edges := []envelope.Obj{}, []envelope.Obj{}
+	nodes, edges := []pyjson.Obj{}, []pyjson.Obj{}
 	for _, cid := range ids {
 		text, err := catalogue.ReadFile(concepts[cid])
 		if err != nil {
@@ -51,34 +49,15 @@ func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
 		if title == "" {
 			title = cid
 		}
-		nodes = append(nodes, envelope.O("id", cid, "title", title,
+		nodes = append(nodes, pyjson.O("id", cid, "title", title,
 			"type", frontmatter.Text(doc.Data(), "type", ""), "body", doc.Body))
-		cdir := path.Dir(cid)
-		if cdir == "." {
-			cdir = ""
+		links, err := linkscan.FileMdLinks(layout, concepts[cid])
+		if err != nil {
+			return nil, nil, err
 		}
-		for _, m := range vizLinkRE.FindAllStringSubmatch(vizFenceRE.ReplaceAllString(doc.Body, ""), -1) {
-			head, _, _ := strings.Cut(m[1], "#")
-			tgt := pytext.Strip(head)
-			if !strings.HasSuffix(tgt, ".md") || strings.HasPrefix(tgt, "http") || strings.HasPrefix(tgt, "..") {
-				continue
-			}
-			var dest string
-			if strings.HasPrefix(tgt, "/") {
-				// catalogue-root-absolute (/bundle/subdir/concept.md): strip the leading /bundle/ to
-				// get the bundle-relative cid. A link into a different bundle won't match this
-				// bundle's concepts and is dropped: only in-bundle edges are built.
-				dest = tgt[1 : len(tgt)-3]
-				if dest == bundle {
-					dest = ""
-				} else if strings.HasPrefix(dest, bundle+"/") {
-					dest = dest[len(bundle)+1:]
-				}
-			} else {
-				dest = path.Clean(path.Join(cdir, tgt[:len(tgt)-3]))
-			}
-			if _, ok := concepts[dest]; ok && dest != cid {
-				edges = append(edges, envelope.O("source", cid, "target", dest))
+		for _, l := range links {
+			if dest, ok := byPath[l.Resolved]; ok && l.Kind == okflink.InBundle && dest != cid {
+				edges = append(edges, pyjson.O("source", cid, "target", dest))
 			}
 		}
 	}
@@ -87,19 +66,24 @@ func bundleGraph(root, bundle string) ([]envelope.Obj, []envelope.Obj, error) {
 
 // runVisualize is Python cmd_visualize: writes the graph page, nothing else.
 func runVisualize(root string, a *cli.Args) (any, error) {
-	bundle := a.String("bundle")
-	if err := catalogue.RequireBundleDir(root, bundle); err != nil {
+	layout, err := okflink.Open(root)
+	if err != nil {
 		return nil, err
 	}
-	nodes, edges, err := bundleGraph(root, bundle)
+	b, err := findBundle(root, layout.Bundles(), a.String("bundle"))
+	if err != nil {
+		return nil, err
+	}
+	bundle := b.Name
+	nodes, edges, err := bundleGraph(layout, *b)
 	if err != nil {
 		return nil, err
 	}
 	out := a.String("out")
 	if out == "" {
-		out = filepath.Join(root, bundle, "assets", "viz.html")
+		out = filepath.Join(b.Root, "assets", "viz.html")
 	}
-	data, err := envelope.Marshal(envelope.O("name", bundle, "nodes", nodes, "edges", edges))
+	data, err := pyjson.Marshal(pyjson.O("name", bundle, "nodes", nodes, "edges", edges))
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +96,10 @@ func runVisualize(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "path", out, "nodes", len(nodes), "edges", len(edges)), nil
+		envelope.Next("open " + out + " in a browser")
+		return pyjson.O("applied", true, "path", out, "nodes", len(nodes), "edges", len(edges)), nil
 	}
-	w := newOut()
-	defer w.Flush()
-	printf(w, "wrote %s (%d nodes, %d edges)\n", out, len(nodes), len(edges))
+	stdio.Printf("visualize: wrote %s (%s, %s)\n", out, textout.Plural(len(nodes), "node", "nodes"), textout.Plural(len(edges), "edge", "edges"))
+	envelope.Next("open " + out + " in a browser")
 	return nil, nil
 }

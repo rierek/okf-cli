@@ -1,16 +1,17 @@
 package ctx
 
 import (
-	"fmt"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 func runInbound(root string, a *cli.Args) (any, error)  { return nav(root, a, "inbound") }
@@ -33,26 +34,30 @@ func splitextRoot(p string) string {
 // and whether that exists (outbound), with the link as written.
 type navLink struct {
 	source, target, raw string
-	exists              bool
+	exists, external    bool
 }
 
 // obj is the JSON object of a link, in Python's key order.
-func (l navLink) obj(inbound bool) envelope.Obj {
+func (l navLink) obj(inbound bool) pyjson.Obj {
 	if inbound {
-		return envelope.O("source", l.source, "link", l.raw)
+		return pyjson.O("source", l.source, "link", l.raw)
 	}
-	return envelope.O("target", l.target, "link", l.raw, "exists", l.exists)
+	return pyjson.O("target", l.target, "link", l.raw, "exists", l.exists, "external", l.external)
 }
 
-func (l navLink) line(inbound bool) string {
+// cells is the table row of a link of member: its source (inbound), or its target and status.
+func (l navLink) cells(member string, inbound bool, paint textout.Painter) []string {
 	if inbound {
-		return fmt.Sprintf("  <- %s  (%s)", l.source, l.raw)
+		return []string{member, l.source, l.raw}
 	}
-	missing := ""
-	if !l.exists {
-		missing = "  [missing]"
+	status := paint("ok")
+	switch {
+	case l.external:
+		status = "external"
+	case !l.exists:
+		status = paint("missing")
 	}
-	return fmt.Sprintf("  -> %s  (%s)%s", l.target, l.raw, missing)
+	return []string{member, l.target, l.raw, status}
 }
 
 // nav is Python _ctx_nav, the shared body of `inbound` and `outbound`: per member, the files that
@@ -114,15 +119,19 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 		return out, nil
 	}
 
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 	links := make([][]navLink, len(ms))
 	if inbound {
 		// one catalogue scan per call; the links are bucketed by member afterwards
-		for l, err := range linkscan.IterMdLinks(root) {
+		for l, err := range linkscan.IterMdLinks(layout) {
 			if err != nil {
 				return nil, err
 			}
-			if strings.HasPrefix(l.Source, catalogue.CtxDir+"/") {
-				continue
+			if strings.HasPrefix(l.Source, catalogue.CtxDir+"/") || l.Kind == okflink.External {
+				continue // a link out of the catalogue, or out of an external bundle, names no member
 			}
 			targets, err := owners(l.Resolved)
 			if err != nil {
@@ -150,11 +159,19 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 			if !ms[i].alive || !strings.HasSuffix(ms[i].path, ".md") {
 				continue
 			}
-			outs, err := linkscan.OutboundLinks(root, abs[i])
+			outs, err := linkscan.OutboundLinks(layout, abs[i])
 			if err != nil {
 				return nil, err
 			}
 			for _, o := range outs {
+				if o.External { // never looked up, never a member
+					target, err := linkscan.RefsDisplay(root, o.Target)
+					if err != nil {
+						return nil, err
+					}
+					links[i] = append(links[i], navLink{target: target, raw: o.Raw, external: true})
+					continue
+				}
 				if !include {
 					toMember, err := owners(o.Target)
 					if err != nil {
@@ -174,20 +191,20 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 	}
 
 	if a.JSON {
-		rows := make([]envelope.Obj, len(shown))
+		rows := make([]pyjson.Obj, len(shown))
 		for j, i := range shown {
-			objs := make([]envelope.Obj, len(links[i]))
+			objs := make([]pyjson.Obj, len(links[i]))
 			for k, l := range links[i] {
 				objs[k] = l.obj(inbound)
 			}
-			row := envelope.O("path", ms[i].path)
+			row := pyjson.O("path", ms[i].path)
 			if !inbound {
 				row.Set("dead", !ms[i].alive)
 			}
 			row.Set("links", objs)
 			rows[j] = row
 		}
-		return envelope.O("slug", slug, "direction", direction, "include_internal", include, "members", rows), nil
+		return pyjson.O("slug", slug, "direction", direction, "include_internal", include, "members", rows), nil
 	}
 
 	scope := "external targets only"
@@ -197,21 +214,26 @@ func nav(root string, a *cli.Args, direction string) (any, error) {
 	if include {
 		scope = "including internal links"
 	}
-	out := []string{fmt.Sprintf("%s — ctx %s, %d member(s), %s:", direction, slug, len(shown), scope)}
+	paint := textout.Stdout()
+	header := []string{"Member", "Source", "Link"}
+	if !inbound {
+		header = []string{"Member", "Target", "Link", "Status"}
+	}
+	var rows [][]string
+	nLinks := 0
 	for _, i := range shown {
 		m := ms[i]
 		if !inbound && !m.alive {
-			out = append(out, m.path+" [DEAD]")
+			rows = append(rows, []string{m.path, "(entry file missing)", "", paint("missing")})
 			continue
 		}
-		out = append(out, m.path)
 		for _, l := range links[i] {
-			out = append(out, l.line(inbound))
-		}
-		if len(links[i]) == 0 {
-			out = append(out, "  (none)")
+			nLinks++
+			rows = append(rows, l.cells(m.path, inbound, paint))
 		}
 	}
-	stdio.Println(strings.Join(out, "\n"))
+	stdio.Print(textout.Table(header, rows))
+	stdio.Printf("ctx %s: %s in %s, %s\n", direction, textout.Plural(nLinks, "link", "links"),
+		textout.Plural(len(shown), "member", "members"), scope)
 	return nil, nil
 }

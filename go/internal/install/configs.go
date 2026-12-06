@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The three edit strategies of the MCP file fallback. Edits never guess: anything unusual is an
@@ -50,25 +50,60 @@ func dumpJSON(doc *jobj, old opt) string {
 	return dumps(doc, &ind, false) + "\n"
 }
 
-// entryState is entry_state: absent, foreign (not okf's), differs or ok against the identity.
+// entryState is entry_state: absent, foreign (not okf's), differs or ok against the identity. An
+// entry is okf's own when it equals the identity, is `<okf executable> mcp` or is a legacy entry
+// naming okf_mcp.py.
 func entryState(entry any, ident *jobj) string {
 	if entry == nil {
 		return "absent"
-	}
-	if !containsScript(entry) {
-		return "foreign"
 	}
 	e, ok := entry.(*jobj)
 	if !ok {
 		return "foreign"
 	}
+	matches := true
 	for _, k := range ident.keys {
 		v, _ := e.get(k)
-		if !equalsWant(v, wantOf(ident.m[k])) {
-			return "differs"
-		}
+		matches = matches && equalsWant(v, wantOf(ident.m[k]))
 	}
-	return "ok"
+	switch {
+	case matches:
+		return "ok"
+	case containsScript(entry) || isBinaryEntry(entry):
+		return "differs"
+	}
+	return "foreign"
+}
+
+// isBinaryEntry is an entry that starts an executable named okf with the single argument `mcp`:
+// `command` a string and `args` ["mcp"], or `command` the list [exe, "mcp"] (opencode).
+func isBinaryEntry(entry any) bool {
+	e, ok := entry.(*jobj)
+	if !ok {
+		return false
+	}
+	cmd, _ := e.get("command")
+	argv, _ := cmd.([]any)
+	if s, isStr := cmd.(string); isStr {
+		args, _ := e.get("args")
+		rest, _ := args.([]any)
+		argv = append([]any{s}, rest...)
+	}
+	if len(argv) != 2 || argv[1] != "mcp" {
+		return false
+	}
+	exe, _ := argv[0].(string)
+	return exe == "okf" || strings.HasSuffix(exe, "/okf")
+}
+
+var reBinaryCommand = regexp.MustCompile(`command:\s*"([^"\n]*/)?okf"`)
+
+// ownsYAML is the text of one mcp_servers.okf entry, written by okf: `<okf executable> mcp`, the
+// command this install writes (command is its YAML form, a renamed binary included) or a legacy
+// entry naming okf_mcp.py.
+func ownsYAML(entry, command string) bool {
+	return strings.Contains(entry, scriptName) || strings.Contains(entry, "command: "+command) ||
+		reBinaryCommand.MatchString(entry) && strings.Contains(entry, `args: ["mcp"]`)
 }
 
 // wantOf turns an identity value (string or list of strings) into what equalsWant compares.
@@ -204,20 +239,19 @@ func fromTOML(v any) any {
 	return jnum("0") // numbers and dates: never part of okf's identity
 }
 
-func identOf(args []string) *jobj {
-	return obj("command", "uv", "args", strList(args...))
+func identOf(argv []string) *jobj {
+	return obj("command", argv[0], "args", strList(argv[1:]...))
 }
 
 // tomlEdit is toml_edit: Codex config.toml without the `codex` CLI. One marker block, text only
 // (the parser of tomlparse.go validates, it never writes: the file carries the user's comments).
-func tomlEdit(args []string, un bool) (transform, []string) {
-	ident := identOf(args)
-	quoted := make([]string, len(args))
-	for i, a := range args {
+func tomlEdit(argv []string, un bool) (transform, []string) {
+	ident := identOf(argv)
+	quoted := make([]string, len(argv)-1)
+	for i, a := range argv[1:] {
 		quoted[i] = dumps(a, nil, false)
 	}
-	body := []string{"[mcp_servers.okf]", `command = "uv"`, "args = [" + strings.Join(quoted, ", ") + "]",
-		"startup_timeout_sec = 30"} // uv resolves `mcp` on its first start
+	body := []string{"[mcp_servers.okf]", "command = " + dumps(argv[0], nil, false), "args = [" + strings.Join(quoted, ", ") + "]"}
 	block := append(append([]string{begin}, body...), end)
 	t := func(old opt) (opt, error) {
 		lines, err := linesOf(old.or(""))
@@ -289,16 +323,17 @@ func isComment(l string) bool { return strings.HasPrefix(pytext.Lstrip(l), "#") 
 
 // yamlEdit is yaml_edit: Hermes config.yaml, text edits only, never a whole-file rewrite.
 // Anything unusual is an unsafeErr.
-func yamlEdit(args []string, un bool) (transform, []string) {
-	quoted := make([]string, len(args))
-	for i, a := range args {
+func yamlEdit(argv []string, un bool) (transform, []string) {
+	quoted := make([]string, len(argv)-1)
+	for i, a := range argv[1:] {
 		quoted[i] = dumps(a, nil, false)
 	}
 	flow := "[" + strings.Join(quoted, ", ") + "]"
+	command := dumps(argv[0], nil, false)
 	child := func(ind string) []string {
-		return []string{ind + begin, ind + "okf:", ind + `  command: "uv"`, ind + "  args: " + flow, ind + end}
+		return []string{ind + begin, ind + "okf:", ind + "  command: " + command, ind + "  args: " + flow, ind + end}
 	}
-	whole := []string{begin, "mcp_servers:", "  okf:", `    command: "uv"`, "    args: " + flow, end}
+	whole := []string{begin, "mcp_servers:", "  okf:", "    command: " + command, "    args: " + flow, end}
 
 	goEdit := func(old opt) (opt, error) {
 		lines, err := linesOf(old.or(""))
@@ -385,7 +420,7 @@ func yamlEdit(args []string, un bool) (transform, []string) {
 			for blank(lines[j-1]) {
 				j--
 			}
-			if !strings.Contains(strings.Join(lines[i:j], "\n"), scriptName) {
+			if !ownsYAML(strings.Join(lines[i:j], "\n"), command) {
 				return none, unsafe("config.yaml already has an mcp_servers.okf entry that is not okf's own")
 			}
 			if un { // Hermes rewrites config.yaml on `hermes config set` and drops our markers

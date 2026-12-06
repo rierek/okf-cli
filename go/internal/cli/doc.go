@@ -74,7 +74,7 @@
 //	parsed, err := app.Parse(os.Args[1:])
 //	switch e := err.(type) {
 //	case nil:
-//	case *cli.HelpOutput: // -h: print to stdout, exit 0
+//	case *cli.HelpOutput: // -h, --version: print to stdout, exit 0
 //	case *cli.UsageError: // an argument error: print to stderr, exit 2
 //	}
 //	root := ""

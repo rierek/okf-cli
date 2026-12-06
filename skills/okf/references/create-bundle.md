@@ -118,7 +118,7 @@ okf --root <catalogue> tags --register <tag> "<one-line description, max 150 cha
 ```
 
 - `tags <candidate>` fuzzy-matches against the tags in use, with usage counts. Reuse a close hit.
-- `tags --validate` exits 4 (non_conformant) and prints `UNKNOWN <tag>` for an unregistered tag.
+- `tags --validate` exits 4 (non_conformant) and prints the tag with status `missing` in a table, and `tags: <n> tags checked, <n> unknown`.
 - `tags --register` writes to `TAGS.md` at once, and creates the file when absent. Creating it closes the vocabulary for the whole catalogue, so do that only with the user's agreement. Repeat `--register <tag> "<description>"` for several tags. A stderr line `warning: auto-embed skipped` (no local embedding service) is harmless.
 
 ## 5. First concept
@@ -137,12 +137,12 @@ generated: { by: <actor>, at: <UTC now> }
 
 # <Title>
 
-<Body. Link the bundle index as [<Bundle title>](/<bundle>/index.md).>
+<Body. Link the bundle index as [<Bundle title>](../index.md), counted from the file's directory.>
 ```
 
-- `<actor>`: your own `<agent>/<model>` identifier when you wrote the text; `human:<id>` only for a named person who wrote it.
+- `<actor>`: your own `<agent>/<model>` identifier when you wrote the text; `human:<id>` only for a named person who wrote it. Never another actor's `by` on text you wrote.
 - `<UTC now>`: the output of `date -u +%Y-%m-%dT%H:%M:%SZ`.
-- Link only to files that exist; a link to a missing file is warning `kc/link/crosslink-format`.
+- Link only to files that exist; a link to a missing file is warning `okf/link/resolves`.
 
 ## 6. Generate the listings
 
@@ -151,8 +151,8 @@ okf --root <catalogue> reindex <bundle> --check
 okf --root <catalogue> reindex <bundle>
 ```
 
-- `--check` prints `STALE <path>` for listings that would change, and exits 5 (drift) while any are stale.
-- The write run prints `updated <path>` per changed `index.md` and ends `reindex: <n> updated, 0 skipped`.
+- `--check` prints `stale <path>` rows for listings that would change, and exits 5 (drift) while any are stale.
+- The write run prints `updated <path>` per changed `index.md` and ends `reindex: <n> updated, <n> skipped`.
 - `skipped (no markers) <path>` names an `index.md` without the marker pair. Add the pair, or run `reindex <bundle> --init`.
 
 ## 7. Verify
@@ -195,7 +195,7 @@ Add `TYPES.md`, `TAGS.md`, `.okf.toml` and `.gitignore` when you created or chan
 | New subdirectory missing from the bundle listing | Only the subdirectory was reindexed | `reindex <bundle>` (the parent lists subdirectories that carry an `index.md`) |
 | `skipped (no markers)` | `index.md` without the marker pair | Add the pair, or `reindex <bundle> --init` |
 | `ERROR kc/asset/placement` | Non-markdown file outside `assets/` | Move it to `<bundle>/assets/` and link it there |
-| `ERROR okf/type/reserved-no-type` | An `index.md` carries `type:` | Remove the `type` key |
-| `WARNING kc/link/crosslink-format ... not resolving from root` | Link target does not exist | Point the link at an existing file |
+| `ERROR okf/reserved/index-frontmatter` | An `index.md` below the bundle root has frontmatter | Remove the frontmatter block |
+| `WARNING okf/link/resolves ... is not in the bundle` | Link target does not exist | Point the link at an existing file |
 | `find` misses the new concept; stderr `lexical index is stale` | Search index built before the write | `build-index`, then `find` again |
 | `find` covers only one bundle | `.okf.toml` holds a `bundle = "..."` key | Remove the key from a shared catalogue |

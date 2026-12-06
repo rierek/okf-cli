@@ -6,12 +6,17 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/rierek/okf-cli/go/internal/evalfixture"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 func fixtureRoot(t *testing.T) string {
 	t.Helper()
 	dst := filepath.Join(t.TempDir(), "catalogue")
-	if err := os.CopyFS(dst, os.DirFS(filepath.Join("..", "..", "..", "tests", "golden", "catalogue"))); err != nil {
+	if err := os.CopyFS(dst, os.DirFS(filepath.Join("..", "..", "..", "tests", "catalogue"))); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -69,6 +74,53 @@ func TestSearchHitFields(t *testing.T) {
 		}
 		if h.Title == "" || h.Tier == "" {
 			t.Errorf("hit %+v lacks title or tier", h)
+		}
+	}
+}
+
+// The literal ranking guard (S1): the exact query for the token in title, heading and body of the
+// S1 fixture puts that fixture first, ahead of S2 to S4 and every other concept.
+func TestLiteralS1RanksFirst(t *testing.T) {
+	t.Setenv("VOYAGE_API_KEY", "")
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".okf.toml"), nil, 0o644); err != nil { // a catalogue, not one bundle
+		t.Fatal(err)
+	}
+	if _, err := evalfixture.Seed(root); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Search(root, Options{Query: evalfixture.SeedToken + " ceiling", Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := evalfixture.CorrectBundle + "/" + evalfixture.Prefix + "s1"
+	var got []string
+	for _, h := range r.Hits {
+		got = append(got, h.Path)
+	}
+	if len(got) == 0 || got[0] != want {
+		t.Fatalf("hit order = %v; want %s first", got, want)
+	}
+}
+
+// §5.5: the record of a hit carries one string `staleness`, never the bool `stale`, and a
+// malformed stale_after is never fresh.
+func TestHitRecordCarriesStaleness(t *testing.T) {
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for stale_after, want := range map[string]string{
+		"2999-01-01T00:00:00Z": "fresh", "": "fresh", "2000-01-01": "stale", "soon": "malformed",
+	} {
+		text := "---\ntype: Note\n"
+		if stale_after != "" {
+			text += "stale_after: " + stale_after + "\n"
+		}
+		fm := frontmatter.Read(text + "---\n").Data()
+		record := hitRecord(1, &rank.Hit{Path: "b/x", Provenance: "lexical", FM: fm}, false, 1, now)
+		if got, _ := record.Get("staleness"); got != want {
+			t.Errorf("stale_after %q: staleness %v, want %s", stale_after, got, want)
+		}
+		if _, has := record.Get("stale"); has {
+			t.Errorf("stale_after %q: record still carries `stale`", stale_after)
 		}
 	}
 }

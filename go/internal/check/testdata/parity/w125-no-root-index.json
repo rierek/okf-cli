@@ -1,0 +1,17 @@
+{
+  "bundle": "w125-no-root-index",
+  "okf_version": null,
+  "files_checked": 1,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": ".",
+      "line": null,
+      "level": "warning",
+      "code": "W125",
+      "message": "add a bundle-root index.md with okf_version: \"0.3\" (section 8.1)"
+    }
+  ]
+}

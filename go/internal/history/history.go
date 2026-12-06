@@ -2,7 +2,9 @@
 // from git history.
 //
 // "Body" is what frontmatter.Read returns after the frontmatter, for every historic version of the
-// file alike, so a commit that only touches frontmatter never counts. One `git log` per scope (the
+// file alike, so a commit that only touches frontmatter never counts. Link destinations are cut out
+// of every version before the bodies are compared (D94), so a commit that only rewrites where links
+// point never counts either. One `git log` per scope (the
 // catalogue root, or the folder of a file that lives outside it) lists every commit with its raw
 // changes and blob ids, renames detected; one `git cat-file --batch` per such log serves the
 // versions the walk of a concept asks for, newest first and no older than it needs. The number of
@@ -17,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // Commit is the committer instant (with the offset git recorded) and the author email of a commit,

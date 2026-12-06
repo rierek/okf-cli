@@ -1,0 +1,7 @@
+Materialise a canonical block inside a consumer concept, so the
+consumer holds the Canon it needs in its own context without becoming
+a second authority. The generated block records its owner and the
+payload hash, which is what makes drift detectable later. Defaults to
+a dry-run preview; pass apply=True to write. NEVER hand-write or
+hand-edit such a block — a needed change goes into the canon owner and
+then downstream through okf_sync_update.

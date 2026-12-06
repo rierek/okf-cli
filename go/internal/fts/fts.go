@@ -13,13 +13,15 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // archiveDir is the directory of archived concepts under the root.
@@ -51,9 +53,11 @@ func run(root string, a *cli.Args) (any, error) {
 			}
 			if !stale {
 				if a.JSON {
-					return envelope.O("applied", false, "concepts", nil, "path", dbPath), nil
+					envelope.Next("okf find <query>")
+					return pyjson.O("applied", false, "concepts", nil, "path", dbPath), nil
 				}
-				stdio.Printf("index is current, skipping rebuild -> %s\n", dbPath)
+				stdio.Printf("build-index: index is current, skipping rebuild -> %s\n", dbPath)
+				envelope.Next("okf find <query>")
 				return nil, nil
 			}
 		}
@@ -63,9 +67,11 @@ func run(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "concepts", n, "path", dbPath), nil
+		envelope.Next("okf find <query>")
+		return pyjson.O("applied", true, "concepts", n, "path", dbPath), nil
 	}
-	stdio.Printf("indexed %d concept(s) -> %s\n", n, dbPath)
+	stdio.Printf("build-index: indexed %s -> %s\n", textout.Plural(n, "concept", "concepts"), dbPath)
+	envelope.Next("okf find <query>")
 	return nil, nil
 }
 
@@ -80,13 +86,14 @@ type concept struct {
 // in walk order: the order Python build_fts_index inserts and _fts_index_stale counts. Bundles come
 // from ListSearchBundles, so a `.okf.toml` bundle key narrows the corpus unless includeTopics.
 func walkCorpus(root string, includeTopics bool, visit func(concept) error) error {
-	bundles, err := catalogue.ListSearchBundles(root, includeTopics, "")
+	bundles, err := catalogue.ListSearchBundles(root, includeTopics)
 	if err != nil {
 		return err
 	}
 	for _, b := range bundles {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			if err := visit(concept{path: b + "/" + cid, cid: cid, abs: ap}); err != nil {
+		prefix := catalogue.IDPrefix(root, b)
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			if err := visit(concept{path: prefix + cid, cid: cid, abs: ap}); err != nil {
 				return err
 			}
 		}
@@ -95,13 +102,13 @@ func walkCorpus(root string, includeTopics bool, visit func(concept) error) erro
 	if !catalogue.RealFS.IsDir(archiveRoot) {
 		return nil
 	}
-	archived, err := catalogue.ListSearchBundles(archiveRoot, includeTopics, root)
+	archived, err := catalogue.ListArchivedSearch(root, includeTopics)
 	if err != nil {
 		return err
 	}
 	for _, b := range archived {
-		for cid, ap := range catalogue.IterConcepts(catalogue.Join(archiveRoot, b), true) {
-			if err := visit(concept{path: archiveDir + "/" + b + "/" + cid, cid: cid, abs: ap, archived: true}); err != nil {
+		for cid, ap := range catalogue.IterConcepts(b.Root, true) {
+			if err := visit(concept{path: archiveDir + "/" + b.Name + "/" + cid, cid: cid, abs: ap, archived: true}); err != nil {
 				return err
 			}
 		}

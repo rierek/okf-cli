@@ -8,16 +8,19 @@ import (
 	"strings"
 	"syscall"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/check"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/move"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/check"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/indexwrite"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/move"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // report is Python _ctx_report: the findings of the given bundles through the finding report.
@@ -32,7 +35,7 @@ func report(root string, slugs []string, stale, asJSON bool) (any, error) {
 			findings = append(findings, check.FindingOf(f.Rule, ctxRel(s), f.Message))
 		}
 	}
-	return check.ReportFindings(findings, false, asJSON)
+	return check.ReportFindings(findings, false, asJSON, false)
 }
 
 // runCheck is Python cmd_ctx_check: the findings of one bundle, or of all.
@@ -122,7 +125,7 @@ func runRename(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 	}
-	result, err := move.PerformRename(root, oldFile, newFile, true, false, "rename", nil, a.JSON)
+	result, err := move.PerformRename(root, oldFile, newFile, true, false, a.Name(), nil, a.JSON)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +140,7 @@ func runRename(root string, a *cli.Args) (any, error) {
 	}
 	result.Set("old_slug", oldSlug)
 	result.Set("new_slug", newSlug)
+	envelope.Next("okf ctx show " + newSlug)
 	if a.JSON {
 		return result, nil
 	}
@@ -154,7 +158,11 @@ func runRemove(root string, a *cli.Args) (any, error) {
 	dir := catalogue.Join(root, catalogue.CtxDir)
 	file := catalogue.Join(dir, slug+".md")
 	// one reference row per link: de-duplicated by source file, in the order first seen
-	refs, err := linkscan.BuildRefMatrix(root, file)
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := linkscan.BuildRefMatrix(layout, file)
 	if err != nil {
 		return nil, err
 	}
@@ -173,17 +181,23 @@ func runRemove(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	if a.JSON {
-		return envelope.O("applied", true, "slug", slug, "path", ctxRel(slug),
+		if len(sources) > 0 {
+			envelope.Next("okf check")
+		}
+		return pyjson.O("applied", true, "slug", slug, "path", ctxRel(slug),
 			"entries", len(c.Entries), "linked_from", sources), nil
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "removed %s (%d entries)\n", ctxRel(slug), len(c.Entries))
+	fmt.Fprintf(&sb, "removed %s (%s)\n", ctxRel(slug), textout.Plural(len(c.Entries), "entry", "entries"))
 	if len(sources) > 0 {
-		fmt.Fprintf(&sb, "warning: %d file(s) still link to %s:\n", len(sources), ctxRel(slug))
+		fmt.Fprintf(&sb, "warning: %s %s:\n", textout.Plural(len(sources), "file still links to", "files still link to"), ctxRel(slug))
 		for _, s := range sources {
 			sb.WriteString("  " + s + "\n")
 		}
 	}
 	stdio.Print(sb.String())
+	if len(sources) > 0 {
+		envelope.Next("okf check")
+	}
 	return nil, nil
 }

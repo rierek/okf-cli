@@ -1,8 +1,8 @@
 // Package tagvec is the tag-vector store `<root>/.tagvec/tag_vectors.sqlite` (Python
 // cli/embeddings/build_tagvec.py and okf.semantic): the cache keys of the two embedding scopes,
 // the planners that decide which tags and concepts still lack an embedding, the coverage count,
-// and the write half: the embed calls of the two models (the only network code of the producer
-// and of the semantic query), the retry ladder, the request batching and the row writers. Only
+// and the write half: the embed calls of the configured endpoint (the only network code of the
+// producer and of the semantic query), the retry ladder, the request batching and the row writers. Only
 // the Embed functions touch the network; only the Write functions write a row.
 package tagvec
 
@@ -11,11 +11,8 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
-
-// SemanticModel is the model of the productive semantic arm (Python SEMANTIC_MODEL).
-const SemanticModel = "voyage-3-large"
 
 // Schema creates the tag table `emb` (Python SCHEMA).
 const Schema = "CREATE TABLE IF NOT EXISTS emb(key TEXT PRIMARY KEY, tag TEXT, model TEXT, dim INT, vec BLOB)"

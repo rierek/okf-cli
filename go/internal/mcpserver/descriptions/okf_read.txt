@@ -1,0 +1,18 @@
+Print one concept page (bundle/concept-id). At most one of `section`,
+`frontmatter_only`, `body_only`: `section` prints only that section — the heading
+text, case-insensitive and exact, up to the next heading of equal or
+higher level, sub-sections included; "A > B" resolves B inside A. An
+ambiguous heading is an error whose `data.candidates` lists the matching
+headings with their lines, an unknown one a plain error. `frontmatter_only=True` prints
+only the frontmatter block (delimiters included), `body_only=True`
+everything after it.
+A plain read returns `data` {path, text, tier, staleness}; staleness is fresh,
+stale or malformed.
+
+`follow` (integer, at least 0): also return the concepts the page links to, up to that
+many hops, as `data.nodes` (path, depth, tokens, reduced, text); combines with `section`,
+not with the two booleans.
+`inbound=True`: with `follow`, the pages that link to a page count as its neighbours too.
+`max_tokens` (integer, at least 1): with `follow`, keep the block within that many
+tokens (chars/4); the root stays in full, from the first page that does not fit on,
+pages carry title and description only (`reduced`).

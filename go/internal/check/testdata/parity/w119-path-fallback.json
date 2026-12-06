@@ -1,0 +1,24 @@
+{
+  "bundle": "w119-path-fallback",
+  "okf_version": "0.2",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 2,
+  "info": 0,
+  "findings": [
+    {
+      "path": "sub/deep.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W123",
+      "message": "superseded_by has a meaning only with status: deprecated (section 5.4)"
+    },
+    {
+      "path": "sub/deep.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W119",
+      "message": "resource 'note.md' resolves only from the bundle root, through the v0.2 fallback; write it as /note.md (section 6.2)"
+    }
+  ]
+}

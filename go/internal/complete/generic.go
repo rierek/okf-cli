@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // The generic completers, one per kind of value, with the semantics of their Python counterparts
@@ -38,7 +38,7 @@ func Bundles(c Context) []Candidate {
 	if c.Root == "" {
 		return nil
 	}
-	return values(bundles(c.Root))
+	return values(bundleNames(c.Root))
 }
 
 // Scopes are every <bundle> and every <bundle>/<subdir> that holds a concept (_complete_scopes).
@@ -47,9 +47,10 @@ func Scopes(c Context) []Candidate {
 		return nil
 	}
 	set := map[string]bool{}
-	for _, b := range bundles(c.Root) {
+	for _, d := range bundles(c.Root) {
+		b := d.Name
 		set[b] = true
-		for id := range catalogue.IterConcepts(catalogue.Join(c.Root, b), true) {
+		for id := range catalogue.IterConcepts(d.Root, true) {
 			parts := strings.Split(id, "/")
 			parts = parts[:len(parts)-1]
 			for i := 1; i <= len(parts); i++ {
@@ -77,17 +78,20 @@ func concepts(c Context, suffix string) []Candidate {
 	if c.Root == "" {
 		return nil
 	}
-	root, lead := c.Root, ""
+	list, lead := bundles(c.Root), ""
 	if strings.HasPrefix(c.Prefix, "_archive/") || c.Bool("restore") {
-		root, lead = catalogue.Join(root, "_archive"), "_archive/"
+		root := catalogue.Join(c.Root, "_archive")
 		if !catalogue.RealFS.IsDir(root) {
 			return nil
 		}
+		list, _ = catalogue.ChildBundles(root)
+		lead = "_archive/"
 	}
 	var out []string
-	for _, b := range bundles(root) {
-		for id := range catalogue.IterConcepts(catalogue.Join(root, b), true) {
-			out = append(out, lead+b+"/"+id+suffix)
+	for _, b := range list {
+		prefix := lead + catalogue.IDPrefix(c.Root, b)
+		for id := range catalogue.IterConcepts(b.Root, true) {
+			out = append(out, prefix+id+suffix)
 		}
 	}
 	sort.Strings(out)
@@ -187,9 +191,17 @@ func shQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
 }
 
-func bundles(root string) []string {
-	b, _ := catalogue.ListBundles(root)
+func bundles(root string) []catalogue.BundleDir {
+	b, _ := catalogue.TopBundles(root)
 	return b
+}
+
+func bundleNames(root string) []string {
+	var names []string
+	for _, b := range bundles(root) {
+		names = append(names, b.Name)
+	}
+	return names
 }
 
 func values(vs []string) []Candidate {

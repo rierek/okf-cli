@@ -7,7 +7,7 @@ description: "Context management for AI agents: a ctx bundle is a curated readin
 
 **Print the pages a topic needs, in reading order, with their real titles and a token estimate, and give them to a session or an agent.**
 
-All outputs on this page come from okf 0.2.5 (`rel-0-2-4-115-g91f54bf`), run against a copy of the test catalogue.
+All outputs on this page come from okf-cli 0.3.0, run against a copy of the test catalogue.
 
 ## How it looks
 
@@ -25,7 +25,8 @@ reference — query when needed:
   - <catalogue>/handbook/security.md  [Gadget] Security basics  ~55 tok
      why: Background on passwords
 
-4 entries (3 required, 1 reference), ~370 tokens for the required set
+ctx show: 4 entries (3 required, 1 reference), ~370 tokens for the required set
+Next: okf ctx read onboarding
 ```
 
 ```mermaid
@@ -46,8 +47,8 @@ flowchart LR
   ```markdown title="_ctx/onboarding.md (excerpt)"
   | pos | mode | path | comment |
   |---|---|---|---|
-  | 1 | pflicht | [getting-started](/okf-cli/handbook/getting-started.md) |  |
-  | - | nachschlag | [security](/okf-cli/handbook/security.md) | Background on passwords |
+  | 1 | pflicht | [getting-started](/handbook/getting-started.md) |  |
+  | - | nachschlag | [security](/handbook/security.md) | Background on passwords |
   ```
 
 - **A short form.** `okf ctx <slug>` means `okf ctx show <slug>`. `okf ctx list` lists all bundles with their entry counts.
@@ -58,13 +59,27 @@ flowchart LR
 ## Details
 
 - The write verbs `create`, `add`, `drop`, `move`, `rename` and `remove` write at once. They have no preview. Use git to review or undo a change.
-- `okf ctx check` validates all bundles. Findings use the same format as `okf check`:
+- `okf ctx check` validates all bundles. Findings use the same report as `okf check`:
 
 ```text title="okf --root <catalogue> ctx check"
-ERROR    kc/ctx/dead-entry    _ctx/legacy.md  (dead entry: handbook/ops/gone.md)
-WARNING  kc/ctx/empty-description _ctx/legacy.md  (empty description)
-WARNING  kc/ctx/archived-entry _ctx/legacy.md  (entry under _archive/: _archive/handbook/old-process.md)
-1 VIOLATIONS
+RULE                      SEVERITY  COUNT  WHAT TO DO
+kc/ctx/dead-entry         error         1  Remove the row or restore the file.
+kc/ctx/archived-entry     warning       1  Point the row at the live concept or drop it.
+kc/ctx/empty-description  warning       1  Add `description` to the ctx frontmatter.
+
+kc/ctx/dead-entry (error, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  dead entry: handbook/ops/gone.md
+
+kc/ctx/archived-entry (warning, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  entry under _archive/: _archive/handbook/old-process.md
+
+kc/ctx/empty-description (warning, 1)
+  PATH            MESSAGE
+  _ctx/legacy.md  empty description
+
+1 VIOLATIONS (1 error) · also listed: 2 warnings
 [exit 4]
 ```
 
@@ -77,6 +92,8 @@ WARNING  kc/ctx/archived-entry _ctx/legacy.md  (entry under _archive/: _archive/
   ```text title="okf --root <catalogue> ctx show legacy (excerpt)"
     3. [DEAD] <catalogue>/handbook/ops/gone.md
        why: removed long ago
+  …
+  ctx show: 5 entries (3 required, 2 reference), ~155 tokens for the required set
   WARNING: 1 dead entry — this list is incomplete; fix with `ctx edit legacy`
   [exit 4]
   ```

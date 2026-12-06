@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 func readSpec() cli.Spec {
@@ -91,18 +91,18 @@ func runRead(root string, a *cli.Args) (any, error) {
 			return nil, err
 		}
 		if a.JSON {
-			objs := make([]envelope.Obj, len(nodes))
+			objs := make([]pyjson.Obj, len(nodes))
 			for i, n := range nodes {
 				objs[i] = n.obj()
 			}
-			return envelope.O("nodes", objs), nil
+			return pyjson.O("nodes", objs), nil
 		}
 		printBlock(w, nodes)
 		return nil, nil
 	}
 	if a.JSON {
-		tier, stale := spec.TrustFields(doc.Data(), spec.Utcnow())
-		return envelope.O("path", conceptPath(root, ap), "text", out+end, "tier", tier, "stale", stale), nil
+		tier, staleness := spec.TrustFields(doc.Data(), spec.Utcnow())
+		return pyjson.O("path", conceptPath(root, ap), "text", out+end, "tier", tier, "staleness", staleness), nil
 	}
 	printf(w, "%s%s", out, end)
 	return nil, nil
@@ -167,16 +167,16 @@ func readSection(body, section string, firstFileLine int) ([]string, error) {
 		return nil, okferr.Newf(okferr.NotFound, "section not found: %s", section)
 	}
 	if len(hits) > 1 {
-		candidates := make([]envelope.Obj, len(hits))
+		candidates := make([]pyjson.Obj, len(hits))
 		var listed []string
 		for i, k := range hits {
 			heading, line := headingPath(heads, k), firstFileLine+heads[k].Line
-			candidates[i] = envelope.O("heading", heading, "line", line)
+			candidates[i] = pyjson.O("heading", heading, "line", line)
 			listed = append(listed, "  line "+strconv.Itoa(line)+": "+heading)
 		}
 		return nil, okferr.WithResult(okferr.InvalidInput,
 			"ambiguous section: "+section+" matches "+strconv.Itoa(len(hits))+" headings\n"+strings.Join(listed, "\n"),
-			envelope.O("candidates", candidates))
+			pyjson.O("candidates", candidates))
 	}
 	k := hits[0]
 	after := k + 1

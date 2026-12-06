@@ -1,0 +1,13 @@
+$ okf glossary validate data
+exit: 4
+--- stdout
+error: term demo.trm.root (b/register.jsonl, line 1) has the value "5547" in the field status, which is not allowed
+  fix: set status to one of draft, approved
+error: term demo.trm.stem (b/register.jsonl, line 4) is missing the required field summary
+  fix: add a value for summary to the line
+warning: term demo.trm.long (b/register.jsonl, line 5) has a summary of 4 sentences; 3 at most are expected
+  fix: shorten the summary to 3 sentences or fewer
+error: term demo.trm.leaf (b/register.jsonl, line 2) shares the ID 0a02 with another entry (lines 2, 3)
+  fix: give one of the entries another unused ID
+validate data: 3 errors, 1 warning
+--- stderr

@@ -5,13 +5,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/semantic"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/textout"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // rankLexically is Python _rank_lexically: the lexical arm's hits and the scale their score is
@@ -32,21 +35,35 @@ func rankLexically(root, query string, terms []string, limit int, filters *where
 	}
 	normalised := rank.NormaliseBM25(scores)
 	hits := []*rank.Hit{}
+	var missing []string
 	for i, r := range rows {
 		hit, err := hydrate(root, r.Path, terms, normalised[i], "lexical")
 		if err != nil {
 			return nil, 0, err
 		}
-		if hit != nil {
-			hits = append(hits, hit)
+		if hit == nil {
+			missing = append(missing, r.Path)
+			continue
 		}
+		hits = append(hits, hit)
 	}
+	noteMissing(note, missing, "okf build-index")
 	return hits, 100, nil
+}
+
+// noteMissing reports the ranked paths that name no file, once per arm and run: how many and one
+// example. A hit that vanished without a word would hide a stale index or one built under another
+// path contract.
+func noteMissing(note func(string), missing []string, rebuild string) {
+	if len(missing) > 0 {
+		note("index lists " + textout.Plural(len(missing), "path", "paths") + " that name no file (e.g. " + missing[0] + "); run " + rebuild)
+	}
 }
 
 // hydrate is Python _hydrate_hit: the hit a ranked path stands for, read from the concept file
 // itself. Only the paths that rank are read, which is what makes the FTS arm cheaper than the full
-// scan. It is nil when the path no longer resolves (an index or embedding newer than the tree).
+// scan. It is nil when the path names no file (an index or embedding newer than the tree, or built
+// under another path contract); the caller reports those with noteMissing.
 func hydrate(root, path string, terms []string, score int, provenance string) (*rank.Hit, error) {
 	ap := catalogue.Join(root, path+".md")
 	if !catalogue.RealFS.IsFile(ap) {
@@ -76,16 +93,20 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 		return nil, err
 	}
 	hits := []*rank.Hit{}
+	var missing []string
 	for _, s := range ranked {
 		hit, err := hydrate(root, s.Path, terms, int(math.RoundToEven(100*s.Cosine)), "semantic")
 		if err != nil {
 			return nil, err
 		}
-		if hit != nil {
-			hit.Cosine = s.Cosine
-			hits = append(hits, hit)
+		if hit == nil {
+			missing = append(missing, s.Path)
+			continue
 		}
+		hit.Cosine = s.Cosine
+		hits = append(hits, hit)
 	}
+	noteMissing(note, missing, "okf build-semantic-index")
 	return hits, nil
 }
 
@@ -95,42 +116,60 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 // traversal (the active catalogue, plus the archive when the expression names `archived`) and
 // MatchesLoaded re-checks the assembled path against the whole expression.
 func substringRanking(root string, terms []string, limit int, filters *where.FindFilters) ([]*rank.Hit, error) {
-	scopes, err := catalogue.ResolveScopes(root, "", filters.IncludeArchive(), !filters.IncludeTopics())
+	var hits []*rank.Hit
+	err := eachConcept(root, filters, func(path, cid string, fm *yaml.Node, body string) error {
+		title := frontmatter.Text(fm, "title", cid)
+		score, contrib := rank.ScoreSubstring(title, strings.Join(frontmatter.Tags(fm), " "), body, terms)
+		if score == 0 {
+			return nil
+		}
+		hits = append(hits, &rank.Hit{
+			Score: score, Path: path, Title: title, Type: frontmatter.Text(fm, "type", ""),
+			Desc: frontmatter.Text(fm, "description", ""), Snip: makeSnippet(body, terms),
+			Contrib: &contrib, Provenance: "lexical", FM: fm,
+			SupersededBy: pytext.Strip(frontmatter.Text(fm, "superseded_by", "")),
+		})
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	var hits []*rank.Hit
+	return rank.OrderSubstring(hits, limit), nil
+}
+
+// eachConcept calls fn for every concept of root's search scope that filters select: its path
+// (as a hit carries it), concept id within its bundle, frontmatter and body.
+func eachConcept(root string, filters *where.FindFilters, fn func(path, cid string, fm *yaml.Node, body string) error) error {
+	scopes, err := catalogue.ResolveScopes(root, "", filters.IncludeArchive(), !filters.IncludeTopics())
+	if err != nil {
+		return err
+	}
 	for _, scope := range scopes {
 		rel, err := filepath.Rel(root, scope.Path)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		// The prefix is the bundle's position under root (`_archive/<b>` for an archived one), so
-		// a hit's path is one `okf read` resolves.
-		prefix := filepath.ToSlash(rel)
+		// The prefix is the bundle's position under root (`_archive/<b>` for an archived one, none
+		// for a root that is itself the bundle), so a hit's path is one `okf read` resolves.
+		prefix := ""
+		if rel != "." {
+			prefix = filepath.ToSlash(rel) + "/"
+		}
 		for cid, ap := range catalogue.IterConcepts(scope.Path, true) {
 			text, err := catalogue.ReadFile(ap)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			doc := frontmatter.Read(text)
 			fm, body := doc.Data(), doc.Body
-			path := prefix + "/" + cid
+			path := prefix + cid
 			if !filters.MatchesLoaded(path, fm) {
 				continue
 			}
-			title := frontmatter.Text(fm, "title", cid)
-			score, contrib := rank.ScoreSubstring(title, strings.Join(frontmatter.Tags(fm), " "), body, terms)
-			if score == 0 {
-				continue
+			if err := fn(path, cid, fm, body); err != nil {
+				return err
 			}
-			hits = append(hits, &rank.Hit{
-				Score: score, Path: path, Title: title, Type: frontmatter.Text(fm, "type", ""),
-				Desc: frontmatter.Text(fm, "description", ""), Snip: makeSnippet(body, terms),
-				Contrib: &contrib, Provenance: "lexical", FM: fm,
-				SupersededBy: pytext.Strip(frontmatter.Text(fm, "superseded_by", "")),
-			})
 		}
 	}
-	return rank.OrderSubstring(hits, limit), nil
+	return nil
 }

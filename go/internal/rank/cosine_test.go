@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 func TestCosine(t *testing.T) {

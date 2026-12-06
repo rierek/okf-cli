@@ -1,0 +1,7 @@
+$ okf glossary remove Old
+exit: 2
+--- stdout
+--- stderr
+a.trm.old#0001 is used: parent  a  a.trm.child#0003  field parents
+a.trm.old#0001 is used: member  a  a.col.set#0004  field members
+not checked: registers this host does not map in okf.config.toml: not known, not checked; documents of other roots: only the documents of this root are scanned

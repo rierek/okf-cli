@@ -1,0 +1,6 @@
+$ okf glossary show 2c03
+exit: 0
+--- stdout
+2c03  termref  [own]
+  reference to other.trm.capability#9dc1 (reach term)
+--- stderr

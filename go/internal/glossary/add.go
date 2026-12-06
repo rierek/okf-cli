@@ -1,0 +1,167 @@
+package glossary
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Statuses a term can start with (R11).
+const (
+	StatusDraft    = "draft"
+	StatusApproved = "approved"
+)
+
+// langTag is what an alias suffix after `@` must look like to count as a language.
+var langTag = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
+
+// randomStart is where the search for a free ID starts; a variable so tests can fix it.
+var randomStart = func() int { return rand.IntN(0x10000) }
+
+// NewTerm is the request of `add`, as the command line gives it: Aliases are `name` or
+// `name@lang`, References `type=target`, Parents any query that finds one term of the register.
+type NewTerm struct {
+	Name            string
+	Summary         string
+	Description     string
+	Status          string // empty means draft
+	Aliases         []string
+	Avoid           []string
+	Parents         []string
+	References      []string
+	LanguageNeutral bool
+}
+
+// PlanAdd plans a new term of the own register (R7): status draft unless asked, a generated ID,
+// the handle from the name. A parent may also be the term of another register that the own
+// register references directly: the plan stores the pointer to the term reference (R44); one
+// reached only through a subtree, or not referenced, is refused. The plan lists every refusal at
+// once: a missing field, a word that another term already holds (compared case-blind and by slug,
+// over names, aliases and `avoid` entries, D101), a word the term lists twice, a parent that is
+// none or many, an unknown reference type.
+func (s *Set) PlanAdd(in NewTerm, check DependentCheck) *Plan {
+	r := s.Own
+	p := r.newPlan("add")
+	p.set = s
+	if len(p.Refusals) > 0 {
+		return p
+	}
+	rec := Record{Kind: KindTerm, Name: p.normName(in.Name), Summary: p.normSummary(in.Summary),
+		Description: normDescription(in.Description), Status: in.Status, LanguageNeutral: in.LanguageNeutral}
+	switch rec.Status {
+	case "":
+		rec.Status = StatusDraft
+	case StatusDraft, StatusApproved:
+	default:
+		p.refuse(fmt.Sprintf("status %q: draft or approved", rec.Status), "")
+	}
+	rec.Aliases = p.normAliases(in.Aliases)
+	rec.Avoid = p.normAvoid(in.Avoid)
+	rec.References = p.normReferences(in.References)
+	rec.Parents = p.normParents(in.Parents, rec.Status, "")
+	p.wordRefusals(&rec, nil)
+	id, ok := p.freeID()
+	if !ok {
+		p.refuse("the register has no free ID left", "")
+	}
+	if len(p.Refusals) == 0 {
+		rec.ID = id
+		rec.Handle = r.HandleOf(&rec)
+		p.warnSummary(&rec)
+		p.Changes = append(p.Changes, Change{Op: OpAdd, ID: id, Entry: &rec})
+	}
+	p.check(check)
+	return p
+}
+
+// ParseAlias reads `name@lang`: the part after the last `@` is the language when it looks like a
+// language tag, otherwise the whole text is the name. Surrounding white space is dropped.
+func ParseAlias(s string) Alias {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "@"); i > 0 && langTag.MatchString(s[i+1:]) {
+		return Alias{Name: strings.TrimSpace(s[:i]), Lang: s[i+1:]}
+	}
+	return Alias{Name: s}
+}
+
+// ParseReference reads `type=target`. problem is empty when the type is one of the register's
+// reference types: the core types and those its schema extension adds (R9, D79).
+func (r *Register) ParseReference(s string) (ref Reference, problem string) {
+	typ, target, found := strings.Cut(s, "=")
+	field, _ := r.schema().Field(KindTerm, "references")
+	types := field.Values
+	switch {
+	case !found || typ == "" || target == "":
+		return ref, fmt.Sprintf("reference %q: use type=target", s)
+	case !slices.Contains(types, typ):
+		return ref, fmt.Sprintf("reference %q: type %q is none of %s", s, typ, strings.Join(types, ", "))
+	}
+	return Reference{Type: typ, Target: target}, ""
+}
+
+// word is one name, alias or avoid entry of a term.
+type word struct{ text, kind string }
+
+func wordsOf(rec *Record) []word {
+	ws := []word{{rec.Name, "name"}}
+	for _, a := range rec.Aliases {
+		ws = append(ws, word{a.Name, "alias"})
+	}
+	for _, a := range rec.Avoid {
+		ws = append(ws, word{a, "avoid entry"})
+	}
+	return ws
+}
+
+// sameWord is D78 and D101: equal ignoring case, or giving the same slug. The language plays no part.
+func sameWord(a, b string) bool {
+	return strings.EqualFold(a, b) || (Slug(a) != "" && Slug(a) == Slug(b))
+}
+
+// wordRefusals refuses every word of rec that it lists twice or that another term holds. A word
+// without a letter or digit is skipped: its own refusal says so. Other terms are compared with
+// rec's words by ID, so rec itself is no clash. fresh says which words a write brings; the others
+// stay as stored and are not refused again. Nil means every word is new.
+func (p *Plan) wordRefusals(rec *Record, fresh func(word) bool) {
+	if fresh == nil {
+		fresh = func(word) bool { return true }
+	}
+	mine := slices.DeleteFunc(wordsOf(rec), func(w word) bool { return Slug(w.text) == "" })
+	for i, w := range mine {
+		if j := slices.IndexFunc(mine[:i], func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 && (fresh(w) || fresh(mine[j])) {
+			msg := fmt.Sprintf("%s %q repeats %s %q of the same term", w.kind, w.text, mine[j].kind, mine[j].text)
+			if w.kind == "avoid entry" || mine[j].kind == "avoid entry" {
+				msg += "; a term's own name or alias is no avoid entry"
+			}
+			p.refuse(msg, "")
+		}
+	}
+	for i := range p.reg.Records {
+		other := &p.reg.Records[i]
+		if other.Kind != KindTerm || other.ID == rec.ID {
+			continue
+		}
+		theirs := wordsOf(other)
+		for _, w := range mine {
+			if j := slices.IndexFunc(theirs, func(o word) bool { return sameWord(w.text, o.text) }); j >= 0 && fresh(w) {
+				term := p.reg.HandleOf(other) + "#" + other.ID
+				p.refuse(fmt.Sprintf("%s %q is taken: %s %q of %s", w.kind, w.text, theirs[j].kind, theirs[j].text, term), term)
+			}
+		}
+	}
+}
+
+// freeID gives an ID that no record holds, tombstones included, and no change of the plan uses
+// (R40, R47): a random start, then the next free one.
+func (p *Plan) freeID() (string, bool) {
+	start := randomStart()
+	for i := range 0x10000 {
+		id := fmt.Sprintf("%04x", (start+i)&0xffff)
+		if len(p.reg.ByID(id)) == 0 && !slices.ContainsFunc(p.Changes, func(c Change) bool { return c.ID == id }) {
+			return id, true
+		}
+	}
+	return "", false
+}

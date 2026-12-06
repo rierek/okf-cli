@@ -21,7 +21,7 @@ var palettes = map[string]Palette{
 		"peach": "#fe640b", "yellow": "#df8e1d", "green": "#40a02b",
 		"teal": "#179299", "sky": "#04a5e5", "sapphire": "#209fb5",
 		"blue": "#1e66f5", "lavender": "#7287fd", "text": "#4c4f69",
-		"subtext0": "#6c6f85", "overlay1": "#8c8fa1", "surface1": "#bcc0cc",
+		"subtext0": "#6c6f85", "overlay0": "#9ca0b0", "overlay1": "#8c8fa1", "surface1": "#bcc0cc",
 		"base": "#eff1f5",
 	}},
 	"frappe": {Name: "frappe", Colors: map[string]string{
@@ -30,7 +30,7 @@ var palettes = map[string]Palette{
 		"peach": "#ef9f76", "yellow": "#e5c890", "green": "#a6d189",
 		"teal": "#81c8be", "sky": "#99d1db", "sapphire": "#85c1dc",
 		"blue": "#8caaee", "lavender": "#babbf1", "text": "#c6d0f5",
-		"subtext0": "#a5adce", "overlay1": "#838ba7", "surface1": "#51576d",
+		"subtext0": "#a5adce", "overlay0": "#737994", "overlay1": "#838ba7", "surface1": "#51576d",
 		"base": "#303446",
 	}},
 	"macchiato": {Name: "macchiato", Colors: map[string]string{
@@ -39,7 +39,7 @@ var palettes = map[string]Palette{
 		"peach": "#f5a97f", "yellow": "#eed49f", "green": "#a6da95",
 		"teal": "#8bd5ca", "sky": "#91d7e3", "sapphire": "#7dc4e4",
 		"blue": "#8aadf4", "lavender": "#b7bdf8", "text": "#cad3f5",
-		"subtext0": "#a5adcb", "overlay1": "#8087a2", "surface1": "#494d64",
+		"subtext0": "#a5adcb", "overlay0": "#6e738d", "overlay1": "#8087a2", "surface1": "#494d64",
 		"base": "#24273a",
 	}},
 	"mocha": {Name: "mocha", Colors: map[string]string{
@@ -48,7 +48,7 @@ var palettes = map[string]Palette{
 		"peach": "#fab387", "yellow": "#f9e2af", "green": "#a6e3a1",
 		"teal": "#94e2d5", "sky": "#89dceb", "sapphire": "#74c7ec",
 		"blue": "#89b4fa", "lavender": "#b4befe", "text": "#cdd6f4",
-		"subtext0": "#a6adc8", "overlay1": "#7f849c", "surface1": "#45475a",
+		"subtext0": "#a6adc8", "overlay0": "#6c7086", "overlay1": "#7f849c", "surface1": "#45475a",
 		"base": "#1e1e2e",
 	}},
 }

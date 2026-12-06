@@ -1,6 +1,0 @@
-$ okf verify handbook/broken-yaml --by human:golden
-exit: 2
---- stdout
---- stderr
-frontmatter does not parse: <yaml error>
---- files

@@ -1,29 +1,52 @@
-# okf-cli — CLI and MCP server for Open Knowledge Format (OKF) v0.2 catalogues
+# okf-cli — CLI and MCP server for Open Knowledge Format (OKF) 0.3 catalogues
 
-Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format (OKF) v0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) bundles** — markdown files with YAML frontmatter, built for humans and AI agents.
+Search, navigate, validate and refactor a **catalogue of [Open Knowledge Format (OKF) 0.3](https://github.com/open-knowledge-format/open-knowledge-format) bundles** — markdown files with YAML frontmatter, built for humans and AI agents. okf-cli is the catalogue layer on top of conformant bundles (it checks them like the reference validator and adds catalogue functions such as cross-bundle links, ctx bundles and canon blocks) and a **persistent context layer, not a memory layer**: [what that means](https://rierek.github.io/okf-cli/about/context-layer/), [how it conforms](https://rierek.github.io/okf-cli/reference/conformance/).
 
 **Documentation:** <https://rierek.github.io/okf-cli/> — install, first steps, features, command reference and agent onboarding.
 
 - **Agent-ready.** `read` returns one section, or a page together with the pages it links to, in one call; one command registers an MCP server and an agent skill with Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw and Hermes; `prime` onboards a fresh agent session in one call.
 - **Predictable.** Every command answers `--json` with one envelope, and every failure has an exit code that names its class.
-- **Hybrid search.** Local SQLite FTS5/BM25 plus optional semantic arm (Voyage embeddings), narrowed by one `--where` filter language.
+- **Hybrid search.** Local SQLite FTS5/BM25 plus optional semantic arm (embeddings from a configurable OpenAI-compatible endpoint, default Voyage), narrowed by one `--where` filter language.
 - **Safe refactoring.** `rename` and `archive` move a concept and rewrite every inbound and outbound link. Every mutating command previews a unified diff before `--apply` writes it.
-- **Trust and freshness.** OKF v0.2 provenance (`generated`, `sources`, `verified`, `stale_after`) is checked by `check`, recorded by `verify` and queried by `--where`.
+- **Trust and freshness.** OKF 0.3 provenance (`generated`, `sources`, `verified`, `stale_after`) is checked by `check`, recorded by `verify` and queried by `--where`.
 - **Catalogue-aware.** Works across many bundles at once, not only one.
 
-Keywords: Open Knowledge Format, OKF v0.2, knowledge base CLI, markdown frontmatter, MCP server, Claude Code, agent memory, Obsidian, BM25, link checker, wikilinks.
+Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge base CLI, markdown frontmatter, MCP server, Claude Code, agent memory, Obsidian, BM25, link checker, wikilinks.
 
 ## Install
 
 ```bash
-brew install okf-cli
+brew install rierek/tap/okf-cli   # prebuilt binary and agent skill, no toolchain
+okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
+okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
 
-Release binaries and a source build: [Installation](https://rierek.github.io/okf-cli/overview/installation/). First steps, command reference and agent onboarding are on the same site.
+Other channels:
 
-Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.2, so okf-cli 0.2.x). Only the patch number counts CLI releases.
+- `go install github.com/rierek/okf-cli/go/cmd/okf@latest` (Go 1.26 or newer, without the agent skill).
+- Release binaries for macOS and Linux (`amd64`, `arm64`) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
-The Python CLI of the earlier releases is still published as wheel and sdist (`pipx install git+https://github.com/rierek/okf-cli`, or `uv run --script cli/okf-cli.py` from a clone; Python 3.11 or newer). It offers the same commands; what differs is listed under [Differences from the Python CLI](#differences-from-the-python-cli).
+See [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build.
+
+The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
+
+## Quick start
+
+okf-cli works on a catalogue of bundles and on a single bundle. For a single bundle, such as `bundles/acme_retail` of the [spec repository](https://github.com/open-knowledge-format/open-knowledge-format), pass the bundle directory with `--root` before the command:
+
+```bash
+okf --root bundles/acme_retail check --strict   # OK — 0 violations
+okf --root bundles/acme_retail build-index      # local BM25 index
+okf --root bundles/acme_retail find margin      # ranked results
+okf --root bundles/acme_retail prime            # onboarding text for an agent session
+okf mcp                                         # MCP server on stdio
+```
+
+Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
+
+Link and path forms follow the 0.3 rules: a `/x` path is relative to the bundle root, and `okf migrate` upgrades a 0.2 bundle.
+
+Versioning: major and minor of okf-cli follow the OKF spec version (spec 0.3, so okf-cli 0.3.x). Only the patch number counts CLI releases.
 
 ## Demo
 
@@ -49,7 +72,8 @@ would move   notes/ref.md  ->  notes/reference.md
   inbound    _ctx/demo.md   /notes/ref.md  ->  /notes/reference.md
   ctx        demo (reference)
   reindex    notes
-rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
+rename: would move 1 concept, rewrite 1 inbound link, 0 outbound links, 0 path fields, 0 wikilinks (0 skipped-ambiguous), 0 sync sources, reindex 1 bundle
+Next: okf rename notes/ref.md notes/reference.md --apply
 ```
 
 ## How it differs
@@ -57,68 +81,64 @@ rename (dry-run): 1 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambigu
 | | okf | single-bundle tools |
 |---|---|---|
 | scope | catalogue of many bundles | one bundle |
-| dependencies | declared inline (PEP 723), installed by `uv run --script` | varies |
+| dependencies | one static binary, no runtime | varies |
 | link-safe move/rename | yes | rarely |
 | search | BM25 + semantic, local index | varies |
 
-Catalogue-aware fork inspired by Cole Medin's single-bundle `okf-cli.py`. Related OKF projects: [open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
+Catalogue-aware fork inspired by Cole Medin's single-bundle OKF CLI. Related OKF projects: [open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format) (spec), [openknowledge-sh/openknowledge](https://github.com/openknowledge-sh/openknowledge), [okf-enforcer](https://github.com/MartinForReal/okf-enforcer) (Obsidian).
 
-## Differences from the Python CLI
+The Go binary replaced the Python CLI in 0.2.5; the [0.2.5 release page](https://rierek.github.io/okf-cli/releases/v0-2-5/) lists what differs.
 
-As of this release. The behaviour decisions below are still open for the product owner; the evidence is in [Known limitations](https://rierek.github.io/okf-cli/known-limitations/).
+## Verification against the reference validator
 
-**Same:** the 33 commands, the 14 `ctx` verbs, their options, the `--json` envelope, the exit codes, the `--where` grammar, the output formats and the dry-run defaults. The golden suite of 314 cases runs both CLIs: the Go binary matches the Python CLI byte for byte in 293 cases; the 21 others differ only in the wording of one YAML parse error (see below). `--root` and `--global` go before the command in both CLIs (`okf --root /path find git`).
+On 2026-12-03, `validate.py --strict` of the spec repository (`skills/okf-generate/scripts/validate.py`) and `okf check --strict` both report no finding on the four example bundles of the spec repository: `acme_retail`, `crypto_bitcoin`, `ga4` and `stackoverflow`.
 
-**Different:**
+```bash
+git clone https://github.com/open-knowledge-format/open-knowledge-format
+python3 open-knowledge-format/skills/okf-generate/scripts/validate.py open-knowledge-format/bundles/acme_retail --strict
+okf --root open-knowledge-format/bundles/acme_retail check --strict
+```
 
-- **No Python.** The binary needs no Python and no `uv`; `okf find` runs with an empty `PATH`. Only the MCP server (`mcp/okf_mcp.py`) still runs through `uv`; it now calls the Go binary (`$OKF_BIN`, else the binary next to `mcp/`, else `okf` on `PATH`).
-- **Speed.** Median over 30 runs, Linux amd64, Knowledge-Catalogue with a 26 MB tag-vector file: `okf --help` 1.3 ms (Python: 47 ms), `okf find git` 17 ms (Python: 146 ms); peak memory of `find` 55 MiB (Python: 212 MiB).
-- **YAML parse errors read differently.** `check`, the tag verbs and `verify` name the same file under the same rule and exit with the same code, but the parser's own sentence and position differ: Python `expected ',' or ']', but got ':' (line 4, column 12)`, Go `did not find expected ',' or ']' (line 3, column 9)`.
-- **Frontmatter writes keep your formatting.** The Python CLI re-serialised the frontmatter it edited; the Go binary patches only the edited lines, so comments, quoting and indentation stay and the diff is minimal.
-- **Some frontmatter is refused instead of rewritten.** When the line patcher cannot patch a shape safely, the command exits 2 with `<path>: <reason>` and leaves the file untouched; the Python CLI writes such files. The shapes: a lone CR as line ending inside an LF frontmatter, a flow mapping or `null` as the frontmatter root, an anchor, alias or explicit tag on the edited value, a comment inside a multi-line flow list, and a few list layouts (null or folded item, value after the dash, complex key). One refused file ends the whole run of `merge-tags`, `remove-tags`, `normalize-tags` and `migrate` (a dry run too), and also a `ctx` edit of such a file. `verify` and `normalize-tags` stop on a frontmatter key that is not a scalar.
-- **Rare YAML and TOML edge cases are validated differently.** The Python parser reads some frontmatter that Go refuses (a `\/` escape, odd anchor names, empty keys) and the other way round (impossible dates in a custom key). The report lists them as D-26 to D-30; they are open for the product owner.
-- **Shell completion** is answered by the binary itself, without Python or `argcomplete`.
+Each rule names its spec section; `okf rule <rule-id>` prints it with the `validate.py` code. The Go tests replay recorded `validate.py` results (`go/internal/check/testdata/parity`); they do not run Python. [How okf conforms](https://rierek.github.io/okf-cli/reference/conformance/).
 
-The same report has the full list of 77 entries, each with a reproduction line.
+## Limitations
+
+- **Root choice.** The catalogue root is not inferred from a bundle (see Quick start). With a configured `root`, a command run inside a bundle works on that catalogue unless you pass `--root`.
+- **Cross-bundle links.** A link `../<bundle>/x.md` is an edge of the catalogue. The spec (§6) treats it as external, so a foreign consumer ignores it.
+- **Semantic search is optional and needs a network endpoint.** The default is Voyage and needs `VOYAGE_API_KEY`; any OpenAI-compatible endpoint works. Without a key `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
+- **Not a memory layer, no cloud sources.** okf-cli stores curated context in files. It has no connector for BigQuery or Knowledge Catalog.
+- **Rules without a `validate.py` code.** The `kc/*` rules (ctx, sync, canon blocks) extend the spec and have no reference result to compare with.
+- **Platforms.** macOS and Linux.
+
+Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 
 ## Learn more
 
 - [Google Cloud blog: How the Open Knowledge Format can improve data sharing](https://cloud.google.com/blog/products/data-analytics/how-the-open-knowledge-format-can-improve-data-sharing) — the original announcement
-- [OKF v0.2 specification](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) and [reference repository](https://github.com/GoogleCloudPlatform/open-knowledge-format)
+- [OKF 0.3 specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) and [reference repository](https://github.com/open-knowledge-format/open-knowledge-format)
 - [okf.md](https://okf.md/) — community guide: [spec walkthrough](https://okf.md/spec/), [FAQ](https://okf.md/faq/), [tools](https://okf.md/tools/), [ecosystem map](https://okf.md/ecosystem-map/)
 - [Karpathy's LLM Wiki gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) — the idea that inspired much of the ecosystem
 
 ## Development
 
 ```bash
-just test     # builds the Go binary (`just go-build`, needed by the MCP boundary tests), then unittest discovery over tests/test_*.py
-just golden   # golden-output comparison; --update rewrites the goldens, --cmd <binary> checks another implementation
-just golden-go          # builds go/bin/okf and runs the golden suite against it (CI runs this on Linux and macOS)
+just test     # the Go tests of the module (`go test ./...`)
 just go-find-smoke      # `okf find` with a PATH that holds no python3 and no uv
-just completion-check   # zsh TAB completion end to end in a PTY: Go binary against the Python CLI, throwaway HOME
-just brew-local-check   # builds packaging/homebrew/okf-cli.rb from source in a throwaway local tap and runs `brew test`
-just install-parity     # `okf install` of the Python CLI and the Go binary side by side in throwaway HOMEs
-just build    # wheel and sdist into dist/ (uv build)
+just brew-local-check   # renders the formula from packaging/homebrew/okf-cli.rb.tmpl, installs the prebuilt host binary in a throwaway local tap and runs `brew test`
 just check    # conformance scan against a real catalogue
 just prime
 just setup    # the okf install plan; add --apply to perform it
 ```
 
-`just test` must be green before anything in `cli/`, `tests/` or `mcp/` is committed. Tests never write into a real catalogue. `just check` and `just prime` take a catalogue root as argument; their default is a personal catalogue path set at the top of the `justfile`.
+`just test` must be green before anything in `go/` or in the fixture catalogue `tests/catalogue/` is committed. Tests never write into a real catalogue. `just check` and `just prime` take a catalogue root as argument; their default is a personal catalogue path set at the top of the `justfile`.
 
-The golden suite (`tests/okf_golden.py`, driven by `tests/test_golden.py` inside `just test`) runs every line of `tests/golden/cases.txt` against a fresh git copy of the fixture catalogue `tests/golden/catalogue/` and compares stdout, stderr, exit code and the changed files with `tests/golden/expected/<case>.out`. It treats the CLI as a black box, so a port of the CLI passes when `just golden --cmd <binary>` is green. Two parts are masked: an instant of the current day becomes `<NOW>`, and a usage error (stderr starting with `usage: okf`) pins only as `<usage error>` plus exit code 2, because argparse's wording changes between Python releases; a port must start such stderr with `usage: okf`. After an intended output change, run `just golden --update` and review the diff of `tests/golden/expected/`.
+The fixture catalogue for tests and smoke runs is `tests/catalogue/`.
 
 The Go module is `go/` (own `go.mod`, pure Go, no cgo; dependencies in `go/go.mod`). `go/cmd/okf/main.go` is the entry point and the one place that wires the commands together. The shared core lives in `go/internal/` (`okferr` exit codes, `envelope` the `--json` envelope, `catalogue`, `frontmatter`, `where` the `--where` grammar, `spec`, `linkscan`, `history`, `sqlstore`, `tagvec`, `stdio`, `complete` shell completion, `cli` the command table). Each command area owns one package there with one `Register` function, for example `find`, `check`, `ctx`, `move` (rename, archive), `indexwrite` (reindex), `tagwrite`, `wikisync`, `install` and `buildtagvec`. `yamlpatch` is the one writer of frontmatter: it patches the lines of the edited value and keeps everything else byte for byte. Run the Go unit tests with `go test ./...` in `go/`; the black-box proof is `just golden-go`. `okf install` writes the completion scripts embedded in the binary (`go/internal/complete/okf.{zsh,bash,fish}`); `just go-completion-scripts` regenerates them from the Python completion glue.
 
-The Python CLI is still in the repository, and the golden suite runs it as the reference. `cli/okf-cli.py` is only its entry point: it carries the PEP 723 header, builds the parser, resolves the catalogue root and dispatches. The commands live in the `cli/okf/` package; tests live in `tests/`, and `tests/test_okf_cli.py` covers the entry itself. The `cli/_okf` file is the zsh completion glue of the Python CLI; it stays beside the entry payload because packaging and installer tests verify that path.
-
-- Shared foundation: `catalogue` (root, bundles, concepts, tags, configuration), `linkscan` (link and reference scan), `parser_support` (command registration helpers), `errors` (the exit-code classes), `output` (the `--json` envelope), `diffs` (unified-diff previews), `history` (git lookups for `recent`, `migrate` and the drift rule), `spec` (trust tier and staleness).
-- Commands, each module defining its `COMMANDS`: `navigation` (list, read, info, toc, visualize, refs), `prime`, `index` (index, reindex), `ctx`, `recent`, `find` (with `find_filters`, the `--where` grammar), `fts` (build-index), `semantic` (build-semantic-index), `tags`, `check` (check, fix-crosslinks, fix-xml-tags; the v0.2 rules are in `spec_check`), `verify`, `migrate`, `wikilinks`, `sync`, `rename` (rename, archive, rewrite-path) and `install`.
-- `parser` merges the `COMMANDS` of every command module into the argparse parser; `entry_support` holds the BrokenPipe helper of the entry.
-
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Spec changes go upstream to [open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Spec changes go upstream to [open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format).
 
 ## License
 

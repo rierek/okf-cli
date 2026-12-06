@@ -1,0 +1,17 @@
+{
+  "bundle": "w116-path-field-v03",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "sub/deep.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W116",
+      "message": "resource 'note.md' does not resolve to a file in the bundle (section 6.2)"
+    }
+  ]
+}

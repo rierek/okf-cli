@@ -12,15 +12,18 @@ package main
 import (
 	"fmt"
 	"os"
+	"sync"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/commands"
-	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/ctx"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/commands"
+	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/ctx"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // main makes a broken pipe an error of the write (stdio.Init) and ends with the status that takes
@@ -30,10 +33,16 @@ func main() {
 	os.Exit(stdio.Exit(run(os.Args[1:])))
 }
 
-// run parses argv, dispatches and returns the process exit code (Python main()).
-func run(argv []string) int {
+// commandTree is the full command tree, built once: the completers register in a process-wide table.
+var commandTree = sync.OnceValue(func() *cli.App {
 	app := cli.NewApp()
 	commands.Register(app)
+	return app
+})
+
+// run parses argv, dispatches and returns the process exit code (Python main()).
+func run(argv []string) int {
+	app := commandTree()
 	// Steps that rewrite or answer before the parse are wired here, in this order: the shell
 	// completion protocol (_ARGCOMPLETE), which sees the command line as typed, and the
 	// `ctx <slug>` shorthand.
@@ -53,6 +62,7 @@ func run(argv []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	spec.PinClock(parsed.Args.AsOf)
 	call := func() (any, error) { return dispatch(parsed) }
 	if parsed.Args.JSON {
 		return envelope.Run(parsed.Args.Name(), call)
@@ -85,10 +95,12 @@ func dispatch(p *cli.Parsed) (any, error) {
 	if !catalogue.RealFS.IsDir(root) {
 		return nil, okferr.Newf(okferr.NotFound, "ERROR: root not found: %s (pass --root <path>)", root)
 	}
-	if p.Args.Root != "" && !catalogue.HasMarker(root) {
-		// An explicit --root keeps working with no marker, so this never blocks. But every write
-		// command emits paths as "/" + relpath(dest, root): a --root one level above the real
-		// catalogue silently prefixes every emitted link with the extra segment.
+	if p.Args.Root != "" && !catalogue.HasMarker(root) && !okflink.HasRootFrontmatter(root) {
+		// An explicit --root keeps working with no marker, so this never blocks. D80 notes only
+		// the third reading, a root taken as one bundle without marker and without root
+		// frontmatter. Every write command emits paths as "/" + relpath(dest, root): a --root
+		// one level above the real catalogue silently prefixes every emitted link with the extra
+		// segment.
 		envelope.Note(fmt.Sprintf("--root %s carries no catalogue marker (.okf.toml or SPEC.md+TYPES.md) "+
 			"— if this is not the real catalogue root, write commands will silently emit wrong paths", root))
 	}

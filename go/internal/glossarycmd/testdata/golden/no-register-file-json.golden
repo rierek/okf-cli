@@ -1,0 +1,5 @@
+$ okf glossary show Zork --json
+exit: 3
+--- stdout
+{"command": "glossary show", "ok": false, "data": {"hits": [], "removed": []}, "warnings": ["register file b/register.jsonl does not exist yet"], "next": null, "error": {"kind": "not_found", "code": 3, "message": "no hit for \"Zork\" in the own register"}}
+--- stderr

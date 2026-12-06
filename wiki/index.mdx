@@ -16,7 +16,7 @@ import KeyValueList from '../site/src/components/KeyValueList.astro';
 import Section from '../site/src/components/Section.astro';
 import TerminalWindow from '../site/src/components/TerminalWindow.astro';
 
-{/* Facts: README intro and FACTS §okf find (arms, --where), §okf check, §okf ctx show, §okf rename, §Topic: --json envelope, §Topic: MCP server. Output in the windows is captured by site/scripts/capture-demo.mjs (just docs-capture; the semantic window needs VOYAGE_API_KEY). The specification statement follows Q01 (closed 2026-10-18). */}
+{/* Facts: README intro and FACTS §okf find (arms, --where), §okf check, §okf ctx show, §okf rename, §Topic: --json envelope, §Topic: MCP server. Output in the windows is captured by site/scripts/capture-demo.mjs (just docs-capture; the semantic window needs the key of the configured embedding endpoint). The specification statement follows Q01 (closed 2026-10-18). */}
 
 <HeroSplit
   title="Search, check, refactor."
@@ -26,7 +26,7 @@ import TerminalWindow from '../site/src/components/TerminalWindow.astro';
   secondary={{ text: 'Explore features', href: '/features/' }}
 >
 
-okf-cli is the command line for catalogues of Open Knowledge Format (OKF) v0.2 bundles: Markdown files with YAML frontmatter. Humans read them, agents query them, scripts check them.
+okf-cli is the command line for catalogues of Open Knowledge Format (OKF) 0.3 bundles: Markdown files with YAML frontmatter. Humans read them, agents query them, scripts check them.
 
 <div slot="visual">
   <TerminalWindow title="~/kc" command={demo.check.command} html={demo.check.html} cols={80} label="Findings of okf check on the fixture catalogue: rule, file and reason." />

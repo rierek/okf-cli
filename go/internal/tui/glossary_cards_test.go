@@ -1,0 +1,195 @@
+package tui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// cardsRegister is ownRegister with every field of the term Alpha filled, for the card frames.
+var cardsRegister = strings.Replace(ownRegister,
+	`{"id":"a001","kind":"term","name":"Alpha","summary":"First letter.","status":"approved"}`,
+	`{"id":"a001","kind":"term","name":"Alpha","summary":"First letter of the Greek alphabet, the start of every list.","status":"approved","language_neutral":true,`+
+		`"aliases":[{"name":"Alef","lang":"he"},{"name":"A"}],"avoid":["Alfa","first"],`+
+		`"description":"Alpha opens the alphabet. It stands for the beginning in many phrases, and it names the first version of a program before beta. The letter came from the Phoenician aleph.",`+
+		`"references":[{"type":"source","target":"greek.alphabet"},{"type":"see","target":"latin.a"}]}`, 1)
+
+// cardLabels are the labels of the cards in the order they stand, at width w (stacked below cardStackW).
+func cardLabels(m model, w int) []string {
+	var out []string
+	for _, l := range m.glossaryCards(w, 1000) {
+		for _, seg := range strings.Split(ansi.Strip(l), "╭─ ")[1:] {
+			label, _, _ := strings.Cut(seg, " ─")
+			out = append(out, label)
+		}
+	}
+	return out
+}
+
+// The head card carries the kind badge right before its corner, for every kind of node.
+func TestGlossaryHeadCardCarriesTheKindBadge(t *testing.T) {
+	m := glossaryModel(t)
+	for _, c := range []struct {
+		path  []string
+		badge string
+	}{
+		{nil, " project "},
+		{[]string{"Basics"}, " collection "},
+		{[]string{"Basics", "Alpha"}, " term "},
+		{[]string{"Basics", "Shared"}, " reference "},
+		{[]string{"Extcol"}, " reference "},
+	} {
+		top := ansi.Strip(walkTo(t, m, c.path...).glossaryCards(60, 30)[0])
+		if !strings.HasPrefix(top, "╭─ Name · Handle ") || !strings.HasSuffix(top, c.badge+" ─╮") || lipgloss.Width(top) != 60 {
+			t.Errorf("head card of %v = %q, want the badge %q before the corner at width 60", c.path, top, c.badge)
+		}
+	}
+}
+
+// The cards of a term stand in the lif order, an own term without an origin card; a term reference
+// heads with `reference to <handle>`, ends with its origin and never reads as owned.
+func TestGlossaryTermCardsOrder(t *testing.T) {
+	m := glossaryModel(t)
+	own := []string{"Name · Handle", "Status", "Language-neutral", "Aliases", "Avoid", "Summary", "Description", "Relations", "References"}
+	if got := cardLabels(walkTo(t, m, "Basics", "Alpha"), cardStackW-1); !slices.Equal(got, own) {
+		t.Errorf("cards of Alpha = %q, want %q", got, own)
+	}
+	ref := walkTo(t, m, "Basics", "Shared")
+	if got := cardLabels(ref, cardStackW-1); !slices.Equal(got, append(own, "Origin")) {
+		t.Errorf("cards of Shared = %q, want %q", got, append(own, "Origin"))
+	}
+	d := detailText(ref)
+	if !strings.Contains(d, "Shared · reference to ext.trm.shared#e001") || strings.Contains(d, "owned") || strings.Contains(d, "origin own") {
+		t.Errorf("detail of the term reference:\n%s", d)
+	}
+}
+
+// Project, collection and collection reference show only their own cards.
+func TestGlossaryOtherNodesShowTheirOwnCards(t *testing.T) {
+	m := glossaryModel(t)
+	for _, c := range []struct {
+		path []string
+		want []string
+	}{
+		{nil, []string{"Name · Handle", "Terms", "Collections", "References", "Register"}},
+		{[]string{"Basics"}, []string{"Name · Handle", "Form", "Terms", "Summary", "Description", "Members"}},
+		{[]string{"Extcol"}, []string{"Name · Handle", "Terms", "Origin"}},
+	} {
+		if got := cardLabels(walkTo(t, m, c.path...), cardStackW-1); !slices.Equal(got, c.want) {
+			t.Errorf("cards of %v = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
+// Several values in a row card join with " · ", a text card holds one value per line.
+func TestGlossaryRowAndTextCardValues(t *testing.T) {
+	m := glossaryOn(t, glossaryFixture(t, cardsRegister))
+	d := detailText(walkTo(t, m, "Basics", "Alpha"))
+	for _, want := range []string{"Aliases\nAlef (he) · A", "Avoid\nAlfa · first", "Language-neutral\nyes",
+		"Collections Basics\nOuter", "References · 2 (u)\ngreek.alphabet source\nlatin.a see", "Relations (p) (o)\n"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("detail of Alpha lacks %q:\n%s", want, d)
+		}
+	}
+}
+
+// Below cardStackW columns the cards of a row stack one per line; from cardStackW on they stand side by side.
+func TestGlossaryRowCardsStackBelowCardStackW(t *testing.T) {
+	m := walkTo(t, glossaryModel(t), "Basics", "Alpha")
+	statusLine := func(w int) string {
+		for _, l := range m.glossaryCards(w, 1000) {
+			if strings.Contains(ansi.Strip(l), "╭─ Status ") {
+				return l
+			}
+		}
+		t.Fatalf("no Status card at width %d", w)
+		return ""
+	}
+	if l := statusLine(cardStackW - 1); strings.Contains(l, "Language-neutral") {
+		t.Errorf("below cardStackW the row does not stack: %q", l)
+	}
+	if l := statusLine(cardStackW); !strings.Contains(l, "Language-neutral") {
+		t.Errorf("at cardStackW the row stacks: %q", l)
+	}
+}
+
+// The description is cut to the lines the other cards leave, with "…"; the cards after it stay.
+func TestGlossaryDescriptionCutToTheRest(t *testing.T) {
+	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
+	full := m.glossaryCards(40, 1000)
+	h := len(full) - 2
+	cut := m.glossaryCards(40, h)
+	if len(cut) != h {
+		t.Fatalf("cards are %d lines in a pane of %d", len(cut), h)
+	}
+	text := ansi.Strip(strings.Join(cut, "\n"))
+	if !strings.Contains(text, "…") || !strings.Contains(text, "╭─ References") {
+		t.Errorf("description not cut to the rest:\n%s", text)
+	}
+	if text := ansi.Strip(strings.Join(full, "\n")); strings.Contains(text, "…") {
+		t.Errorf("a description that fits is cut:\n%s", text)
+	}
+}
+
+// R11: the cards of a project, a term, a collection and a term reference in colour, on a pane wide
+// enough for rows side by side, in the light and the dark theme.
+func TestGlossaryCardGoldens(t *testing.T) {
+	defer defaultSettings().apply()
+	for _, flavour := range []string{"latte", "mocha"} {
+		Settings{Theme: flavour, Accent: defaultSettings().Accent}.apply()
+		root := glossaryFixture(t, cardsRegister)
+		for name, path := range map[string][]string{
+			"project": nil, "term": {"Basics", "Alpha"}, "collection": {"Basics"}, "termref": {"Basics", "Shared"},
+		} {
+			// a fresh model each: the open nodes are a map that walkTo shares between copies
+			next, _ := glossaryOn(t, root).Update(tea.WindowSizeMsg{Width: 200, Height: 50})
+			assertGolden(t, "glossary-cards-"+name+"-"+flavour, walkTo(t, next.(model), path...))
+		}
+	}
+}
+
+// When the other cards alone overflow the pane (stacked rows at the golden size), the description
+// stays whole: the pane scrolls, a cut would only hide text.
+func TestGlossaryDescriptionStaysWholeWhenCardsOverflow(t *testing.T) {
+	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
+	cw, ch := m.glossaryDetailSize()
+	cards := m.glossaryCards(cw, ch)
+	text := ansi.Strip(strings.Join(cards, "\n"))
+	if len(cards) <= ch || strings.Contains(text, "…") || !strings.Contains(text, "aleph.") {
+		t.Errorf("%d card lines in a pane of %d; description cut:\n%s", len(cards), ch, text)
+	}
+}
+
+// pgdn scrolls the detail pane to its last card at the width the glossary screen draws, whatever
+// layout the search screen left behind.
+func TestGlossaryScrollReachesTheLastCard(t *testing.T) {
+	m := walkTo(t, glossaryOn(t, glossaryFixture(t, cardsRegister)), "Basics", "Alpha")
+	m.layout = layoutDetail // geometry's detail pane is the full width: fewer card lines
+	for range 20 {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+		m = next.(model)
+	}
+	cw, ch := m.glossaryDetailSize()
+	pane := strings.Split(ansi.Strip(m.glossaryDetail(cw+2, ch)), "\n")
+	if last := pane[len(pane)-2]; !strings.HasPrefix(last, "│╰") { // the last card line inside the Preview frame
+		t.Errorf("after pgdn the pane ends in %q, not the bottom of the last card", last)
+	}
+}
+
+// A long member pointer and a long head name end in "…" instead of a silent cut.
+func TestGlossaryLongValuesEndInEllipsis(t *testing.T) {
+	long := strings.Repeat("Longname", 12)
+	own := strings.ReplaceAll(ownRegister, `"name":"Alpha"`, `"name":"`+long+`"`)
+	m := glossaryOn(t, glossaryFixture(t, own))
+	members := ansi.Strip(strings.Join(walkTo(t, m, "Basics").glossaryCards(60, 1000), "\n"))
+	if !strings.Contains(members, "demo.trm.longname") || !strings.Contains(members, "…") {
+		t.Errorf("a long member pointer is cut without …:\n%s", members)
+	}
+	if head := ansi.Strip(walkTo(t, m, "Basics", long).glossaryCards(60, 1000)[1]); !strings.Contains(head, "…") {
+		t.Errorf("a long name in the head card is cut without …: %q", head)
+	}
+}

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // introMarkerRE matches the start of a line that cannot be an intro paragraph: a comment, a bullet
@@ -63,6 +63,8 @@ func Collapse(s string) string { return pytext.Collapse(s) }
 // or a subdirectory (name is its directory name).
 type IndexRow struct {
 	Title, Name, Description string
+	// Index is the on-disk name of the index file of a subdirectory row, in the case it was found.
+	Index string
 }
 
 // sortByTitle is rows.sort(key=lambda x: x[0].casefold()): a stable sort by case-folded title.
@@ -81,28 +83,30 @@ func sortByTitle(rows []IndexRow) {
 	}
 }
 
-// ListDirConcepts is Python list_dir_concepts: the (title, slug, description) rows of the
-// non-reserved .md files directly in dirpath, sorted by case-folded title. Titles that fold equal
+// ListDirConcepts is the (title, slug, description) rows of the concepts (IsConcept) directly in
+// dirpath of the bundle bundleRoot (a symbolic link that leaves the bundle is no concept), each read
+// once through fs, sorted by case-folded title. Titles that fold equal
 // stay in file name order (ListDir is sorted; Python's os.listdir gave directory order).
-func ListDirConcepts(dirpath string, fs TreeView) ([]IndexRow, error) {
+func ListDirConcepts(bundleRoot, dirpath string, fs TreeView) ([]IndexRow, error) {
 	names, err := fs.ListDir(dirpath)
 	if err != nil {
 		return nil, err
 	}
 	rows := []IndexRow{}
 	for _, fn := range names {
-		if !strings.HasSuffix(fn, ".md") || IsReserved(fn) {
-			continue
-		}
 		ap := Join(dirpath, fn)
-		if !fs.IsFile(ap) {
+		if strings.HasPrefix(fn, ".") || !strings.HasSuffix(fn, ".md") || IsReserved(fn) || !fs.IsFile(ap) ||
+			leavesBundle(bundleRoot, ap) {
 			continue
 		}
-		m, err := MetaOf(ap, fs)
+		m, fm, err := MetaAndFm(ap, fs)
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, IndexRow{m.Title, strings.TrimSuffix(fn, ".md"), m.Description})
+		if !IsConcept(fn, fm) {
+			continue
+		}
+		rows = append(rows, IndexRow{Title: m.Title, Name: strings.TrimSuffix(fn, ".md"), Description: m.Description})
 	}
 	sortByTitle(rows)
 	return rows, nil
@@ -118,7 +122,12 @@ func IndexH1AndDesc(ap string, fs TreeView) (h1, desc string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	body := frontmatter.Read(text).Body
+	h1, desc = bodyH1AndDesc(frontmatter.Read(text).Body)
+	return h1, desc, nil
+}
+
+// bodyH1AndDesc is IndexH1AndDesc of an index body without its frontmatter.
+func bodyH1AndDesc(body string) (h1, desc string) {
 	lines := pytext.SplitLines(body, false)
 	heads := IterHeadings(body)
 	i := len(lines) // without an H1 the intro scan starts past the last line
@@ -139,7 +148,7 @@ func IndexH1AndDesc(ap string, fs TreeView) (h1, desc string, err error) {
 		}
 		break
 	}
-	return h1, desc, nil
+	return h1, desc
 }
 
 // ListSubdirsWithIndex is Python list_subdirs_with_index: the (title, subdirectory name,
@@ -172,7 +181,7 @@ func ListSubdirsWithIndex(dirpath string, fs TreeView) ([]IndexRow, error) {
 		if h1 == "" {
 			h1 = name
 		}
-		rows = append(rows, IndexRow{h1, name, desc})
+		rows = append(rows, IndexRow{Title: h1, Name: name, Description: desc, Index: idxName})
 	}
 	sortByTitle(rows)
 	return rows, nil

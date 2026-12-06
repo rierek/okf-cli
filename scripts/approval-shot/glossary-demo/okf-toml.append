@@ -1,0 +1,9 @@
+
+# Glossary demo of the approval media (scripts/approval-shot/seed-glossary.sh)
+[register]
+scope = "demo"
+file = ".glossary/demo.jsonl"
+
+[published]
+softarch = ".glossary/published/softarch.jsonl"
+tem = ".glossary/published/tem.jsonl"

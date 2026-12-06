@@ -9,10 +9,11 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // Obsidian's native link form. The markdown-link scanners anchor on "](", so none of them sees a
@@ -118,7 +119,7 @@ func ApplyArchivePrecedence(cands []string) []string {
 // resolve to `Straße.md`. NFC makes a key from an NFD file name (APFS) equal one typed in NFC.
 func NormalizeKey(s string) string { return pytext.Lower(norm.NFC.String(s)) }
 
-// BasenameIndex maps a normalised basename (no `.md`) to the sorted catalogue-root-absolute
+// BasenameIndex maps a normalised basename (no `.md`) to the sorted catalogue-rooted
 // paths (`/bundle/…/x.md`) of every non-reserved concept of that name. A wikilink carries no path,
 // so the basename is its address.
 type BasenameIndex map[string][]string
@@ -132,9 +133,9 @@ type BasenameIndex map[string][]string
 // descend into symlinked directories and bundles may be symlinks.
 func BuildBasenameIndex(root string) (BasenameIndex, error) {
 	idx := BasenameIndex{}
-	add := func(dir string, names []string) {
-		for _, b := range names {
-			for ap := range catalogue.IterAllMd(catalogue.Join(dir, b), true) {
+	add := func(bundles []catalogue.BundleDir) {
+		for _, b := range bundles {
+			for ap := range catalogue.IterAllMd(b.Root, true) {
 				fn := filepath.Base(ap)
 				if catalogue.IsReserved(fn) {
 					continue
@@ -144,18 +145,18 @@ func BuildBasenameIndex(root string) (BasenameIndex, error) {
 			}
 		}
 	}
-	names, err := catalogue.ListBundles(root)
+	top, err := catalogue.TopBundles(root)
 	if err != nil {
 		return nil, err
 	}
-	add(root, names)
+	add(top)
 	archiveRoot := catalogue.Join(root, "_archive")
 	if catalogue.RealFS.IsDir(archiveRoot) {
-		archived, err := catalogue.ListBundles(archiveRoot)
+		archived, err := catalogue.ChildBundles(archiveRoot)
 		if err != nil {
 			return nil, err
 		}
-		add(archiveRoot, archived)
+		add(archived)
 	}
 	for k, v := range idx {
 		idx[k] = ApplyArchivePrecedence(v)
@@ -274,13 +275,13 @@ func CheckedBundles(cfg map[string]any, root string) map[string]bool {
 	if root == "" {
 		return out
 	}
-	bundles, err := catalogue.ListBundles(root)
+	bundles, err := catalogue.TopBundles(root)
 	if err != nil {
 		return out
 	}
 	known := make(map[string]bool, len(bundles))
 	for _, b := range bundles {
-		known[pytext.Lower(b)] = true
+		known[pytext.Lower(b.Name)] = true
 	}
 	var unknown []string
 	for _, n := range names {
@@ -290,7 +291,7 @@ func CheckedBundles(cfg map[string]any, root string) map[string]bool {
 	}
 	sort.Strings(unknown)
 	if len(unknown) > 0 {
-		envelope.Note("wikilink_checked_bundles names non-bundle(s): " + strings.Join(unknown, ", ") +
+		envelope.Note("wikilink_checked_bundles names " + textout.Plural(len(unknown), "non-bundle", "non-bundles") + ": " + strings.Join(unknown, ", ") +
 			" — no file will be checked for them")
 	}
 	return out
@@ -323,5 +324,5 @@ func CheckWikilinkResolvable(bundle, rel, text string, checked map[string]bool, 
 	if len(bad) == 0 {
 		return nil
 	}
-	return []string{"unresolved wikilink target(s): " + strings.Join(bad, ", ")}
+	return []string{textout.Plural(len(bad), "unresolved wikilink target", "unresolved wikilink targets") + ": " + strings.Join(bad, ", ")}
 }

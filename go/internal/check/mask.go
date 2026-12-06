@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
-// The code-span mask and the XML-like tag scanner: the scan helpers `fix-crosslinks` and
+// The code-span mask and the XML-like tag scanner: the scan helper of
 // `fix-xml-tags` (work package G) and the rule kc/markup/xml-like-tags share (Python
 // _mask_code_spans, _unmask, XML_TAG_CHAIN_RE, _is_ignorable_chain, find_xml_like_tags).
 

@@ -1,0 +1,6 @@
+$ okf glossary show tem.trm.vorlage#8f08
+exit: 3
+--- stdout
+--- stderr
+note: skip register 'tem': no entry in okf.config.toml
+no hit for "tem.trm.vorlage#8f08" in the own and the referenced registers

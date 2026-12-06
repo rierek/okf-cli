@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	. "nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	. "github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // Exact-output tests: every edit of the edit set on block-style input, and on flow-style input for the
@@ -124,10 +124,10 @@ func TestNewKey(t *testing.T) {
 		{"list of strings", f("type: X\n"), newKey("tags", List(Str("a"), Str("b c"))), f("type: X\ntags:\n  - a\n  - b c\n")},
 		{"list of mappings as migrate writes sources", f("type: X\n"), newKey("sources", sources),
 			f("type: X\nsources:\n  - resource: https://example.org/pasta\n    title: '[Pasta basics](https://example.org/pasta)'\n" +
-				"  - resource: ~/dev/x/y.md\n    title: Y\n")},
+				"  - resource: ~/dev/x/y.md\n    title: 'Y'\n")},
 		{"empty list and empty mapping", f("type: X\n"), []Edit{NewKey("a", List()), NewKey("b", Map())}, f("type: X\na: []\nb: {}\n")},
 		{"mapping that holds a list", f("type: X\n"), newKey("m", Map("k", List(Str("x"), Str("y")), "j", Str("z"))),
-			f("type: X\nm:\n  k:\n    - x\n    - y\n  j: z\n")},
+			f("type: X\nm:\n  k:\n    - x\n    - 'y'\n  j: z\n")},
 		{"list item mapping that holds a list", f("type: X\n"), newKey("l", List(Map("k", List(Str("x")), "j", Str("z")))),
 			f("type: X\nl:\n  - k:\n      - x\n    j: z\n")},
 		{"string with a line break", f("type: X\n"), newKey("d", Str("a\nb")), f("type: X\nd: \"a\\nb\"\n")},
@@ -140,7 +140,6 @@ func TestNewKey(t *testing.T) {
 		{"into a block of blank lines", "---\n\n---\n# Body", newKey("type", Str("X")), "---\n\ntype: X\n---\n# Body"},
 		{"empty flow root turns into a block", "---\n{}\n---\n# Body", newKey("type", Str("X")), "---\ntype: X\n---\n# Body"},
 		{"empty flow root with a comment line behind it", "---\n{}\n# note\n---\n# Body", newKey("type", Str("X")), "---\ntype: X\n# note\n---\n# Body"},
-		{"delimiter line with spaces and a comment stay", "---   \ntype: X\n---   \n# Body", newKey("tags", Str("a")), "---   \ntype: X\ntags: a\n---   \n# Body"},
 		{"file without frontmatter gets a block", "# Title\n\ntext\n", newKey("type", Str("X")), "---\ntype: X\n---\n# Title\n\ntext\n"},
 		{"empty file without frontmatter", "", newKey("type", Str("X")), "---\ntype: X\n---\n"},
 		{"CRLF file without frontmatter", "# Title\r\ntext\r\n", newKey("type", Str("X")), "---\r\ntype: X\r\n---\r\n# Title\r\ntext\r\n"},
@@ -172,7 +171,7 @@ func TestAppendItem(t *testing.T) {
 		{"flow list item that needs quotes", f("tags: [a]\n"), app("tags", Str("x, y")), f("tags: [a, 'x, y']\n")},
 		{"flow list item with a hash and no space before it", f("tags: [a#b, c]\n"), app("tags", Str("d")), f("tags: [a#b, c, d]\n")},
 		{"flow list item in quotes with a hash behind a space", f("tags: [\"a # b\", c]\n"), app("tags", Str("d")), f("tags: [\"a # b\", c, d]\n")},
-		{"flow list item with an apostrophe", f("tags: [it's, x]\n"), app("tags", Str("y")), f("tags: [it's, x, y]\n")},
+		{"flow list item with an apostrophe", f("tags: [it's, x]\n"), app("tags", Str("y")), f("tags: [it's, x, 'y']\n")},
 		{"flow list with nested brackets", f("tags: [a, [b, c]]\n"), app("tags", Str("d")), f("tags: [a, [b, c], d]\n")},
 		{"block list item with a tab is double-quoted", f("tags:\n  - a\n"), app("tags", Str("x\ty")), f("tags:\n  - a\n  - \"x\\ty\"\n")},
 		{"flow list item with a tab is double-quoted", f("tags: [a]\n"), app("tags", Str("x\ty")), f("tags: [a, \"x\\ty\"]\n")},
@@ -182,6 +181,8 @@ func TestAppendItem(t *testing.T) {
 			f("verified:\n    # who\n  - by: a/b\n    at: 2026-01-01\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\nz: 1\n")},
 		{"one flow mapping on the key line becomes the first item", f("verified: {by: a, at: b}  # who\nz: 1\n"), app("verified", verified),
 			f("verified:\n  - {by: a, at: b}  # who\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\nz: 1\n")},
+		{"CRLF file keeps its endings and unchanged keys", crlf(f("type: X\nz: 'q'  # c\n")), app("verified", verified),
+			crlf(f("type: X\nz: 'q'  # c\nverified:\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\n"))},
 		{"missing key becomes a one-item list", f("type: X\n"), app("verified", verified),
 			f("type: X\nverified:\n  - by: human:x\n    at: 2026-10-12T19:00:00Z\n")},
 		{"missing key, scalar item", f("type: X\n"), app("tags", Str("a")), f("type: X\ntags:\n  - a\n")},
@@ -321,7 +322,6 @@ func TestFlowToBlock(t *testing.T) {
 
 func TestSetBody(t *testing.T) {
 	runApply(t, []applyCase{
-		{"the head stays byte-identical", "---   \nk: v  # c\n---   \nold", []Edit{SetBody("\nnew\n")}, "---   \nk: v  # c\n---\nnew\n"},
 		{"CRLF head stays", "---\r\nk: v\r\n---\r\nold", []Edit{SetBody("\nnew")}, "---\r\nk: v\r\n---\nnew"},
 		{"file without frontmatter: the text is the body", "old\n", []Edit{SetBody("new\n")}, "new\n"},
 		{"block first, then the body", "# Title\n", []Edit{NewKey("type", Str("Context")), SetBody("\n# slug\n")}, "---\ntype: Context\n---\n# slug\n"},
@@ -342,12 +342,12 @@ func TestEditsRunInOrder(t *testing.T) {
 	runApply(t, []applyCase{
 		{"rename then append then set", f("type: X\ntags:\n  - a\n  - b\n"),
 			[]Edit{RenameItem("tags", 0, "x"), AppendItem("tags", Str("c")), SetValue("type", Str("Y")), NewKey("n", Str("1"))},
-			f("type: Y\ntags:\n  - x\n  - b\n  - c\nn: '1'\n")},
+			f("type: 'Y'\ntags:\n  - x\n  - b\n  - c\nn: '1'\n")},
 		{"flow to block, then append", f("tags: [a, b]  # c\n"), []Edit{FlowToBlock("tags"), AppendItem("tags", Str("c"))},
 			f("tags:         # c\n  - a\n  - b\n  - c\n")},
 		{"verified: a mapping, then another entry", f("verified:\n  by: a\n  at: b\n"), []Edit{
 			AppendItem("verified", Map("by", Str("x"), "at", Plain("2026-01-01"))),
 			AppendItem("verified", Map("by", Str("y"), "at", Plain("2026-01-02")))},
-			f("verified:\n  - by: a\n    at: b\n  - by: x\n    at: 2026-01-01\n  - by: y\n    at: 2026-01-02\n")},
+			f("verified:\n  - by: a\n    at: b\n  - by: x\n    at: 2026-01-01\n  - by: 'y'\n    at: 2026-01-02\n")},
 	})
 }

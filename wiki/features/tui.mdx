@@ -28,11 +28,11 @@ The TUI opens on the search screen with the focus in the query field. The header
 
 ## Search
 
-Type a query and press `enter`. The search runs only on `enter`, never while you type; it is `okf find <query> --limit 50` on the active root. The focus moves to the list. `j` and `k` move through the hits, `v` cycles the layout (list and detail, list, detail), `/` edits the query again, `?` opens the help.
+The search shows every concept (the first 50) before you type. Type a query and the list narrows lexically after a short pause. `enter` searches hybrid, as `okf find <query> --limit 50` on the active root, and moves the focus to the list. `j` and `k` move through the hits, `v` cycles the layout (split, detail only, wide list) in every view, `/` edits the query again, `esc` clears query, then filters, `?` opens the help. `S`, `L`, `T`, `Y` and `B` switch to Search, Glossary, Tags, Types and Buffer; `r` refreshes both indexes.
 
 <TuiMedia name="search" alt="Recording: okf tui starts, the query bread is typed and sent with enter, j moves down the hits, v changes the layout, ? opens the help overlay. Each key shows in a box at the bottom right." caption="Search: start, query, move, layout, help." />
 
-<TuiMedia name="search-results" ext="png" alt="Screenshot of the search screen: query bread, filter bar with six empty boxes, result list at the left, detail pane at the right with type, bundle, tags, provenance and path." caption="The search screen after enter: results at the left, the focused hit at the right." />
+<TuiMedia name="search-results" ext="png" alt="Screenshot of the search screen: query bread, filter bar with six empty boxes, result list at the left, Preview pane at the right with the cards Title and Bundle, Tier, Stale, Provenance, Tags and Path." caption="The search screen after enter: results at the left, the focused hit at the right." />
 
 <TuiMedia name="search-help" ext="png" alt="Screenshot of the help overlay over the search screen, a generated list of all keys grouped by Navigation, Detail, Buffer and Tasks." caption="The help overlay, generated from the key map." />
 
@@ -48,13 +48,13 @@ Below the query field a bar of six boxes narrows the search: **Root**, **Bundle*
 
 ## Buffer and hand-off
 
-The session buffer collects hits across searches and roots. `space` adds the focused hit (a `◆` marks it), `n` writes a note for it, `b` opens the buffer view. `ctrl+s` hands the buffer to an agent: the text goes into the agent pane under the herdr popup, or a picker lists the agents herdr knows. Outside herdr the text goes to the clipboard. `y` copies it to the clipboard on its own.
+The session buffer collects hits across searches and roots. `space` adds the focused hit (a `◆` marks it), `n` writes a note for it, `B` opens the buffer view. `space` also adds glossary terms and collection markers, `C` clears the buffer. `A` hands the buffer to an agent: the text goes into the agent pane under the herdr popup, or a picker lists the agents herdr knows. Outside herdr the text goes to the clipboard. `y` copies it to the clipboard on its own.
 
 The recording uses a stand-in `herdr` that lists three agents, so it shows the picker. The last lines print the text the agent received.
 
-<TuiMedia name="handoff" alt="Recording: space adds two hits to the buffer, n opens a note box and a note is typed and saved with ctrl+s, b opens the buffer view, ctrl+s opens the agent picker, enter sends the buffer. The shell then prints the Markdown text the agent received. Each key shows in a box at the bottom right." caption="Buffer and hand-off: collect, annotate, review, send." />
+<TuiMedia name="handoff" alt="Recording: space adds two hits to the buffer, n opens a note box and a note is typed and saved with enter, B opens the buffer view, A opens the agent picker, enter sends the buffer. The shell then prints the Markdown text the agent received. Each key shows in a box at the bottom right." caption="Buffer and hand-off: collect, annotate, review, send." />
 
-<TuiMedia name="handoff-note" ext="png" alt="Screenshot of the note box open over the search screen with the text Check the rollback step first." caption="The note box: ctrl+s saves, esc cancels, ctrl+e edits in your editor." />
+<TuiMedia name="handoff-note" ext="png" alt="Screenshot of the note box open over the search screen with the text Check the rollback step first." caption="The note box: enter saves, ctrl+j starts a new line, esc cancels, ctrl+e edits in your editor." />
 
 <TuiMedia name="handoff-buffer" ext="png" alt="Screenshot of the buffer view: the entries at the left, the preview of the entry under the cursor at the right, its note below." caption="The buffer view: entries, preview and note." />
 
@@ -62,7 +62,7 @@ The recording uses a stand-in `herdr` that lists three agents, so it shows the p
 
 ## Command center
 
-`ctrl+k` opens the command center from every view, also inside the query field. It lists every action of the key map and every view as `<verb>: <object>` with its key at the right. Type to filter, `↑` and `↓` select, `enter` runs. It is the only way to open the types view and the tags view.
+`ctrl+k` opens the command center from every view, also inside the query field. It lists every action of the key map and every view as `<verb>: <object>` with its key at the right. Type to filter, `↑` and `↓` select, `enter` runs. Only commands that apply in the current view are listed; help is `show: help`, quit is `app: quit`.
 
 <TuiMedia name="command-center" alt="Recording: ctrl+k opens the command center, types is typed and enter opens the types view; ctrl+k, tags and enter open the tags view; ctrl+k, search and enter return to the search screen. Each key shows in a box at the bottom right." caption="Command center: find an action by typing a few letters of its name." />
 
@@ -74,27 +74,27 @@ The recording uses a stand-in `herdr` that lists three agents, so it shows the p
 
 ## Maintenance tasks
 
-Found something wrong in a concept? Press `t` on the hit. A text area opens: the first line is the title, the rest is the body. `ctrl+s` saves the task to the tracker you configured in `[tui.tracker]`; the TUI keeps your search, list and buffer. The recording uses the `file` kind, which appends an Obsidian Tasks line.
+Found something wrong in a concept? Press `t` on the hit. A text area opens: the first line is the title, the rest is the body. `enter` saves the task to the tracker you configured in `[tui.tracker]`; the TUI keeps your search, list and buffer. The recording uses the `file` kind, which appends an Obsidian Tasks line.
 
-<TuiMedia name="maintenance" alt="Recording: t opens the task box over a hit, a title and a body are typed, ctrl+s saves, q and y quit, and the shell prints the task line the TUI wrote to the tracker file. Each key shows in a box at the bottom right." caption="Maintenance task: write, save, find it in the tracker." />
+<TuiMedia name="maintenance" alt="Recording: t opens the task box over a hit, a title and a body are typed, enter saves, q and y quit, and the shell prints the task line the TUI wrote to the tracker file. Each key shows in a box at the bottom right." caption="Maintenance task: write, save, find it in the tracker." />
 
 <TuiMedia name="maintenance-box" ext="png" alt="Screenshot of the task box over the search screen with a title line and a body line." caption="The task box." />
 
 ## Index dots
 
-Two dots in the header show the state of the indexes: green current, yellow stale or partial, red absent, grey not checked yet (lexical) or unavailable without `VOYAGE_API_KEY` (semantic). `r` opens a dialog: `l` rebuilds the lexical index, `s` embeds the missing concepts for the semantic index (it names the number of concepts and asks first).
+Two dots in the header show the state of the indexes: green current, yellow stale or partial, red absent, grey not checked yet (lexical) or unavailable without the variable named in `key_env` of `[embedding]` (semantic, default `VOYAGE_API_KEY`). `r` refreshes both: it rebuilds the lexical index, then embeds the missing concepts for the semantic index (it names the number of concepts and asks first). Without the key variable the semantic step is skipped and a sticky warning says so until you press `esc`.
 
-<TuiMedia name="index" alt="Recording: the TUI starts on a catalogue without index, the dots show it, r opens the refresh dialog, l rebuilds the lexical index, the dot turns green and a search finds hits. Each key shows in a box at the bottom right." caption="Index: see the state, rebuild with r then l." />
+<TuiMedia name="index" alt="Recording: the TUI starts on a catalogue without index, the dots show it, r rebuilds the lexical index, the dot turns green and a search finds hits. Each key shows in a box at the bottom right." caption="Index: see the state, rebuild with r." />
 
 <TuiMedia name="index-dots" ext="png" alt="Screenshot of the search screen on a catalogue without index: the lexical and the semantic dot in the header are red." caption="No index yet: both dots are red." />
 
-<TuiMedia name="index-dialog" ext="png" alt="Screenshot of the refresh dialog with the two choices, l lexical index rebuild and s semantic index embed the missing concepts." caption="The refresh dialog." />
+<TuiMedia name="index-refresh" ext="png" alt="Screenshot of the search screen after r: the lexical dot is green and a sticky warning says the semantic step was skipped because the key variable is not set." caption="After r: lexical index rebuilt, semantic skipped without a key." />
 
 <TuiMedia name="index-built" ext="png" alt="Screenshot after the lexical refresh: the lexical dot is green, the semantic dot is still red, a message says the lexical index is refreshed." caption="After l: the lexical dot turns green." />
 
 ## Open a hit in the editor
 
-`e` on a hit opens its file in your editor (`editor` in `[tui]`, then `$VISUAL`, `$EDITOR`, `vi`) and suspends the TUI. When the editor exits, the TUI reads that hit again, so the detail pane shows your change.
+`e` on a hit opens its file in your editor (`editor` in `[tui]`, then `$VISUAL`, `$EDITOR`, `vi`) and suspends the TUI. When the editor exits, the TUI reads that hit again, so the `Preview` pane shows your change.
 
 ## Keys and settings
 

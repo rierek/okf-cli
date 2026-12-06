@@ -1,0 +1,31 @@
+{
+  "bundle": "w101-timestamp",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W101",
+      "message": "generated.at is an RFC 3339 date-time with an offset, such as 2026-06-30T14:00:00Z, or a date such as 2026-06-30 (section 5); found '2026-06-30 10:00:00'"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W101",
+      "message": "verified[0].at is an RFC 3339 date-time with an offset, such as 2026-06-30T14:00:00Z, or a date such as 2026-06-30 (section 5); found 'yesterday'"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W101",
+      "message": "stale_after does not parse, so consumers never treat the concept as fresh (section 5.5); found 'soon'"
+    }
+  ]
+}

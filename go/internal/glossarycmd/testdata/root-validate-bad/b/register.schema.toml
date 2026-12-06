@@ -1,0 +1,4 @@
+[term.fields]
+status = { type = "string" }
+see    = { type = "pointer", scope = "register" }
+owner  = { type = "string" }

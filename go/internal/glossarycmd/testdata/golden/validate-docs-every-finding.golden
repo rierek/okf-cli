@@ -1,0 +1,25 @@
+$ okf glossary validate docs
+exit: 4
+--- stdout
+error: the glossary block demo.col.twin matches more than one entry of the register (docs/ambiguous.md, line 3)
+  fix: write the full name of the collection in the start marker, like demo.col.basics, so that it matches one entry
+error: the end marker of a glossary block has no start marker before it (docs/damaged.md, line 3)
+  fix: delete the line, or add the start marker <!-- okf:glossary demo.col.basics --> above the block, with the name of the collection in place of demo.col.basics
+error: this line looks like the start marker of a glossary block but is written wrongly (docs/damaged.md, line 5)
+  fix: write it exactly as <!-- okf:glossary demo.col.basics -->, with the name of the collection in place of demo.col.basics
+error: this line looks like the end marker of a glossary block but is written wrongly (docs/damaged.md, line 7)
+  fix: write it exactly as <!-- /okf:glossary -->
+error: the glossary block demo.col.nothing is never closed (docs/damaged.md, line 9)
+  fix: add the end marker <!-- /okf:glossary --> below the block
+warning: the glossary block for collection demo.col.parts shows names in "de", but 3 terms have no alias in that language and appear in the language of the register: bolt, Door, Latch (docs/german.md, line 3)
+  fix: add a "de" alias to those terms, or change the language of the names of the collection
+error: the glossary block for collection demo.col.entrances no longer matches the register (docs/stale.md, line 3)
+  fix: run okf glossary update to rewrite the block
+error: the glossary block demo.col.nowhere names no collection of the register (docs/stale.md, line 7)
+  fix: correct the name in the start marker (the name of the collection, like demo.col.basics), or add the collection to the register
+error: the glossary block demo.trm.gate names a term, but a block shows a collection (docs/term.md, line 3)
+  fix: write the name of a collection in the start marker, like demo.col.basics
+validate docs: 8 errors, 1 warning
+--- stderr
+note: the glossary block demo.col.far (docs/far.md, line 3) was not checked: it needs register 'gone', which is not available on this host
+  fix: make register 'gone' available on this host, then run okf glossary validate docs again

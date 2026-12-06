@@ -1,0 +1,33 @@
+Ranked search across a catalogue/repo root, narrowed by a `where`
+expression: `field op value` with op one of = != < <= > >= ~ (contains)
+or `field in (a, b)`, joined by and, or, not and parentheses. Fields:
+type, tag, path (<bundle>/<concept-id>), archived (true or false),
+tier (unverified, machine-confirmed or human-reviewed), staleness
+(fresh, stale or malformed), status (an absent status is stable) and any
+frontmatter key (nested: a.b; through lists: verified.by,
+sources.resource). Timestamp keys (generated.at, verified.at,
+stale_after, usage_window.from/to, sources.last_modified) compare as
+instants and take an RFC 3339 date-time with an offset or Z
+(2026-09-23T00:00:00Z) or a date (2026-09-23, read as 00:00 UTC).
+Quote a value with spaces or +: 'a b'.
+Example: where="type = Runbook and path ~ home-lab/".
+
+Two arms produce results: a lexical FTS5/BM25 arm and a semantic
+embedding arm. Exactly one of them owns the ranking per query — the
+lexical arm when its top hit has a clear margin, otherwise the
+semantic one — and the other arm's hits are appended behind, never in
+front. Every hit names its own arm in `provenance` (`semantic` or
+`lexical`); which arm owns the ranking is a separate statement, made
+once as a warning.
+
+Degradations never fail the call and arrive in `warnings` (the CLI's
+call notes, okf-cli-2o39, D01): a missing or stale lexical index falls
+back to a substring scan (fix it with okf_build_index), and an
+unavailable embedding backend leaves lexical results only.
+
+Archived concepts are hidden unless `where` names `archived`, for
+example where="archived in (true, false)". The lexical arm honours it
+fully; the semantic arm's embeddings are built only for the active
+catalogue (a deliberate cost limit), so a call that hands over to the
+semantic arm carries an extra warning saying so (R-13). A malformed
+expression fails the call with an `invalid_input` error.

@@ -1,0 +1,3 @@
+The catalogue's schema docs (TYPES.md + PROPERTIES.md): the valid
+`type` values and the frontmatter properties a concept must carry.
+Read this before writing into a catalogue.

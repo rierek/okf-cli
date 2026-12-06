@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"nas/volume1/data/git/okf-tools/go/internal/tui/theme"
+	"github.com/rierek/okf-cli/go/internal/tui/theme"
 )
 
 // filterBarHeight is the rows of the bar: every box is three rows high.
@@ -23,6 +23,14 @@ func tildePath(p string) string {
 		return "~" + p[len(home):]
 	}
 	return p
+}
+
+// moreRoots is " +N" for N selected roots besides the primary one, "" for one root.
+func moreRoots(roots []string) string {
+	if len(roots) < 2 {
+		return ""
+	}
+	return " +" + strconv.Itoa(len(roots)-1)
 }
 
 // tail keeps the last w cells of s behind an ellipsis, as the end of a path tells roots apart.
@@ -37,14 +45,18 @@ func tail(s string, w int) string {
 	return "…" + string(r)
 }
 
+// peachText is the style of a filter value off its default (SRC-24). It is built per call: the theme
+// can change at run time.
+func peachText() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Signal) }
+
 // filterValue is the text of a value box of w cells: the chosen value, "<first> +N" for several,
 // "(any)" for none.
 func (f filterState) filterValue(field filterField, w int) string {
 	sel := f.selected[field]
-	peach := lipgloss.NewStyle().Foreground(theme.Peach)
+	peach := peachText()
 	switch len(sel) {
 	case 0:
-		return theme.Muted.Render("(any)")
+		return theme.Label.Render("(any)")
 	case 1:
 		return peach.Render(sel[0])
 	}
@@ -60,10 +72,11 @@ func (m model) filterBar(width int) string {
 		field := filterField(i)
 		cells[i] = gridCell{label: filterLabels[i], value: m.filters.filterValue(field, widths[i]-6)}
 	}
-	cells[fieldRoot].value = tail(tildePath(m.root), widths[0]-6)
+	more := moreRoots(m.roots)
+	cells[fieldRoot].value = tail(tildePath(m.root), widths[0]-6-len(more)) + more
 	focused := -1
 	if m.focus == focusFilter {
 		focused = int(m.filters.field)
 	}
-	return gridRow(cells, width, focused)
+	return gridRow(cells, int(filterFieldCount), width, focused, -1)
 }

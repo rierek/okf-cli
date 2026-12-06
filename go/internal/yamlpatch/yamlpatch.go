@@ -17,9 +17,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // Rejection is the writer's refusal of an edit: the reason is one line. Nothing is returned with it.
@@ -99,7 +99,7 @@ type patcher struct {
 	doc      frontmatter.Doc
 	created  bool     // the text has no frontmatter block: a block is created when a key is added
 	touched  bool     // a line was changed
-	lines    []string // the block, line by line, endings kept; line 0 is the rest of the opening delimiter line
+	lines    []string // the block, line by line, endings kept; line 0 is the line break of the opening delimiter line
 	eol      string   // the line ending of lines the edit writes
 	body     string   // the text behind the closing delimiter (created: the whole stored text)
 	pairs    []*pair
@@ -116,6 +116,12 @@ func newPatcher(text string) (*patcher, error) {
 	if doc.Head == "" {
 		if hidesBlock(text) {
 			return nil, reject("the frontmatter holds a carriage return that does not end a line")
+		}
+		if doc.Unclosed {
+			return nil, reject("the frontmatter block is not closed: no later line is exactly `---`")
+		}
+		if strings.HasPrefix(text, frontmatter.Delim) {
+			return nil, reject("the first line starts like a frontmatter fence but is not exactly `---`")
 		}
 		p.created, p.body = true, text
 		p.wantBody = "\n" + text
@@ -237,7 +243,7 @@ func (p *patcher) withEOL(lines []string) []string {
 }
 
 // ensurePairs lists the top-level keys with their line ranges. A shape with no clear lines (a flow
-// mapping root, two keys on one line, a key on the opening delimiter line, a key that is no scalar)
+// mapping root, two keys on one line, a key that is no scalar)
 // is refused.
 func (p *patcher) ensurePairs() error {
 	if p.pairsOK || p.created {
@@ -264,8 +270,6 @@ func (p *patcher) ensurePairs() error {
 				return reject("two keys of the frontmatter share one line")
 			}
 			p.pairs[n-1].next = pr.line
-		} else if pr.line < 1 {
-			return reject("a key of the frontmatter sits on the opening delimiter line")
 		}
 		p.pairs = append(p.pairs, pr)
 	}
@@ -343,6 +347,10 @@ func (p *patcher) do(e Edit) error {
 		return p.replaceKey(e.key, e.key2, e.val)
 	case kindFlowToBlock:
 		return p.flowToBlock(e.key)
+	case kindSetPath:
+		return p.setPath(e.path, e.val)
+	case kindScalarToFlowList:
+		return p.scalarToFlowList(e.key, e.val.(listValue))
 	case kindSetBody:
 		if !utf8.ValidString(e.text) {
 			return reject("a new body is not valid UTF-8")

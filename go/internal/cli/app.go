@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 // Entry is one command of the directory.
@@ -28,6 +29,7 @@ type Entry struct {
 // The help texts of the global options (cli/okf/parser.py).
 const (
 	rootHelp   = "catalogue root (default: the nearest catalogue above cwd, else root in ~/.config/okf/config.toml; hard-fails if neither)"
+	asOfHelp   = "read this instant as the current time (staleness, verify's `at`, trust, recency): an RFC 3339 date-time with an offset, e.g. 2026-12-01T10:00:00Z, or a date, e.g. 2026-12-01 (00:00:00 UTC)"
 	globalHelp = "use the root in ~/.config/okf/config.toml, even when a catalogue lies above cwd (not with --root)"
 )
 
@@ -84,8 +86,8 @@ func (a *App) entry(name string) (Entry, bool) {
 }
 
 // Parse parses the command line (os.Args[1:]) as the Python argparse parser of okf does. On
-// success it names the command with its arguments and handler. A -h/--help request returns a
-// *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
+// success it names the command with its arguments and handler. A -h/--help or --version request
+// returns a *HelpOutput, an argument error a *UsageError; both end the run, see their documentation.
 func (a *App) Parse(argv []string) (*Parsed, error) {
 	top := a.topParser()
 	ns, extras, err := top.parseKnown(argv)
@@ -97,12 +99,13 @@ func (a *App) Parse(argv []string) (*Parsed, error) {
 	}
 	name, _ := ns["cmd"].(string)
 	entry, _ := a.entry(name)
-	args := &Args{Path: []string{name}, vals: ns}
+	args := &Args{Path: []string{name}, Argv: slices.Clone(argv), vals: ns}
 	if verb, _ := ns[name+"_verb"].(string); verb != "" {
 		args.Path = append(args.Path, verb)
 	}
 	args.Root, _ = ns["root"].(string)
 	args.UseGlobal, _ = ns["use_global"].(bool)
+	args.AsOf, _ = ns["as_of"].(time.Time)
 	args.JSON, _ = ns["json"].(bool)
 	handler := a.specs[name].Handler
 	if handler == nil {
@@ -144,7 +147,9 @@ func (a *App) topParser() *parser {
 	p := newParser("okf", topDescription, []Arg{
 		{Flags: []string{"--root"}, Help: rootHelp},
 		{Flags: []string{"--global"}, Dest: "use_global", Action: StoreTrue, Help: globalHelp},
+		{Flags: []string{"--as-of"}, Dest: "as_of", Type: Instant, Metavar: []string{"INSTANT"}, Help: asOfHelp},
 	}, nil)
+	p.add(&action{kind: kindVersion, dest: "version", flags: []string{"--version"}, help: "show the okf-cli version and exit"})
 	p.raw = true
 	p.epilog = func() string { return RenderOverview(a.entries, overviewWidth, true) }
 	sub := &subparsers{build: a.commandParser}

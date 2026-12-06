@@ -1,0 +1,5 @@
+$ okf glossary validate docs
+exit: 0
+--- stdout
+validate docs: 0 errors, 0 warnings
+--- stderr

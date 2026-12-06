@@ -1,0 +1,7 @@
+Obsidian wikilinks ([[…]]) in a catalogue, with the resolution status
+of each. Returns {links, by_bundle, totals}; every link record names its
+source file, the region it sits in (body or frontmatter), the raw
+occurrence and one of resolved / ambiguous / unresolved. The markdown
+link surfaces (okf_refs, okf_check's okf/link/* rules) are blind to this
+form — use this one before renaming a concept a wikilink may point at.
+Pass unresolved=True to list only the broken and ambiguous ones.

@@ -7,24 +7,20 @@ import { Tabs, TabItem, Steps, LinkCard } from '@astrojs/starlight/components';
 
 **After this page, `okf --help` runs on your machine.**
 
-`okf` is one binary written in Go. It needs no Python and no `uv`. It runs on macOS and Linux, on `amd64` and `arm64`. Only the MCP server that `okf install` registers needs `uv`.
+`okf` is one binary written in Go. It needs no Python and no `uv`, and `okf mcp` is its MCP server. It runs on macOS and Linux, on `amd64` and `arm64`.
 
 Pick one channel:
 
 <Tabs>
   <TabItem label="Homebrew">
     ```bash title="Terminal"
-    brew install okf-cli
+    brew install rierek/tap/okf-cli
     ```
 
-    The formula builds `okf` from source with `just go-build`. `go` and `just` are build dependencies. `uv` is a runtime dependency for the MCP server only. The keg also holds the agent skill and the MCP server script.
-
-    :::caution
-    The formula in the repository declares only `head`: it has no `url`, `version` or `sha256`. With that copy a plain `brew install okf-cli` has no stable version. Use `brew install --HEAD okf-cli`. Whether the tap copy differs is not visible from the repository. See [71rn] in [Known limitations](/okf-cli/known-limitations/).
-    :::
+    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`.
   </TabItem>
   <TabItem label="Release binary">
-    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries a wheel, an sdist and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.
+    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.
 
     ```bash title="Terminal"
     mkdir -p ~/.local/bin
@@ -36,12 +32,21 @@ Pick one channel:
     `~/.local/bin` must be on your `PATH`. If it is not, add `export PATH="$HOME/.local/bin:$PATH"` to your rc file.
 
     :::caution
-    A lone release binary has no `skills/okf` and no `mcp/okf_mcp.py` next to it. The skill and MCP steps of `okf install` stay `BLOCKED`. Use Homebrew or a clone if you want them.
+    A lone release binary has no `skills/okf` next to it. The skill steps of `okf install` stay `BLOCKED`; the MCP and shell steps work. Use Homebrew or a clone if you want the skill.
     :::
 
     :::caution
     Nothing in the repository states that the macOS binaries are signed or notarised [c0mc]. The release workflow does not run a built binary before upload [dqq5]. Run `okf --help` on the downloaded file before you rely on it.
     :::
+  </TabItem>
+  <TabItem label="go install">
+    You need Go 1.26 or newer.
+
+    ```bash title="Terminal"
+    go install github.com/rierek/okf-cli/go/cmd/okf@latest
+    ```
+
+    This installs the lone binary into `$(go env GOPATH)/bin`, without the agent skill. The skill steps of `okf install` stay `BLOCKED`.
   </TabItem>
   <TabItem label="Build from source">
     You need Go 1.26 or newer and [`just`](https://github.com/casey/just). The build is pure Go: no cgo, no C compiler.
@@ -52,31 +57,38 @@ Pick one channel:
     just go-build            # writes go/bin/okf
     ```
 
-    Run `go/bin/okf` in place, or put it on your `PATH`. The clone keeps `skills/okf` and `mcp/okf_mcp.py` next to the binary, so `okf install` finds them.
+    Run `go/bin/okf` in place, or put it on your `PATH`. The clone keeps `skills/okf` next to the binary, so `okf install` finds the skill.
   </TabItem>
 </Tabs>
 
-Some older files in the repository still name the owner `xRiErOS` in clone and release URLs. The repository is `rierek/okf-cli` [zs6t].
+The repository is `rierek/okf-cli`.
 
 ## Verify the install
 
-There is no `okf --version` [i2ws]. Check the path, the file type and `--help`:
+Check the path, the file type and the version:
 
 ```bash title="Terminal"
 command -v okf
 file "$(command -v okf)"
-okf --help
+okf --version
 ```
 
 `file` must report a compiled executable (Mach-O on macOS, ELF on Linux), not a script. A script means the old Python CLI is first on your `PATH`: see [Troubleshooting](/okf-cli/overview/troubleshooting/).
 
-`okf --help` starts like this (okf 0.2.5, macOS arm64):
+`okf --version` prints one line: the okf-cli build and the OKF spec version it implements.
+
+```text title="okf --version"
+okf-cli 0.3.0 (OKF spec 0.3)
+```
+
+`okf --help` starts like this (macOS arm64):
 
 ```text title="okf --help"
-usage: okf [-h] [--root ROOT] [--global]
-           {archive,build-index,build-semantic-index,check,ctx,find,...} ...
+usage: okf [-h] [--root ROOT] [--global] [--as-of INSTANT] [--version]
+           {adopt,archive,build-index,build-semantic-index,check,ctx,find,...} ...
 
 okf — navigation, search and maintenance for an OKF Knowledge Catalogue.
+This is okf-cli 0.3.0 (OKF spec 0.3).
 ```
 
 ## Register okf with agents and shells (optional)
@@ -89,29 +101,29 @@ okf — navigation, search and maintenance for an OKF Knowledge Catalogue.
 3. Open a new shell and restart your agents.
 </Steps>
 
-Plan from a lone binary with no skill next to it (okf 0.2.5):
+Plan from a lone binary with no skill next to it:
 
 ```text title="okf install --only zsh,claude"
-okf install - PLAN only, nothing is changed (add --apply to perform it)
+okf install - PLAN only, nothing is changed
 source: /private/tmp/ovit (installed package, skills are copied)
 
 skills
-  BLOCKED   claude          source not found: /private/tmp/ovit/skills/okf
+  BLOCKED       claude          source not found: /private/tmp/ovit/skills/okf
 
 mcp
-  BLOCKED   claude          MCP server script not found: /private/tmp/ovit/mcp/okf_mcp.py
+  would create  claude          run: claude mcp add --scope user --transport stdio okf -- /private/tmp/ovit/bin/okf mcp
 
 shell
-  skip      PATH            okf is already on PATH: /opt/homebrew/bin/okf
-  create    zsh completion  ~/.zsh/completions/_okf
-  create    zsh rc          ~/.zshrc (managed block)
+  skip          PATH            okf is already on PATH: /opt/homebrew/bin/okf
+  would create  zsh completion  ~/.zsh/completions/_okf
+  would create  zsh rc          ~/.zshrc (managed block)
 
-2 step(s) blocked or failed: read the marked lines above
-2 step(s) planned. Run again with --apply to perform them.
+install: would change 3 steps, 1 step blocked or failed, read the marked lines above
+Next: okf install --only zsh,claude --apply
 install failed with exit code 1
 ```
 
-A blocked plan exits 1 and ends with only `install failed with exit code 1` [fs8c]. Read the plan above that line.
+A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line.
 
 ## Update and uninstall
 

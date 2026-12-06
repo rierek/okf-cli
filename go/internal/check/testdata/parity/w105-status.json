@@ -1,0 +1,17 @@
+{
+  "bundle": "w105-status",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W105",
+      "message": "status is draft, stable, or deprecated; consumers treat 'bogus' as not current (section 5.4)"
+    }
+  ]
+}

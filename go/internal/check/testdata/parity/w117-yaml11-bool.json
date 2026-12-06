@@ -1,0 +1,45 @@
+{
+  "bundle": "w117-yaml11-bool",
+  "okf_version": true,
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 5,
+  "info": 0,
+  "findings": [
+    {
+      "path": "index.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote okf_version as a string, for example \"0.3\" (section 8.1); found True"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote title: it parses as bool, not a string (section 4)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote description: it parses as bool, not a string (section 4)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote status: it parses as bool, not a string (section 4)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W105",
+      "message": "status is draft, stable, or deprecated; consumers treat True as not current (section 5.4)"
+    }
+  ]
+}

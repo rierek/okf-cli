@@ -4,12 +4,13 @@ import (
 	"bufio"
 	"slices"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 type followNode struct {
@@ -25,6 +26,10 @@ type followNode struct {
 func followNodes(root, startAbs string, depth int, inbound bool) ([]followNode, error) {
 	if depth < 1 {
 		return []followNode{{startAbs, 0}}, nil
+	}
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
 	}
 	seq, err := linkscan.IterRenameScanMd(root)
 	if err != nil {
@@ -54,11 +59,14 @@ func followNodes(root, startAbs string, depth int, inbound bool) ([]followNode, 
 	seenOut := map[[2]string]bool{}
 	back := map[string]map[string]bool{}
 	for _, f := range files {
-		links, err := linkscan.FileMdLinks(root, f)
+		links, err := linkscan.FileMdLinks(layout, f)
 		if err != nil {
 			return nil, err
 		}
 		for _, l := range links {
+			if l.Kind == okflink.External {
+				continue // out of the catalogue or of an external bundle: not an edge
+			}
 			t, ok := node(l.Resolved)
 			if !ok {
 				continue
@@ -132,14 +140,14 @@ func (b block) reducedText() string {
 }
 
 // obj is the record as the JSON envelope shows it.
-func (b block) obj() envelope.Obj {
-	rec := envelope.O("path", b.path, "depth", b.depth, "reduced", b.reduced)
+func (b block) obj() pyjson.Obj {
+	rec := pyjson.O("path", b.path, "depth", b.depth, "reduced", b.reduced)
 	if b.reduced {
-		rec = append(rec, envelope.Field{Key: "title", Value: b.title}, envelope.Field{Key: "description", Value: b.desc})
+		rec = append(rec, pyjson.Field{Key: "title", Value: b.title}, pyjson.Field{Key: "description", Value: b.desc})
 	} else {
-		rec = append(rec, envelope.Field{Key: "text", Value: b.text})
+		rec = append(rec, pyjson.Field{Key: "text", Value: b.text})
 	}
-	return append(rec, envelope.Field{Key: "tokens", Value: b.tokens})
+	return append(rec, pyjson.Field{Key: "tokens", Value: b.tokens})
 }
 
 // followBlock is Python _follow_block: the root is always full; with --max-tokens the walk stops

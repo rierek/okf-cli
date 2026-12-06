@@ -1,0 +1,17 @@
+{
+  "bundle": "w109-usage-count",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W109",
+      "message": "sources[0].usage_count needs a usage_window that gives its period (section 5.1)"
+    }
+  ]
+}

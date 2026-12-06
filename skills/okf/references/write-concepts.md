@@ -1,6 +1,6 @@
 # Write or update a concept
 
-Goal: one concept that states one idea, carries valid frontmatter, links in catalogue-root-absolute form, appears in its directory listing and passes `check`. This file is also the reference for every frontmatter field, including the OKF v0.2 provenance fields.
+Goal: one concept that states one idea, carries valid frontmatter, links with resolving relative links, appears in its directory listing and passes `check`. This file is also the reference for every frontmatter field, including the provenance fields.
 
 ## Contents
 
@@ -22,8 +22,8 @@ Copy into your task list (todo tool or scratch list), tick one by one. Step 6 ap
 - [ ] 1. Look before writing -> done when `find` on a current index shows no concept with the same idea, or you chose the one to update -> on failure (stderr `lexical index is stale`): `build-index`, rerun step 1
 - [ ] 2. One idea -> done when title and description state exactly one idea -> otherwise split it and run steps 3 to 5 per concept
 - [ ] 3. Path -> done when the slug is kebab-case, not reserved, and the directory has an `index.md` with markers -> on failure: fix the name or create the index, recheck step 3
-- [ ] 4. Frontmatter -> done when `type` is registered, `description` is one sentence, `generated` names the real author and quoted values parse -> on failure: fix, recheck step 4
-- [ ] 5. Body -> done when every concept link uses the `/<bundle>/...` form and its target exists -> on failure: fix the links, recheck step 5
+- [ ] 4. Frontmatter -> done when `type` is registered, `description` is one sentence, `generated` names your own actor and the current time, path fields start with `/` and quoted values parse -> on failure: fix, recheck step 4
+- [ ] 5. Body -> done when every concept link is relative (`../<bundle>/…` across bundles) and its target exists -> on failure: fix the links, recheck step 5
 - [ ] 6. Update only -> done when new facts are merged into the existing structure and `generated` is current -> on failure: back to step 4
 - [ ] 7. Canon blocks only -> done when `sync-status` reports every block `synced` -> on failure: act per the state table in section 7, rerun `sync-status`
 - [ ] 8. Finish and verify -> done when every criterion in section 8 holds -> on failure: back to step 4 (frontmatter) or 5 (links), rerun step 8 until clean
@@ -74,27 +74,29 @@ sources:
 
 | Key | Rule |
 |---|---|
-| `type` | Required and non-empty (error `okf/frontmatter/type-nonempty`). A value from `TYPES.md`, else warning `kc/type/registered`. |
+| `type` | Required and non-empty; without it the file is no concept (warning `okf/concept/not-concept`). A value from `TYPES.md`, else warning `kc/type/registered`. |
 | `title` | Display name. Feeds listings and search. |
 | `description` | One sentence. Becomes the listing line and the search snippet. Never leave it empty. |
 | `tags` | YAML block list; inline `[a, b]` is warning `kc/frontmatter/tags-block-form`. When `TAGS.md` exists: `tags <candidate>` to find an existing tag, `tags --validate <tag>`, and `tags --register <tag> "<description>"` only for a new tag that will be reused. |
-| `generated` | `{ by: <actor>, at: <time> }`, `by` required. Set on creation and on every meaningful content change. `<UTC now>`: output of `date -u +%Y-%m-%dT%H:%M:%SZ`. |
+| `generated` | `{ by: <actor>, at: <time> }`, `by` required. Set on creation, and set anew with your own actor and the current time whenever you change the content of the concept (honesty rule below). `<UTC now>`: output of `date -u +%Y-%m-%dT%H:%M:%SZ`. |
 | `sources` | One entry per material the content derives from. `resource` is required (URL, path, or a scope description such as "all queries in project X"); `id` when the body cites the source; optional `title`, `author`, `usage_count`, `last_modified`; a sibling key `usage_window: { from, to }` frames `usage_count`. Cite a claim with a footnote whose label is the id: `[^<source-id>]`. |
 | `status` | `draft`, `stable` (the default when absent) or `deprecated`. |
 | `verified` | Only for a real confirmation against the sources: `{ by: <actor>, at: <time> }`, or a list of such entries. Writing a concept is not verifying it. Record a confirmation with `okf --root <catalogue> verify <bundle>/<concept-id> --by <actor>`: it appends one entry with the current UTC time and changes nothing else. Trust tier: none = unverified, only non-human actors = machine-confirmed, any `human:` actor = human-reviewed. |
 | `stale_after` | Absolute time from which the content counts as stale, for example `2027-01-31T00:00:00Z`. Only for content that expires. |
-| `superseded_by` | Only on `type: Decision`: catalogue-root-absolute path of the replacing decision, for example `/<bundle>/decisions/<new>.md`. Must resolve (error `kc/supersede/resolves`); on another type it is warning `kc/supersede/scope`. |
+| `superseded_by` | Path of the concept that replaces this one, written from the bundle root, for example `/decisions/<new>.md`; valid on every type, meaningful with `status: deprecated` (warning `okf/lifecycle/superseded-by`). Must resolve (warning `okf/link/path-field`). |
 
 - Actors: your own `<agent>/<model>` identifier for text you wrote; `human:<id>` only for a named person who wrote or confirmed it; `process:<id>` for an automated job. Never fill in a person you have not been told about.
-- Times: ISO 8601 with an explicit offset, `Z` or `+02:00`.
+- Times: an RFC 3339 date-time with an offset (`Z` or `+02:00`), or a date (`2026-12-01`, 00:00 UTC).
 - Keys are English. Warning `kc/frontmatter/english-keys` flags a fixed list of non-English key names.
 - Extra keys are allowed and kept.
 - YAML: quote values that contain `: ` or ` #`, or that start with `[`, `{`, `*`, `&`, `!`, `|`, `>`, `'`, `"`, `%`, `@` or a backtick. `check` verifies only the `---` delimiters, not YAML syntax: a broken value passes `check` and breaks other OKF readers.
+- Honesty rule for `generated`: `generated` states who wrote the current text. When you change the content of a concept, set `generated: { by: <your own actor>, at: <now UTC> }`, also when another actor wrote the old text: the trust tier of the concept then falls until a person confirms it again with `verify`. Trivial edits (typo, rename, `reindex`, tag change) leave `generated` alone. So do the okf writers (`rename`, `reindex`, the tag verbs). Never copy another actor's `by` onto text you changed, and never add `verified` yourself.
+- Path fields (`resource`, `sources[].resource`, `superseded_by`, `computation`, `executor.resource`, `attester.resource`): write a file of the same bundle as `/<path from the bundle root>`, for example `/references/query.sql`. Write a file of another bundle relative to the file, as in section 5 (`../<bundle>/<path>`). A URL stays a URL.
 
 ## 5. Body
 
 - Start with `# <Title>`. Prefer headings, lists, tables and code fences over long prose.
-- Link concepts as `[Text](/<bundle>/<subdir>/<concept>.md)`. The leading `/` is the catalogue root, so the same form works across bundles. Relative links are warning `kc/link/crosslink-format`; `okf --root <catalogue> fix-crosslinks <bundle>` converts every relative link whose target exists.
+- Link concepts relative to the file: `[Text](other.md)`, `[Text](../<subdir>/<concept>.md)`. A link to a concept of another bundle goes through the catalogue: `[Text](../<bundle>/<subdir>/<concept>.md)`, counted from the directory of the file (one more `../` per directory level). A link that starts with `/` counts from the bundle root, never from the catalogue root. Escape a space or another reserved character in a target as in a URI (`my%20concept.md`). A link to a missing file is warning `okf/link/resolves`.
 - External links stay full URLs.
 - Wrap placeholders such as `<name>` in backticks. Bare ones are warning `kc/markup/xml-like-tags`; `okf --root <catalogue> fix-xml-tags <bundle>` wraps them.
 - Non-markdown files go to `<bundle>/assets/`; anywhere else they are error `kc/asset/placement`.
@@ -104,7 +106,7 @@ sources:
 
 1. `okf --root <catalogue> read <bundle>/<concept-id>`
 2. Edit the file in place. Merge new facts into the existing structure; do not append a second copy of a section.
-3. Content changed meaningfully: set `generated` to your actor and the current time. Keep existing `verified` entries; add one with `verify` only after a real re-check.
+3. Content changed meaningfully: set `generated` to your own actor and the current UTC time (honesty rule, section 4). Trivial edits (typo, rename, tag change) leave it alone. Keep existing `verified` entries; add one with `verify` only after a real re-check.
 4. New file name or bundle: never `mv`. Preview with `okf --root <catalogue> rename <bundle>/<old>.md <bundle>/<new>.md`, then repeat with `--apply`; it rewrites every inbound link and reindexes.
 5. Content no longer current: `status: deprecated` keeps it in place for inbound links; `okf --root <catalogue> archive <bundle>/<concept-id>.md --apply` (after the preview without `--apply`) removes it from default search.
 
@@ -152,7 +154,7 @@ okf --root <catalogue> sync-update --apply
 | `consumer-modified` | Consumer copy edited by hand | error `kc/sync/block` | Move the wanted change into the canon owner, then `sync-update --apply --force` (discards the local edit) |
 | `both-changed` | Canon block and consumer copy both changed | error `kc/sync/block` | Same as `consumer-modified` |
 | `source-missing` | Canon owner or block id gone | error `kc/sync/block` | Restore the canon block, or delete the whole consumer copy by hand |
-| `malformed` | Marker set unreadable, or `source` not catalogue-root-absolute | error `kc/sync/block` | Delete the whole consumer copy by hand, then `sync-insert` again |
+| `malformed` | Marker set unreadable, or `source` not of the form `/<bundle>/<concept-id>.md` | error `kc/sync/block` | Delete the whole consumer copy by hand, then `sync-insert` again |
 
 `sync-update` refuses `consumer-modified` and `both-changed` without `--force`, and never writes `source-missing` or `malformed`. `rename` and `archive` of a canon owner rewrite the `source=` of every consumer copy.
 
@@ -174,11 +176,12 @@ Commit only when the user asked: the concept, the regenerated `index.md` files a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ERROR okf/frontmatter/type-nonempty` | `type` missing or empty | Set a registered type |
-| `ERROR okf/frontmatter/parseable` | File does not start with a `---` block closed by `---` | Add the frontmatter block |
+| `WARNING okf/concept/not-concept` | No frontmatter, or `type` missing or empty | Set a registered type |
+| `ERROR okf/frontmatter/parseable` | The `---` block does not parse as a YAML mapping or is not closed by a `---` line | Fix the block |
+| `ERROR okf/frontmatter/duplicate-key` | A key occurs twice in the block | Delete or rename it |
 | `ERROR kc/name/filename-chars` | Forbidden character in the file name | `rename` to a kebab-case slug |
-| `WARNING kc/link/crosslink-format ... non catalogue-absolute link(s)` | Relative link | `fix-crosslinks <bundle>` |
-| `WARNING kc/link/crosslink-format ... not resolving from root` | `/`-link to a missing file, or bundle-relative form without the bundle name | Correct the path to `/<bundle>/...` by hand |
+| `WARNING okf/link/resolves ... is not in the bundle` | Link to a missing file | Correct the path by hand |
+| `INFO kc/link/legacy-link` | `/<bundle>/…` link of a bundle that declares 0.2 or nothing; it holds only from the catalogue root | `okf migrate` (migrate-bundle-to-v0.3.md) |
 | `WARNING kc/tag/registered` | Tag not in `TAGS.md` | Reuse an existing tag, or `tags --register` |
 | Listing shows the old title or description | `reindex` not run after the edit | `reindex <bundle>` |
 | Another OKF reader rejects the file while `check` passes | Invalid YAML, for example an unquoted `: ` inside a value | Quote the value |

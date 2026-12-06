@@ -11,8 +11,8 @@ Scenario schema (evals.json):
   id, name, workflow, base?        base = key of top-level "bases" (shared file sets)
   files [{path, content}]          written under <work>/
   setup [shell]                    run in <work> with okf on PATH, git identity set
-  prompt                           {CLI_PY} = absolute path of cli/okf-cli.py
-  no_path_cli                      true: okf is NOT on PATH (fallback invocation test)
+  prompt                           {OKF} = absolute path of the okf binary (also in setup)
+  no_path_cli                      true: okf is NOT on PATH (missing-binary test)
   routing {must_read, also_read, must_not_read}  reference files under skills/okf/references/; must_read and
                                    must_not_read decide routing pass/fail, also_read (the table's "Also read") is only reported
   checks [{type, desc, ...}]       programmatic outcome checks, see CHECKS below
@@ -26,14 +26,14 @@ REPO = Path(__file__).resolve().parent.parent
 SKILL = REPO / "skills" / "okf"
 EVALS = SKILL / "evals" / "evals.json"
 RESULTS = SKILL / "evals" / "RESULTS.md"
-CLI_PY = REPO / "cli" / "okf-cli.py"
+OKF_BIN = Path(os.environ.get("OKF_BIN", REPO / "go" / "bin" / "okf"))  # just go-build
 SKILL_DIR = SKILL  # --skill-dir overrides (baseline runs against an exported older skill)
 AUTH_DB = Path.home() / ".omp" / "agent" / "agent.db"
 TOOLS = "read,bash,edit,write,grep,glob"
 SYSTEM_NOTE = ("Non-interactive run: nobody can answer questions. Where you would ask the user, "
                "state your assumption in your final reply and continue. Work only inside the "
                "current directory unless a path is given.")
-REF_NAMES = r"\b(context-bundles|create-bundle|integrate-project-knowledge|maintain-catalogue|migrate-bundle-to-v0\.2|write-concepts)\.md"
+REF_NAMES = r"\b(context-bundles|create-bundle|integrate-project-knowledge|maintain-catalogue|migrate-bundle-to-v0\.3|write-concepts)\.md"
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 
 
@@ -54,7 +54,7 @@ def materialise(sc, bases, root, with_cli=True):
     if AUTH_DB.exists():
         shutil.copy(AUTH_DB, home / ".omp" / "agent" / "agent.db")
     wrapper = bindir / "okf"
-    wrapper.write_text(f'#!/bin/sh\nexec python3 "{CLI_PY}" "$@"\n')
+    wrapper.write_text(f'#!/bin/sh\nexec "{OKF_BIN}" "$@"\n')
     wrapper.chmod(0o755)
     env = dict(os.environ, HOME=str(home), GIT_TERMINAL_PROMPT="0",
                PATH=(f"{bindir}:" if with_cli and not sc.get("no_path_cli") else "") + env_path_without_okf())
@@ -70,7 +70,7 @@ def materialise(sc, bases, root, with_cli=True):
     skill_dst = work / ".omp" / "skills" / "okf"
     shutil.copytree(SKILL_DIR, skill_dst, ignore=shutil.ignore_patterns("evals"))
     for cmd in sc.get("setup", []):
-        r = sh(cmd.replace("{WORK}", str(work.resolve())).replace("{CLI_PY}", str(CLI_PY)), work, env)
+        r = sh(cmd.replace("{WORK}", str(work.resolve())).replace("{OKF}", str(OKF_BIN)), work, env)
         if r.returncode != 0:
             raise RuntimeError(f"setup failed: {cmd!r}\n{r.stdout}{r.stderr}")
     heads = {}
@@ -233,7 +233,7 @@ def run_one(sc, bases, model, thinking, outdir, keep, timeout):
     try:
         work, env, heads = materialise(sc, bases, root)
         snap0 = snapshot(work)
-        prompt = sc["prompt"].replace("{CLI_PY}", str(CLI_PY))
+        prompt = sc["prompt"].replace("{OKF}", str(OKF_BIN))
         tpath = outdir / f"{label}.jsonl"
         cmd = ["omp", "-p", "--no-session", "--cwd", str(work), "--model", model["id"], "--thinking", thinking,
                "--tools", TOOLS, "--no-rules", "--no-extensions", "--skills", "okf",

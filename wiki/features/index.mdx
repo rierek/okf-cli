@@ -1,6 +1,6 @@
 ---
 title: "Features"
-description: "OKF tooling features by activity: search, context bundles, tags, conformance checks, safe edits, canon blocks and setup."
+description: "OKF tooling features by activity: search, context bundles, tags, conformance checks, safe edits, canon blocks, glossary and setup."
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -40,7 +40,6 @@ Find the task, then the command. Each link opens the reference page of the comma
     <LinkCard title="okf rename" href="/okf-cli/reference/commands/okf-rename/" />
     <LinkCard title="okf archive" href="/okf-cli/reference/commands/okf-archive/" />
     <LinkCard title="okf rewrite-path" href="/okf-cli/reference/commands/okf-rewrite-path/" />
-    <LinkCard title="okf fix-crosslinks" href="/okf-cli/reference/commands/okf-fix-crosslinks/" />
     <LinkCard title="okf fix-xml-tags" href="/okf-cli/reference/commands/okf-fix-xml-tags/" />
     <LinkCard title="okf reindex" href="/okf-cli/reference/commands/okf-reindex/" />
     <LinkCard title="okf migrate" href="/okf-cli/reference/commands/okf-migrate/" />
@@ -51,6 +50,12 @@ Find the task, then the command. Each link opens the reference page of the comma
     <LinkCard title="okf sync-insert" href="/okf-cli/reference/commands/okf-sync-insert/" />
     <LinkCard title="okf sync-status" href="/okf-cli/reference/commands/okf-sync-status/" />
     <LinkCard title="okf sync-update" href="/okf-cli/reference/commands/okf-sync-update/" />
+  </Card>
+  <Card title="Glossary" icon="document">
+    One register of project terms: look up, edit with a plan, keep collections in documents. See [Glossary](/okf-cli/features/glossary/).
+    <LinkCard title="okf glossary" href="/okf-cli/reference/commands/okf-glossary/" />
+    <LinkCard title="okf glossary show" href="/okf-cli/reference/commands/okf-glossary-show/" />
+    <LinkCard title="okf glossary validate" href="/okf-cli/reference/commands/okf-glossary-validate/" />
   </Card>
   <Card title="Terminal UI" icon="laptop">
     A keyboard-first screen: search, filters, session buffer, hand-off to an agent, maintenance tasks. See [Terminal UI](/okf-cli/features/tui/).

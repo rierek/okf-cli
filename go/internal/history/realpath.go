@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
 )
 
 // realpath is Python os.path.realpath (non-strict): the absolute path with every symbolic link

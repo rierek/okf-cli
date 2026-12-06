@@ -1,0 +1,31 @@
+{
+  "bundle": "w117-non-string",
+  "okf_version": 0.3,
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "index.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote okf_version as a string, for example \"0.3\" (section 8.1); found 0.3"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote title: it parses as int, not a string (section 4)"
+    },
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W117",
+      "message": "quote description: it parses as bool, not a string (section 4)"
+    }
+  ]
+}

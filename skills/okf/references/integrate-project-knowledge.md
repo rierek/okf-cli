@@ -28,7 +28,7 @@ Copy into your task list (todo tool or scratch list), tick one by one:
 - [ ] 2. Scaffold -> done when `check <bundle>` reports `OK — 0 violations` and `index` lists `<bundle>` with its sentence -> on failure: fix `.okf.toml` or `index.md`, rerun step 2
 - [ ] 3. Inventory and classify -> done when the user confirmed a verdict for every markdown file
 - [ ] 4. Plan types and paths -> done when every `bundle` file has a type, subdirectory and slug, and every subdirectory has an `index.md` -> on failure: create the missing index files, recheck step 4
-- [ ] 5. Move each adopted file -> done when every adopted file sits at its new path with frontmatter and `fix-crosslinks --check` reports `0 unresolved link(s)` -> on failure: fix the listed links by hand, rerun step 5.5
+- [ ] 5. Move each adopted file -> done when every adopted file sits at its new path with frontmatter and `check <bundle>` reports `0 violations` -> on failure: fix the listed links by hand, rerun step 5.5
 - [ ] 6. Generate listings and verify -> done when every criterion in section 6 holds -> on failure: back to step 5 (links, references) or step 4 (index files), rerun step 6 until clean
 - [ ] 7. Mount (optional) -> done when `index` on the shared catalogue lists `<bundle>` and `check <bundle>` there is clean -> on failure: fix the link target, rerun step 7
 - [ ] 8. Commit, only when the user asked -> done when `git -C <repo> status --short` lists none of your paths -> on failure: stage the missing paths explicitly
@@ -95,15 +95,15 @@ Show the user one table with every file and the proposed verdict. Move nothing b
 
 `rename` moves only `.md` files that already sit in a directory under the catalogue root, and rewrites links only inside that root. Files elsewhere in the repository therefore move with `git mv` (the one exception to hard rule 4), and references from outside `docs/` are fixed with `rewrite-path`. One procedure covers both cases, so use it for every adopted file.
 
-**Scripted run (preferred).** `scripts/adopt-files.py` in the skill directory performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then `fix-crosslinks` and `check`. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
+**Scripted run (preferred).** `okf adopt` performs steps 2 to 5 below for all files at once: `git mv`, frontmatter, every markdown link to a moved file (also `../` forms) and every relative link inside a moved file, `rewrite-path` for plain mentions in code and config, then the checks of `okf check <bundle>`. It writes every link relative to the file that holds it, inside the bundle and across bundles; no link gets the `/<bundle>/...` form. Create the target `index.md` files (step 4) first, then preview, read the link list, and apply:
 
 ```bash
-python3 <skill directory>/scripts/adopt-files.py --repo <repo> --root <repo>/docs --bundle <bundle> --by <your agent/model id> \
+okf --root <repo>/docs adopt --bundle <bundle> --by <your agent/model id> \
     --move <old> <new> <Type> [--move <old> <new> <Type> ...]
-python3 <skill directory>/scripts/adopt-files.py ... --apply
+okf --root <repo>/docs adopt ... --apply
 ```
 
-Review the generated `title` and `description` of every moved file, and fix each "leftover mention" the script lists. The manual steps below are the same procedure and the fallback when the script is not available.
+`<old>` and `<new>` are paths relative to the git repository. A missing source, an existing target or a target directory without `index.md` ends the run with exit 2 before any change. Review the generated `title` and `description` of every moved file, and fix each "leftover mention" the run lists. The manual steps below are the same procedure.
 
 For every `bundle` file: `<old>` = its path relative to `<repo>`, `<old-from-docs>` = the same file relative to `<repo>/docs` (a root-level file is `../<name>.md`), `<new>` = `docs/<bundle>/<subdir>/<slug>.md`.
 
@@ -122,16 +122,11 @@ For every `bundle` file: `<old>` = its path relative to `<repo>`, `<old-from-doc
    git -C <repo> mv <old> <new>
    ```
 
-   Prepend frontmatter per write-concepts.md, section 4 (`type`, `title`, `description`, `tags`, `generated`). Keep the body. `generated.by` names the original author only when known; otherwise ask the user.
+   Prepend frontmatter per write-concepts.md, section 4 (`type`, `title`, `description`, `tags`, `generated`). Keep the body. `generated.by` names the original author only when the user confirms the person; otherwise ask. If you also rewrite the content, `generated` carries your own actor and the current UTC time (honesty rule, write-concepts.md, section 4).
 
 Move all adopted files first, then fix references in this order:
 
-3. Inside the bundle, rewrite to the catalogue-root-absolute form:
-
-   ```bash
-   okf --root <repo>/docs rewrite-path <old> /<bundle>/<subdir>/<slug>.md --scan-root <repo>/docs/<bundle> --check
-   okf --root <repo>/docs rewrite-path <old> /<bundle>/<subdir>/<slug>.md --scan-root <repo>/docs/<bundle>
-   ```
+3. Inside the bundle, rewrite each link to the moved file by hand, relative to the file that holds it (`shop/operations/restart-worker.md` from a file in `docs/`, `../shop/operations/restart-worker.md` from a file in another bundle). Never write the `/<bundle>/...` form. Plain mentions of the path in prose and code are handled by `rewrite-path` (step 4).
 
 4. Everywhere else, rewrite to the repository-relative path:
 
@@ -142,14 +137,13 @@ Move all adopted files first, then fix references in this order:
 
    The repository-relative form is correct for files at the repository root and for plain mentions in code. A file in a subdirectory that linked with `../<old>` is not matched: fix it by hand.
 
-5. Normalise links inside the bundle:
+5. Check the links of the bundle:
 
    ```bash
-   okf --root <repo>/docs fix-crosslinks <bundle> --check
-   okf --root <repo>/docs fix-crosslinks <bundle>
+   okf --root <repo>/docs check <bundle>
    ```
 
-   Every `unresolved` line is a relative link the move broke. Fix it by hand to `/<bundle>/<subdir>/<slug>.md`, or to a full URL for targets outside the docs root. Rerun step 5.5 until it reports `0 unresolved link(s)`.
+   Every `kc/link/...` finding is a link the move broke. Fix it by hand to the relative path from the file that holds it, or to a full URL for targets outside the docs root. Rerun the check until it reports `0 violations`.
 
 Delete source directories that are now empty (`rmdir`). An empty directory under `docs/` still counts as a bundle: an unscoped `check` warns `kc/asset/entry-file-description` for it.
 
@@ -159,7 +153,6 @@ Delete source directories that are now empty (`rmdir`). An empty directory under
 okf --root <repo>/docs reindex <bundle>
 okf --root <repo>/docs check <bundle>
 okf --root <repo>/docs reindex <bundle> --check
-okf --root <repo>/docs fix-crosslinks <bundle> --check
 okf --root <repo>/docs rewrite-path <old> <new> --scan-root <repo> --check
 git -C <repo> grep -n -F "<old file name>"
 okf --root <repo>/docs refs <bundle>/<subdir>/<slug>.md --scan-root <repo> --in
@@ -172,8 +165,7 @@ Done when:
 
 - `check <bundle>` ends `OK — 0 violations`.
 - `reindex --check` reports `0 stale, 0 uncovered`.
-- `fix-crosslinks --check` reports `0 unresolved link(s)`.
-- `rewrite-path --check` prints `0 file(s) affected (dry-run)` for every `<old>`.
+- `rewrite-path --check` prints `rewrite-path: would write 0 files` for every `<old>`.
 - `git grep` shows no stale reference (hits in history notes are fine).
 - The two `refs` calls together list every file from the step 5.1 `refs` output: outside the bundle via `--scan-root`, inside the bundle without it.
 - `find` returns the adopted concepts.
@@ -191,10 +183,9 @@ okf --root <catalogue> check <bundle>
 okf --root <catalogue> build-index
 ```
 
-- Use an absolute link target. The link name must equal `<bundle>`, so `/<bundle>/...` links resolve from both roots.
+- Use an absolute link target. The link name must equal `<bundle>`, so that `../<bundle>/...` links from the concepts of other bundles resolve in the catalogue.
 - To aggregate several projects, mount each project bundle the same way. Bundle names must be unique in the catalogue.
 - The catalogue repository stores only the symlink. Commit concept changes in the project repository. On another machine the link dangles until the project is checked out at the same path.
-- `kc/link/crosslink-format` is skipped for symlinked bundles: keep running `check <bundle>` from `<repo>/docs` as well.
 - Unmount: confirm with `test -L <catalogue>/<bundle>`, then `rm <catalogue>/<bundle>`, without a trailing slash and without `-r`.
 
 ## 8. Commit, only when the user asked

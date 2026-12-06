@@ -64,6 +64,31 @@ func (p *patcher) setValue(key string, v Value) error {
 	return nil
 }
 
+func (p *patcher) scalarToFlowList(key string, list listValue) error {
+	if err := p.ensurePairs(); err != nil {
+		return err
+	}
+	if len(list.items) == 0 || p.find(key) == nil {
+		return reject("a flow-list edit of %q needs a key of the frontmatter and at least one item", key)
+	}
+	pr, i, err := p.target(key)
+	if err != nil {
+		return err
+	}
+	if n := pr.val; n.Kind != yaml.ScalarNode || isBlockScalar(n) {
+		return reject("the value of %q is no one-line scalar", key)
+	}
+	texts := make([]string, len(list.items))
+	for j, item := range list.items {
+		texts[j] = quoteScalar(item.(strValue).s, ctxFlow)
+	}
+	if err := p.setScalar(pr.val, Plain("["+strings.Join(texts, ", ")+"]"), ctxValue, pr.next, indentOf(p.lines[pr.line])+1); err != nil {
+		return err
+	}
+	p.want.kids[i+1] = datumOf(list)
+	return nil
+}
+
 // restyle is the text of a new scalar written in the style of the old one: plain stays plain when the
 // new text reads back as the same string, single quotes stay single when they can carry it, double
 // quotes stay double; whatever the old style cannot carry follows the quoting rule.

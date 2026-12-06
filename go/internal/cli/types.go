@@ -6,7 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
 )
 
 // Type converts one command-line string into the value stored for an argument (argparse's
@@ -14,6 +15,17 @@ import (
 // "argument --flag: <message>" (argparse.ArgumentTypeError). Accessors of Args expect the
 // converted value to be an int for Int, a float64 for Float and a string for a nil Type.
 type Type func(raw string) (value any, msg string)
+
+// Instant is the Type of an instant argument: an RFC 3339 date-time with an offset, or a date
+// (00:00:00 UTC), stored as a time.Time.
+func Instant(raw string) (any, string) {
+	t, ok := spec.ParseTimestampText(raw)
+	if !ok {
+		return nil, "invalid instant " + pytext.ReprStr(raw) + ": use an RFC 3339 date-time with an offset " +
+			"(2026-12-01T10:00:00Z) or a date (2026-12-01, read as 00:00:00 UTC)"
+	}
+	return t, ""
+}
 
 // Int is type=int: Python's int(), so surrounding whitespace, a sign and digit groups
 // separated by single underscores are accepted. A value beyond the range of int saturates.

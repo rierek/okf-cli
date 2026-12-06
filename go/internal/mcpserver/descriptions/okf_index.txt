@@ -1,0 +1,4 @@
+Catalogue/bundle TOC. Without `bundle`, defaults to one entry per
+bundle with just its name + one-line description — pass full=True
+for the structured per-bundle summary (description, concept count,
+directories) instead. With `bundle`, unaffected by `full`.

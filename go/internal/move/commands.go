@@ -4,10 +4,14 @@ import (
 	"strings"
 	"syscall"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 // runRename is Python cmd_rename: the paths resolved against the root, the guard on a source under
@@ -32,10 +36,24 @@ func runRename(root string, a *cli.Args) (any, error) {
 	}
 
 	result, err := PerformRename(root, oldAbs, newAbs, a.Bool("apply"), a.Bool("force"), "rename", nil, a.JSON)
-	if err != nil || !a.JSON {
+	if err != nil {
 		return nil, err
 	}
+	nextStep(a)
+	if !a.JSON {
+		return nil, nil
+	}
 	return result, nil
+}
+
+// nextStep is the Next line of rename and archive: a preview names the run that applies it, an
+// applied move names the check that closes it.
+func nextStep(a *cli.Args) {
+	if a.Bool("apply") {
+		envelope.Next("okf check")
+		return
+	}
+	envelope.Next(a.Rerun("--apply"))
 }
 
 // pruneEmptyArchiveDirs removes, after a restore vacated freedDir (the directory that held the
@@ -72,6 +90,10 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	const verb = "archive"
 	die := func(kind okferr.Kind, msg string) error { return okferr.New(kind, verb+": "+msg) }
 	restore := a.Bool("restore")
+	layout, err := okflink.Open(root)
+	if err != nil {
+		return nil, err
+	}
 
 	ref := strings.TrimSuffix(a.String("path"), ".md")
 	srcAbs := pyAbspath(catalogue.Join(root, ref+".md"))
@@ -83,7 +105,8 @@ func runArchive(root string, a *cli.Args) (any, error) {
 		if segs[0] != "_archive" {
 			return nil, die(okferr.InvalidInput, "--restore source must lie under _archive/, not: "+srcRel)
 		}
-		if len(segs) < 3 {
+		// A catalogue keeps `_archive/<bundle>/…`; a root that is one bundle keeps `_archive/…`.
+		if len(segs) < 3 && (layout.Kind() == okflink.Catalogue || len(segs) < 2) {
 			return nil, die(okferr.InvalidInput, "archive path carries no bundle segment — destination is not "+
 				"derivable from: "+srcRel)
 		}
@@ -114,24 +137,30 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	// file to plan a move for.
 	var plan *RenamePlan
 	var nConcepts any
+	if err := refuseReadOnly(layout, srcAbs, destAbs); err != nil {
+		return nil, err
+	}
 	if catalogue.RealFS.IsFile(srcAbs) {
-		var err error
 		if plan, err = PlanRename(root, srcAbs, destAbs); err != nil {
 			return nil, err
 		}
+		plan.Deprecate = !restore
 		sources := map[string]bool{}
 		for _, in := range plan.Inbound {
 			sources[in.Source] = true
 		}
 		nConcepts = len(sources)
 		if !a.JSON {
-			stdio.Printf("%d active concept(s) still link to this concept\n", len(sources))
+			stdio.Printf("linked from %s\n", textout.Plural(len(sources), "active concept", "active concepts"))
 		}
 	}
 
 	result, err := PerformRename(root, srcAbs, destAbs, a.Bool("apply"), a.Bool("force"), verb, plan, a.JSON)
 	if err != nil {
 		return nil, err
+	}
+	if restore {
+		noteRestoredStatus(srcAbs, destAbs)
 	}
 	result.Set("restore", restore)
 	result.Set("active_inbound_concepts", nConcepts)
@@ -142,8 +171,26 @@ func runArchive(root string, a *cli.Args) (any, error) {
 	if restore && a.Bool("apply") {
 		pruneEmptyArchiveDirs(root, pyDirname(srcAbs))
 	}
+	nextStep(a)
 	if !a.JSON {
 		return nil, nil
 	}
 	return result, nil
+}
+
+// noteRestoredStatus says which status a restored concept keeps: archive wrote `deprecated`, restore
+// leaves it to the author to say the concept is live again. The file is at destAbs once moved, else
+// (dry-run) still at srcAbs.
+func noteRestoredStatus(srcAbs, destAbs string) {
+	path := destAbs
+	if !catalogue.RealFS.IsFile(path) {
+		path = srcAbs
+	}
+	text, err := catalogue.ReadFile(path)
+	if err != nil {
+		return
+	}
+	if status := frontmatter.Text(frontmatter.Read(text).Data(), "status", ""); status != "" {
+		envelope.Note("restored concept keeps `status: " + status + "` — change it when the concept is live again")
+	}
 }

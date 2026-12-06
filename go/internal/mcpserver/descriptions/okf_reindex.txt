@@ -1,0 +1,1 @@
+Regenerate marker-bounded index listings for a bundle/subdir.

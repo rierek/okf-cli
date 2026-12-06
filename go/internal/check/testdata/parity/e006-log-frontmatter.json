@@ -1,0 +1,17 @@
+{
+  "bundle": "e006-log-frontmatter",
+  "okf_version": "0.3",
+  "files_checked": 3,
+  "errors": 1,
+  "warnings": 0,
+  "info": 0,
+  "findings": [
+    {
+      "path": "log.md",
+      "line": 1,
+      "level": "error",
+      "code": "E006",
+      "message": "log.md has no frontmatter (section 9)"
+    }
+  ]
+}

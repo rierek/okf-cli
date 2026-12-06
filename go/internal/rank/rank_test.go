@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/rank"
 )
 
 // The expected values of these tests are Python reference values: each table was produced by

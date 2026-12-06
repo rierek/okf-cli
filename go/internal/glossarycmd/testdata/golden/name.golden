@@ -1,0 +1,16 @@
+$ okf glossary show Root
+exit: 0
+--- stdout
+demo.trm.root#0a01  term  [own]
+  ## summary ##
+  Root — The catalogue directory a command works on.
+
+  ## Fields ##
+  status:     approved
+  alias:      catalogue root
+  alias:      Wurzel (de)
+  avoid:      base dir
+  reference:  documentation /okf-cli/reference/configuration/
+  collection: demo.col.configuration
+  aos_part:   other.trm.part#abcd
+--- stderr

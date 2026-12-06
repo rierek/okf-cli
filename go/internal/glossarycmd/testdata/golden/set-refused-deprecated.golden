@@ -1,0 +1,5 @@
+$ okf glossary set Root status=deprecated
+exit: 2
+--- stdout
+--- stderr
+status "deprecated": only approved can be set (the statuses are draft and approved)

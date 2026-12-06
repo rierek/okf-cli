@@ -113,6 +113,6 @@ func JSON() Arg {
 	return Arg{
 		Flags:  []string{"--json"},
 		Action: StoreTrue,
-		Help:   "print one JSON envelope {command, ok, data, warnings, error}",
+		Help:   "print one JSON envelope {command, ok, data, warnings, next, error}",
 	}
 }

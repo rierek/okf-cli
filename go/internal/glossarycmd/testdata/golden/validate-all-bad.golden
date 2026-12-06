@@ -1,0 +1,12 @@
+$ okf glossary validate
+exit: 4
+--- stdout
+error: the schema extension b/register.schema.toml: field term.see is a pointer without a target_kind
+  fix: add target_kind = ["term"] with the kinds it may point to
+error: the schema extension b/register.schema.toml: field term.status redefines a field the register already has
+  fix: remove it; an extension only adds new fields, it never redefines, renames or removes one
+warning: .okf.toml still has the old setting glossary.scopes.demo.sources, which is no longer read
+  fix: delete that line; the register is declared by the [register] table
+validate: 2 errors, 1 warning
+--- stderr
+note: the extension file b/register.schema.toml has faults (see validate schema): fields of the register that no schema defines are not reported

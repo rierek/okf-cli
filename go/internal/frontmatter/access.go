@@ -5,7 +5,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // Deref follows aliases to the anchored node; nil stays nil.
@@ -26,13 +26,24 @@ func IsFlow(n *yaml.Node) bool { n = Deref(n); return n != nil && n.Style&yaml.F
 
 // Tag is the resolved short tag of a scalar (`!!str`, `!!int`, `!!float`, `!!bool`, `!!null`,
 // `!!timestamp`, ...), aliases followed; "" for a nil or non-scalar node. It is the type Python
-// sees after loading: a quoted scalar is always `!!str`, a plain `true` is `!!bool`.
+// sees after loading: a quoted scalar is always `!!str`, a plain `true` or `yes` is `!!bool`.
 func Tag(n *yaml.Node) string {
 	n = Deref(n)
 	if n == nil || n.Kind != yaml.ScalarNode {
 		return ""
 	}
-	return n.ShortTag()
+	if tag := n.ShortTag(); tag != "!!str" || n.Style != 0 || !yaml11Bool[n.Value] {
+		return tag
+	}
+	return "!!bool"
+}
+
+// yaml11Bool are the plain scalars that PyYAML's resolver (YAML 1.1) loads as booleans and yaml.v3 as
+// strings, in the three spellings it knows (`yes`, `Yes`, `YES`; `yEs` stays a string); the parity
+// with validate.py wants them typed as it types them. `y` and `n` are left alone.
+var yaml11Bool = map[string]bool{
+	"yes": true, "Yes": true, "YES": true, "no": true, "No": true, "NO": true,
+	"on": true, "On": true, "ON": true, "off": true, "Off": true, "OFF": true,
 }
 
 // IsNull reports whether n is absent or a YAML null (`null`, `~` or no value).
@@ -187,22 +198,17 @@ func Text(data *yaml.Node, key, def string) string {
 	return def
 }
 
-// Tags is Python tags_of: the tags of a frontmatter mapping, in order. A list gives its items; a
-// lone scalar, which reads as a list as before the switch (`tags: a, b`), is split at its commas.
-// Every tag is stripped; empty ones are dropped.
+// Tags is the tags of a frontmatter mapping, in order (§11.2). A list gives its items; a scalar is
+// one tag. Every tag is stripped; empty ones are dropped, so absent, null and `""` give none.
 func Tags(data *yaml.Node) []string {
 	tags := Lookup(data, "tags")
-	var items []string
+	items := []*yaml.Node{tags}
 	if IsSeq(tags) {
-		for _, item := range Elems(tags) {
-			items = append(items, ScalarText(item))
-		}
-	} else {
-		items = strings.Split(ScalarText(tags), ",")
+		items = Elems(tags)
 	}
 	out := []string{}
 	for _, item := range items {
-		if s := pytext.Strip(item); s != "" {
+		if s := pytext.Strip(ScalarText(item)); s != "" {
 			out = append(out, s)
 		}
 	}

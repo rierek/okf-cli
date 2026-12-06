@@ -6,13 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/fts"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/semantic"
-	"nas/volume1/data/git/okf-tools/go/internal/spec"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/fts"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/semantic"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/textout"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // Options is one search: what `okf find <Query> --limit <Limit> --where <expression>` takes.
@@ -24,6 +25,8 @@ type Options struct {
 	Filters *where.FindFilters
 	// ExpandTags is --expand-tags.
 	ExpandTags bool
+	// Lexical skips the semantic arm and tag expansion: no embedding call, every hit lexical.
+	Lexical bool
 }
 
 // Hit is one hit as a screen shows it.
@@ -38,7 +41,11 @@ type Hit struct {
 	Tags        []string
 	Provenance  string // "lexical" | "semantic"
 	Tier        string
-	Stale       bool
+	Staleness   string
+	// Status and SupersededBy are the `status` and `superseded_by` values as written ("" when absent);
+	// VerifiedBeforeChange is spec.VerifiedBeforeChange.
+	Status, SupersededBy string
+	VerifiedBeforeChange bool
 }
 
 // NoteSemanticOwns is the note that the semantic arm owns the ranking; the provenance of each hit
@@ -69,9 +76,11 @@ func Compile(root string, expression *string, includeTopics bool) (*where.FindFi
 	}
 	var corpus []string
 	if bundle, _ := config["bundle"].(string); bundle != "" && !includeTopics {
-		if corpus, err = catalogue.ListSearchBundles(root, false, ""); err != nil {
+		bundles, err := catalogue.ListSearchBundles(root, false)
+		if err != nil {
 			return nil, err
 		}
+		corpus = catalogue.BundleNames(bundles)
 	}
 	return where.CompileWhere(expression, includeTopics, corpus)
 }
@@ -118,13 +127,13 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 		return nil, err
 	}
 	ownedProvisionally := rank.Confident(hits)
-	if opts.ExpandTags && !ownedProvisionally {
+	if opts.ExpandTags && !opts.Lexical && !ownedProvisionally {
 		extra, err := semantic.ExpandQueryTags(root, query)
 		if err != nil {
 			return nil, err
 		}
 		if len(extra) > 0 {
-			note("query expanded with tag(s): " + strings.Join(extra, ", "))
+			note("query expanded with " + textout.Plural(len(extra), "tag", "tags") + ": " + strings.Join(extra, ", "))
 			known := terms
 			for _, t := range extra {
 				if !contains(known, t) {
@@ -138,7 +147,7 @@ func search(root string, opts Options, note func(string)) (*Result, error) {
 		}
 	}
 	var semanticHits []*rank.Hit
-	if !ownedProvisionally || len(hits) < limit {
+	if !opts.Lexical && (!ownedProvisionally || len(hits) < limit) {
 		if semanticHits, err = semanticHitList(root, query, limit, filters, note); err != nil {
 			return nil, err
 		}
@@ -166,12 +175,12 @@ func Reload(root string, h Hit, query string) (Hit, error) {
 	if r == nil {
 		return h, fmt.Errorf("%s no longer exists", h.Abs)
 	}
-	return newHit(root, r, time.Now()), nil
+	return newHit(root, r, spec.Utcnow()), nil
 }
 
 // newHit is the screen form of a ranked hit.
 func newHit(root string, h *rank.Hit, now time.Time) Hit {
-	tier, stale := spec.TrustFields(h.FM, now)
+	tier, staleness := spec.TrustFields(h.FM, now)
 	bundle, _, _ := strings.Cut(h.Path, "/")
 	if rest, ok := strings.CutPrefix(h.Path, "_archive/"); ok {
 		inner, _, _ := strings.Cut(rest, "/")
@@ -180,6 +189,8 @@ func newHit(root string, h *rank.Hit, now time.Time) Hit {
 	return Hit{
 		Path: h.Path, Abs: catalogue.Join(root, filepath.FromSlash(h.Path)+".md"), Bundle: bundle,
 		Title: h.Title, Type: h.Type, Description: h.Desc, Snippet: h.Snip,
-		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Stale: stale,
+		Tags: frontmatter.Tags(h.FM), Provenance: provenance(h), Tier: tier, Staleness: staleness,
+		Status: frontmatter.Text(h.FM, "status", ""), SupersededBy: frontmatter.Text(h.FM, "superseded_by", ""),
+		VerifiedBeforeChange: spec.VerifiedBeforeChange(h.FM),
 	}
 }

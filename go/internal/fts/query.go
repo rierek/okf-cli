@@ -3,10 +3,10 @@ package fts
 import (
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // Row is one hit of the BM25 query: the concept path and its raw score, positive (Python's

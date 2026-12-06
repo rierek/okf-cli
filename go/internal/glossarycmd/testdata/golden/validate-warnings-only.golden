@@ -1,0 +1,9 @@
+$ okf glossary validate
+exit: 0
+--- stdout
+warning: .okf.toml still has the old setting glossary.scopes.demo.sources, which is no longer read
+  fix: delete that line; the register is declared by the [register] table
+warning: .okf.toml still has the old setting glossary.scopes.demo.global, which is no longer read
+  fix: delete that line; the register is declared by the [register] table
+validate: 0 errors, 2 warnings
+--- stderr

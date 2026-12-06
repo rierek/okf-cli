@@ -1,0 +1,11 @@
+$ okf glossary show Capability
+exit: 0
+--- stdout
+softarch.trm.capability#9dc1  term  [referenced from softarch]
+  via reference 2c02 (reach term)
+  ## summary ##
+  Capability — What a system can do (softarch).
+
+  ## Fields ##
+  status: approved
+--- stderr

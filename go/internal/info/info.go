@@ -5,11 +5,11 @@ package info
 import (
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // Register attaches the `info` command.
@@ -34,15 +34,15 @@ func run(root string, a *cli.Args) (any, error) {
 		texts[i] = &text
 	}
 	if a.JSON {
-		files := make([]envelope.Obj, len(names))
+		files := make([]pyjson.Obj, len(names))
 		for i, name := range names {
 			var text any
 			if texts[i] != nil {
 				text = *texts[i]
 			}
-			files[i] = envelope.O("name", name, "text", text)
+			files[i] = pyjson.O("name", name, "text", text)
 		}
-		return envelope.O("files", files), nil
+		return pyjson.O("files", files), nil
 	}
 	for i, name := range names {
 		stdio.Println("------")

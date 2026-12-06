@@ -1,0 +1,17 @@
+$ okf glossary unassign demo.col.configuration Root --dry-run
+exit: 0
+--- stdout
+would change demo.col.configuration#1b02  collection
+  leaves: demo.trm.root
+--- a/b/register.jsonl
++++ b/b/register.jsonl
+@@ -1,5 +1,5 @@
+ {"id": "0a01", "handle": "demo.trm.root", "kind": "term", "name": "Root", "aliases": [{"name": "catalogue root"}, {"name": "Wurzel", "lang": "de"}], "summary": "The catalogue directory a command works on.", "status": "approved", "avoid": ["base dir"], "references": [{"type": "documentation", "target": "/okf-cli/reference/configuration/"}], "aos_part": "other.trm.part#abcd"}
+-{"id": "1b02", "handle": "demo.col.configuration", "kind": "collection", "name": "Configuration", "summary": "The files that wire a root.", "description": "One term, one collection.", "members": ["0a01", "3d04", "2c03", "ffff"], "form": "list"}
++{"id": "1b02", "handle": "demo.col.configuration", "kind": "collection", "name": "Configuration", "summary": "The files that wire a root.", "description": "One term, one collection.", "members": ["3d04", "2c03", "ffff"], "form": "list"}
+ {"id": "2c03", "kind": "termref", "target": "other.trm.capability#9dc1", "reach": "term"}
+ {"id": "3d04", "handle": "demo.trm.okf-toml", "kind": "term", "name": "okf.toml", "summary": "The file `.okf.toml` of a root.", "status": "draft", "parents": ["0a01", "2c03"]}
+ {"id": "4e05", "handle": "demo.col.aos-methodology", "kind": "colref", "name": "AOS methodology", "target": "other.col.aos-methodology#d445"}
+unassign: 1 would be changed
+Next: okf glossary unassign demo.col.configuration Root
+--- stderr

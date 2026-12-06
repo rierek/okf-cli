@@ -2,7 +2,6 @@ package check
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -10,11 +9,13 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/frontmatter"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/okflink"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/spec"
+	"github.com/rierek/okf-cli/go/internal/wikisync"
 )
 
 // FilenameForbiddenChars are the characters a concept filename (without its `.md`) must not hold:
@@ -47,30 +48,6 @@ var germanFMKeys = map[string]bool{"titel": true, "beschreibung": true, "typ": t
 
 // typeOf is the stripped text of the `type` key.
 func typeOf(c *fileCtx) string { return pytext.Strip(frontmatter.Text(c.fm, "type", "")) }
-
-func checkFrontmatterParseable(c *fileCtx) []string {
-	if c.isReserved || c.hasFM {
-		return nil
-	}
-	if c.fmError != "" {
-		return []string{"no parseable frontmatter: " + c.fmError}
-	}
-	return []string{"no parseable frontmatter"}
-}
-
-func checkTypeNonempty(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM || typeOf(c) != "" {
-		return nil
-	}
-	return []string{"missing/empty `type`"}
-}
-
-func checkReservedNoType(c *fileCtx) []string {
-	if !c.isReserved || !c.hasFM || typeOf(c) == "" {
-		return nil
-	}
-	return []string{"reserved file must not carry `type`"}
-}
 
 func checkFilenameChars(c *fileCtx) []string {
 	if c.isReserved {
@@ -134,76 +111,6 @@ func checkTagsBlockForm(c *fileCtx) []string {
 	return []string{"tags field uses inline form — local convention requires YAML block-list"}
 }
 
-// checkCrosslinkFormat: cross-links must be catalogue-root-absolute (`/bundle/subdir/concept.md`,
-// the leading `/` is the catalogue root, the Obsidian vault root). It flags relative links, which
-// resolve inconsistently and orphan in Obsidian, and leading-`/` links that do not resolve to a
-// real file from the catalogue root (legacy bundle-relative links and typos). Reserved files are a
-// link source too; the managed index block is masked out first so its generated links never
-// warn. A symlinked external bundle keeps the portable bundle-relative form and is audited in its
-// own repository.
-func checkCrosslinkFormat(c *fileCtx) []string {
-	if info, err := os.Lstat(catalogue.Join(c.root, c.bundle)); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		return nil
-	}
-	scan, _ := MaskCodeSpans(catalogue.MaskManagedBlock(c.body))
-	var relative, dangling []string
-	for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatch(scan, -1) {
-		tgt, _, _ := strings.Cut(m[2], "#")
-		tgt, _, _ = strings.Cut(tgt, "?")
-		tgt = pytext.Strip(tgt)
-		if !strings.HasSuffix(tgt, ".md") || strings.HasPrefix(tgt, "http://") ||
-			strings.HasPrefix(tgt, "https://") || strings.HasPrefix(tgt, "mailto:") {
-			continue
-		}
-		if !strings.HasPrefix(tgt, "/") {
-			relative = append(relative, tgt)
-		} else if !catalogue.RealFS.IsFile(catalogue.Join(c.root, strings.TrimLeft(tgt, "/"))) {
-			dangling = append(dangling, tgt)
-		}
-	}
-	var msgs []string
-	if len(relative) > 0 {
-		msgs = append(msgs, "non catalogue-absolute link(s) (use /bundle/…): "+strings.Join(relative, ", "))
-	}
-	if len(dangling) > 0 {
-		msgs = append(msgs, "catalogue-absolute link(s) not resolving from root: "+strings.Join(dangling, ", "))
-	}
-	return msgs
-}
-
-// checkSupersededByResolves: `superseded_by` is a pointer, and a pointer to nothing is the same
-// violation class as a dead crosslink: an error, part of the `0 violations` commit gate. The
-// resolution is the catalogue-root-absolute one of the crosslink rule.
-func checkSupersededByResolves(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM {
-		return nil
-	}
-	sb := pytext.Strip(frontmatter.Text(c.fm, "superseded_by", ""))
-	if sb == "" || catalogue.RealFS.IsFile(catalogue.Join(c.root, strings.TrimLeft(sb, "/"))) {
-		return nil
-	}
-	return []string{"superseded_by target does not resolve: " + sb}
-}
-
-// checkSupersededByScope: `superseded_by` is defined only for `type: Decision` concepts. Another
-// type carrying the field is a warning, not an error.
-func checkSupersededByScope(c *fileCtx) []string {
-	if c.isReserved || !c.hasFM {
-		return nil
-	}
-	if pytext.Strip(frontmatter.Text(c.fm, "superseded_by", "")) == "" {
-		return nil
-	}
-	t := typeOf(c)
-	if t == "Decision" {
-		return nil
-	}
-	if t == "" {
-		t = "<empty>"
-	}
-	return []string{"superseded_by used on non-Decision concept (type=" + t + ")"}
-}
-
 func checkXMLLikeTags(c *fileCtx) []string {
 	if c.isReserved {
 		return nil
@@ -241,7 +148,7 @@ func syncRecords(c *fileCtx) ([]syncRecord, error) {
 			return nil, err
 		}
 		for _, b := range wikisync.ParseSyncBlocks(c.body) {
-			c.sync = append(c.sync, syncRecord{b, wikisync.Classify(b, idx)})
+			c.sync = append(c.sync, syncRecord{b, wikisync.Classify(c.run.layout, c.ap, b, idx)})
 		}
 		c.syncLoaded = true
 	}
@@ -304,7 +211,7 @@ func checkCanonBlocks(c *fileCtx) []string {
 // ctxRule is one ctx sub-rule: the ctx findings of a file are read once, and this rule keeps the
 // ones that carry its own ID.
 func ctxRule(id, severity string) Rule {
-	return fileRuleErr(id, severity, "", func(c *fileCtx) ([]string, error) {
+	return fileRuleErr(id, severity, func(c *fileCtx) ([]string, error) {
 		if c.bundle != catalogue.CtxDir || c.isReserved {
 			return nil, nil
 		}
@@ -360,28 +267,25 @@ func checkAssetPlacementRule(b *bundleCtx) ([]pathMessage, error) {
 }
 
 // entryFileDescription is Python check_entry_file_description: the entry file of a bundle
-// (INDEX-MAP.md preferred, else index.md) must carry an H1 and a real intro paragraph, which
-// `index --full` surfaces as the bundle's `description`. It returns 0 to 2 messages.
+// (INDEX-MAP.md preferred, else index.md) must carry an H1 and a bundle description, from its
+// frontmatter or a real intro paragraph, which `index --full` surfaces as the bundle's
+// `description`. It returns 0 to 2 messages.
 func entryFileDescription(bundlePath string) ([]string, error) {
-	for _, fn := range []string{"INDEX-MAP.md", "index.md"} {
-		fp := catalogue.Join(bundlePath, fn)
-		if !catalogue.RealFS.IsFile(fp) {
-			continue
-		}
-		h1, desc, err := catalogue.IndexH1AndDesc(fp, catalogue.RealFS)
-		if err != nil {
-			return nil, err
-		}
-		var msgs []string
-		if h1 == "" {
-			msgs = append(msgs, fn+" missing H1")
-		}
-		if pytext.Strip(desc) == "" {
-			msgs = append(msgs, fn+" missing intro paragraph (used as bundle description)")
-		}
-		return msgs, nil
+	m, err := catalogue.ReadBundleMeta(bundlePath, "")
+	if err != nil {
+		return nil, err
 	}
-	return []string{"no entry file (INDEX-MAP.md/index.md) found"}, nil
+	if m.Entry == "" {
+		return []string{"no entry file (INDEX-MAP.md/index.md) found"}, nil
+	}
+	var msgs []string
+	if m.H1 == "" {
+		msgs = append(msgs, m.Entry+" missing H1")
+	}
+	if m.Description == "" {
+		msgs = append(msgs, m.Entry+" missing intro paragraph (used as bundle description)")
+	}
+	return msgs, nil
 }
 
 func checkEntryFileDescriptionRule(b *bundleCtx) ([]pathMessage, error) {
@@ -391,4 +295,32 @@ func checkEntryFileDescriptionRule(b *bundleCtx) ([]pathMessage, error) {
 		out[i] = pathMessage{b.bundle, m}
 	}
 	return out, err
+}
+
+// currentSpec is the OKF version the rules implement.
+const currentSpec = spec.CurrentVersion
+
+// checkBundleVersion is the info finding of a bundle that does not declare the current spec version:
+// a legacy bundle is pointed at `okf migrate`, a newer one is checked best effort. The ctx
+// directory is no OKF bundle and has no version.
+func checkBundleVersion(b *bundleCtx) ([]pathMessage, error) {
+	if b.bundle == catalogue.CtxDir || !b.info.Known {
+		return nil, nil
+	}
+	path := catalogue.Join(b.bundleRoot, "index.md")
+	if rel, err := filepath.Rel(b.root, path); err == nil {
+		path = filepath.ToSlash(rel)
+	}
+	if b.info.Legacy {
+		declares := "declares no okf_version"
+		if b.info.Declared {
+			declares = fmt.Sprintf("declares okf_version %q (0.2 or older, or not a version)", b.info.Version)
+		}
+		return []pathMessage{{path, "bundle " + declares + "; run `okf migrate`; its step version sets okf_version to " + currentSpec}}, nil
+	}
+	if major, minor, ok := okflink.MajorMinor(b.info.Version); ok && (major > 0 || minor > 3) {
+		return []pathMessage{{path, fmt.Sprintf("bundle declares okf_version %q, newer than %s; checked best effort with the %s rules",
+			b.info.Version, currentSpec, currentSpec)}}, nil
+	}
+	return nil, nil
 }

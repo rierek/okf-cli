@@ -1,0 +1,7 @@
+$ okf glossary set Root handle=x kind=x name=x
+exit: 2
+--- stdout
+--- stderr
+handle: a system field the CLI maintains; set never changes it
+kind: a system field the CLI maintains; set never changes it
+name: a name changes only through rename

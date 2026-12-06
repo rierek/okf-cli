@@ -4,8 +4,9 @@ name: release
 # workflow_dispatch is a dry run: it builds, makes provenance, creates a DRAFT release named
 # dry-run-<sha>, checks its assets and deletes it. It never publishes and never creates a tag,
 # also when started on a tag ref: only the push event publishes.
-# The assets are the wheel, the sdist and one okf binary per platform (okf-<os>-<arch>), all named in
-# the provenance subjects and in the allowlist of the release job.
+# The assets are one okf binary per platform (okf-darwin-arm64, okf-darwin-amd64, okf-linux-amd64,
+# okf-linux-arm64), okf-skill.tar.gz, SHA256SUMS and the provenance, all named in the provenance
+# subjects and in the allowlist of the release job. Job tap pushes the Homebrew formula into the tap.
 on:
   push:
     tags: ["rel-*"]
@@ -22,23 +23,16 @@ jobs:
       hashes: ${{ steps.hash.outputs.hashes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
-      - name: Build wheel and sdist
-        run: uv run --no-project --with build python -m build --outdir dist
-      # Pure Go (no cgo, modernc.org/sqlite): one runner cross-compiles every platform, always with the one
-      # build command of the Go module, `just go-build`.
-      - name: Build the okf binary for each release platform
-        run: |
-          set -euo pipefail
-          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
-            GOOS="${target%/*}" GOARCH="${target#*/}" just go-build
-            cp go/bin/okf "dist/okf-${target%/*}-${target#*/}"
-          done
+      # Pure Go (no cgo, modernc.org/sqlite): one runner cross-compiles every platform. `just dist` is the
+      # one recipe for the release artefacts (binaries, skill tarball, SHA256SUMS), also used by
+      # scripts/brew-local-check.sh.
+      - name: Build the release artefacts
+        run: just dist
       # base64 of `sha256sum <file>` lines: the subjects of the provenance
       - name: Hash artifacts
         id: hash
@@ -89,14 +83,14 @@ jobs:
         run: |
           set -euo pipefail
           ls -l release-files
-          ls release-files/*.whl >/dev/null
-          ls release-files/*.tar.gz >/dev/null
-          for binary in okf-darwin-arm64 okf-darwin-amd64 okf-linux-amd64 okf-linux-arm64; do
+          for binary in okf-darwin-arm64 okf-darwin-amd64 okf-linux-amd64 okf-linux-arm64 okf-skill.tar.gz SHA256SUMS; do
             test -f "release-files/$binary"
           done
           test -f "release-files/$PROVENANCE"
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             TAG="$GITHUB_REF_NAME"
+            # before anything is published; the tag name also ends up in the formula pushed to the public tap
+            [[ $TAG =~ ^rel-[0-9]+(-[0-9]+)*$ ]] || { echo "::error::tag name is not rel-<number>(-<number>)*"; exit 1; }
             VERSION="$(echo "${TAG#rel-}" | tr - .)"
             gh release create "$TAG" --draft --verify-tag --title "okf-cli $VERSION" \
               --notes-file "releases/RELEASE-$VERSION.md"
@@ -110,10 +104,10 @@ jobs:
         run: |
           set -euo pipefail
           gh release view "$TAG" --json isDraft,assets -q '{draft:.isDraft,assets:[.assets[].name]}'
-          # wheel, sdist, one binary per platform, provenance: nothing else may ride along
+          # four binaries, skill tarball, checksums, provenance: nothing else may ride along
           names="$(gh release view "$TAG" --json assets -q '.assets|map(.name)|sort|join(" ")')"
           case "$names" in
-            "multiple.intoto.jsonl okf-darwin-amd64 okf-darwin-arm64 okf-linux-amd64 okf-linux-arm64 okf_cli-"*"-py3-none-any.whl okf_cli-"*".tar.gz") ;;
+            "SHA256SUMS multiple.intoto.jsonl okf-darwin-amd64 okf-darwin-arm64 okf-linux-amd64 okf-linux-arm64 okf-skill.tar.gz") ;;
             *) echo "unexpected assets: $names" >&2; exit 1 ;;
           esac
           if [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -127,3 +121,51 @@ jobs:
         run: |
           [ -n "${TAG:-}" ] || exit 0
           [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)" = true ] && gh release delete "$TAG" --yes || true
+
+  # The formula is rendered from the release's own SHA256SUMS and pushed after the release is published.
+  # A dry run only prints it. Needs the secret HOMEBREW_TAP_TOKEN (fine-grained PAT, only
+  # rierek/homebrew-tap, Contents read/write); without it the release stays published, the tap stale.
+  tap:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Render the formula
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            TAG="$GITHUB_REF_NAME"
+            # job release (needs) already rejected every tag that is not rel-<n>(-<n>)*
+            VERSION="$(echo "${TAG#rel-}" | tr - .)"
+          else TAG="dry-run-${GITHUB_SHA::7}"; VERSION="0.0.0-dry-run"; fi
+          scripts/render-formula.sh "$VERSION" "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG" dist > okf-cli.rb
+          cat okf-cli.rb
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Require the tap token
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          test -n "$TOKEN" || { echo "::error::secret HOMEBREW_TAP_TOKEN is missing: the release is published, the tap is not updated"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          repository: rierek/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Push the formula
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          cp okf-cli.rb tap/Formula/okf-cli.rb
+          cd tap
+          git add Formula/okf-cli.rb
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "okf-cli $VERSION"
+          git push

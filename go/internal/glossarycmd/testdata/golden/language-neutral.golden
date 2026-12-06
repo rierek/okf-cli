@@ -1,0 +1,11 @@
+$ okf glossary show Größe
+exit: 0
+--- stdout
+demo.trm.groesse#6a07  term  [own]
+  ## summary ##
+  Größe — A size.
+
+  ## Fields ##
+  status: approved
+  name:   valid in all languages
+--- stderr

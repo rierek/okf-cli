@@ -1,0 +1,5 @@
+$ okf glossary show Aktivität --available --json
+exit: 0
+--- stdout
+{"command": "glossary show", "ok": true, "data": {"hits": [{"handle": "ham.trm.aktivitaet", "id": "1b01", "kind": "term", "scope": "ham", "origin": "own", "match": "name", "entry": {"id": "1b01", "handle": "ham.trm.aktivitaet", "kind": "term", "name": "Aktivität", "summary": "What a person does (ham).", "status": "approved"}, "parents": [], "collections": []}, {"handle": "tem.trm.aktivitaet", "id": "1b01", "kind": "term", "scope": "tem", "origin": "available", "match": "name", "entry": {"id": "1b01", "handle": "tem.trm.aktivitaet", "kind": "term", "name": "Aktivität", "summary": "What happens in a project (tem).", "status": "approved"}, "parents": [], "collections": []}], "removed": []}, "warnings": [], "next": null, "error": null}
+--- stderr

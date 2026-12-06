@@ -15,14 +15,16 @@ import (
 	"os"
 	"sync"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/sqlstore"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
-	"nas/volume1/data/git/okf-tools/go/internal/tagvec"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/tagvec"
+	"github.com/rierek/okf-cli/go/internal/textout"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // Register attaches the `build-semantic-index` command.
@@ -47,21 +49,24 @@ var (
 )
 
 // embedQuery is the embedding call of a query; tests replace it.
-var embedQuery = tagvec.EmbedVoyageQuery
+var embedQuery = tagvec.EmbedQuery
 
-func queryVector(text string) ([]float64, error) {
+// queryVector embeds text with the configured endpoint. The cache is keyed by endpoint, model and
+// text, so a changed setting never serves a vector of another model.
+func queryVector(ep tagvec.Endpoint, text string) ([]float64, error) {
+	cacheKey := ep.URL + "\x00" + ep.Model + "\x00" + text
 	queryVectorsMu.Lock()
-	v, ok := queryVectors[text]
+	v, ok := queryVectors[cacheKey]
 	queryVectorsMu.Unlock()
 	if ok {
 		return v, nil
 	}
-	v, err := embedQuery(text)
+	v, err := embedQuery(ep, text)
 	if err != nil {
 		return nil, err
 	}
 	queryVectorsMu.Lock()
-	queryVectors[text] = v
+	queryVectors[cacheKey] = v
 	queryVectorsMu.Unlock()
 	return v, nil
 }
@@ -117,34 +122,34 @@ func fetchRows(dbPath, query string, args ...any) ([]vectorRow, error) {
 }
 
 // hasConceptVectors is `SELECT 1 FROM concept_emb WHERE model = ? LIMIT 1`.
-func hasConceptVectors(dbPath string) (bool, error) {
+func hasConceptVectors(dbPath, model string) (bool, error) {
 	db, err := sqlstore.Open(dbPath, sqlstore.Read)
 	if err != nil {
 		return false, err
 	}
 	defer db.Close()
 	var one int
-	err = db.QueryRow("SELECT 1 FROM concept_emb WHERE model = ? LIMIT 1", tagvec.SemanticModel).Scan(&one)
+	err = db.QueryRow("SELECT 1 FROM concept_emb WHERE model = ? LIMIT 1", model).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// loadConceptVectors is Python _load_concept_vectors: the voyage vectors of the concepts the
+// loadConceptVectors is Python _load_concept_vectors: the vectors of model of the concepts the
 // filter lets through (the SQL part of it; the residual comes back for the caller to apply). found
 // is false (Python None) when there is no store, it is unusable, or it holds no vector for the
 // model; an empty result with found true means the filter excluded every stored vector.
-func loadConceptVectors(dbPath string, filters *where.FindFilters) (vecs []rank.PathVec, found bool, residual *where.FindFilters, err error) {
+func loadConceptVectors(dbPath, model string, filters *where.FindFilters) (vecs []rank.PathVec, found bool, residual *where.FindFilters, err error) {
 	clause, params, residual := filters.SQLWhere(where.EMBFilterColumns)
 	if !catalogue.RealFS.IsFile(dbPath) {
 		return nil, false, residual, nil
 	}
-	args := append([]any{tagvec.SemanticModel}, anys(params)...)
+	args := append([]any{model}, anys(params)...)
 	rows, err := fetchRows(dbPath, "SELECT path, dim, vec FROM concept_emb WHERE model = ?"+clause, args...)
 	if err == nil && len(rows) == 0 && filters.HasExpression() {
 		var have bool
-		if have, err = hasConceptVectors(dbPath); err == nil && have {
+		if have, err = hasConceptVectors(dbPath, model); err == nil && have {
 			return []rank.PathVec{}, true, residual, nil
 		}
 	}
@@ -176,13 +181,13 @@ func anys(ss []string) []any {
 	return out
 }
 
-// loadTagVectors is Python _load_tag_vectors: the voyage vectors of the registered tags, nil when
-// there is no store, it is unusable or it holds none.
-func loadTagVectors(dbPath string) ([]rank.TagVec, error) {
+// loadTagVectors is Python _load_tag_vectors: the vectors of model of the registered tags, nil
+// when there is no store, it is unusable or it holds none.
+func loadTagVectors(dbPath, model string) ([]rank.TagVec, error) {
 	if !catalogue.RealFS.IsFile(dbPath) {
 		return nil, nil
 	}
-	rows, err := fetchRows(dbPath, "SELECT tag, dim, vec FROM emb WHERE model = ?", tagvec.SemanticModel)
+	rows, err := fetchRows(dbPath, "SELECT tag, dim, vec FROM emb WHERE model = ?", model)
 	if err != nil {
 		if sqlstore.IsDatabaseError(err) {
 			return nil, nil
@@ -204,11 +209,18 @@ func loadTagVectors(dbPath string) ([]rank.TagVec, error) {
 // within cosine 0.6 of the query, best first. Silent: no tag vectors or no embedding backend
 // gives none.
 func ExpandQueryTags(root, query string) ([]string, error) {
-	vecs, err := loadTagVectors(sqlstore.TagvecPath(root))
+	if !catalogue.RealFS.IsFile(sqlstore.TagvecPath(root)) {
+		return nil, nil // no store: the settings are not read
+	}
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return nil, err
+	}
+	vecs, err := loadTagVectors(sqlstore.TagvecPath(root), ep.Model)
 	if err != nil || len(vecs) == 0 {
 		return nil, err
 	}
-	qvec, err := queryVector(query)
+	qvec, err := queryVector(ep, query)
 	if raised(err) {
 		return nil, err
 	}
@@ -222,7 +234,15 @@ func ExpandQueryTags(root, query string) ([]string, error) {
 // at most limit of them after the --where filter, each with its cosine. No vectors or no
 // embedding backend skips the arm with one note, sent to note, and gives none.
 func Ranking(root, query string, limit int, filters *where.FindFilters, note func(string)) ([]rank.Scored, error) {
-	vecs, found, residual, err := loadConceptVectors(sqlstore.TagvecPath(root), filters)
+	if !catalogue.RealFS.IsFile(sqlstore.TagvecPath(root)) { // no store: the settings are not read
+		note("semantic arm skipped (.tagvec cache/concept embeddings absent) — lexical results only")
+		return []rank.Scored{}, nil
+	}
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return nil, err
+	}
+	vecs, found, residual, err := loadConceptVectors(sqlstore.TagvecPath(root), ep.Model, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +253,7 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 	if len(vecs) == 0 {
 		return []rank.Scored{}, nil
 	}
-	qvec, err := queryVector(query)
+	qvec, err := queryVector(ep, query)
 	if raised(err) {
 		return nil, err
 	}
@@ -261,12 +281,17 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 	return out, nil
 }
 
-// build is Python cmd_build_semantic_index: embed every concept whose voyage vector is missing or
-// out of date and store it. It never raises on an unavailable or failing backend: a missing key,
-// a failed batch or any error of the build is a note, and the lexical arm is unaffected.
+// build is Python cmd_build_semantic_index: embed every concept whose vector of the configured
+// model is missing or out of date and store it. It never raises on an unavailable or failing
+// backend: a missing key, a failed batch or any error of the build is a note, and the lexical arm
+// is unaffected. An invalid [embedding] setting is an error (exit 2).
 func build(root string, a *cli.Args) (any, error) {
 	dbPath := sqlstore.TagvecPath(root)
-	result := envelope.O("applied", false, "embedded", 0, "path", dbPath)
+	result := pyjson.O("applied", false, "embedded", 0, "path", dbPath)
+	ep, err := tagvec.LoadEndpoint()
+	if err != nil {
+		return nil, err
+	}
 	if a.Bool("if_stale") {
 		cov, ok, err := Coverage(root)
 		if err != nil {
@@ -274,14 +299,19 @@ func build(root string, a *cli.Args) (any, error) {
 		}
 		if ok && cov.Embedded >= cov.Total {
 			if !a.JSON {
-				stdio.Printf("semantic index is current, skipping rebuild -> %s\n", dbPath)
+				stdio.Printf("build-semantic-index: index is current, skipping rebuild -> %s\n", dbPath)
 			}
+			envelope.Next("okf find <query>")
 			return result, nil
 		}
 	}
-	if os.Getenv("VOYAGE_API_KEY") == "" {
-		envelope.Note("semantic index build skipped (VOYAGE_API_KEY not set) -- run again once it is set, " +
+	if v := ep.MissingKey(); v != "" {
+		envelope.Note("semantic index build skipped (" + v + " not set) -- run again once it is set, " +
 			"or set it before the next SessionStart hook run")
+		if !a.JSON {
+			stdio.Printf("build-semantic-index: embedded 0 concepts -> %s\n", dbPath)
+		}
+		envelope.Next("set " + v + ", then run okf build-semantic-index")
 		return result, nil
 	}
 	// The retry lines of embed_resilient are stdout in Python; under --json they would break the
@@ -290,7 +320,7 @@ func build(root string, a *cli.Args) (any, error) {
 	if a.JSON {
 		progress = os.Stderr
 	}
-	written, left, err := fill(root, dbPath, tagvec.EmbedVoyage, progress)
+	written, left, err := fill(root, dbPath, ep.Model, func(texts []string) ([][]float32, error) { return tagvec.Embed(ep, texts) }, progress)
 	if err != nil {
 		envelope.Note(fmt.Sprintf("semantic index build failed (%s) -- lexical arm unaffected", failureText(err)))
 		return result, nil
@@ -298,11 +328,14 @@ func build(root string, a *cli.Args) (any, error) {
 	result.Set("applied", written > 0)
 	result.Set("embedded", written)
 	if !a.JSON {
-		stdio.Printf("embedded %d concept(s) -> %s\n", written, dbPath)
+		stdio.Printf("build-semantic-index: embedded %s -> %s\n", textout.Plural(written, "concept", "concepts"), dbPath)
 	}
 	if left > 0 {
-		envelope.Note(fmt.Sprintf("semantic index build incomplete -- %d concept(s) left unembedded after retries; "+
-			"rerun to pick up the rest", left))
+		envelope.Note(fmt.Sprintf("semantic index build incomplete -- %s left unembedded after retries; "+
+			"rerun to pick up the rest", textout.Plural(left, "concept", "concepts")))
+		envelope.Next("okf build-semantic-index")
+	} else {
+		envelope.Next("okf find <query>")
 	}
 	return result, nil
 }
@@ -310,19 +343,18 @@ func build(root string, a *cli.Args) (any, error) {
 // fill embeds the concept delta in batches and writes each batch as it arrives, so a failure
 // later keeps what is done. It returns the rows written and the planned concepts left unembedded
 // when a batch was skipped (0 when none was).
-func fill(root, dbPath string, embed func([]string) ([][]float32, error), progress io.Writer) (written, left int, err error) {
-	delta, err := tagvec.PlanConceptDelta(root, tagvec.SemanticModel, dbPath, "", 0)
+func fill(root, dbPath, model string, embed func([]string) ([][]float32, error), progress io.Writer) (written, left int, err error) {
+	delta, err := tagvec.PlanConceptDelta(root, model, dbPath, "", 0)
 	if err != nil {
 		return 0, 0, err
 	}
-	maxItems, maxChars := tagvec.BatchLimits(tagvec.SemanticModel)
 	incomplete := false
-	for _, batch := range tagvec.Batches(delta, maxItems, maxChars) {
+	for _, batch := range tagvec.Batches(delta, tagvec.BatchItems, tagvec.BatchChars) {
 		texts := make([]string, len(batch))
 		for i, t := range batch {
 			texts[i] = t.Text
 		}
-		vectors, err := tagvec.EmbedResilient(embed, texts, "voyage concepts "+batch[0].Item+"..", progress)
+		vectors, err := tagvec.EmbedResilient(embed, texts, "concepts "+batch[0].Item+"..", progress)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -335,8 +367,8 @@ func fill(root, dbPath string, embed func([]string) ([][]float32, error), progre
 			if i >= len(vectors) { // zip(): the shorter of the two decides
 				break
 			}
-			rows = append(rows, tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: tagvec.SemanticModel,
-				Dim: tagvec.Dim(tagvec.SemanticModel), Vec: tagvec.PackVec(vectors[i])})
+			rows = append(rows, tagvec.ConceptRow{Key: t.Key, Path: t.Item, Model: model,
+				Dim: len(vectors[i]), Vec: tagvec.PackVec(vectors[i])})
 		}
 		if err := tagvec.WriteConceptRows(dbPath, rows); err != nil {
 			return 0, 0, err

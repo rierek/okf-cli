@@ -1,20 +1,29 @@
 package cli
 
-// topDescription is the text above the option list of okf --help: the module docstring of
-// cli/okf-cli.py.
+import "github.com/rierek/okf-cli/go/internal/spec"
+
+// Version is the okf-cli build version; the release task sets the release number.
+const Version = "0.3.0"
+
+// VersionLine is what `okf --version` prints and `okf prime` opens with.
+const VersionLine = "okf-cli " + Version + " (OKF spec " + spec.CurrentVersion + ")"
+
+// topDescription is the text above the option list of okf --help.
 const topDescription = "okf — navigation, search and maintenance for an OKF Knowledge Catalogue.\n" +
+	"This is " + VersionLine + ".\n" +
 	"\n" +
-	"Catalogue-aware fork inspired by Cole Medin's single-bundle okf-cli.py.\n" +
 	"A *catalogue* is a directory whose immediate subdirectories (not starting with\n" +
-	"'.' or '_') are OKF *bundles*. The runtime dependencies are declared as PEP 723\n" +
-	"metadata in the header of this file; `uv run --script okf-cli.py` installs them\n" +
-	"on first use.\n" +
+	"'.' or '_') are OKF *bundles*. okf is one static binary and needs no runtime.\n" +
 	"\n" +
 	"Run `okf --help` for the command directory (flat + grouped by purpose),\n" +
 	"and `okf <command> --help` for one command's options. Both are generated\n" +
-	"from the parser — this file documents no command list by hand.\n" +
+	"from the command table; this text lists no command by hand.\n" +
 	"\n" +
 	"Catalogue root: --root (a `~` is expanded), else the nearest catalogue above cwd (.okf.toml,\n" +
 	"or SPEC.md plus TYPES.md, also in a docs/ child), else `root` in $XDG_CONFIG_HOME/okf/config.toml\n" +
 	"(default ~/.config/okf/config.toml). --global takes that configured root and skips the search\n" +
-	"above cwd; it excludes --root.\n"
+	"above cwd; it excludes --root.\n" +
+	"\n" +
+	"Root detection (OKF spec " + spec.CurrentVersion + "), in this order: a catalogue marker makes the root a catalogue;\n" +
+	"else frontmatter in the root index.md makes it one bundle; else it is taken as a single\n" +
+	"bundle, with a note.\n"

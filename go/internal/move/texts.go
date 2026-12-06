@@ -5,13 +5,16 @@ import (
 	"sort"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/ctxfile"
-	"nas/volume1/data/git/okf-tools/go/internal/diffs"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/indexwrite"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/wikisync"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/ctxfile"
+	"github.com/rierek/okf-cli/go/internal/diffs"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
+	"github.com/rierek/okf-cli/go/internal/indexwrite"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/wikisync"
+	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 // syncSourceText is text with every `source=oldSource` sync marker repointed at newSource, and the
@@ -39,8 +42,10 @@ func syncSourceText(text, oldSource, newSource string) (string, int) {
 	return b.String(), n
 }
 
-// linkRewriteText is text with its markdown link targets rewritten, spliced by offset over the same
-// dead-zone mask BuildRefMatrix used to find them.
+// linkRewriteText is text with the destination of its markdown links rewritten, spliced by offset
+// over the link spans of the body: only the destination changes, brackets, angle brackets and title
+// stay. A link in a dead zone (code, comment, sync span) and one in the frontmatter was never
+// returned by the scanner, so no offset points at it.
 //
 // A whole-file replace edited bytes the planner never reported: a link inside a code fence was
 // rewritten and not counted, so the run changed a documentation sample while claiming a smaller
@@ -50,17 +55,18 @@ func linkRewriteText(text string, rewrites []LinkRewrite) string {
 	for _, r := range rewrites {
 		mapping[r.Old] = r.New
 	}
+	doc := frontmatter.Read(text)
+	bodyAt := len(text) - len(doc.Body)
 	var b strings.Builder
 	last := 0
-	for _, m := range catalogue.CrosslinkRE.FindAllStringSubmatchIndex(linkscan.WikilinkScanText(text), -1) {
-		a, e := m[4], m[5]
-		newRaw, ok := mapping[text[a:e]]
+	for _, m := range linkscan.MdLinks(doc.Body) {
+		newRaw, ok := mapping[m.Target]
 		if !ok {
 			continue
 		}
-		b.WriteString(text[last:a])
+		b.WriteString(text[last : bodyAt+m.Start])
 		b.WriteString(newRaw)
-		last = e
+		last = bodyAt + m.End
 	}
 	b.WriteString(text[last:])
 	return b.String()
@@ -194,6 +200,7 @@ type moveInfo struct {
 	syncBlocks    int
 	ctxNotes      []ctxNote
 	inboundFiles  int
+	fieldFiles    int
 	wikilinkFiles int
 	reindexed     int
 }
@@ -302,6 +309,15 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 			return nil, nil, info, err
 		}
 	}
+	if plan.Deprecate {
+		if t := ts.cur[newRel]; t != nil && frontmatter.Text(frontmatter.Read(*t).Data(), "status", "") != "deprecated" {
+			patched, err := yamlpatch.Apply(*t, yamlpatch.SetValue("status", yamlpatch.Str("deprecated")))
+			if err != nil {
+				return nil, nil, info, err
+			}
+			ts.set(newRel, &patched)
+		}
+	}
 	var srcOrder []string
 	bySrc := map[string][]LinkRewrite{}
 	for _, in := range plan.Inbound {
@@ -316,6 +332,32 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 		if err := edit(rel, func(t string) string { return linkRewriteText(t, rw) }); err != nil {
 			return nil, nil, info, err
 		}
+	}
+	var fieldOrder []string
+	byFile := map[string][]PathFieldRewrite{}
+	for _, f := range plan.PathFields {
+		src := final(f.Source)
+		if _, ok := byFile[src]; !ok {
+			fieldOrder = append(fieldOrder, src)
+		}
+		byFile[src] = append(byFile[src], f)
+	}
+	for _, rel := range fieldOrder {
+		t, err := textOf(rel)
+		if err != nil {
+			return nil, nil, info, err
+		}
+		if t == nil {
+			continue
+		}
+		patched := *t
+		for _, f := range byFile[rel] {
+			if patched, err = yamlpatch.Apply(patched, yamlpatch.SetPath(f.Path, yamlpatch.Str(f.New))); err != nil {
+				return nil, nil, info, okferr.Newf(okferr.InvalidInput, "refusing to rewrite %s in %s: %s", f.Label, rel, err)
+			}
+		}
+		ts.set(rel, &patched)
+		info.fieldFiles++
 	}
 	var wlOrder []string
 	wlBySrc := map[string]map[string]string{}
@@ -398,8 +440,8 @@ func planMoveTexts(root, oldAbs, newAbs string, plan *RenamePlan, wlRewrite []Wi
 	}
 	fs := &plannedFS{removed: map[string]bool{oldAbs: true}, texts: view}
 	bundleIdx, ctxIdx := newIdxPlan(), newIdxPlan()
-	for _, b := range plan.Bundles {
-		es, _, err := indexwrite.PlanReindex(root, catalogue.Join(root, b), false, false, fs)
+	for _, b := range plan.BundleRoots {
+		es, _, err := indexwrite.PlanReindex(root, b, false, false, fs)
 		if err != nil {
 			return nil, nil, info, err
 		}

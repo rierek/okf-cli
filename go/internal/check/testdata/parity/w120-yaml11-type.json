@@ -1,0 +1,17 @@
+{
+  "bundle": "w120-yaml11-type",
+  "okf_version": "0.3",
+  "files_checked": 2,
+  "errors": 0,
+  "warnings": 1,
+  "info": 0,
+  "findings": [
+    {
+      "path": "note.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W120",
+      "message": "not a concept: the frontmatter has no non-empty type (section 3.2)"
+    }
+  ]
+}

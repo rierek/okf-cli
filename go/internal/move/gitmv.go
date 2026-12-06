@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/exec"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/pytext"
 )
 
 // runGit runs git with args and returns its stderr as Python's text-mode capture reads it (line

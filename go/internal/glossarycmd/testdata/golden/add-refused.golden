@@ -1,0 +1,8 @@
+$ okf glossary add --name Wurzel --alias Wurzel@de --summary S. --avoid Template
+exit: 2
+--- stdout
+--- stderr
+alias "Wurzel" repeats name "Wurzel" of the same term
+name "Wurzel" is taken: alias "Wurzel" of demo.trm.root#0a01
+alias "Wurzel" is taken: alias "Wurzel" of demo.trm.root#0a01
+avoid entry "Template" is taken: name "Template" of demo.trm.template#7b08

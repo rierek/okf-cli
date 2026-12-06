@@ -7,7 +7,7 @@ import { Steps, Tabs, TabItem, Aside, LinkCard, CardGrid } from '@astrojs/starli
 
 # Organize large bundles: tag cleanup, fix broken links, okf maintenance
 
-**Tags, links and drift stay under control as a bundle grows: each upkeep command previews its change first, and `okf check` reports what is left.** The output below comes from okf 0.2.5 on a throwaway copy of the test catalogue.
+**Tags, links and drift stay under control as a bundle grows: each upkeep command previews its change first, and `okf check` reports what is left.** The output below comes from okf 0.3, run with the `okft` test binary on a throwaway copy of the test catalogue.
 
 ## Set it up
 
@@ -20,7 +20,7 @@ import { Steps, Tabs, TabItem, Aside, LinkCard, CardGrid } from '@astrojs/starli
 </Steps>
 
 <Aside type="caution" title="Dry run is not uniform">
-`merge-tags`, `normalize-tags`, `rename` and `sync-update` write only with `--apply`. `fix-crosslinks` is the reverse: it writes by default and `--check` is the dry run. Read [Safe edits](/okf-cli/features/safe-edits/) before the first run.
+`merge-tags`, `normalize-tags`, `rename` and `sync-update` write only with `--apply`. `rewrite-path`, `fix-xml-tags` and `reindex` are the reverse: they write by default and `--check` is the dry run. Read [Safe edits](/okf-cli/features/safe-edits/) before the first run.
 </Aside>
 
 ## Work through it
@@ -32,17 +32,22 @@ List tags that occur once, then check a tag against the registry:
 
 ```text title="Audit tags"
 $ okf tags --singletons
-  bread           1
-  deploy          1
-  incident        1
-  misc            1
-  pasta           1
-  security        1
-  x-experimental  1
+Tag             Count
+bread           1
+deploy          1
+incident        1
+misc            1
+pasta           1
+security        1
+x-experimental  1
+tags: 7 singleton tags
 [exit 0]
 $ okf tags --validate misc governance
-UNKNOWN  misc
-1 UNKNOWN — register with: okf tags --register <tag> "<description, max 150 chars>"
+Tag         Status
+misc        missing
+governance  ok
+tags: 2 tags checked, 1 unknown
+Next: okf tags --register misc "<description>"
 [exit 4]
 ```
 
@@ -61,12 +66,12 @@ $ okf merge-tags misc --into governance
  superseded_by: handbook/ops/deploy
  ---
  
-unparseable    handbook/broken-yaml.md  (frontmatter does not parse: did not find expected ',' or ']' (line 3, column 9) — skipped)
-merge-tags: 1 file(s) would rewrite, 1 unparseable — misc -> governance
+merge-tags: 1 file would be rewritten, 0 unparseable — misc -> governance
+Next: okf --root <catalogue> merge-tags misc --into governance --apply
 [exit 0]
 ```
 
-Add `--apply` to write. `okf normalize-tags` converts inline `tags: [a, b]` to the block list in the same way; it lists the files it would rewrite and ends with `normalize-tags: 3 file(s) would rewrite, 1 unparseable` on the test catalogue.
+Add `--apply` to write. `okf normalize-tags` converts inline `tags: [a, b]` to the block list in the same way; it lists the files it would rewrite and ends with `normalize-tags: 3 files would be rewritten, 0 unparseable` on the test catalogue.
 
 <Aside>
 A file with unparseable frontmatter is reported as `unparseable` and skipped in this run. A file the writer refuses ends a whole tag run, a dry run too [n760]. See [Known limitations](/okf-cli/known-limitations/).
@@ -77,71 +82,99 @@ Details: [Tags and registry](/okf-cli/features/tags-and-registry/), [`okf merge-
 </TabItem>
 <TabItem label="Rename and links">
 
-`okf rename` moves a concept and rewrites every inbound link, ctx bundle entry and index listing. Both paths must end in `.md`.
+`okf rename` moves a concept and rewrites every inbound link, ctx bundle entry and index listing. Both paths must end in `.md`. Links follow the [OKF 0.3 link form](/okf-cli/reference/conformance/): inside a bundle a link is relative to its file (`soup.md`, `../ops/deploy.md`) or rooted at the bundle root (`/ops/deploy.md`); across bundles it is `../<bundle>/concept.md`. `rename` keeps the form of each inbound link and writes the `../<bundle>/` form for a link that comes from another bundle.
 
 ```text title="okf rename recipes/soup.md recipes/soups.md (dry run, listing only)"
 $ okf rename recipes/soup.md recipes/soups.md
 would move   recipes/soup.md  ->  recipes/soups.md
-  inbound    _ctx/cooking.md   /recipes/soup.md  ->  /recipes/soups.md
-  inbound    recipes/index.md   /recipes/soup.md  ->  /recipes/soups.md
-  inbound    recipes/overview.md   soup.md  ->  /recipes/soups.md
-  inbound    recipes/salad.md   soup.md  ->  /recipes/soups.md
+  inbound    _ctx/cooking.md   /recipes/soup.md  ->  ../recipes/soups.md
+  inbound    recipes/index.md   /recipes/soup.md  ->  soups.md
+  inbound    recipes/overview.md   soup.md  ->  soups.md
+  inbound    recipes/salad.md   soup.md  ->  soups.md
   ctx        cooking (pos 3)
   reindex    recipes
-rename (dry-run): 4 inbound, 0 outbound link(s), 0 wikilink(s) (0 skipped-ambiguous), 1 bundle(s), 0 sync source(s). Re-run with --apply.
+rename: would move 1 concept, rewrite 4 inbound links, 0 outbound links, 0 path fields, 0 wikilinks (0 skipped-ambiguous), 0 sync sources, reindex 1 bundle
+Next: okf --root <catalogue> rename recipes/soup.md recipes/soups.md --apply
 [exit 0]
 ```
+
+The first row is the cross-bundle case: `_ctx/cooking.md` lies outside the bundle and gets `../recipes/soups.md`. The two rows that name only the file stay relative; `recipes/index.md` held the legacy form `/recipes/soup.md` and becomes relative.
 
 ```text title="With --apply"
 $ okf rename --apply recipes/soup.md recipes/soups.md
 moved (git mv)  recipes/soup.md  ->  recipes/soups.md
-rewrote 4 inbound link(s) in 4 file(s), 0 outbound link(s)
-rewrote 0 wikilink(s) in 0 file(s)
-rewrote 0 sync source(s) in 0 file(s)
-listed in 1 ctx bundle(s): cooking (pos 3)
-reindexed 1 index file(s) across: recipes
-staged for commit — run `okf check` before committing.
+rewrote 4 inbound links in 4 files, 0 outbound links
+rewrote 0 path fields in 0 files
+rewrote 0 wikilinks in 0 files
+rewrote 0 sync sources in 0 files
+listed in 1 ctx bundle: cooking (pos 3)
+rename: moved 1 concept, reindexed 1 index file across: recipes
+Next: okf check
 [exit 0]
 ```
 
-Links that are not in the catalogue-absolute form `/bundle/concept.md` are a separate repair. `okf fix-crosslinks --check` previews it:
+A link whose target does not exist is not a rename job. `okf check` reports it as `okf/link/resolves`:
 
-```text title="okf fix-crosslinks --check recipes (listing only)"
-$ okf fix-crosslinks --check recipes
---- a/recipes/bread.md
-+++ b/recipes/bread.md
-@@ -13,4 +13,4 @@
- 
- ## Steps
- 
--Mix, rise, bake. Related: [pasta](pasta.md).
-+Mix, rise, bake. Related: [pasta](/recipes/pasta.md).
-unresolved     recipes/drafts/ideas.md  -> pie.md
-fix-crosslinks: 2 file(s) would rewrite, 1 unresolved link(s)
+```text title="okf check recipes/drafts"
+$ okf check recipes/drafts
+RULE                   SEVERITY  COUNT  WHAT TO DO
+okf/bundle/root-index  warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or
+                                        create it.
+okf/link/resolves      warning       1  Fix the link target or create the file.
+okf/bundle/version     info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                        sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                        legacy fallback and holds no ambiguous link. A newer version is checked
+                                        best effort.
+
+okf/bundle/root-index (warning, 1)
+  PATH              MESSAGE
+  recipes/index.md  add okf_version: "0.3" to the root index.md
+
+okf/link/resolves (warning, 1)
+  PATH                     MESSAGE
+  recipes/drafts/ideas.md  link target 'pie.md' is not in the bundle
+
+okf/bundle/version (info, 1)
+  PATH              MESSAGE
+  recipes/index.md  bundle declares no okf_version; run `okf migrate`; its step version sets okf_version to 0.3
+
+OK — 0 violations
+Next: okf migrate
 [exit 0]
 ```
 
-A link whose target does not exist stays `unresolved`: `fix-crosslinks` does not guess. Without `--check` the command writes.
-
-Details: [Safe edits](/okf-cli/features/safe-edits/), [`okf rename`](/okf-cli/reference/commands/okf-rename/), [`okf fix-crosslinks`](/okf-cli/reference/commands/okf-fix-crosslinks/).
+Fix the link by hand or create the file. Warnings change the exit code only with `--strict`.
 
 </TabItem>
 <TabItem label="Check and drift">
 
-`okf check` reports conformance findings as `ERROR` or `WARNING` lines and a `N VIOLATIONS` total. Run it on the whole catalogue or on one bundle:
+`okf check` reports conformance findings as a summary table per rule, the findings grouped by rule and a `N VIOLATIONS` total. Run it on the whole catalogue or on one bundle:
 
-```text title="okf check recipes (listing only)"
+```text title="okf check recipes (summary and last lines, listing only)"
 $ okf check recipes
-ERROR    okf/type/reserved-no-type recipes/readme.md  (reserved file must not carry `type`)
-ERROR    kc/supersede/resolves recipes/salad.md  (superseded_by target does not resolve: recipes/soup)
-ERROR    kc/asset/placement   recipes/shopping.txt  (non-md file outside assets/)
-ERROR    kc/supersede/resolves recipes/stew.md  (superseded_by target does not resolve: handbook/ops/deploy)
-WARNING  kc/link/crosslink-format recipes/drafts/ideas.md  (non catalogue-absolute link(s) (use /bundle/…): pie.md)
-WARNING  kc/supersede/scope   recipes/salad.md  (superseded_by used on non-Decision concept (type=Recipe))
-WARNING  kc/markup/xml-like-tags recipes/soup.md  (angle-bracket placeholder(s) not in code-fence: <size>)
-WARNING  kc/frontmatter/english-keys recipes/stew.md  (German frontmatter key(s): beschreibung, titel)
-WARNING  kc/supersede/scope   recipes/stew.md  (superseded_by used on non-Decision concept (type=Recipe))
-4 VIOLATIONS
+RULE                              SEVERITY  COUNT  WHAT TO DO
+kc/asset/placement                error         1  Move the asset into `assets/`.
+okf/lifecycle/status              warning       3  Set `status` to draft, stable or deprecated.
+kc/frontmatter/tags-block-form    warning       2  Rewrite `tags` as a block list.
+okf/lifecycle/superseded-by       warning       2  Set `status: deprecated`, or remove `superseded_by`.
+okf/link/path-field               warning       2  Write the path relative to the file or `/`-rooted from the bundle root;
+                                                   a host path names nothing in the bundle.
+kc/frontmatter/english-keys       warning       1  Rename the German key to its English form.
+kc/markup/xml-like-tags           warning       1  Run `okf fix-xml-tags` or wrap the placeholder in backticks.
+kc/tag/registered                 warning       1  Add the tag to TAGS.md or use a registered one.
+okf/bundle/root-index             warning       1  Add `okf_version: "0.3"` to the frontmatter of the root index.md, or
+                                                   create it.
+okf/link/resolves                 warning       1  Fix the link target or create the file.
+kc/link/legacy-link               info          2  Run `okf migrate` to rewrite the link for 0.3.
+okf/bundle/version                info          1  Run `okf migrate` for a 0.2 or undeclared bundle: its step `version`
+                                                   sets `okf_version: "0.3"` in the root index.md once the bundle needs no
+                                                   legacy fallback and holds no ambiguous link. A newer version is checked
+                                                   best effort.
+okf/frontmatter/extension-prefix  info          1  Rename the key to `x-<name>`, or suppress the rule with `ignore_rules`
+                                                   in .okf.toml.
+…
+1 VIOLATIONS (1 error) · also listed: 14 warnings, 4 info
+Next: okf migrate
 [exit 4]
 ```
 
@@ -151,9 +184,11 @@ If the bundle holds [canon blocks](/okf-cli/features/canon-blocks/), `okf sync-s
 
 ```text title="okf sync-status"
 $ okf sync-status
-synced             handbook/ops/setup.md            /kc-gov/ownership.md#ownership-rule
-source-changed     kc-gov/naming.md                 /kc-gov/ownership.md#naming-rule
+Status          Consumer               Block
+synced          handbook/ops/setup.md  /kc-gov/ownership.md#ownership-rule
+source-changed  kc-gov/naming.md       /kc-gov/ownership.md#naming-rule
 sync-status: 1 synced, 1 source-changed, 0 consumer-modified, 0 both-changed, 0 source-missing, 0 malformed
+Next: okf sync-update
 [exit 5]
 ```
 

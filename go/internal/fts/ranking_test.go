@@ -6,14 +6,15 @@ import (
 	"slices"
 	"testing"
 
-	"nas/volume1/data/git/okf-tools/go/internal/rank"
-	"nas/volume1/data/git/okf-tools/go/internal/where"
+	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/where"
 )
 
 // indexed writes the given concepts (path -> file text) under a temp root and builds its index.
 func indexed(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
+	files[".okf.toml"] = "" // a catalogue marker: the bundles are the directories, not the root
 	for name, text := range files {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {

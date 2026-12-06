@@ -2,7 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Parsed is a successful parse: what to run and with which arguments.
@@ -27,9 +30,43 @@ type Args struct {
 	Root string
 	// UseGlobal is the --global flag.
 	UseGlobal bool
+	// AsOf is the --as-of instant; the zero time when the option is absent.
+	AsOf time.Time
 	// JSON is the --json flag of the command.
 	JSON bool
+	// Argv is the command line as typed, without the program name.
+	Argv []string
 	vals map[string]any
+}
+
+// bareToken is a command line token that needs no shell quoting.
+var bareToken = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,-]+$`)
+
+// Rerun is the command line as typed, as a command to copy: `okf` and the tokens of Argv, shell
+// quoted, without --json and without the flags in drop, either also when abbreviated (`--chec`: the
+// parser takes a unique prefix of a long option). add is appended when it is not empty and not
+// already on the line. A preview uses it for its Next step: Rerun("--apply"), Rerun("", "--check").
+func (a *Args) Rerun(add string, drop ...string) string {
+	out := []string{"okf"}
+	for _, tok := range a.Argv {
+		abbreviates := func(flag string) bool { return strings.HasPrefix(flag, tok) }
+		if len(tok) > 2 && strings.HasPrefix(tok, "--") && (abbreviates("--json") || slices.ContainsFunc(drop, abbreviates)) {
+			continue
+		}
+		out = append(out, Quote(tok))
+	}
+	if add != "" && !slices.Contains(a.Argv, add) {
+		out = append(out, Quote(add))
+	}
+	return strings.Join(out, " ")
+}
+
+// Quote is tok as one shell word: bare when it holds only safe characters, else in single quotes.
+func Quote(tok string) string {
+	if bareToken.MatchString(tok) {
+		return tok
+	}
+	return "'" + strings.ReplaceAll(tok, "'", `'\''`) + "'"
 }
 
 // Name is the command as typed, Python command_name(args): "read", or "ctx show" for a verb.

@@ -1,0 +1,10 @@
+$ okf glossary show AOS methodology
+exit: 0
+--- stdout
+demo.col.aos-methodology#4e05  colref  [own]
+  ## summary ##
+  AOS methodology
+
+  ## Fields ##
+  target: other.col.aos-methodology#d445
+--- stderr

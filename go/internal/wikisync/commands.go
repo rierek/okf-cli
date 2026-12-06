@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/envelope"
-	"nas/volume1/data/git/okf-tools/go/internal/okferr"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/envelope"
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/pyjson"
+	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/textout"
 )
 
 const scopeHelp = "<bundle> or <bundle>/<subdir> (default: whole catalogue)"
@@ -86,7 +88,7 @@ func runSyncExport(root string, a *cli.Args) (any, error) {
 	}
 	payload = strings.Trim(payload, "\n")
 	if a.JSON {
-		return envelope.O("payload", payload), nil
+		return pyjson.O("payload", payload), nil
 	}
 	// Payload only, nothing else, so the output pipes.
 	stdio.Print(payload + "\n")
@@ -103,41 +105,52 @@ func runSyncStatus(root string, a *cli.Args) (any, error) {
 		return nil, err
 	}
 	totals := map[string]int{}
-	rows := make([]envelope.Obj, 0, len(found))
+	rows := make([]pyjson.Obj, 0, len(found))
 	drift := false
 	for _, h := range found {
 		totals[h.Status]++
 		drift = drift || h.Status != "synced"
-		rows = append(rows, envelope.O("consumer", h.Rel,
+		rows = append(rows, pyjson.O("consumer", h.Rel,
 			"id", strOrNil(h.Block.ID, h.Block.MarkerParsed),
 			"source", strOrNil(h.Block.Source, h.Block.MarkerParsed),
 			"status", h.Status))
 	}
 	if a.JSON {
-		totalsObj := envelope.Obj{}
+		totalsObj := pyjson.Obj{}
 		for _, s := range Statuses {
 			totalsObj.Set(s, totals[s])
 		}
-		result := envelope.O("blocks", rows, "totals", totalsObj)
+		result := pyjson.O("blocks", rows, "totals", totalsObj)
+		syncStatusNext(totals)
 		if drift {
 			return nil, okferr.WithResult(okferr.Drift, "", result)
 		}
 		return result, nil
 	}
-	var sb strings.Builder
-	for _, h := range found {
-		fmt.Fprintf(&sb, "%-18s %-32s %s#%s\n", h.Status, h.Rel, orQuestion(h.Block.Source), orQuestion(h.Block.ID))
+	paint := textout.Stdout()
+	cells := make([][]string, len(found))
+	for i, h := range found {
+		cells[i] = []string{paint(h.Status), h.Rel, orQuestion(h.Block.Source) + "#" + orQuestion(h.Block.ID)}
 	}
 	parts := make([]string, len(Statuses))
 	for i, s := range Statuses {
 		parts[i] = fmt.Sprintf("%d %s", totals[s], s)
 	}
-	sb.WriteString("sync-status: " + strings.Join(parts, ", ") + "\n")
-	stdio.Print(sb.String())
+	stdio.Print(textout.Table([]string{"Status", "Consumer", "Block"}, cells) + "sync-status: " + strings.Join(parts, ", ") + "\n")
+	syncStatusNext(totals)
 	if drift {
 		return nil, okferr.New(okferr.Drift, "")
 	}
 	return nil, nil
+}
+
+// syncStatusNext names `sync-update` when the only drift is source-changed blocks, which it refreshes: a refused block
+// (modified in the consumer) or an unresolvable one (owner gone, markers broken) wants a human first.
+func syncStatusNext(totals map[string]int) {
+	held := totals["consumer-modified"] + totals["both-changed"] + totals["source-missing"] + totals["malformed"]
+	if totals["source-changed"] > 0 && held == 0 {
+		envelope.Next("okf sync-update")
+	}
 }
 
 func orQuestion(s string) string {
@@ -166,10 +179,11 @@ func runWikilinks(root string, a *cli.Args) (any, error) {
 			segments = append(segments, s)
 			excluded = excluded || strings.HasPrefix(s, ".") || strings.HasPrefix(s, "_") || s == "assets"
 		}
-		bundles, err := catalogue.ListBundles(root)
+		bundleDirs, err := catalogue.TopBundles(root)
 		if err != nil {
 			return nil, err
 		}
+		bundles := catalogue.BundleNames(bundleDirs)
 		isBundle := len(segments) > 0
 		if isBundle {
 			isBundle = false
@@ -202,42 +216,52 @@ func runWikilinks(root string, a *cli.Args) (any, error) {
 		}
 	}
 	if a.JSON {
+		wikilinksNext(a, totals)
 		return wikilinksData(shown, totals, a.Bool("unresolved")), nil
 	}
-	var sb strings.Builder
-	for _, l := range shown {
-		fmt.Fprintf(&sb, "%-10s %-11s %s  %s", l.Status, l.Region, l.Source, l.Raw)
+	paint := textout.Stdout()
+	cells := make([][]string, len(shown))
+	for i, l := range shown {
+		var note []string
 		if l.Embed {
-			sb.WriteString("  (embed)")
+			note = append(note, "embed")
 		}
 		if l.Status == "ambiguous" {
-			sb.WriteString("  candidates: " + strings.Join(l.Candidates, ", "))
+			note = append(note, "candidates: "+strings.Join(l.Candidates, ", "))
 		}
-		sb.WriteByte('\n')
+		cells[i] = []string{paint(l.Status), l.Region, l.Source, l.Raw, strings.Join(note, ", ")}
 	}
-	fmt.Fprintf(&sb, "wikilinks: %d link(s), %d resolved, %d ambiguous, %d unresolved\n",
-		len(links), totals["resolved"], totals["ambiguous"], totals["unresolved"])
-	stdio.Print(sb.String())
+	stdio.Print(textout.Table([]string{"Status", "Region", "Source", "Link", "Note"}, cells) + fmt.Sprintf(
+		"wikilinks: %s, %d resolved, %d ambiguous, %d unresolved\n",
+		textout.Plural(len(links), "link", "links"), totals["resolved"], totals["ambiguous"], totals["unresolved"]))
+	wikilinksNext(a, totals)
 	return nil, nil
+}
+
+// wikilinksNext narrows a full listing that holds unresolved or ambiguous links to those links.
+func wikilinksNext(a *cli.Args, totals map[string]int) {
+	if !a.Bool("unresolved") && totals["unresolved"]+totals["ambiguous"] > 0 {
+		envelope.Next(a.Rerun("--unresolved"))
+	}
 }
 
 // wikilinksData is the envelope data of `wikilinks --json`. by_bundle counts what `links` carries,
 // so the two never contradict each other; totals is always the unfiltered census and filtered says
 // which of the two a consumer looks at.
-func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) envelope.Obj {
+func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) pyjson.Obj {
 	statuses := []string{"resolved", "ambiguous", "unresolved"}
-	counts := func(m map[string]int) envelope.Obj {
-		o := envelope.Obj{}
+	counts := func(m map[string]int) pyjson.Obj {
+		o := pyjson.Obj{}
 		for _, s := range statuses {
 			o.Set(s, m[s])
 		}
 		return o
 	}
-	links := make([]envelope.Obj, len(shown))
+	links := make([]pyjson.Obj, len(shown))
 	perBundle := map[string]map[string]int{}
 	var order []string
 	for i, l := range shown {
-		links[i] = envelope.O("source", l.Source, "region", l.Region, "raw", l.Raw, "page", l.Page,
+		links[i] = pyjson.O("source", l.Source, "region", l.Region, "raw", l.Raw, "page", l.Page,
 			"alias", l.Alias, "suffix", l.Suffix, "embed", l.Embed,
 			"span", []int{l.SpanStart, l.SpanEnd}, "status", l.Status, "candidates", l.Candidates)
 		b, _, _ := strings.Cut(l.Source, "/")
@@ -247,9 +271,9 @@ func wikilinksData(shown []Wikilink, totals map[string]int, filtered bool) envel
 		}
 		perBundle[b][l.Status]++
 	}
-	byBundle := envelope.Obj{}
+	byBundle := pyjson.Obj{}
 	for _, b := range order {
 		byBundle.Set(b, counts(perBundle[b]))
 	}
-	return envelope.O("links", links, "by_bundle", byBundle, "totals", counts(totals), "filtered", filtered)
+	return pyjson.O("links", links, "by_bundle", byBundle, "totals", counts(totals), "filtered", filtered)
 }

@@ -1,0 +1,31 @@
+{
+  "bundle": "w113-parameters",
+  "okf_version": "0.3",
+  "files_checked": 5,
+  "errors": 0,
+  "warnings": 3,
+  "info": 0,
+  "findings": [
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W113",
+      "message": "parameters[0] needs name and type (section 10.2)"
+    },
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W113",
+      "message": "parameters[1] needs name and type (section 10.2)"
+    },
+    {
+      "path": "computation.md",
+      "line": 1,
+      "level": "warning",
+      "code": "W113",
+      "message": "parameters[2] needs name and type (section 10.2)"
+    }
+  ]
+}

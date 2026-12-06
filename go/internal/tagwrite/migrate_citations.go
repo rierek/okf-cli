@@ -5,10 +5,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/linkscan"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/yamlpatch"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/linkscan"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/yamlpatch"
 )
 
 var (
@@ -27,8 +27,13 @@ var (
 func citationResources(text string) []string {
 	var out []string
 	for rest := text; rest != ""; {
-		var hit [3][]int // link, code span, URL: the leftmost match of each
-		hit[0] = catalogue.CrosslinkRE.FindStringSubmatchIndex(rest)
+		var hit [3][]int         // link, code span, URL: the leftmost match of each
+		var link linkscan.MdLink // the leftmost inline link `[text](target)`
+		for _, m := range linkscan.MdLinks(rest) {
+			if !m.Definition && (hit[0] == nil || m.Open < hit[0][0]) {
+				link, hit[0] = m, []int{m.Open, m.Close}
+			}
+		}
 		if spans := linkscan.InlineCodeSpans(rest); len(spans) > 0 {
 			hit[1] = spans[0]
 		}
@@ -45,10 +50,7 @@ func citationResources(text string) []string {
 		h := hit[first]
 		switch first {
 		case 0:
-			target := pytext.Fields(strings.Trim(pytext.Strip(rest[h[4]:h[5]]), "<>"))
-			if len(target) > 0 {
-				out = append(out, target[0])
-			}
+			out = append(out, link.Target)
 		case 1:
 			code := pytext.Strip(strings.Trim(rest[h[0]:h[1]], "`"))
 			if strings.Contains(code, "/") || citationFileExt.MatchString(code) {
@@ -138,14 +140,26 @@ func citationBlocks(lines []string) ([]string, string) {
 	return texts, ""
 }
 
+// citedSource is one `sources` entry a citation section yields: the resource and, on the first one
+// of a block, the title.
+type citedSource struct{ resource, title string }
+
+// value is the entry as a `sources` list item.
+func (c citedSource) value(resource string) yamlpatch.Value {
+	if c.title == "" {
+		return yamlpatch.Map("resource", yamlpatch.Str(resource))
+	}
+	return yamlpatch.Map("resource", yamlpatch.Str(resource), "title", yamlpatch.Str(c.title))
+}
+
 // citationSources is Python _citation_sources: the body without its citation sections, the
 // `sources` entries they hold (the title on the first resource of a block only) and the reason
 // they do not migrate. With no citation section the body comes back unchanged and the entries are
 // empty; with a reason the body and the entries are empty.
-func citationSources(body string) (string, []yamlpatch.Value, string) {
+func citationSources(body string) (string, []citedSource, string) {
 	lines, heads := pytext.SplitLines(body, true), catalogue.IterHeadings(body)
 	drop := make([]bool, len(lines))
-	var entries []yamlpatch.Value
+	var entries []citedSource
 	cut := false
 	for k, h := range heads {
 		if !citationHeadings[pytext.Casefold(h.Text)] {
@@ -176,9 +190,9 @@ func citationSources(body string) (string, []yamlpatch.Value, string) {
 				return "", nil, "citation section " + pytext.ReprStr(h.Text) +
 					": block without a resource: " + block
 			}
-			entries = append(entries, yamlpatch.Map("resource", yamlpatch.Str(found[0]), "title", yamlpatch.Str(block)))
+			entries = append(entries, citedSource{found[0], block})
 			for _, r := range found[1:] {
-				entries = append(entries, yamlpatch.Map("resource", yamlpatch.Str(r)))
+				entries = append(entries, citedSource{resource: r})
 			}
 		}
 		for i := h.Line; i < end; i++ {

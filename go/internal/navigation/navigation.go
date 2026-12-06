@@ -12,11 +12,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nas/volume1/data/git/okf-tools/go/internal/catalogue"
-	"nas/volume1/data/git/okf-tools/go/internal/cli"
-	"nas/volume1/data/git/okf-tools/go/internal/complete"
-	"nas/volume1/data/git/okf-tools/go/internal/pytext"
-	"nas/volume1/data/git/okf-tools/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/catalogue"
+	"github.com/rierek/okf-cli/go/internal/cli"
+	"github.com/rierek/okf-cli/go/internal/complete"
+	"github.com/rierek/okf-cli/go/internal/pytext"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // Register attaches the eight commands and the completers of their values.
@@ -69,14 +69,6 @@ func stem(ap string) string {
 
 // charLen is Python len(s): the number of code points.
 func charLen(s string) int { return utf8.RuneCountInString(s) }
-
-// ljust is str.ljust(width).
-func ljust(s string, width int) string {
-	if n := charLen(s); n < width {
-		return s + strings.Repeat(" ", width-n)
-	}
-	return s
-}
 
 // count is the Python _count(minimum) argument type: an int of at least minimum.
 func count(minimum int) cli.Type {

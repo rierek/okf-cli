@@ -1,0 +1,10 @@
+$ okf glossary list
+exit: 0
+--- stdout
+Term Reference           Term        Status
+ham.trm.aktivitaet       Aktivität   approved
+ham.trm.cafe             Cafe        approved
+ham.trm.entwurf          Entwurf     draft
+softarch.trm.capability  Capability  approved
+list: 4 terms
+--- stderr
