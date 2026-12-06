@@ -32,8 +32,10 @@ func TestAddWorksOverAnExistingHierarchyCycle(t *testing.T) {
 	if got := strings.Count(registerFile(t, root), "\n"); got != 4 {
 		t.Errorf("register has %d lines, want 4", got)
 	}
+	// add sorts the register by id and the new ids are random, so the cycle's line may move
+	const loop = "is part of a loop of parent links: demo.trm.alpha -> demo.trm.beta -> demo.trm.alpha\n"
 	out := run(t, root, "validate", "data")
-	if !strings.Contains(out, cycle) || !strings.Contains(out, "validate data: 1 error, 0 warnings\n") {
+	if !strings.Contains(out, loop) || !strings.Contains(out, "validate data: 1 error, 0 warnings\n") {
 		t.Errorf("after the writes validate data must report only the old cycle: %s", out)
 	}
 }
