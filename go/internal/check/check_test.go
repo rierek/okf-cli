@@ -254,7 +254,7 @@ func TestJSONRowsCarrySpecAndFix(t *testing.T) {
 	}
 	for _, f := range env.Data.Findings {
 		if f["rule"] == "okf/lifecycle/status" {
-			if f["spec"] != "§5.4" || f["fix"] == "" {
+			if f["spec"] != "§5.4" || f["fix"] == "" || f["profile"] != "OKF" {
 				t.Errorf("row %v", f)
 			}
 			return
@@ -326,5 +326,41 @@ func TestRelativeRoot(t *testing.T) {
 	got, _ := run(t, "cat")
 	if got != want || !strings.Contains(got, " info ") || !strings.Contains(got, "okf/lifecycle/status") {
 		t.Errorf("relative root:\n%s\nabsolute root:\n%s", got, want)
+	}
+}
+
+// Every finding names its profile: kc/ rules are local, okf/ rules are OKF.
+func TestJSONFindingNamesLocalProfile(t *testing.T) {
+	root := tree(t, map[string]string{
+		".okf.toml":    "",
+		"own/index.md": index3,
+		"own/a.md":     concept("tags: [x]\n"),
+	})
+	out, _ := run(t, root, "--json")
+	var env struct {
+		Data struct {
+			Findings []map[string]string
+			Summary  []map[string]any
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	seen := false
+	for _, f := range env.Data.Findings {
+		if strings.HasPrefix(f["rule"], "kc/") {
+			seen = true
+			if f["profile"] != "local" {
+				t.Errorf("row %v", f)
+			}
+		}
+	}
+	if !seen {
+		t.Fatalf("no kc/ finding: %s", out)
+	}
+	for _, s := range env.Data.Summary {
+		if strings.HasPrefix(s["rule"].(string), "kc/") && s["profile"] != "local" {
+			t.Errorf("summary %v", s)
+		}
 	}
 }
