@@ -100,6 +100,20 @@ func TestCtxOutputRename(t *testing.T) {
 	}
 }
 
+// ctxErr runs one ctx verb and returns the error its handler gives back.
+func ctxErr(t *testing.T, root string, args ...string) error {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"ctx"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	saved := stdio.Writer
+	stdio.Writer = &bytes.Buffer{}
+	t.Cleanup(func() { stdio.Writer = saved })
+	_, err = parsed.Handler(root, parsed.Args)
+	return err
+}
+
 // A dead required entry is a non-conformant result (exit class 4), whichever verb meets it.
 func TestCtxDeadEntryExitsFour(t *testing.T) {
 	root := outputRoot(t)
@@ -107,17 +121,19 @@ func TestCtxDeadEntryExitsFour(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"show", "s"}, {"read", "s"}, {"check"}} {
-		parsed, err := testApp().Parse(append([]string{"ctx"}, args...))
-		if err != nil {
-			t.Fatalf("parse %v: %v", args, err)
-		}
-		var out bytes.Buffer
-		saved := stdio.Writer
-		stdio.Writer = &out
-		_, err = parsed.Handler(root, parsed.Args)
-		stdio.Writer = saved
-		if err == nil || okferr.As(err).Code() != 4 {
+		if err := ctxErr(t, root, args...); err == nil || okferr.As(err).Code() != 4 {
 			t.Errorf("ctx %v: error %v, want exit class 4", args, err)
+		}
+	}
+}
+
+// An editor that cannot start, or that the shell syntax rejects, is invalid input (exit class 2).
+func TestCtxEditWithBrokenEditorExitsTwo(t *testing.T) {
+	t.Setenv("VISUAL", "")
+	for _, editor := range []string{"/nonexistent/ed", `"unterminated`} {
+		t.Setenv("EDITOR", editor)
+		if err := ctxErr(t, outputRoot(t), "edit", "s"); err == nil || okferr.As(err).Code() != 2 {
+			t.Errorf("EDITOR=%q: error %v, want exit class 2", editor, err)
 		}
 	}
 }

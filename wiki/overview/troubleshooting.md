@@ -5,7 +5,7 @@ description: "Fix okf command not found, TAB completion not working, MCP server 
 
 ## How to read this page
 
-Each entry has the symptom as heading, then the cause and the fix. Pick the heading that matches what you see. Short IDs such as [fs8c] point to [Known limitations](/okf-cli/known-limitations/).
+Each entry has the symptom as heading, then the cause and the fix. Pick the heading that matches what you see.
 
 ## `command not found: okf` and the old Python CLI first on PATH
 

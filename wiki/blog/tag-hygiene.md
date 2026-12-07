@@ -23,7 +23,7 @@ okf tags --register operations "Running and operating services"
 
 ## Check
 
-`okf tags --validate` reports tags that are not in the registry and exits with a non-zero code, so a script can act on it. Test for non-zero rather than for one value: the exit code and the help text disagree today ([irxe], see [Known limitations](/okf-cli/known-limitations/)).
+`okf tags --validate` reports tags that are not in the registry and exits with a non-zero code, so a script can act on it. Test for non-zero rather than for one value: the exit code and the help text disagreed before 0.3.1 ([irxe], see [Known limitations](/okf-cli/known-limitations/)); the help now says exit 4.
 
 ## A CI gate
 
