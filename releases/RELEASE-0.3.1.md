@@ -9,11 +9,11 @@ okf-cli 0.3.0 had limits that a first-time user hits early: inside a foreign bun
 ## What changes for you
 
 - **A declared bundle in the working directory wins.** Without `--root`, okf still takes the nearest catalogue marker above the working directory first. Without a marker, the nearest bundle whose root `index.md` declares `okf_version` is the root, before the `root` of `~/.config/okf/config.toml`. So `okf check --strict` inside `bundles/acme_retail` of the spec repository checks that bundle. A bundle without `okf_version` still needs `--root`. `--global` and `--root` are unchanged.
-- **Windows binary.** Each release ships `okf-windows-amd64.exe`; CI builds and smoke-tests it on Windows. Rename it to `okf.exe`. `okf install` is not tested on Windows yet.
+- **Windows binary.** Each release ships `okf-windows-amd64.exe`; CI builds and smoke-tests the Windows binary on Windows. Rename it to `okf.exe`. `okf install` is not tested on Windows yet.
 - **`okf-cli` next to `okf`.** Homebrew links `okf-cli` to the same binary, a name no other OKF tool uses. Use it in scripts and MCP configs where `okf` is ambiguous.
 - **Check findings name their profile.** Each finding and summary row of `okf check --json` carries `profile` (`OKF` for spec rules, `local` for catalogue rules), and `okf rule` shows a `Profile` column. On a single bundle only the `okf/*` rules run; `--ignore 'kc/*'` drops the catalogue rules in a catalogue.
 - **Help texts match the exit codes.** `tags --validate` and the `ctx` verbs name exit 4, `okf --help` says that `--json` is a per-command flag, and a blocked or failed `okf install` names each step. `ctx edit` exits 2 when the editor cannot start.
-- **Tag verbs name unreadable files.** `merge-tags`, `remove-tags` and `normalize-tags` list each file whose frontmatter does not parse on an `unparseable` line and count it.
+- **Tag verbs name unparseable files.** `merge-tags`, `remove-tags` and `normalize-tags` list each file whose frontmatter does not parse on an `unparseable` line and count it.
 
 ## What is in this release
 
