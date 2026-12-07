@@ -58,7 +58,7 @@ func TestRuleListsEveryRule(t *testing.T) {
 	if code != 0 || len(lines) != len(rules)+3 { // header, rows, summary, Next
 		t.Fatalf("exit %d, %d lines for %d rules", code, len(lines), len(rules))
 	}
-	if h := strings.Fields(lines[0]); strings.Join(h, " ") != "Rule Severity Spec Code Summary" {
+	if h := strings.Fields(lines[0]); strings.Join(h, " ") != "Rule Severity Profile Spec Code Summary" {
 		t.Errorf("header = %q", lines[0])
 	}
 	for i, r := range rules {
