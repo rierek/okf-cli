@@ -46,7 +46,7 @@ The JSON object that every command prints with `--json`: `{command, ok, data, wa
 
 ### Root
 
-The catalogue directory a command works on. okf resolves it from `--root`, from the nearest catalogue above the working directory, or from the user config. See [Root resolution order](/okf-cli/reference/configuration/#root-resolution-order).
+The catalogue directory a command works on. okf resolves it from `--root`, from the nearest catalogue or declared bundle (root `index.md` with `okf_version`) above the working directory, or from the user config. See [Root resolution order](/okf-cli/reference/configuration/#root-resolution-order).
 
 ### FTS index
 

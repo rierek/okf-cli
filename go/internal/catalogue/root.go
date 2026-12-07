@@ -122,7 +122,11 @@ func RootIndex(dir string) (frontmatter.Doc, bool) {
 	if !ok {
 		return frontmatter.Doc{}, false
 	}
-	text, err := ReadFile(Join(dir, name))
+	p := Join(dir, name)
+	if !isFile(p) { // a FIFO or device named index.md would block or never end the read
+		return frontmatter.Doc{}, false
+	}
+	text, err := ReadFile(p)
 	if err != nil {
 		return frontmatter.Doc{}, false
 	}

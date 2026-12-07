@@ -28,7 +28,7 @@ type Entry struct {
 
 // The help texts of the global options (cli/okf/parser.py).
 const (
-	rootHelp   = "catalogue root (default: the nearest catalogue above cwd, else root in ~/.config/okf/config.toml; hard-fails if neither)"
+	rootHelp   = "catalogue root (default: the nearest catalogue above cwd, else the nearest bundle above cwd that declares okf_version, else root in ~/.config/okf/config.toml; hard-fails if none)"
 	asOfHelp   = "read this instant as the current time (staleness, verify's `at`, trust, recency): an RFC 3339 date-time with an offset, e.g. 2026-12-01T10:00:00Z, or a date, e.g. 2026-12-01 (00:00:00 UTC)"
 	globalHelp = "use the root in ~/.config/okf/config.toml, even when a catalogue lies above cwd (not with --root)"
 )

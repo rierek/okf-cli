@@ -19,8 +19,10 @@ flowchart TD
     R -- yes --> P[PATH, made absolute]
     R -- no --> W[walk up from cwd: marker in the directory or its docs/ child]
     W -- found --> F[that directory]
-    W -- nothing --> U
-    U -- not set --> E[exit 3: no catalogue found]
+    W -- nothing --> B[nearest directory above cwd whose root index.md declares okf_version]
+    B -- found --> F
+    B -- nothing --> U
+    U -- not set --> E[exit 3: no catalogue or declared OKF bundle found]
 ```
 
 1. `--global`: use `root` from the user config, whatever lies above the working directory. `--global` together with `--root` is an error (exit 2: `--global and --root exclude each other`). Without a configured `root` the exit code is 3.
