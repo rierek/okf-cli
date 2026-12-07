@@ -31,7 +31,7 @@ func registerTags(app *cli.App) {
 				Help: "add a tag to the TAGS.md registry (closed-vocabulary allow-list); " +
 					"DESCRIPTION is required, max 150 chars; repeat the option for several tags"},
 			{Flags: []string{"--validate"}, Nargs: cli.OneOrMore, Metavar: []string{"TAG"},
-				Help: "check tag(s) against TAGS.md; exit 1 if any are unregistered"},
+				Help: "check tag(s) against TAGS.md; exit 4 if any are unregistered"},
 			cli.JSON(),
 		},
 		Handler: runTags,

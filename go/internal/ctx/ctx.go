@@ -77,7 +77,7 @@ func verbs() []cli.Verb {
 		},
 		{
 			Name: "check", Help: "validate ctx bundles",
-			Description: "report ctx errors and warnings in the `check` line format; exit 1 on any error",
+			Description: "report ctx errors and warnings in the `check` line format; exit 4 on any error",
 			Args: []cli.Arg{
 				{Dest: "slug", Nargs: cli.Optional, Help: "ctx slug (default: all)"},
 				{Flags: []string{"--stale"}, Action: cli.StoreTrue,
@@ -109,7 +109,7 @@ func verbs() []cli.Verb {
 		{
 			Name: "edit", Help: "open a ctx bundle in $VISUAL/$EDITOR/vi and validate it",
 			Description: "open _ctx/<slug>.md in $VISUAL, else $EDITOR, else vi; afterwards refresh " +
-				"the _ctx index and run `ctx check` on the file; exit 1 on errors",
+				"the _ctx index and run `ctx check` on the file; exit 4 on errors, 2 when the editor fails",
 			Args: []cli.Arg{slug, cli.JSON()},
 		},
 		{
@@ -149,7 +149,7 @@ func verbs() []cli.Verb {
 			Name: "read", Help: "print the full content of every required entry",
 			Description: "print every required entry of a ctx in position order, each after a " +
 				"`===== i/p <abspath> =====` separator; reference entries are not printed; " +
-				"exit 1 when a required entry is dead",
+				"exit 4 when a required entry is dead",
 			Args: []cli.Arg{slug, cli.JSON()},
 		},
 		{
@@ -170,7 +170,7 @@ func verbs() []cli.Verb {
 		{
 			Name: "show", Help: "list a ctx in reading order with live metadata and token estimates",
 			Description: "list the required entries in reading order, then the reference entries; " +
-				"`ctx <slug>` is short for `ctx show <slug>`; exit 1 when an entry is dead",
+				"`ctx <slug>` is short for `ctx show <slug>`; exit 4 when an entry is dead",
 			Args: []cli.Arg{slug, cli.JSON()},
 		},
 		{

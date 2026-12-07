@@ -17,7 +17,7 @@ Command pages are generated from the command tree by `okf-docgen`. This page lis
 | `--global` | Use the root in `~/.config/okf/config.toml`, even when a catalogue lies above. Not allowed together with `--root` (exit 2). |
 | `--as-of INSTANT` | Read this instant as the current time: staleness, trust, `okf verify`'s `at`. An RFC 3339 date-time with an offset (`2026-12-01T10:00:00Z`) or a date (`2026-12-01`, 00:00:00 UTC). Anything else exits 2. |
 
-`--json` is not global [oyw7]. Each command declares it and it goes after the command: `okf find git --json`. Every command except `okf registry` accepts it; each ctx verb accepts it, `okf ctx` alone does not. `okf --json list` fails with `unrecognized arguments: --json`. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
+`--json` is not global; `okf --help` says so. Each command declares it and it goes after the command: `okf find git --json`. Every command except `okf registry` accepts it; each ctx verb accepts it, `okf ctx` alone does not. `okf --json list` fails with `unrecognized arguments: --json`. See [JSON output and exit codes](/okf-cli/reference/json-output-and-exit-codes/).
 
 For the ctx workflow, see [Context bundles](/okf-cli/features/context-bundles/).
 

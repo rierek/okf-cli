@@ -1,10 +1,14 @@
 package ctx_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // outputRoot is a catalogue with the ctx `s` (one required, one reference entry) and one page that
@@ -93,5 +97,43 @@ func TestCtxOutputRename(t *testing.T) {
 	if !strings.Contains(got, "\nctx rename: moved 1 concept, ") || !strings.HasSuffix(got, "\nNext: okf ctx show t\n") ||
 		strings.Count(got, "Next:") != 1 {
 		t.Errorf("rename:\n%s", got)
+	}
+}
+
+// ctxErr runs one ctx verb and returns the error its handler gives back.
+func ctxErr(t *testing.T, root string, args ...string) error {
+	t.Helper()
+	parsed, err := testApp().Parse(append([]string{"ctx"}, args...))
+	if err != nil {
+		t.Fatalf("parse %v: %v", args, err)
+	}
+	saved := stdio.Writer
+	stdio.Writer = &bytes.Buffer{}
+	t.Cleanup(func() { stdio.Writer = saved })
+	_, err = parsed.Handler(root, parsed.Args)
+	return err
+}
+
+// A dead required entry is a non-conformant result (exit class 4), whichever verb meets it.
+func TestCtxDeadEntryExitsFour(t *testing.T) {
+	root := outputRoot(t)
+	if err := os.Remove(filepath.Join(root, "own/a.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"show", "s"}, {"read", "s"}, {"check"}} {
+		if err := ctxErr(t, root, args...); err == nil || okferr.As(err).Code() != 4 {
+			t.Errorf("ctx %v: error %v, want exit class 4", args, err)
+		}
+	}
+}
+
+// An editor that cannot start, or that the shell syntax rejects, is invalid input (exit class 2).
+func TestCtxEditWithBrokenEditorExitsTwo(t *testing.T) {
+	t.Setenv("VISUAL", "")
+	for _, editor := range []string{"/nonexistent/ed", `"unterminated`} {
+		t.Setenv("EDITOR", editor)
+		if err := ctxErr(t, outputRoot(t), "edit", "s"); err == nil || okferr.As(err).Code() != 2 {
+			t.Errorf("EDITOR=%q: error %v, want exit class 2", editor, err)
+		}
 	}
 }

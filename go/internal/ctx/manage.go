@@ -71,7 +71,7 @@ func runEdit(root string, a *cli.Args) (any, error) {
 	}
 	argv, err := shlexSplit(editor)
 	if err != nil {
-		return nil, err
+		return nil, die(okferr.InvalidInput, "editor %q: %v", editor, err)
 	}
 	dir := catalogue.Join(root, catalogue.CtxDir)
 	argv = append(argv, catalogue.Join(dir, slug+".md"))
@@ -84,7 +84,7 @@ func runEdit(root string, a *cli.Args) (any, error) {
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
-			return nil, err
+			return nil, die(okferr.InvalidInput, "editor %q did not start: %v", editor, err)
 		}
 		code := exit.ExitCode()
 		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
