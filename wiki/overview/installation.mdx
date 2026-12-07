@@ -20,7 +20,7 @@ Pick one channel:
     The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`. Homebrew also links `okf-cli`, the same binary under a name no other OKF tool uses; use it in scripts and MCP configs where `okf` is ambiguous.
   </TabItem>
   <TabItem label="Release binary">
-    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64`, `okf-linux-arm64` and `okf-windows-amd64.exe`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform. On Windows, download `okf-windows-amd64.exe`, rename it to `okf.exe` and put it on your `PATH`; `okf install` is not tested on Windows.
+    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64`, `okf-linux-arm64` and `okf-windows-amd64.exe`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform. On Windows, download `okf-windows-amd64.exe`, rename it to `okf.exe` and put it on your `PATH`; `okf install` is not tested on Windows [x6ty].
 
     ```bash title="Terminal"
     mkdir -p ~/.local/bin
