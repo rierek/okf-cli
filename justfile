@@ -27,7 +27,7 @@ go-test:
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf
 
-# Release artefacts in dist/: okf-<os>-<arch> (okf-windows-amd64.exe on Windows) for the five platforms, okf-skill.tar.gz (skills/okf of HEAD, uncommitted skill changes do not ship), SHA256SUMS; go/bin/okf is the host build afterwards
+# Release artefacts in dist/: okf-<os>-<arch> for the five platforms (`.exe` suffix for windows/amd64), okf-skill.tar.gz (skills/okf of HEAD, uncommitted skill changes do not ship), SHA256SUMS; go/bin/okf is the host build afterwards
 dist:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -47,16 +47,19 @@ dist-smoke:
     #!/usr/bin/env bash
     set -euo pipefail
     bin="$PWD/dist/okf-$(go env GOOS)-$(go env GOARCH)"
-    "$bin" --version | grep -q '^okf-cli '
-    hits="$(env -i PATH="$(mktemp -d)" "$bin" --root {{fixture_catalogue}} find recipe)"
-    grep -q "^find: [1-9]" <<<"$hits" || { echo "$bin find printed no hits: $hits" >&2; exit 1; }
+    out="$("$bin" --version)" && grep -q '^okf-cli ' <<<"$out" || { echo "$bin --version printed: $out" >&2; exit 1; }
+    just _find-smoke "$bin"
 
 # `okf find` mit einem PATH ohne python3 und uv: das Binary braucht keine Laufzeitumgebung (R-01); verlangt Treffer
 go-find-smoke: go-build
+    just _find-smoke "$PWD/{{go_dir}}/{{go_out}}"
+
+# find on the fixture catalogue with an empty PATH; prints the first hits, fails with the output when there are none
+_find-smoke bin:
     #!/usr/bin/env bash
     set -euo pipefail
-    hits="$(env -i PATH="$(mktemp -d)" "$PWD/{{go_dir}}/{{go_out}}" --root {{fixture_catalogue}} find recipe)"
-    grep -q "^find: [1-9]" <<<"$hits" || { echo "okf find printed no hits: $hits" >&2; exit 1; }
+    hits="$(env -i PATH="$(mktemp -d)" "{{bin}}" --root {{fixture_catalogue}} find recipe)"
+    grep -q "^find: [1-9]" <<<"$hits" || { echo "{{bin}} find printed no hits: $hits" >&2; exit 1; }
     printf '%s\n' "$hits" | head -n 3
 
 # Homebrew-Formel lokal pruefen: Release-Artefakte mit `just dist` bauen, Formel aus dem Template rendern, im Wegwerf-Tap installieren und `brew test` (scripts/brew-local-check.sh)

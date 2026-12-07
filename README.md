@@ -24,9 +24,9 @@ okf install --apply               # MCP server and skill for Claude Code, Codex,
 Other channels:
 
 - `go install github.com/rierek/okf-cli/go/cmd/okf@latest` (Go 1.26 or newer, without the agent skill).
-- Release binaries for macOS and Linux (`amd64`, `arm64`) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
+- Release binaries for macOS and Linux (`amd64`, `arm64`) and Windows (`amd64`, `okf-windows-amd64.exe`; rename it to `okf.exe`; `okf install` is not tested on Windows) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
-See [Installation](https://rierek.github.io/okf-cli/overview/installation/). Windows (amd64): download `okf-windows-amd64.exe` from the release; `okf install` is not tested on Windows.
+See [Installation](https://rierek.github.io/okf-cli/overview/installation/).
 
 The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
 

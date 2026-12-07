@@ -5,7 +5,7 @@
 // end. Python behaves so: its stdout is buffered, a failed write surfaces when the buffer is flushed,
 // and `main` decides then. Exit is that decision:
 //
-//   - EPIPE: the reader of the pipe is gone (`okf read x | head -1`). That is no failure of okf;
+//   - a broken pipe (EPIPE; ERROR_NO_DATA or ERROR_BROKEN_PIPE on Windows): the reader of the pipe is gone (`okf read x | head -1`). That is no failure of okf;
 //     Python catches the BrokenPipeError and exits 0, so the status is the one of the command.
 //   - any other error (a full disk, /dev/full, an I/O error): the output is lost. The message goes to
 //     stderr and the status is 120, the one CPython ends with when the flush of stdout fails at exit.
@@ -21,7 +21,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"syscall"
 )
 
 // failed is the first error of a write to stdout.
@@ -60,7 +59,7 @@ func Init() {
 // Exit is the exit status of the process once the command ended with code: code, unless the output
 // was lost, then 120 after one line on stderr.
 func Exit(code int) int {
-	if failed == nil || errors.Is(failed, syscall.EPIPE) {
+	if failed == nil || brokenPipe(failed) {
 		return code
 	}
 	reason := failed
