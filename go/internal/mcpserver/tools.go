@@ -87,7 +87,8 @@ var tools = []tool{
 }
 
 const (
-	rootDoc = "Catalogue root; omit to detect the catalogue of the server's working directory " +
+	rootDoc = "Catalogue root; omit to detect the catalogue or declared bundle (root index.md with okf_version) " +
+		"of the server's working directory, then the root of the user config " +
 		"(a leading ~ is expanded). Fails with invalid_input together with use_global."
 	globalDoc = "Use the root of the user config (the central Knowledge-Catalogue) even when a project " +
 		"catalogue lies above the working directory."
