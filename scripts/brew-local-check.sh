@@ -44,6 +44,7 @@ scripts/render-formula.sh 0.0.0-local "file://$PWD/dist" dist \
 PATH="$(brew --prefix)/bin:/usr/bin:/bin" brew install "$TAP/$NAME"
 keg="$(brew --prefix "$NAME")"
 test -x "$keg/bin/okf" || fail "no $keg/bin/okf"
+test -x "$keg/bin/okf-cli" || fail "no $keg/bin/okf-cli"
 ok "installed prebuilt: $keg/bin/okf"
 test "$("$keg/bin/okf" --version)" = "$(go/bin/okf --version)" || fail "keg binary differs from the host build"
 brew test "$NAME"
@@ -60,7 +61,7 @@ ok "the MCP registration runs $keg/bin/okf mcp"
 
 # AC-05: find with a PATH that holds only the keg bin
 hits="$(env -i PATH="$keg/bin" "$keg/bin/okf" --root tests/catalogue find recipe)"
-grep -q "^rank: 1" <<<"$hits" || fail "okf find printed no hits: $hits"
+grep -q "^rank: *1$" <<<"$hits" || fail "okf find printed no hits: $hits"
 ok "okf find recipe: $(grep -c "^rank: " <<<"$hits") hits, exit 0"
 
 # AC-06
