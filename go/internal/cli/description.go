@@ -3,7 +3,7 @@ package cli
 import "github.com/rierek/okf-cli/go/internal/spec"
 
 // Version is the okf-cli build version; the release task sets the release number.
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 // VersionLine is what `okf --version` prints and `okf prime` opens with.
 const VersionLine = "okf-cli " + Version + " (OKF spec " + spec.CurrentVersion + ")"
