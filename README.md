@@ -105,11 +105,11 @@ Each rule names its spec section; `okf rule <rule-id>` prints it with the `valid
 
 - **Undeclared bundles need `--root`.** okf finds a catalogue (marker) or a bundle whose root `index.md` declares `okf_version` above the working directory; a 0.2 or undeclared bundle needs `--root` (then `okf migrate`).
 - **Cross-bundle links.** A link `../<bundle>/x.md` is an edge of the catalogue. The spec (§6) treats it as external, so a foreign consumer ignores it.
-- **Semantic search needs an embedding endpoint.** A local Ollama or LM Studio server works without a key and keeps text on the machine ([Local embeddings](https://rierek.github.io/okf-cli/features/local-embeddings/)); the default is Voyage with `VOYAGE_API_KEY`. Without an endpoint `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
+- **Semantic search needs an embedding endpoint.** A local Ollama or LM Studio server works without a key and keeps text on the machine ([Local embeddings](https://rierek.github.io/okf-cli/features/local-embeddings/)); the default is Voyage with `VOYAGE_API_KEY`. Without the key, or with an unreachable endpoint, `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
 - **Not a memory layer, no cloud sources.** okf-cli stores curated context in files. It has no connector for BigQuery or Knowledge Catalog.
-- **Catalogue rules beyond the spec.** On a single bundle `okf check` runs only the `okf/*` rules, which map to `validate.py` codes (`okf rule` lists them). In a catalogue the `kc/*` rules (ctx, sync, canon blocks) run too; each finding names its `profile` (`OKF` or `local`), and `--ignore 'kc/*'` leaves the spec rules.
+- **Catalogue rules beyond the spec.** On a single bundle `okf check` runs only the `okf/*` rules; nearly all map to a `validate.py` code (`okf rule` lists them). In a catalogue the `kc/*` rules (type and tag registration, link and asset checks, ctx, sync, canon blocks) run too, except on external bundles; each finding names its `profile` (`OKF` or `local`), and `--ignore 'kc/*'` leaves the spec rules.
 - **Platforms.** macOS and Linux (`amd64`, `arm64`) via Homebrew or release binary; Windows (`amd64`) as release binary, `okf install` untested there. Binaries are not signed or notarised.
-- **Binary name.** `okf` is also the binary of W4G1/okf, superops-team/okf, okf-ingest and OKF Agent Memory; Homebrew links `okf-cli` as an unambiguous name.
+- **Binary name.** `okf` is also the binary name of other OKF tools (for example W4G1/okf and OKF Agent Memory); Homebrew links `okf-cli` as an unambiguous name.
 
 Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 

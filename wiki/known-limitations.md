@@ -13,7 +13,7 @@ Checked on okf-cli 0.3.1, 2026-12-07.
 
 ## Open limitations
 
-- [28w3] `okf install` is not tested on Windows and finds no command through `PATHEXT`. Workaround: register the MCP server and skill by hand.
+- [x6ty] `okf install` is not tested on Windows and finds no command through `PATHEXT`. Workaround: register the MCP server and skill by hand.
 - [cwyx] The frontmatter writer refuses shapes it cannot patch (lone CR, flow-mapping or null root, anchor/alias/tag on the edited value, comment in a flow list, other shapes, ctx edits, huge ctx positions, non-scalar keys); the former Python CLI wrote them. Exit 2 with `<path>: <reason>`, file untouched. Workaround: edit the file by hand.
 - [n760] One refused file ends the whole run of `merge-tags`, `remove-tags`, `normalize-tags` and `migrate`, a dry run too. Workaround: repair or move the file, then rerun.
 - [xhfi] The parser refuses frontmatter that the former Python CLI read (`\/` escape, unusual anchor names, empty keys, U+0085, U+2028, U+2029). Workaround: replace the character or form.
