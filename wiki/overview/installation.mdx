@@ -20,7 +20,7 @@ Pick one channel:
     The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`.
   </TabItem>
   <TabItem label="Release binary">
-    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.
+    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64`, `okf-linux-arm64` and `okf-windows-amd64.exe`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform. On Windows, download `okf-windows-amd64.exe` and put it on your `PATH`; `okf install` is not tested on Windows.
 
     ```bash title="Terminal"
     mkdir -p ~/.local/bin
@@ -36,7 +36,7 @@ Pick one channel:
     :::
 
     :::caution
-    Nothing in the repository states that the macOS binaries are signed or notarised [c0mc]. The release workflow does not run a built binary before upload [dqq5]. Run `okf --help` on the downloaded file before you rely on it.
+    The release workflow runs the linux-amd64 binary before upload; the other binaries are cross-built and run in CI only for the host platforms (Linux, macOS, Windows smoke). The macOS binaries are not signed and not notarised; a binary downloaded with a browser carries the quarantine attribute — remove it with `xattr -d com.apple.quarantine okf-darwin-arm64`. Homebrew installs need no step.
     :::
   </TabItem>
   <TabItem label="go install">

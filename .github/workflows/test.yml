@@ -37,3 +37,26 @@ jobs:
         run: just go-find-smoke
       - name: Arbeitsbaum sauber (Tests hinterlassen keine Reste)
         run: git diff --exit-code && test -z "$(git status --porcelain)"
+  # Build and smoke only: the Go suite assumes POSIX paths.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # CRLF would change the frontmatter bytes of the fixtures; set before checkout.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Build okf.exe
+        run: CGO_ENABLED=0 go build -C go -trimpath -o ../okf.exe ./cmd/okf
+      - name: Smoke
+        run: |
+          set -euo pipefail
+          ./okf.exe --version | grep -q '^okf-cli '
+          hits="$(./okf.exe --root tests/catalogue find recipe)"
+          grep -q "^find: [1-9]" <<<"$hits"
+          ./okf.exe --root tests/catalogue index > /dev/null

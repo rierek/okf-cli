@@ -57,15 +57,6 @@ func Init() {
 	os.Stderr = duplicate(2, os.Stderr, "/dev/stderr")
 }
 
-func duplicate(fd int, original *os.File, name string) *os.File {
-	dup, err := syscall.Dup(fd)
-	if err != nil {
-		return original
-	}
-	syscall.CloseOnExec(dup)
-	return os.NewFile(uintptr(dup), name)
-}
-
 // Exit is the exit status of the process once the command ended with code: code, unless the output
 // was lost, then 120 after one line on stderr.
 func Exit(code int) int {

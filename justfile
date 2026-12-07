@@ -27,19 +27,29 @@ go-test:
 go-build:
     CGO_ENABLED=0 go build -C {{go_dir}} -trimpath -buildvcs=false -o {{go_out}} ./cmd/okf
 
-# Release artefacts in dist/: okf-<os>-<arch> for the four platforms, okf-skill.tar.gz (skills/okf of HEAD, uncommitted skill changes do not ship), SHA256SUMS; go/bin/okf is the host build afterwards
+# Release artefacts in dist/: okf-<os>-<arch> (okf-windows-amd64.exe on Windows) for the five platforms, okf-skill.tar.gz (skills/okf of HEAD, uncommitted skill changes do not ship), SHA256SUMS; go/bin/okf is the host build afterwards
 dist:
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf dist && mkdir dist
-    for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
-      GOOS="${target%/*}" GOARCH="${target#*/}" just go-build
-      cp {{go_dir}}/{{go_out}} "dist/okf-${target%/*}-${target#*/}"
+    for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
+      os="${target%/*}"
+      GOOS="$os" GOARCH="${target#*/}" just go-build
+      cp {{go_dir}}/{{go_out}} "dist/okf-${os}-${target#*/}$([ "$os" = windows ] && echo .exe)"
     done
     git archive --format=tar.gz --prefix=okf/ -o dist/okf-skill.tar.gz HEAD:skills/okf
     if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
     (cd dist && $sum okf-* > SHA256SUMS)
     just go-build
+
+# Run the dist binary of this host (after `just dist`): --version and a find on the fixture catalogue with an empty PATH
+dist-smoke:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$PWD/dist/okf-$(go env GOOS)-$(go env GOARCH)"
+    "$bin" --version | grep -q '^okf-cli '
+    hits="$(env -i PATH="$(mktemp -d)" "$bin" --root {{fixture_catalogue}} find recipe)"
+    grep -q "^find: [1-9]" <<<"$hits" || { echo "$bin find printed no hits: $hits" >&2; exit 1; }
 
 # `okf find` mit einem PATH ohne python3 und uv: das Binary braucht keine Laufzeitumgebung (R-01); verlangt Treffer
 go-find-smoke: go-build
