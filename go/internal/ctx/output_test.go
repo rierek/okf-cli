@@ -1,10 +1,14 @@
 package ctx_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rierek/okf-cli/go/internal/okferr"
+	"github.com/rierek/okf-cli/go/internal/stdio"
 )
 
 // outputRoot is a catalogue with the ctx `s` (one required, one reference entry) and one page that
@@ -93,5 +97,27 @@ func TestCtxOutputRename(t *testing.T) {
 	if !strings.Contains(got, "\nctx rename: moved 1 concept, ") || !strings.HasSuffix(got, "\nNext: okf ctx show t\n") ||
 		strings.Count(got, "Next:") != 1 {
 		t.Errorf("rename:\n%s", got)
+	}
+}
+
+// A dead required entry is a non-conformant result (exit class 4), whichever verb meets it.
+func TestCtxDeadEntryExitsFour(t *testing.T) {
+	root := outputRoot(t)
+	if err := os.Remove(filepath.Join(root, "own/a.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"show", "s"}, {"read", "s"}, {"check"}} {
+		parsed, err := testApp().Parse(append([]string{"ctx"}, args...))
+		if err != nil {
+			t.Fatalf("parse %v: %v", args, err)
+		}
+		var out bytes.Buffer
+		saved := stdio.Writer
+		stdio.Writer = &out
+		_, err = parsed.Handler(root, parsed.Args)
+		stdio.Writer = saved
+		if err == nil || okferr.As(err).Code() != 4 {
+			t.Errorf("ctx %v: error %v, want exit class 4", args, err)
+		}
 	}
 }

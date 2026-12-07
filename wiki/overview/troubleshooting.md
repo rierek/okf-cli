@@ -34,7 +34,7 @@ Remove the stale launcher (`brew upgrade okf-cli`, `pipx uninstall okf-cli`, `uv
 
 **`source not found: …/skills/okf`.** The binary has no `skills/okf` next to it, as with a lone release binary. Install with Homebrew, or from a clone and run `go/bin/okf install`. The MCP and shell steps do not need it.
 
-A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
+A blocked plan exits 1 and ends with `install: <N> step(s) blocked or failed: <group subject>, …`, which names each blocked step. Read the plan above that line, or run `okf install --json` and look for `steps[].status` = `BLOCKED`.
 
 ## The MCP server starts the wrong binary or none
 

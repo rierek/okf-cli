@@ -120,10 +120,10 @@ shell
 
 install: would change 3 steps, 1 step blocked or failed, read the marked lines above
 Next: okf install --only zsh,claude --apply
-install failed with exit code 1
+install: 1 step blocked or failed: skills claude
 ```
 
-A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line.
+A blocked plan exits 1 and ends with `install: <N> step(s) blocked or failed: <group subject>, …`, which names each blocked step. Read the plan above that line.
 
 ## Update and uninstall
 

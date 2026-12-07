@@ -3,6 +3,8 @@ package tagwrite_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 const tagsOutputFM = "---\ntype: Note\ntags:\n  - alpha\n  - beta\n---\n"
@@ -42,6 +44,9 @@ func TestTagsValidateNamesTheNextRegistration(t *testing.T) {
 	out, err := runErr(t, tagsOutputRoot(t), "tags", "--validate", "alpha", "newtag", "other")
 	if err == nil {
 		t.Fatal("unknown tags did not end non_conformant")
+	}
+	if code := okferr.As(err).Code(); code != 4 {
+		t.Errorf("tags --validate exit code = %d, want 4", code)
 	}
 	want := "Tag     Status\nalpha   ok\nnewtag  missing\nother   missing\ntags: 3 tags checked, 2 unknown\n" +
 		"Next: okf tags --register newtag \"<description>\"\n"

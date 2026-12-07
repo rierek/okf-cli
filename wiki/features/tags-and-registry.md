@@ -120,7 +120,7 @@ Register every tag in `TAGS.md`. Run `okf tags --validate` in CI: an unregistere
 
 ## Limits
 
-- `tags --validate` exits 4. The `--help` text says 1 [irxe].
+- `tags --validate` exits 4 when a tag is unregistered.
 - `tags --register` then tries to embed the new tag with the endpoint and model of `[embedding]` in the user config (see [Configuration](/okf-cli/reference/configuration/)) and reports `auto-embedded N new tags (<model>)`. If the endpoint does not answer, it warns `auto-embed skipped for N new tags (<cause>)` and names `okf build-tagvec --produce` as the remedy. The tag is registered anyway. `okf build-tagvec --produce` embeds the missing tags or concepts with the same endpoint; it has no `--model` option and fails with a message that names the variable when `key_env` is unset.
 
 ## Reference

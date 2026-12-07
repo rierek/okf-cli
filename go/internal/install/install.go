@@ -16,7 +16,6 @@ package install
 import (
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/cli"
@@ -284,10 +283,10 @@ func run(c *ctx, a *cli.Args) (any, error) {
 	if apply {
 		execute(steps)
 	}
-	code := 0
+	var bad []string
 	for _, s := range steps {
 		if s.status == "blocked" || s.status == "failed" {
-			code = 1
+			bad = append(bad, s.group+" "+s.subject)
 		}
 	}
 	if !a.JSON {
@@ -295,8 +294,9 @@ func run(c *ctx, a *cli.Args) (any, error) {
 	}
 	nextStep(a, steps, apply)
 	data := report(c, steps, apply, un)
-	if code != 0 {
-		return nil, okferr.WithResult(okferr.Internal, "install failed with exit code "+strconv.Itoa(code), data)
+	if len(bad) > 0 {
+		return nil, okferr.WithResult(okferr.Internal,
+			"install: "+textout.Plural(len(bad), "step", "steps")+" blocked or failed: "+strings.Join(bad, ", "), data)
 	}
 	return data, nil
 }
