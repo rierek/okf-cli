@@ -87,7 +87,7 @@ kc/ctx/empty-description (warning, 1)
 
 ## Limits
 
-- A dead entry, a path that no longer exists, makes `ctx show` print `[DEAD]` and the warning `this list is incomplete`, and the exit code is 4. The `--help` text of `ctx show`, `ctx read`, `ctx check` and `ctx edit` says exit 1 [vf2r]. Script against 4.
+- A dead entry, a path that no longer exists, makes `ctx show` print `[DEAD]` and the warning `this list is incomplete`, and the exit code is 4. The `--help` text of `ctx show`, `ctx read`, `ctx check` and `ctx edit` says the same.
 
   ```text title="okf --root <catalogue> ctx show legacy (excerpt)"
     3. [DEAD] <catalogue>/handbook/ops/gone.md

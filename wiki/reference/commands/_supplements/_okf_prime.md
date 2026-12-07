@@ -1,4 +1,4 @@
-`okf prime` onboards an agent in one call. Its first line names the build and the spec version, the same line as `okf --version` (for example `okf-cli 0.3.0 (OKF spec 0.3)`). Then follow the usage guide, command directory, the `find` reference, the state of the catalogue and the bundle TOC. It takes no topic: `okf prime <topic>` is an unknown argument and exits non-zero.
+`okf prime` onboards an agent in one call. Its first line names the build and the spec version, the same line as `okf --version` (for example `okf-cli 0.3.1 (OKF spec 0.3)`). Then follow the usage guide, command directory, the `find` reference, the state of the catalogue and the bundle TOC. It takes no topic: `okf prime <topic>` is an unknown argument and exits non-zero.
 
 ## Project language
 

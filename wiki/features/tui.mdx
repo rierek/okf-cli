@@ -17,7 +17,7 @@ The recordings below show each pressed key in a small box at the bottom right. T
 
 ## Start
 
-Change into a catalogue and run `okf tui`. It takes the root as `okf find` does: `--root`, then `--global`, then the nearest catalogue above the current directory, then `root` in the user config. Without a root it prints the message of `okf find` and exits with code 3.
+Change into a catalogue and run `okf tui`. It takes the root as `okf find` does: `--root`, then `--global`, then the nearest catalogue above the current directory, then the nearest bundle above it that declares `okf_version`, then `root` in the user config. Without a root it prints the message of `okf find` and exits with code 3.
 
 ```text title="Start the TUI"
 $ cd ~/Knowledge-Catalogue

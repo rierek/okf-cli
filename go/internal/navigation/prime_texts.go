@@ -13,8 +13,9 @@ const primeIntro = "# OKF Knowledge Catalogue — agent onboarding\n" +
 	"okf-cli is a persistent context layer, not a memory layer: https://rierek.github.io/okf-cli/about/context-layer/\n" +
 	"\n" +
 	"Every invocation needs `--root <catalogue>`; without it the CLI searches cwd and\n" +
-	"its ancestors for a catalogue marker and fails if it finds none. It never falls\n" +
-	"back to its own script directory.\n" +
+	"its ancestors for a catalogue marker or a bundle whose root index.md declares\n" +
+	"okf_version, then uses the configured root, and fails if it finds none. It never\n" +
+	"falls back to its own script directory.\n" +
 	"\n" +
 	"## Retrieve — by command, not by blind grep\n" +
 	"\n" +

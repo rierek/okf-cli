@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
-	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/spec"
 )
@@ -340,14 +339,6 @@ func isLegacy(version string) bool {
 
 // HasRootFrontmatter reports a root index.md that opens a frontmatter block.
 func HasRootFrontmatter(root string) bool {
-	names, err := catalogue.RealFS.ListDir(root)
-	if err != nil {
-		return false
-	}
-	name, ok := catalogue.FindReservedName(names, "index.md")
-	if !ok {
-		return false
-	}
-	text, err := catalogue.ReadFile(catalogue.Join(root, name))
-	return err == nil && frontmatter.Read(text).Head != ""
+	doc, ok := catalogue.RootIndex(root)
+	return ok && doc.Head != ""
 }

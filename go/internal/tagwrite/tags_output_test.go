@@ -3,6 +3,8 @@ package tagwrite_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/rierek/okf-cli/go/internal/okferr"
 )
 
 const tagsOutputFM = "---\ntype: Note\ntags:\n  - alpha\n  - beta\n---\n"
@@ -43,6 +45,9 @@ func TestTagsValidateNamesTheNextRegistration(t *testing.T) {
 	if err == nil {
 		t.Fatal("unknown tags did not end non_conformant")
 	}
+	if code := okferr.As(err).Code(); code != 4 {
+		t.Errorf("tags --validate exit code = %d, want 4", code)
+	}
 	want := "Tag     Status\nalpha   ok\nnewtag  missing\nother   missing\ntags: 3 tags checked, 2 unknown\n" +
 		"Next: okf tags --register newtag \"<description>\"\n"
 	if out != want {
@@ -79,5 +84,16 @@ func TestNormalizeTagsPreviewNamesApply(t *testing.T) {
 	out := run(t, root, "normalize-tags")
 	if !strings.HasSuffix(out, "normalize-tags: 1 file would be rewritten, 0 unparseable\nNext: okf normalize-tags --apply\n") {
 		t.Errorf("normalize-tags:\n%s", out)
+	}
+}
+
+func TestTagVerbsNameAnUnparseableFile(t *testing.T) {
+	root := tagsOutputRoot(t)
+	writeAll(t, root, map[string]string{"b/broken.md": "---\n: [\n---\n"})
+	out := run(t, root, "merge-tags", "beta", "--into", "alpha")
+	for _, want := range []string{"unparseable", "b/broken.md", "1 unparseable"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q:\n%s", want, out)
+		}
 	}
 }

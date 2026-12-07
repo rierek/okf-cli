@@ -17,10 +17,10 @@ Pick one channel:
     brew install rierek/tap/okf-cli
     ```
 
-    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`.
+    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`. Homebrew also links `okf-cli`, the same binary under a name no other OKF tool uses; use it in scripts and MCP configs where `okf` is ambiguous.
   </TabItem>
   <TabItem label="Release binary">
-    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.
+    A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64`, `okf-linux-arm64` and `okf-windows-amd64.exe`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform. On Windows, download `okf-windows-amd64.exe`, rename it to `okf.exe` and put it on your `PATH`; `okf install` is not tested on Windows [x6ty].
 
     ```bash title="Terminal"
     mkdir -p ~/.local/bin
@@ -36,7 +36,7 @@ Pick one channel:
     :::
 
     :::caution
-    Nothing in the repository states that the macOS binaries are signed or notarised [c0mc]. The release workflow does not run a built binary before upload [dqq5]. Run `okf --help` on the downloaded file before you rely on it.
+    The release workflow runs the linux-amd64 binary before upload; the other binaries are cross-built and run in CI only for the host platforms (Linux, macOS, Windows smoke). The macOS binaries are not signed and not notarised; a binary downloaded with a browser carries the quarantine attribute — remove it with `xattr -d com.apple.quarantine okf-darwin-arm64`. Homebrew installs need no step.
     :::
   </TabItem>
   <TabItem label="go install">
@@ -78,7 +78,7 @@ okf --version
 `okf --version` prints one line: the okf-cli build and the OKF spec version it implements.
 
 ```text title="okf --version"
-okf-cli 0.3.0 (OKF spec 0.3)
+okf-cli 0.3.1 (OKF spec 0.3)
 ```
 
 `okf --help` starts like this (macOS arm64):
@@ -88,7 +88,7 @@ usage: okf [-h] [--root ROOT] [--global] [--as-of INSTANT] [--version]
            {adopt,archive,build-index,build-semantic-index,check,ctx,find,...} ...
 
 okf — navigation, search and maintenance for an OKF Knowledge Catalogue.
-This is okf-cli 0.3.0 (OKF spec 0.3).
+This is okf-cli 0.3.1 (OKF spec 0.3).
 ```
 
 ## Register okf with agents and shells (optional)
@@ -120,10 +120,10 @@ shell
 
 install: would change 3 steps, 1 step blocked or failed, read the marked lines above
 Next: okf install --only zsh,claude --apply
-install failed with exit code 1
+install: 1 step blocked or failed: skills claude
 ```
 
-A blocked plan exits 1 and ends with `install failed with exit code 1` [fs8c]. Read the plan above that line.
+A blocked plan exits 1 and ends with `install: <N> step(s) blocked or failed: <group subject>, …`, which names each blocked step. Read the plan above that line.
 
 ## Update and uninstall
 

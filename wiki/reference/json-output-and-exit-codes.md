@@ -33,7 +33,7 @@ What `data` holds:
 | `read` | `{"path", "text", "tier", "staleness"}` |
 | `toc` | `{"path", "title", "type", "headings": [{"level", "text"}]}` |
 | `tags` | `{"tags": [{"tag", "count"}]}` |
-| `check` | `{"findings": [{rule, severity, path, message, spec, fix}], "summary": [{rule, severity, count, fix}]}` |
+| `check` | `{"findings": [{rule, severity, path, message, spec, profile, fix}], "summary": [{rule, severity, profile, count, fix}]}` |
 | `sync-status` | `{"blocks": [...], "totals": {...}}` |
 | `migrate` | `{"applied", "steps", "files", "verified", "findings", "status_mapping", "read_only"}` |
 
@@ -83,11 +83,6 @@ Observed runs of the error classes on commands that mutate or check a catalogue 
 | `sync-insert` | block not found | 3 |
 | `rewrite-path` | `old` matches nothing | 0, empty `files` |
 
-Known deviations from the help text:
-
-- `tags --validate` and the ctx verbs `show`, `read`, `check`, `edit` exit 4 where the help says 1 [irxe] [vf2r].
-- A blocked `install` plan exits 1 with a generic message [fs8c].
-
 ## Failures
 
 A failure prints the same envelope with `ok: false`. When the failure carries a result, it stays in `data`; otherwise `data` is `null`. The exit code equals `error.code`.
@@ -104,7 +99,7 @@ Failure with data (`check`, shortened):
 
 ```text
 $ okf check recipes --json
-{"command": "check", "ok": false, "data": {"findings": [{"rule": "kc/asset/placement", "severity": "error", "path": "recipes/shopping.txt", "message": "non-md file outside assets/", "spec": "", "fix": "Move the asset into `assets/`."}, ...], "summary": [...]}, "warnings": [], "next": "okf migrate", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+{"command": "check", "ok": false, "data": {"findings": [{"rule": "kc/asset/placement", "severity": "error", "path": "recipes/shopping.txt", "message": "non-md file outside assets/", "spec": "", "profile": "local", "fix": "Move the asset into `assets/`."}, ...], "summary": [...]}, "warnings": [], "next": "okf migrate", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
 [exit 4]
 ```
 

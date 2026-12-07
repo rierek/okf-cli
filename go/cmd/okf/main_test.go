@@ -108,3 +108,33 @@ func TestNoMarkerNoteOnlyForAssumedBundle(t *testing.T) {
 		}
 	}
 }
+
+// A bundle that declares okf_version wins over the configured root when no --root is given.
+func TestDeclaredBundleInCwdWinsOverConfiguredRoot(t *testing.T) {
+	bundle, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, cfg := t.TempDir(), t.TempDir()
+	for p, text := range map[string]string{
+		filepath.Join(bundle, "index.md"):        "---\nokf_version: \"0.3\"\n---\n",
+		filepath.Join(bundle, "a.md"):            "---\ntype: Note\n---\nx\n",
+		filepath.Join(cfg, "okf", "config.toml"): "root = \"" + other + "\"\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Chdir(bundle)
+	var out bytes.Buffer
+	saved := stdio.Writer
+	stdio.Writer = &out
+	defer func() { stdio.Writer = saved }()
+	if code := run([]string{"list", "--where", "type = Note", "--json"}); code != 0 || !strings.Contains(out.String(), `"a"`) {
+		t.Errorf("exit %d\n%s", code, out.String())
+	}
+}

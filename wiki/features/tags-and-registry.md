@@ -85,7 +85,7 @@ Next: okf --root <catalogue> merge-tags misc --into food --apply
 [exit 0]
 ```
 
-Nothing is written until you add `--apply`. A file whose frontmatter does not parse is not a concept, so the merge leaves it alone without naming it [sh4s]; `okf check` reports it.
+Nothing is written until you add `--apply`. A file whose frontmatter does not parse is left alone; the merge names it on an `unparseable` line and counts it, and `okf check` reports it.
 
 ### Registry conversion preview
 
@@ -120,7 +120,7 @@ Register every tag in `TAGS.md`. Run `okf tags --validate` in CI: an unregistere
 
 ## Limits
 
-- `tags --validate` exits 4. The `--help` text says 1 [irxe].
+- `tags --validate` exits 4 when a tag is unregistered.
 - `tags --register` then tries to embed the new tag with the endpoint and model of `[embedding]` in the user config (see [Configuration](/okf-cli/reference/configuration/)) and reports `auto-embedded N new tags (<model>)`. If the endpoint does not answer, it warns `auto-embed skipped for N new tags (<cause>)` and names `okf build-tagvec --produce` as the remedy. The tag is registered anyway. `okf build-tagvec --produce` embeds the missing tags or concepts with the same endpoint; it has no `--model` option and fails with a message that names the variable when `key_env` is unset.
 
 ## Reference

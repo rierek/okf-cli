@@ -16,19 +16,19 @@ Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge ba
 ## Install
 
 ```bash
-brew install rierek/tap/okf-cli   # prebuilt binary and agent skill, no toolchain
-okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
+brew install rierek/tap/okf-cli   # installs okf and the same binary as okf-cli
+okf --version                     # okf-cli 0.3.1 (OKF spec 0.3)
 okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
 
 Other channels:
 
 - `go install github.com/rierek/okf-cli/go/cmd/okf@latest` (Go 1.26 or newer, without the agent skill).
-- Release binaries for macOS and Linux (`amd64`, `arm64`) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
+- Release binaries for macOS and Linux (`amd64`, `arm64`) and Windows (`amd64`, `okf-windows-amd64.exe`; rename it to `okf.exe`; `okf install` is not tested on Windows) with `SHA256SUMS` and provenance. Check: `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
-See [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build.
+See [Installation](https://rierek.github.io/okf-cli/overview/installation/).
 
-The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
+The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory. Homebrew also links `okf-cli`, the same binary under a name no other OKF tool uses.
 
 ## Quick start
 
@@ -42,7 +42,7 @@ okf --root bundles/acme_retail prime            # onboarding text for an agent s
 okf mcp                                         # MCP server on stdio
 ```
 
-Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
+Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child). Without a marker, a bundle whose root index.md declares `okf_version` is used. Then okf falls back to the `root` in `~/.config/okf/config.toml`. A bundle without `okf_version` needs `--root`. Where nothing is found, the command exits with code 3 and asks for `--root`.
 
 Link and path forms follow the 0.3 rules: a `/x` path is relative to the bundle root, and `okf migrate` upgrades a 0.2 bundle.
 
@@ -103,12 +103,13 @@ Each rule names its spec section; `okf rule <rule-id>` prints it with the `valid
 
 ## Limitations
 
-- **Root choice.** The catalogue root is not inferred from a bundle (see Quick start). With a configured `root`, a command run inside a bundle works on that catalogue unless you pass `--root`.
+- **Undeclared bundles need `--root`.** okf finds a catalogue (marker) or a bundle whose root `index.md` declares `okf_version` above the working directory; a 0.2 or undeclared bundle needs `--root` (then `okf migrate`).
 - **Cross-bundle links.** A link `../<bundle>/x.md` is an edge of the catalogue. The spec (§6) treats it as external, so a foreign consumer ignores it.
-- **Semantic search is optional and needs a network endpoint.** The default is Voyage and needs `VOYAGE_API_KEY`; any OpenAI-compatible endpoint works. Without a key `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
+- **Semantic search needs an embedding endpoint.** A local Ollama or LM Studio server works without a key and keeps text on the machine ([Local embeddings](https://rierek.github.io/okf-cli/features/local-embeddings/)); the default is Voyage with `VOYAGE_API_KEY`. Without the key, or with an unreachable endpoint, `build-semantic-index` exits 0 and writes nothing. BM25 search is local.
 - **Not a memory layer, no cloud sources.** okf-cli stores curated context in files. It has no connector for BigQuery or Knowledge Catalog.
-- **Rules without a `validate.py` code.** The `kc/*` rules (ctx, sync, canon blocks) extend the spec and have no reference result to compare with.
-- **Platforms.** macOS and Linux.
+- **Catalogue rules beyond the spec.** On a single bundle `okf check` runs only the `okf/*` rules; nearly all map to a `validate.py` code (`okf rule` lists them). In a catalogue the `kc/*` rules (type and tag registration, link and asset checks, ctx, sync, canon blocks) run too, except on external bundles; each finding names its `profile` (`OKF` or `local`), and `--ignore 'kc/*'` leaves the spec rules.
+- **Platforms.** macOS and Linux (`amd64`, `arm64`) via Homebrew or release binary; Windows (`amd64`) as release binary, `okf install` untested there. Binaries are not signed or notarised.
+- **Binary name.** `okf` is also the binary name of other OKF tools (for example W4G1/okf and OKF Agent Memory); Homebrew links `okf-cli` as an unambiguous name.
 
 Open defects with workarounds: [Known limitations](wiki/known-limitations.md).
 
