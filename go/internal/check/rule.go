@@ -79,9 +79,9 @@ func runRule(_ string, a *cli.Args) (any, error) {
 	rows := make([][]string, len(list))
 	for i := range list {
 		r := &list[i]
-		rows[i] = []string{r.ID, paint(r.Severity), dash(r.Spec), dash(r.Code), r.Summary}
+		rows[i] = []string{r.ID, paint(r.Severity), r.profile(), dash(r.Spec), dash(r.Code), r.Summary}
 	}
-	stdio.Print(textout.Table([]string{"Rule", "Severity", "Spec", "Code", "Summary"}, rows))
+	stdio.Print(textout.Table([]string{"Rule", "Severity", "Profile", "Spec", "Code", "Summary"}, rows))
 	stdio.Printf("rule: %s\n", textout.Plural(len(list), "rule", "rules"))
 	envelope.Next("okf rule <id>")
 	return nil, nil
