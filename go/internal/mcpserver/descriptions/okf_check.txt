@@ -1,3 +1,4 @@
 Conformance scan against OKF spec 0.3 (config-aware TYPES). Returns {findings}: a list of
-{rule, severity, path, message}, rule an okf/ or kc/ ID, severity error or
-warning; rules matched by the catalogue's .okf.toml ignore_rules are left out.
+{rule, severity, path, message, spec, profile, fix}, rule an okf/ or kc/ ID, profile OKF
+(spec rule) or local (catalogue rule), severity error or warning; rules matched by the
+catalogue's .okf.toml ignore_rules are left out.

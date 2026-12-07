@@ -57,7 +57,7 @@ A lone release binary installs the MCP server and shell completion. The skill li
 
 `okf mcp` is the MCP server: it speaks MCP on stdin and stdout, needs no catalogue and no other program. Each tool runs the `okf` executable with `--json` and returns the `data`, `warnings` and `next` of the envelope. Correctness stays in the binary. `okf install` registers `<okf> mcp` with every agent; an entry of an older okf version shows as an update and is replaced.
 
-- 21 tools. Every tool takes `root` (catalogue path; default: search upward from the server's working directory, then `~/.config/okf/config.toml`) and `use_global`. Passing both fails with `invalid_input`.
+- 21 tools. Every tool takes `root` (catalogue path; default: search upward from the server's working directory for a catalogue or a bundle that declares `okf_version`, then `~/.config/okf/config.toml`) and `use_global`. Passing both fails with `invalid_input`.
 - Each tool starts the `okf` executable that runs `okf mcp`, never `uv` or Python.
 - A result longer than `OKF_MCP_MAX_CHARS` (default `120000`) is an error that asks the caller to narrow the call.
 - Not exposed as tools: `verify`, `migrate`, `archive`, `merge-tags`, `normalize-tags`, `remove-tags`, `registry convert`, `fix-*`, `rewrite-path`, `visualize`, `recent` and the `ctx` write verbs.

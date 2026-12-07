@@ -20,13 +20,15 @@ flowchart TD
     G -- no --> R{--root?}
     R -- yes --> D[that path]
     R -- no --> W[nearest catalogue above the working directory]
-    W -- none found --> C
+    W -- none found --> B[nearest bundle above it that declares okf_version]
+    B -- none found --> C
 ```
 
 1. `--root <path>` uses that catalogue.
 2. Otherwise okf walks up from the working directory and uses the nearest catalogue.
-3. Otherwise it reads `root` from `~/.config/okf/config.toml`.
-4. `--global` skips steps 1 and 2 and uses the config root.
+3. Otherwise it uses the nearest bundle above the working directory whose root `index.md` declares `okf_version`.
+4. Otherwise it reads `root` from `~/.config/okf/config.toml`.
+5. `--global` skips steps 1 to 3 and uses the config root.
 
 ```toml title="~/.config/okf/config.toml"
 root = "~/knowledge"
