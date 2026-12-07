@@ -19,7 +19,7 @@ See [Terminal UI](/okf-cli/features/tui/) for a tour with recordings that show e
 okf [--root ROOT | --global] tui
 ```
 
-`okf tui` takes the catalogue root exactly as `okf find` does, see [Configuration](/okf-cli/reference/configuration/): `--root`, then `--global`, then the nearest catalogue above the current directory, then `root` of `~/.config/okf/config.toml`.
+`okf tui` takes the catalogue root exactly as `okf find` does, see [Configuration](/okf-cli/reference/configuration/): `--root`, then `--global`, then the nearest catalogue above the current directory, then the nearest bundle above it that declares `okf_version`, then `root` of `~/.config/okf/config.toml`.
 
 - `okf tui` without `--root` opens the root `okf find` would use from the same directory.
 - `okf --root <dir> tui` opens `<dir>`.
@@ -402,4 +402,4 @@ okf tui || { echo "okf tui exited with $?"; read -r _; }
 """
 ```
 
-The popup starts in the directory of the focused pane, so `okf tui` finds the catalogue above it, or the `root` of the user config. Pick any free key. Without a root `okf tui` prints its message and exits with code 3; the last line of the command keeps the popup open until you press enter, so you can read the message.
+The popup starts in the directory of the focused pane, so `okf tui` finds the catalogue or declared bundle above it, or the `root` of the user config. Pick any free key. Without a root `okf tui` prints its message and exits with code 3; the last line of the command keeps the popup open until you press enter, so you can read the message.

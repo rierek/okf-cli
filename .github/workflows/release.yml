@@ -5,8 +5,9 @@ name: release
 # dry-run-<sha>, checks its assets and deletes it. It never publishes and never creates a tag,
 # also when started on a tag ref: only the push event publishes.
 # The assets are one okf binary per platform (okf-darwin-arm64, okf-darwin-amd64, okf-linux-amd64,
-# okf-linux-arm64), okf-skill.tar.gz, SHA256SUMS and the provenance, all named in the provenance
-# subjects and in the allowlist of the release job. Job tap pushes the Homebrew formula into the tap.
+# okf-linux-arm64, okf-windows-amd64.exe), okf-skill.tar.gz, SHA256SUMS and the provenance, all named
+# in the provenance subjects and in the allowlist of the release job. Job tap pushes the Homebrew
+# formula into the tap.
 on:
   push:
     tags: ["rel-*"]
@@ -33,6 +34,9 @@ jobs:
       # scripts/brew-local-check.sh.
       - name: Build the release artefacts
         run: just dist
+      # Run before upload: the linux-amd64 binary finds hits with no python3 or uv on PATH
+      - name: Run the linux-amd64 binary
+        run: just dist-smoke
       # base64 of `sha256sum <file>` lines: the subjects of the provenance
       - name: Hash artifacts
         id: hash
@@ -83,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l release-files
-          for binary in okf-darwin-arm64 okf-darwin-amd64 okf-linux-amd64 okf-linux-arm64 okf-skill.tar.gz SHA256SUMS; do
+          for binary in okf-darwin-arm64 okf-darwin-amd64 okf-linux-amd64 okf-linux-arm64 okf-windows-amd64.exe okf-skill.tar.gz SHA256SUMS; do
             test -f "release-files/$binary"
           done
           test -f "release-files/$PROVENANCE"
@@ -104,10 +108,10 @@ jobs:
         run: |
           set -euo pipefail
           gh release view "$TAG" --json isDraft,assets -q '{draft:.isDraft,assets:[.assets[].name]}'
-          # four binaries, skill tarball, checksums, provenance: nothing else may ride along
+          # five binaries, skill tarball, checksums, provenance: nothing else may ride along
           names="$(gh release view "$TAG" --json assets -q '.assets|map(.name)|sort|join(" ")')"
           case "$names" in
-            "SHA256SUMS multiple.intoto.jsonl okf-darwin-amd64 okf-darwin-arm64 okf-linux-amd64 okf-linux-arm64 okf-skill.tar.gz") ;;
+            "SHA256SUMS multiple.intoto.jsonl okf-darwin-amd64 okf-darwin-arm64 okf-linux-amd64 okf-linux-arm64 okf-skill.tar.gz okf-windows-amd64.exe") ;;
             *) echo "unexpected assets: $names" >&2; exit 1 ;;
           esac
           if [ "$GITHUB_EVENT_NAME" = push ]; then

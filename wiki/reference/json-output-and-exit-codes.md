@@ -33,7 +33,7 @@ What `data` holds:
 | `read` | `{"path", "text", "tier", "staleness"}` |
 | `toc` | `{"path", "title", "type", "headings": [{"level", "text"}]}` |
 | `tags` | `{"tags": [{"tag", "count"}]}` |
-| `check` | `{"findings": [{rule, severity, path, message, spec, fix}], "summary": [{rule, severity, count, fix}]}` |
+| `check` | `{"findings": [{rule, severity, path, message, spec, profile, fix}], "summary": [{rule, severity, profile, count, fix}]}` |
 | `sync-status` | `{"blocks": [...], "totals": {...}}` |
 | `migrate` | `{"applied", "steps", "files", "verified", "findings", "status_mapping", "read_only"}` |
 
@@ -99,7 +99,7 @@ Failure with data (`check`, shortened):
 
 ```text
 $ okf check recipes --json
-{"command": "check", "ok": false, "data": {"findings": [{"rule": "kc/asset/placement", "severity": "error", "path": "recipes/shopping.txt", "message": "non-md file outside assets/", "spec": "", "fix": "Move the asset into `assets/`."}, ...], "summary": [...]}, "warnings": [], "next": "okf migrate", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
+{"command": "check", "ok": false, "data": {"findings": [{"rule": "kc/asset/placement", "severity": "error", "path": "recipes/shopping.txt", "message": "non-md file outside assets/", "spec": "", "profile": "local", "fix": "Move the asset into `assets/`."}, ...], "summary": [...]}, "warnings": [], "next": "okf migrate", "error": {"kind": "non_conformant", "code": 4, "message": "non_conformant"}}
 [exit 4]
 ```
 

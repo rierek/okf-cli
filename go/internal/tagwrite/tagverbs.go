@@ -85,7 +85,7 @@ func selectedConcepts(root string, a *cli.Args) ([]concept, []okflink.ReadOnlyCo
 	var out []concept
 	var readOnly []okflink.ReadOnlyCount
 	for _, scope := range scopes {
-		for _, ap := range catalogue.IterConcepts(scope.Path, false) {
+		for _, ap := range catalogue.IterConceptsOrUnparseable(scope.Path, false) {
 			if !filters.HasExpression() { // every concept is selected: skip a read-only one unread
 				if r, ro := layout.ReadOnly(ap); ro {
 					readOnly = okflink.CountReadOnly(readOnly, r)

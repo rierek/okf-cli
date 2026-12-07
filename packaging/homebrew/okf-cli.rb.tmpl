@@ -38,6 +38,7 @@ class OkfCli < Formula
   def install
     bin.install Dir["okf-*"].first => "okf"
     chmod 0755, bin/"okf"
+    bin.install_symlink bin/"okf" => "okf-cli"
     # `okf install` finds its package root as the nearest ancestor of the binary that holds
     # skills/okf/SKILL.md; here that is the keg prefix, next to bin/okf.
     resource("skill").stage { (prefix/"skills/okf").install Dir["*"] }
@@ -54,6 +55,7 @@ class OkfCli < Formula
 
   test do
     assert_match "usage:", shell_output("#{bin}/okf --help")
+    assert_match "okf-cli", shell_output("#{bin}/okf-cli --version")
     # the package root of the binary is the keg: skills/okf sits next to bin/
     assert_path_exists prefix/"skills/okf/SKILL.md"
     # a stub `claude` makes the plan name the MCP command: the keg's own binary, with `mcp`

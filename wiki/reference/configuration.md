@@ -19,14 +19,17 @@ flowchart TD
     R -- yes --> P[PATH, made absolute]
     R -- no --> W[walk up from cwd: marker in the directory or its docs/ child]
     W -- found --> F[that directory]
-    W -- nothing --> U
-    U -- not set --> E[exit 3: no catalogue found]
+    W -- nothing --> B[nearest directory above cwd whose root index.md declares okf_version]
+    B -- found --> F
+    B -- nothing --> U
+    U -- not set --> E[exit 3: no catalogue or declared OKF bundle found]
 ```
 
 1. `--global`: use `root` from the user config, whatever lies above the working directory. `--global` together with `--root` is an error (exit 2: `--global and --root exclude each other`). Without a configured `root` the exit code is 3.
 2. `--root PATH`: a leading `~` is expanded and the path is made absolute. A directory that does not exist is exit 3 (`root not found`).
-3. The nearest catalogue above the working directory. In each directory okf tests the directory itself and its `docs/` child for a marker. A marker is `.okf.toml`, or `SPEC.md` together with `TYPES.md`. The `docs/` child lets you run okf from a repository whose catalogue lives in `<workspace>/docs`.
-4. `root` in the user config.
+3. The nearest catalogue above the working directory. In each directory okf tests the directory itself and its `docs/` child for a marker. A marker is `.okf.toml`, or `SPEC.md` together with `TYPES.md`. The `docs/` child lets you run okf from a repository whose catalogue lives in `<workspace>/docs`. A marker wins at any height.
+4. The nearest bundle above the working directory: a directory whose root `index.md` declares `okf_version`. A bundle without it needs `--root`.
+5. `root` in the user config.
 
 When nothing is found, okf exits 3:
 
@@ -34,7 +37,7 @@ When nothing is found, okf exits 3:
 $ (no user config, cwd=/tmp) okf list ...
 
 [stderr]
-ERROR: no catalogue found in cwd or its ancestors and no root in /tmp/okf-facts/home/.config/okf/config.toml; pass --root <path>
+ERROR: no catalogue or declared OKF bundle found in cwd or its ancestors and no root in /tmp/okf-facts/home/.config/okf/config.toml; pass --root <path>
 [exit 3]
 ```
 

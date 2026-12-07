@@ -13,7 +13,7 @@ Command pages are generated from the command tree by `okf-docgen`. This page lis
 
 | Option | Meaning |
 |---|---|
-| `--root ROOT` | Catalogue root. Default: the nearest catalogue above the current directory. |
+| `--root ROOT` | Catalogue root. Default: the nearest catalogue or declared bundle above the current directory, then the user config. |
 | `--global` | Use the root in `~/.config/okf/config.toml`, even when a catalogue lies above. Not allowed together with `--root` (exit 2). |
 | `--as-of INSTANT` | Read this instant as the current time: staleness, trust, `okf verify`'s `at`. An RFC 3339 date-time with an offset (`2026-12-01T10:00:00Z`) or a date (`2026-12-01`, 00:00:00 UTC). Anything else exits 2. |
 
