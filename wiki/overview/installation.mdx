@@ -17,7 +17,7 @@ Pick one channel:
     brew install rierek/tap/okf-cli
     ```
 
-    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`.
+    The formula installs the prebuilt release binary for your platform and the agent skill. It builds nothing and needs no `go` or `just`. It declares `conflicts_with` for OKF Agent Memory (`okf-memory/tap/okf`), which also installs a binary named `okf`. Homebrew also links `okf-cli`, the same binary under a name no other OKF tool uses; use it in scripts and MCP configs where `okf` is ambiguous.
   </TabItem>
   <TabItem label="Release binary">
     A release carries one binary per platform: `okf-darwin-arm64`, `okf-darwin-amd64`, `okf-linux-amd64` and `okf-linux-arm64`. It also carries the agent skill `okf-skill.tar.gz`, the checksums `SHA256SUMS` and the provenance file `multiple.intoto.jsonl`. Replace `<tag>` with the release tag and pick your platform.

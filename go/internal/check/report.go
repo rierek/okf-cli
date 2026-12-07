@@ -121,16 +121,21 @@ func ReportFindings(findings []Finding, strict, asJSON, advise bool) (any, error
 	if asJSON {
 		rows := make([]pyjson.Obj, len(ordered))
 		for i, f := range ordered {
-			var specSection string
+			var specSection, profile string
 			if r := ruleByID(f.Rule); r != nil {
-				specSection = r.Spec
+				specSection, profile = r.Spec, r.profile()
 			}
 			rows[i] = pyjson.O("rule", f.Rule, "severity", f.Severity, "path", f.Path, "message", f.Message,
-				"spec", specSection, "fix", fixOf(f.Rule))
+				"spec", specSection, "profile", profile, "fix", fixOf(f.Rule))
 		}
 		perRule := make([]pyjson.Obj, len(summary))
 		for i, s := range summary {
-			perRule[i] = pyjson.O("rule", s.rule, "severity", s.severity, "count", s.count, "fix", fixOf(s.rule))
+			var profile string
+			if r := ruleByID(s.rule); r != nil {
+				profile = r.profile()
+			}
+			perRule[i] = pyjson.O("rule", s.rule, "severity", s.severity, "profile", profile, "count", s.count,
+				"fix", fixOf(s.rule))
 		}
 		result := pyjson.O("findings", rows, "summary", perRule)
 		adviseMigrate(summary, advise)

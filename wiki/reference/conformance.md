@@ -67,6 +67,8 @@ A catalogue is a directory of bundles. The specification knows one bundle and sa
 
 A bundle that declares `okf_version: "0.3"` gets the §6 reading and nothing else. A bundle that declares 0.2 or nothing also gets two fallbacks, reported as information or warning so that `okf migrate` can remove the need: a bare path field that holds from the bundle root, and a `/<bundle>/…` link that holds from the catalogue root.
 
+On a single bundle only the `okf/*` rules run; in a catalogue the `kc/*` rules run too, each finding names its `profile`, and `--ignore 'kc/*'` leaves the spec rules.
+
 ## Related
 
 - [Conformance checks](/okf-cli/features/conformance-checks/): output of `okf check` and where the rules run
