@@ -16,7 +16,7 @@ Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge ba
 ## Install
 
 ```bash
-brew install rierek/tap/okf-cli   # prebuilt binary and agent skill, no toolchain
+brew install rierek/tap/okf-cli   # installs okf and the same binary as okf-cli
 okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
 okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
@@ -28,7 +28,7 @@ Other channels:
 
 See [Installation](https://rierek.github.io/okf-cli/overview/installation/). There is no Windows build.
 
-The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory.
+The binary is called `okf`. Other OKF tools install a binary of the same name (for example W4G1/okf and OKF Agent Memory); keep one of them on your `PATH`. The Homebrew formula declares `conflicts_with` for OKF Agent Memory. Homebrew also links `okf-cli`, the same binary under a name no other OKF tool uses.
 
 ## Quick start
 
