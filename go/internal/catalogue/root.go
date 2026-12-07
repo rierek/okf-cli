@@ -11,6 +11,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/rierek/okf-cli/go/internal/frontmatter"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/pytext"
 )
@@ -110,6 +111,35 @@ func HasMarker(dir string) bool {
 		(isFile(filepath.Join(dir, "SPEC.md")) && isFile(filepath.Join(dir, "TYPES.md")))
 }
 
+// RootIndex is the parsed frontmatter of the root index.md of dir (any case of the name); false
+// when dir has no readable index.md.
+func RootIndex(dir string) (frontmatter.Doc, bool) {
+	names, err := RealFS.ListDir(dir)
+	if err != nil {
+		return frontmatter.Doc{}, false
+	}
+	name, ok := FindReservedName(names, "index.md")
+	if !ok {
+		return frontmatter.Doc{}, false
+	}
+	p := Join(dir, name)
+	if !isFile(p) { // a FIFO or device named index.md would block or never end the read
+		return frontmatter.Doc{}, false
+	}
+	text, err := ReadFile(p)
+	if err != nil {
+		return frontmatter.Doc{}, false
+	}
+	return frontmatter.Read(text), true
+}
+
+// IsDeclaredBundle reports a directory whose root index.md frontmatter carries `okf_version`.
+// Frontmatter without it (a Jekyll or Hugo site, an undeclared 0.2 bundle) does not count.
+func IsDeclaredBundle(dir string) bool {
+	doc, ok := RootIndex(dir)
+	return ok && doc.Head != "" && frontmatter.Has(doc.Data(), "okf_version")
+}
+
 // CatalogueRoot resolves the catalogue root (Python catalogue_root).
 //
 // useGlobal (--global) takes the `root` of the user config whatever sits above the working
@@ -117,8 +147,10 @@ func HasMarker(dir string) bool {
 // explicit --root otherwise wins (`~` expanded, then made absolute, even when it does not exist;
 // the caller validates that). Absent --root, the working directory is walked upward for a
 // catalogue marker in the candidate directory or in its `docs/` child (the workspace and repo
-// layout puts the catalogue in `<hull>/docs`); with no marker anywhere the `root` of the user
-// config is used. The result is "" when nothing is found.
+// layout puts the catalogue in `<hull>/docs`); a marker wins at any height. With no marker
+// anywhere, the nearest directory on the way whose root index.md declares `okf_version` is the
+// root (a bundle in cwd wins over the configured root); with none, the `root` of the user config
+// is used. The result is "" when nothing is found.
 func CatalogueRoot(explicit string, useGlobal bool) (string, error) {
 	if useGlobal {
 		if explicit != "" {
@@ -140,6 +172,7 @@ func CatalogueRoot(explicit string, useGlobal bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	bundle := ""
 	for {
 		if HasMarker(d) {
 			return d, nil
@@ -147,8 +180,14 @@ func CatalogueRoot(explicit string, useGlobal bool) (string, error) {
 		if docs := filepath.Join(d, "docs"); HasMarker(docs) {
 			return docs, nil
 		}
+		if bundle == "" && IsDeclaredBundle(d) {
+			bundle = d
+		}
 		parent := filepath.Dir(d)
 		if parent == d {
+			if bundle != "" {
+				return bundle, nil
+			}
 			return ConfiguredRoot()
 		}
 		d = parent

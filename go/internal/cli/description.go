@@ -20,8 +20,9 @@ const topDescription = "okf — navigation, search and maintenance for an OKF Kn
 	"from the command table; this text lists no command by hand.\n" +
 	"\n" +
 	"Catalogue root: --root (a `~` is expanded), else the nearest catalogue above cwd (.okf.toml,\n" +
-	"or SPEC.md plus TYPES.md, also in a docs/ child), else `root` in $XDG_CONFIG_HOME/okf/config.toml\n" +
-	"(default ~/.config/okf/config.toml). --global takes that configured root and skips the search\n" +
+	"or SPEC.md plus TYPES.md, also in a docs/ child), else the nearest bundle above cwd whose root\n" +
+	"index.md declares okf_version, else `root` in $XDG_CONFIG_HOME/okf/config.toml (default\n" +
+	"~/.config/okf/config.toml). --global takes that configured root and skips the search\n" +
 	"above cwd; it excludes --root.\n" +
 	"\n" +
 	"Root detection (OKF spec " + spec.CurrentVersion + "), in this order: a catalogue marker makes the root a catalogue;\n" +

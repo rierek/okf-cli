@@ -89,7 +89,7 @@ func dispatch(p *cli.Parsed) (any, error) {
 	}
 	if root == "" {
 		return nil, okferr.Newf(okferr.NotFound,
-			"ERROR: no catalogue found in cwd or its ancestors and no root in %s; pass --root <path>",
+			"ERROR: no catalogue or declared OKF bundle found in cwd or its ancestors and no root in %s; pass --root <path>",
 			catalogue.UserConfigPath())
 	}
 	if !catalogue.RealFS.IsDir(root) {

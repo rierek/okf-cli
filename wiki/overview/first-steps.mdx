@@ -20,7 +20,8 @@ The output below comes from okf 0.3. It was run with the `okft` test binary agai
    1. `--global`: the `root` key of `~/.config/okf/config.toml`.
    2. `--root PATH`.
    3. The nearest catalogue above the working directory. A directory counts as a catalogue when it holds `.okf.toml`, or `SPEC.md` together with `TYPES.md`.
-   4. The `root` key of the user config.
+   4. The nearest bundle above the working directory: a directory whose root `index.md` declares `okf_version`. A bundle without it needs `--root`.
+   5. The `root` key of the user config.
 
    Copy the test catalogue and change into it. The copy holds `.okf.toml`, so okf finds it from there:
 
@@ -187,7 +188,7 @@ Without `--root`, a directory with no catalogue above it and no `root` in the us
 
 ```text title="No catalogue found"
 $ okf index
-ERROR: no catalogue found in cwd or its ancestors and no root in ~/.config/okf/config.toml; pass --root <path>
+ERROR: no catalogue or declared OKF bundle found in cwd or its ancestors and no root in ~/.config/okf/config.toml; pass --root <path>
 [exit 3]
 ```
 

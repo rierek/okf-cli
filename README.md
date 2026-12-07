@@ -42,7 +42,7 @@ okf --root bundles/acme_retail prime            # onboarding text for an agent s
 okf mcp                                         # MCP server on stdio
 ```
 
-Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child) and then falls back to the `root` in `~/.config/okf/config.toml`. A bundle directory alone is not a marker. Where neither exists, the command exits with code 3 and asks for `--root`.
+Without `--root`, okf looks upwards from the working directory for a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`, also in a `docs/` child). Without a marker, a bundle whose root index.md declares `okf_version` is used. Then okf falls back to the `root` in `~/.config/okf/config.toml`. A bundle without `okf_version` needs `--root`. Where nothing is found, the command exits with code 3 and asks for `--root`.
 
 Link and path forms follow the 0.3 rules: a `/x` path is relative to the bundle root, and `okf migrate` upgrades a 0.2 bundle.
 
