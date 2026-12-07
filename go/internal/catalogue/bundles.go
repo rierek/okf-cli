@@ -226,6 +226,33 @@ func isConceptFile(bundlePath, ap, name string) bool {
 // `assets` are pruned too (every read path; the tag-mutation writers pass false). Each file is read
 // once for its frontmatter.
 func IterConcepts(bundlePath string, pruneStaging bool) iter.Seq2[string, string] {
+	return iterFiles(bundlePath, pruneStaging, isConceptFile)
+}
+
+// isUnparseableFile reports a non-reserved .md file whose frontmatter block does not parse: no
+// concept, but a file a tag write verb must name when it leaves it alone.
+func isUnparseableFile(bundlePath, ap, name string) bool {
+	if !strings.HasSuffix(name, ".md") || IsReserved(name) || strings.HasPrefix(name, ".") || leavesBundle(bundlePath, ap) {
+		return false
+	}
+	text, err := ReadFile(ap)
+	if err != nil {
+		return false
+	}
+	doc := frontmatter.Read(text)
+	return doc.Head != "" && doc.Data() == nil
+}
+
+// IterConceptsOrUnparseable is IterConcepts plus the files with unparseable frontmatter, for the
+// tag write verbs, which must name a file they leave alone.
+func IterConceptsOrUnparseable(bundlePath string, pruneStaging bool) iter.Seq2[string, string] {
+	return iterFiles(bundlePath, pruneStaging, func(bundlePath, ap, name string) bool {
+		return isConceptFile(bundlePath, ap, name) || isUnparseableFile(bundlePath, ap, name)
+	})
+}
+
+// iterFiles walks bundlePath and yields the (id, absolute path) of each file keep accepts.
+func iterFiles(bundlePath string, pruneStaging bool, keep func(bundlePath, ap, name string) bool) iter.Seq2[string, string] {
 	return func(yield func(string, string) bool) {
 		stop := false
 		SortedWalk(bundlePath, func(dirpath string, dirnames, filenames []string) []string {
@@ -234,7 +261,7 @@ func IterConcepts(bundlePath string, pruneStaging bool) iter.Seq2[string, string
 			}
 			for _, fn := range filenames {
 				ap := Join(dirpath, fn)
-				if !isConceptFile(bundlePath, ap, fn) {
+				if !keep(bundlePath, ap, fn) {
 					continue
 				}
 				rel, err := filepath.Rel(bundlePath, ap)

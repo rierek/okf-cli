@@ -81,3 +81,14 @@ func TestNormalizeTagsPreviewNamesApply(t *testing.T) {
 		t.Errorf("normalize-tags:\n%s", out)
 	}
 }
+
+func TestTagVerbsNameAnUnparseableFile(t *testing.T) {
+	root := tagsOutputRoot(t)
+	writeAll(t, root, map[string]string{"b/broken.md": "---\n: [\n---\n"})
+	out := run(t, root, "merge-tags", "beta", "--into", "alpha")
+	for _, want := range []string{"unparseable", "b/broken.md", "1 unparseable"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q:\n%s", want, out)
+		}
+	}
+}
