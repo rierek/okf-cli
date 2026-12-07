@@ -17,7 +17,7 @@ Keywords: Open Knowledge Format, OKF 0.3, persistent context layer, knowledge ba
 
 ```bash
 brew install rierek/tap/okf-cli   # installs okf and the same binary as okf-cli
-okf --version                     # okf-cli 0.3.0 (OKF spec 0.3)
+okf --version                     # okf-cli 0.3.1 (OKF spec 0.3)
 okf install --apply               # MCP server and skill for Claude Code, Codex, opencode, omp, Kimi Code, OpenClaw, Hermes
 ```
 
