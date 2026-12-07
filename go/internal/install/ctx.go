@@ -56,9 +56,9 @@ func (c *ctx) which(name string) string {
 	if path == "" {
 		return ""
 	}
-	for _, dir := range strings.Split(path, ":") {
+	for _, dir := range strings.Split(path, string(os.PathListSeparator)) {
 		fn := pyJoin(dir, name)
-		if exists(fn) && syscall.Access(fn, 1) == nil && !isdir(fn) {
+		if exists(fn) && isExecutable(fn) && !isdir(fn) {
 			return fn
 		}
 	}

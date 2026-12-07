@@ -214,8 +214,7 @@ func writeNew(path string, data []byte) error {
 
 // defaultMode is the mode a plain os.Create gives a file: 0666 without the bits of the umask.
 func defaultMode() os.FileMode {
-	mask := syscall.Umask(0)
-	syscall.Umask(mask)
+	mask := umask()
 	return 0o666 &^ os.FileMode(mask)
 }
 
