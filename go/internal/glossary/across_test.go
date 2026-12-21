@@ -209,3 +209,43 @@ func TestDeclarationCopiesOnly(t *testing.T) {
 		}
 	}
 }
+
+// 0.3.1 read the published copies from the top-level `[published]` table; 0.3.2 reads them from
+// `[register.copies]` and says so once, so a stale config is not silent. Write-guard entries (no
+// .jsonl value) and a root without the table get no note.
+func TestOpenAllNotesAnOldPublishedCopyTable(t *testing.T) {
+	root := acrossHost(t, "", map[string]string{
+		"old/.okf.toml":   "[published]\nham = \"published/ham.jsonl\"\ntem = \"published/tem.jsonl\"\n",
+		"guard/.okf.toml": "[published]\nown = \"/src/own\"\n",
+		"none/.okf.toml":  "",
+	})
+	set, err := OpenAll(filepath.Join(root, "old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countContaining(set.Notes, "[register.copies]"); n != 1 {
+		t.Errorf("want one note naming [register.copies], got %d in %q", n, set.Notes)
+	}
+	if n := countContaining(set.Notes, `move them to [register.copies] (scope = "path") and delete them from [published]`); n != 1 {
+		t.Errorf("the note does not say what to do: %q", set.Notes)
+	}
+	for _, dir := range []string{"guard", "none"} {
+		set, err := OpenAll(filepath.Join(root, dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := countContaining(set.Notes, "[register.copies]"); n != 0 {
+			t.Errorf("%s: unexpected note in %q", dir, set.Notes)
+		}
+	}
+}
+
+func countContaining(notes []string, sub string) int {
+	n := 0
+	for _, s := range notes {
+		if strings.Contains(s, sub) {
+			n++
+		}
+	}
+	return n
+}
