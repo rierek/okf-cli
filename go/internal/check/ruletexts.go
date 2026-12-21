@@ -102,7 +102,7 @@ var ruleTexts = map[string]ruleText{
 	"kc/link/wikilink-resolvable": {"", "", "Every `[[wikilink]]` of an opted-in bundle resolves.",
 		"Fix the link target or create the concept."},
 	"kc/sync/block": {"", "", "A materialised canon block is intact and matches its owner.",
-		"Repair broken markers or a missing source by hand. For consumer-modified or both-changed, run `okf sync-update --apply --force` to overwrite the copy, or carry the change into the owner first."},
+		"Repair broken markers or a missing source by hand, and close a code fence left open on the page. For consumer-modified or both-changed, run `okf sync-update --apply --force` to overwrite the copy, or carry the change into the owner first."},
 	"kc/sync/stale": {"", "", "A materialised canon block is current.",
 		"Run `okf sync-update --apply` to refresh the block."},
 	"kc/sync/canon-block": {"", "", "A canon block has a unique id and well-formed markers.",
