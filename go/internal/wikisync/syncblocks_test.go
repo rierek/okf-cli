@@ -46,3 +46,44 @@ func TestParseSyncBlocksQuotedEndMarkerBehindBrokenBlock(t *testing.T) {
 		t.Fatalf("want one malformed block, got %+v", got)
 	}
 }
+
+// Code the page renders as code but CodeMask does not skip: a callout fence, a list-indented fence,
+// an indented code block, a `%%` comment. A marker quoted there never starts a line, and the
+// generated markers always do, so the end marker is searched at line start only.
+var quotedContainers = map[string]string{
+	"callout fence":        "> [!example]\n> ```text\n> " + quotedEnd + "\n> ```",
+	"list-indented fence":  "- item\n    ```text\n    " + quotedEnd + "\n    ```",
+	"indented code block":  "text\n\n    " + quotedEnd + "\n",
+	"percent comment":      "%% " + quotedEnd + " %%",
+	"quote with open mark": "> " + quotedEnd,
+}
+
+func TestParseSyncBlocksQuotedEndMarkerInOtherCodeContainers(t *testing.T) {
+	for name, quote := range quotedContainers {
+		payload := "How a block ends:\n" + quote + "\nDone."
+		body := "<!-- okf:sync id=r source=/kc/o.md hash=abcdef012345 -->\n<!-- okf:sync-body -->\n" +
+			payload + "\n<!-- /okf:sync -->\nafter\n"
+		got := ParseSyncBlocks(body)
+		if len(got) != 1 || got[0].Malformed || got[0].Payload != "\n"+payload+"\n" || got[0].End != len(body)-len("\nafter\n") {
+			t.Errorf("%s: want one block holding the whole payload, got %+v", name, got)
+		}
+	}
+}
+
+func TestParseSyncBlocksQuotedEndMarkerBehindBrokenBlockInOtherCodeContainers(t *testing.T) {
+	for name, quote := range quotedContainers {
+		body := "<!-- okf:sync id=r source=/kc/o.md hash=abcdef012345 -->\n<!-- okf:sync-body -->\nP\n\nmy own notes\n\n" + quote + "\n"
+		got := ParseSyncBlocks(body)
+		if len(got) != 1 || !got[0].Malformed {
+			t.Errorf("%s: want one malformed block, got %+v", name, got)
+		}
+	}
+}
+
+func TestParseSyncBlocksInlineMarkersAreNoBlockMarkers(t *testing.T) {
+	// The body marker must start a line too: a quoted one in prose cannot end the search early.
+	body := "<!-- okf:sync id=r source=/kc/o.md hash=abcdef012345 -->\nsee `x` and > <!-- okf:sync-body --> here\n<!-- /okf:sync -->\n"
+	if got := ParseSyncBlocks(body); len(got) != 1 || !got[0].Malformed {
+		t.Fatalf("want one malformed block (no body marker at line start), got %+v", got)
+	}
+}

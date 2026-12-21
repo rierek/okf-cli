@@ -276,6 +276,11 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 			unresolvable = append(unresolvable, h)
 		case (h.Status == "consumer-modified" || h.Status == "both-changed") && !force:
 			refused = append(refused, h)
+		case catalogue.UnclosedFence(canon[wikisync.CanonKey{Rel: strings.TrimLeft(h.Block.Source, "/"), ID: h.Block.ID}]) > 0:
+			// The payload would open a fence in the consumer: the block turns malformed and hides
+			// every block behind it. sync-insert refuses the same payload.
+			envelope.Note("not updating " + syncAddr(h.Block) + " in " + h.Rel + " — the canon block holds a code fence that never closes")
+			unresolvable = append(unresolvable, h)
 		default:
 			if _, seen := byConsumer[h.Path]; !seen {
 				consumers = append(consumers, h.Path)
