@@ -1,6 +1,8 @@
 package fts
 
 import (
+	"database/sql"
+	"errors"
 	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
@@ -17,7 +19,7 @@ type Row struct {
 }
 
 // Ranking is Python _fts_ranking: the concepts matching any term of query as a prefix, best first
-// (BM25 with title 3, tags 2, body 1; ties by path), at most limit of them after the --where
+// (BM25 with the column weights of sqlstore.FTSColumns; ties by path), at most limit of them after the --where
 // filter. The filter is pushed into SQL as far as it goes; what it cannot cover is applied to each
 // row before the cut to limit.
 //
@@ -32,6 +34,9 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 		}
 		return nil, false, nil
 	}
+	if !refreshOldSchema(root, dbPath, note) {
+		return nil, false, nil
+	}
 	terms := rank.Tokenize(query)
 	if len(terms) == 0 {
 		return []Row{}, true, nil
@@ -40,8 +45,14 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 	for i, t := range terms {
 		quoted[i] = `"` + strings.ReplaceAll(t, `"`, "") + `"*`
 	}
-	sql := "SELECT path, bm25(docs, " + sqlstore.FTSBM25Weights + ") AS r FROM docs WHERE docs MATCH ?"
-	params := []any{strings.Join(quoted, " OR ")}
+	sql := "SELECT path, bm25(docs, " + sqlstore.FTSBM25Weights() + ") AS r FROM docs WHERE docs MATCH ?"
+	match := strings.Join(quoted, " OR ")
+	if len(terms) > 1 {
+		// A query that is a title or an alias as a whole phrase scores far above pages that share
+		// single words with it, so the lexical arm leads the ranking (rank.Confident).
+		match += ` OR {title aliases} : "` + strings.ReplaceAll(strings.Join(terms, " "), `"`, "") + `"`
+	}
+	params := []any{match}
 	clause, clauseParams, residual := filters.SQLWhere(where.FTSFilterColumns)
 	sql += clause
 	for _, p := range clauseParams {
@@ -64,6 +75,34 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 		return nil, false, err
 	}
 	return rows, true, nil
+}
+
+// refreshOldSchema rebuilds an index built for other columns than the binary queries (no `schema`
+// row in fts_meta, or another version), keeping the corpus it was built for, and notes it. It
+// returns false when the rebuild failed: the caller falls back to the substring scan. An index it
+// cannot read at all is left to the query, which reports it as unusable.
+func refreshOldSchema(root, dbPath string, note func(string)) bool {
+	db, err := sqlstore.Open(dbPath, sqlstore.Read)
+	if err != nil {
+		return true
+	}
+	var version string
+	err = db.QueryRow("SELECT v FROM fts_meta WHERE k = 'schema'").Scan(&version)
+	db.Close()
+	if err == nil && version == sqlstore.FTSSchemaVersion || err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return true
+	}
+	topics, _ := IncludesTopics(root)
+	if _, _, err := Build(root, topics); err != nil {
+		if note != nil {
+			note("lexical index is from an older okf and could not be rebuilt (" + err.Error() + ") — falling back to substring scan")
+		}
+		return false
+	}
+	if note != nil {
+		note("lexical index was from an older okf — rebuilt")
+	}
+	return true
 }
 
 // fetch runs the query, applies the residual filter and, when note is set, checks the index for

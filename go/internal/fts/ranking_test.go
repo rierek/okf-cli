@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/rierek/okf-cli/go/internal/rank"
+	"github.com/rierek/okf-cli/go/internal/sqlstore"
 	"github.com/rierek/okf-cli/go/internal/where"
 )
 
@@ -48,8 +48,10 @@ func ranked(t *testing.T, root, query string) []Row {
 // path sorts after it. Python reference: the same catalogue indexed and queried by okf-cli.py
 // gives b/a/y before b/z with identical scores.
 func TestRankingTiesBreakByPath(t *testing.T) {
-	same := "---\ntype: Note\ntitle: Same\n---\nsoup of the day\n"
-	root := indexed(t, map[string]string{"b/z.md": same, "b/a/y.md": same})
+	// BM25 normalises by the tokens of the whole row, and the deeper path adds one directory
+	// token: its body is one word shorter, so both rows are equally long.
+	head := "---\ntype: Note\ntitle: Same\n---\n"
+	root := indexed(t, map[string]string{"b/z.md": head + "soup of the day\n", "b/a/y.md": head + "soup of the\n"})
 	rows := ranked(t, root, "soup")
 	if len(rows) != 2 || rows[0].Path != "b/a/y" || rows[1].Path != "b/z" {
 		t.Fatalf("rows = %+v, want b/a/y then b/z", rows)
@@ -59,29 +61,89 @@ func TestRankingTiesBreakByPath(t *testing.T) {
 	}
 }
 
-// The column weights are title 3, tags 2, body 1: the same term ranks the title hit before the
-// tag hit before the body hit (Python reference order, same catalogue).
+// The same term ranks the title hit before the tag hit before the body hit.
 func TestRankingWeightsTitleOverTagsOverBody(t *testing.T) {
 	root := indexed(t, map[string]string{
 		"b/inbody.md":  "---\ntype: Note\ntitle: Other one\n---\nsoup\n",
 		"b/intags.md":  "---\ntype: Note\ntitle: Other two\ntags: [soup]\n---\nplain\n",
 		"b/intitle.md": "---\ntype: Note\ntitle: Soup\n---\nplain\n",
 	})
-	rows := ranked(t, root, "soup")
 	var got []string
-	var raw []float64
-	for _, r := range rows {
+	for _, r := range ranked(t, root, "soup") {
 		got = append(got, r.Path)
-		raw = append(raw, r.Score)
 	}
 	want := []string{"b/intitle", "b/intags", "b/inbody"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("paths = %v, want %v", got, want)
 	}
-	// 100, 74, 59: the normalised scores okf-cli.py prints under --breakdown for this catalogue,
-	// which also pins the raw bm25 values of this SQLite against the one Python links.
-	if scores := rank.NormaliseBM25(raw); !slices.Equal(scores, []int{100, 74, 59}) {
-		t.Fatalf("normalised scores = %v, want [100 74 59]", scores)
+}
+
+// Each field beside title, tags and body is indexed: a query that occurs only there finds the page.
+func TestRankingFindsPageByAliasHeadingDescriptionAndDirectory(t *testing.T) {
+	root := indexed(t, map[string]string{
+		"b/one.md":              "---\ntype: Note\ntitle: One\naliases: [Klon ist leer, empty clone]\n---\nplain\n",
+		"b/two.md":              "---\ntype: Note\ntitle: Two\n---\nplain\n\n## Rhubarb pie\n\ntext\n",
+		"b/three.md":            "---\ntype: Note\ntitle: Three\ndescription: Where the quokka lives\n---\nplain\n",
+		"b/zoo/animals/four.md": "---\ntype: Note\ntitle: Four\n---\nplain\n",
+	})
+	for query, want := range map[string]string{
+		"klon ist leer": "b/one",
+		"rhubarb":       "b/two",
+		"quokka":        "b/three",
+		"animals":       "b/zoo/animals/four",
+	} {
+		rows := ranked(t, root, query)
+		if len(rows) == 0 || rows[0].Path != want {
+			t.Errorf("query %q = %+v, want %s first", query, rows, want)
+		}
+	}
+}
+
+// An alias hit outranks a body hit of the same term.
+func TestRankingAliasBeforeBody(t *testing.T) {
+	root := indexed(t, map[string]string{
+		"b/body.md":  "---\ntype: Note\ntitle: A\n---\nsoup soup soup\n",
+		"b/alias.md": "---\ntype: Note\ntitle: B\naliases: [soup]\n---\nplain\n",
+	})
+	if rows := ranked(t, root, "soup"); len(rows) != 2 || rows[0].Path != "b/alias" {
+		t.Fatalf("rows = %+v, want b/alias first", rows)
+	}
+}
+
+// A query equal to an alias leads by far, though its words alone occur in many pages.
+func TestRankingAliasPhraseLeads(t *testing.T) {
+	root := indexed(t, map[string]string{
+		"b/one.md":   "---\ntype: Note\ntitle: One\naliases: [Klon ist leer]\n---\nplain\n",
+		"b/two.md":   "---\ntype: Note\ntitle: Klon\n---\nist leer\n",
+		"b/three.md": "---\ntype: Note\ntitle: Leer\naliases: [ist es]\n---\nklon\n",
+	})
+	rows := ranked(t, root, "Klon ist leer")
+	if len(rows) < 2 || rows[0].Path != "b/one" || rows[0].Score < 1.5*rows[1].Score {
+		t.Fatalf("rows = %+v, want b/one first with a 1.5x lead", rows)
+	}
+}
+
+// An index built before the schema version existed is rebuilt by the query, not reported unusable.
+func TestRankingRebuildsIndexOfOlderSchema(t *testing.T) {
+	root := indexed(t, map[string]string{
+		"b/one.md": "---\ntype: Note\ntitle: One\naliases: [Klon ist leer]\n---\nplain\n",
+	})
+	db, err := sqlstore.Open(sqlstore.FTSPath(root), sqlstore.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DELETE FROM fts_meta WHERE k = 'schema'"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	filters, _ := where.CompileWhere(nil, false, nil)
+	var notes []string
+	rows, ok, err := Ranking(root, "klon", 10, filters, func(n string) { notes = append(notes, n) })
+	if err != nil || !ok || len(rows) != 1 || len(notes) != 1 {
+		t.Fatalf("rows=%+v ok=%v err=%v notes=%v, want one row, ok and one note", rows, ok, err, notes)
+	}
+	if st, err := Status(root); err != nil || st != Current {
+		t.Fatalf("Status = %v, %v, want Current", st, err)
 	}
 }
 

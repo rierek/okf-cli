@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"modernc.org/sqlite"
@@ -25,18 +26,54 @@ import (
 // catalogue needs ä/ö/ü to match a/o/u), porter stems English morphology.
 const ftsTokenizer = "porter unicode61 remove_diacritics 2"
 
-// FTSSchema creates the FTS5 table `docs` (Python FTS_SCHEMA); path and ctype are stored, not
-// indexed.
-const FTSSchema = "CREATE VIRTUAL TABLE docs USING fts5(" +
-	"path UNINDEXED, ctype UNINDEXED, title, tags, body, tokenize='" + ftsTokenizer + "')"
+// FTSColumn is one indexed column of the FTS5 table `docs` and its bm25 weight. The weights follow
+// the search plugin the product owner uses in Obsidian: file name 10, aliases 10, directory 7,
+// headings 5, properties 3, text 1 (the title stands for the file name, tags and description for
+// the properties, the body for the text).
+type FTSColumn struct {
+	Name   string
+	Weight float64
+}
+
+// FTSColumns lists the indexed columns of `docs` in declaration order. This is the one place that
+// names them and weighs them; FTSSchema, FTSBM25Weights and the insert of the build derive from it.
+var FTSColumns = []FTSColumn{
+	{"title", 10},
+	{"aliases", 10},
+	{"directory", 7},
+	{"headings", 5},
+	{"description", 3},
+	{"tags", 3},
+	{"body", 1},
+}
+
+// FTSSchemaVersion is stored in fts_meta under `schema`. An index without it or with another value
+// was built for other columns: the CLI rebuilds it. Raise it when FTSColumns changes.
+const FTSSchemaVersion = "2"
+
+// FTSSchema creates the FTS5 table `docs`; path and ctype are stored, not indexed.
+func FTSSchema() string {
+	names := make([]string, len(FTSColumns))
+	for i, c := range FTSColumns {
+		names[i] = c.Name
+	}
+	return "CREATE VIRTUAL TABLE docs USING fts5(path UNINDEXED, ctype UNINDEXED, " +
+		strings.Join(names, ", ") + ", tokenize='" + ftsTokenizer + "')"
+}
 
 // FTSMetaSchema creates the `fts_meta` table that records what the index was built from (Python
 // FTS_META_SCHEMA).
 const FTSMetaSchema = "CREATE TABLE IF NOT EXISTS fts_meta(k TEXT PRIMARY KEY, v TEXT)"
 
 // FTSBM25Weights is the argument list of bm25(docs, ...): one weight per column of `docs` in
-// declaration order (path, ctype, title, tags, body).
-const FTSBM25Weights = "0.0, 0.0, 3.0, 2.0, 1.0"
+// declaration order, 0 for the unindexed path and ctype.
+func FTSBM25Weights() string {
+	w := []string{"0.0", "0.0"}
+	for _, c := range FTSColumns {
+		w = append(w, strconv.FormatFloat(c.Weight, 'f', 1, 64))
+	}
+	return strings.Join(w, ", ")
+}
 
 // FTSPath is Python _fts_db_path: `<root>/.fts/fts.sqlite`.
 func FTSPath(root string) string {

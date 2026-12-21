@@ -1,7 +1,6 @@
 // Package fts is the lexical arm of find: the FTS5 index at <root>/.fts/fts.sqlite (its build, its
 // staleness check, the topics flag it records), the BM25 query over it and the `build-index`
-// command (Python okf.fts). The index file is shared with the Python CLI in both directions:
-// schema, tokenizer and the four fts_meta keys read the same in either implementation.
+// command (Python okf.fts). The columns, their weights and the schema version are in sqlstore.
 package fts
 
 import (
@@ -158,9 +157,38 @@ func Build(root string, includeTopics bool) (int, string, error) {
 	return n, dbPath, nil
 }
 
+// insertSQL is the insert of one concept into `docs`: path, ctype, then FTSColumns in order.
+func insertSQL() string {
+	names, marks := "path, ctype", "?, ?"
+	for _, col := range sqlstore.FTSColumns {
+		names += ", " + col.Name
+		marks += ", ?"
+	}
+	return "INSERT INTO docs(" + names + ") VALUES (" + marks + ")"
+}
+
+// directory is the folder part of an index path (`bundle/dir/concept`): the bundle and the
+// directories above the concept, as words.
+func directory(p string) string {
+	i := strings.LastIndex(p, "/")
+	if i < 0 {
+		return ""
+	}
+	return strings.ReplaceAll(p[:i], "/", " ")
+}
+
+// headings is the text of the ATX headings of a body, one per line.
+func headings(body string) string {
+	var out []string
+	for _, h := range catalogue.IterHeadings(body) {
+		out = append(out, h.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
 // fill creates the tables, inserts the corpus and the four fts_meta rows in one transaction.
 func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
-	if _, err := db.Exec(sqlstore.FTSSchema); err != nil {
+	if _, err := db.Exec(sqlstore.FTSSchema()); err != nil {
 		return 0, err
 	}
 	if _, err := db.Exec(sqlstore.FTSMetaSchema); err != nil {
@@ -171,7 +199,7 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	insert, err := tx.Prepare("INSERT INTO docs(path, ctype, title, tags, body) VALUES (?, ?, ?, ?, ?)")
+	insert, err := tx.Prepare(insertSQL())
 	if err != nil {
 		return 0, err
 	}
@@ -189,8 +217,20 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		if title == "" {
 			title = c.cid
 		}
-		if _, err := insert.Exec(c.path, frontmatter.Text(fm, "type", ""), title,
-			strings.Join(frontmatter.Tags(fm), " "), doc.Body); err != nil {
+		fields := map[string]string{
+			"title":       title,
+			"aliases":     strings.Join(frontmatter.Aliases(fm), "\n"),
+			"directory":   directory(c.path),
+			"headings":    headings(doc.Body),
+			"description": frontmatter.Text(fm, "description", ""),
+			"tags":        strings.Join(frontmatter.Tags(fm), " "),
+			"body":        doc.Body,
+		}
+		args := []any{c.path, frontmatter.Text(fm, "type", "")}
+		for _, col := range sqlstore.FTSColumns {
+			args = append(args, fields[col.Name])
+		}
+		if _, err := insert.Exec(args...); err != nil {
 			return err
 		}
 		if c.archived {
@@ -219,6 +259,7 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		{"n_archived", strconv.Itoa(nArchived)},
 		{"newest_mtime", pytext.ReprFloat(newest)},
 		{"includes_topics", topics},
+		{"schema", sqlstore.FTSSchemaVersion},
 	}
 	for _, kv := range meta {
 		if _, err := tx.Exec("INSERT OR REPLACE INTO fts_meta(k, v) VALUES (?, ?)", kv[0], kv[1]); err != nil {
@@ -236,6 +277,7 @@ type meta struct {
 	nActive, nArchived int
 	newest             float64
 	storedTopics       bool
+	schema             string // "" when the index has no `schema` row: built before the version existed
 }
 
 // readMeta is the first half of Python _fts_index_stale: ok is false when the rows are
@@ -285,6 +327,7 @@ func readMeta(db *sql.DB) (m meta, ok bool) {
 	}
 	topics := vals["includes_topics"] // meta.get('includes_topics', '0') == '1'
 	m.storedTopics = topics.Valid && topics.String == "1"
+	m.schema = vals["schema"].String
 	return m, true
 }
 
@@ -295,6 +338,9 @@ func readMeta(db *sql.DB) (m meta, ok bool) {
 func indexStale(root string, db *sql.DB, includeTopics, checkCorpus bool) (bool, error) {
 	m, ok := readMeta(db)
 	if !ok {
+		return true, nil
+	}
+	if m.schema != sqlstore.FTSSchemaVersion {
 		return true, nil
 	}
 	if checkCorpus && m.storedTopics != includeTopics {
