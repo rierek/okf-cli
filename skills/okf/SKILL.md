@@ -64,7 +64,7 @@ Open the listed file before the first command of that workflow, even when you kn
 
 Widen only when the cheaper step leaves the question open.
 
-1. `okf --root <catalogue> find "<query>"`: ranked search. Filter: `--where "<expr>"`, for example `--where "type = Runbook and path ~ <bundle>/"`. Also `--limit <n>`.
+1. `okf --root <catalogue> find "<query>"`: ranked search. Narrow by type with `--where "<expr>"` before you read a long list: "what holds" is `--where "type = Convention or type = ADR"`, "how do I run it" is `--where "type = Runbook"`; add `and path ~ <bundle>/` to stay in one bundle. Also `--limit <n>`.
 2. `okf --root <catalogue> index [<bundle>]`: bundles, or one bundle's listing.
 3. `okf --root <catalogue> toc <bundle>/<concept-id>`: headings before the body.
 4. `okf --root <catalogue> read <bundle>/<concept-id>`: the page.
