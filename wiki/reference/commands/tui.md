@@ -254,7 +254,7 @@ The command center lists only the commands that apply in the current view, so `v
 
 - A collection lists its nested collections and collection references, then its terms: the members, and below each member its descendants, dimmed and marked `inherited`. A term reference stands at its place as the term it points at, tagged with the origin project (`[ext] referenced`), and the own children of that term stand below it.
 - A collection reference lists the terms its origin collection brings, nested by their parents, members plain and descendants `inherited`. Its detail names the project the reference finally ends in and the write lock; a project the host does not give is a line `register X is not available`.
-- `Hierarchy (all terms)` holds every own term and term reference by its parents, so a term in no collection is found there. At a KC root it lists the published terms, as `okf glossary list` does.
+- `Hierarchy (all terms)` holds every own term and term reference by its parents, so a term in no collection is found there. At a KC root it lists the published terms; `okf glossary list` shows only the own register and refuses a root without one.
 - The `Preview` pane of a term shows its origin and, for a term of another project, the write lock (read-only: change it in the project it belongs to). Its own parents stand apart from the collections that hold it. A term that only a collection reference brings is `available`, as `okf glossary show` calls it; only a term reference makes it `referenced`.
 - There is no root node for an included project, and no work list of the old model (no candidate, usage or undiscussed list, no status filter).
 

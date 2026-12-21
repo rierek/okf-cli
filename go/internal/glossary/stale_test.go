@@ -217,7 +217,7 @@ func TestForeignDraftHandleIsNeitherWarnedAboutNorWritten(t *testing.T) {
 func TestSkipNotesAtAKCRootNameThePublishedTable(t *testing.T) {
 	set, _ := staleSet(t, "orig = \"../../orig.jsonl\"\nextra = \"../../orig.jsonl\"\n")
 	set.Published = true
-	if got := set.SkipNotes([]string{"extra"}); !slices.Equal(got, []string{"skip register 'extra': not in [published]"}) {
+	if got := set.SkipNotes([]string{"extra"}); !slices.Equal(got, []string{"skip register 'extra': not in [register.copies]"}) {
 		t.Errorf("skip notes %q", got)
 	}
 }

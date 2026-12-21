@@ -231,7 +231,7 @@ func TestSetChecksCyclesAcrossEveryPublishedRegisterAtAKCRoot(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"config/okf/config.toml": "",
-		"kc/.okf.toml":           "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\n\n[published]\nb = \"pub/b.jsonl\"\n",
+		"kc/.okf.toml":           "[register]\nscope = \"a\"\nfile = \"a.jsonl\"\n\n[register.copies]\nb = \"pub/b.jsonl\"\n",
 		"kc/a.jsonl":             crossTop + midRef,
 		"kc/pub/b.jsonl":         crossBelow,
 	}

@@ -63,7 +63,7 @@ func impactHost(t *testing.T, mapped string, rootToml string) string {
 		"b/docs/d.md":      impactBDoc,
 		"c.jsonl":          impactC,
 		"d.jsonl":          impactD,
-		"kc/.okf.toml":     "[published]\na = \"a.jsonl\"\nb = \"b.jsonl\"\n",
+		"kc/.okf.toml":     "[register.copies]\na = \"a.jsonl\"\nb = \"b.jsonl\"\n",
 		"kc/a.jsonl":       impactA,
 		"kc/b.jsonl":       impactB,
 		"kc/b.schema.toml": impactBSchema,
