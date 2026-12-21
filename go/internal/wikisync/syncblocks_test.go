@@ -48,8 +48,9 @@ func TestParseSyncBlocksQuotedEndMarkerBehindBrokenBlock(t *testing.T) {
 }
 
 // Code the page renders as code but CodeMask does not skip: a callout fence, a list-indented fence,
-// an indented code block, a `%%` comment. A marker quoted there never starts a line, and the
-// generated markers always do, so the end marker is searched at line start only.
+// an indented code block, a `%%` comment on one line. A marker quoted there never starts a line, and
+// the generated markers always do, so the end marker is searched at line start only. A comment over
+// several lines can hold a marker at line start; the scan does not cover that case.
 var quotedContainers = map[string]string{
 	"callout fence":        "> [!example]\n> ```text\n> " + quotedEnd + "\n> ```",
 	"list-indented fence":  "- item\n    ```text\n    " + quotedEnd + "\n    ```",

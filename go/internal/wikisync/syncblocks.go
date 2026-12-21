@@ -130,8 +130,9 @@ func ParseSyncBlocks(body string) []SyncBlock {
 		rec.Source = body[start+m[2*idSource] : start+m[2*idSource+1]]
 		rec.Hash = body[start+m[2*idHash] : start+m[2*idHash+1]]
 		// renderSyncBlock puts both markers at the start of a line; a marker quoted in a callout, a
-		// list item, an indented code block or a `%%` comment never does, so the line start is the
-		// anchor and the mask need not know every container.
+		// list item, an indented code block or a `%%` comment on one line never does, so the line
+		// start is the anchor and the mask need not know every container. A comment over several
+		// lines can hold a marker at line start; that case is not covered.
 		bi := strings.Index(code[openEnd:limit], "\n"+catalogue.SyncBody)
 		if bi < 0 {
 			out = append(out, rec)
