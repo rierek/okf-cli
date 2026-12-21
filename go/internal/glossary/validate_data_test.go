@@ -312,10 +312,16 @@ func TestDataReferences(t *testing.T) {
 		os.WriteFile(filepath.Join(config, "okf", "config.toml"), nil, 0o644)
 		defer os.WriteFile(filepath.Join(config, "okf", "config.toml"), []byte("root = \""+catalogue+"\"\n"), 0o644)
 		kc := writeRoot(t, t.TempDir(), registerToml+"[register.copies]\nother = \"p/other.jsonl\"\n", map[string]string{
-			"b/demo.jsonl": dterm("0a01", "Root", F{"references": []Reference{{"documentation", "/a/b.md"}}}) + "\n", "a/b.md": ""})
+			"b/demo.jsonl": dterm("0a01", "Root", F{"references": []Reference{{"documentation", "/a/b.md"}, {"documentation", "/a/missing.md"}}}) + "\n", "a/b.md": ""})
 		report, err := Validate(kc, "data")
-		if err != nil || len(report.Findings) != 0 {
-			t.Errorf("%v, %v", report, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantFindings(t, report, SeverityError, `has reference 2 with the target "/a/missing.md", which does not exist in the catalogue`)
+		for _, n := range report.Notes {
+			if strings.Contains(n, "catalogue paths are not checked") {
+				t.Errorf("a catalogue root needs no user config: note %q", n)
+			}
 		}
 	})
 	t.Run("no catalogue known: note, no finding", func(t *testing.T) {

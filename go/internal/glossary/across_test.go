@@ -188,3 +188,24 @@ func TestOpenAllIgnoresTheWriteGuardTable(t *testing.T) {
 		t.Errorf("a root with only the guard is no KC root for the glossary: error %v", err)
 	}
 }
+
+// Only a copies table with neither scope, file nor include means "a KC root without a register of
+// its own"; a copies key of another type, or include next to copies, stays an error.
+func TestDeclarationCopiesOnly(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		register map[string]any
+		declared bool
+		wantErr  bool
+	}{
+		{"copies table only", map[string]any{"copies": map[string]any{"tem": "tem.jsonl"}}, false, false},
+		{"copies key that is no table", map[string]any{"copies": "tem.jsonl"}, false, true},
+		{"include next to copies", map[string]any{"copies": map[string]any{}, "include": []any{"tem"}}, false, true},
+		{"own register next to copies", map[string]any{"scope": "ham", "file": "ham.jsonl", "copies": map[string]any{}}, true, false},
+	} {
+		_, _, ok, err := declaration(map[string]any{"register": c.register})
+		if ok != c.declared || (err != nil) != c.wantErr {
+			t.Errorf("%s: declared %v, error %v; want declared %v, error %v", c.name, ok, err, c.declared, c.wantErr)
+		}
+	}
+}

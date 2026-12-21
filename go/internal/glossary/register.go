@@ -23,8 +23,9 @@ var (
 	nonSlug      = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// NoRegisterNote is the note of a root whose `.okf.toml` declares no register.
-const NoRegisterNote = "no register declared: the .okf.toml of the root has no [register] table"
+// NoRegisterNote is the note of a root that declares no register: no `[register]` table, or one
+// without scope and file (a KC root holds only `copies`).
+const NoRegisterNote = "no register declared: the .okf.toml of the root declares no scope and file in [register]"
 
 // Register is the own register of a root: its records sorted by ID. Declared is set when the root
 // declares it (its file may not exist yet). Notes tell what the read found worth saying (file
@@ -60,7 +61,7 @@ func declaration(config map[string]any) (scope, file string, ok bool, err error)
 	if table == nil {
 		return "", "", false, nil
 	}
-	if _, kc := table["copies"]; kc && table["scope"] == nil && table["file"] == nil {
+	if _, kc := copiesTable(config); kc && table["scope"] == nil && table["file"] == nil && table["include"] == nil {
 		return "", "", false, nil // a KC root that holds copies and keeps no register of its own
 	}
 	scope, _ = table["scope"].(string)
