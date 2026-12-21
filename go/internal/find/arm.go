@@ -112,9 +112,11 @@ func semanticHitList(root, query string, limit int, filters *where.FindFilters, 
 
 // substringRanking is Python _substring_ranking, the pre-FTS lexical arm and the degradation
 // target for a missing or unusable index: substring matching with field weights title 3, tags 2,
-// body 1 over a full scan. The expression is enforced twice on purpose: ResolveScopes confines the
-// traversal (the active catalogue, plus the archive when the expression names `archived`) and
-// MatchesLoaded re-checks the assembled path against the whole expression.
+// body 1 over a full scan. A topic-work page sorts as if its score were scaled by
+// rank.TopicWorkFactor, unless the expression names `type`. The expression is enforced twice on
+// purpose: ResolveScopes confines the traversal (the active catalogue, plus the archive when the
+// expression names `archived`) and MatchesLoaded re-checks the assembled path against the whole
+// expression.
 func substringRanking(root string, terms []string, limit int, filters *where.FindFilters) ([]*rank.Hit, error) {
 	var hits []*rank.Hit
 	err := eachConcept(root, filters, func(path, cid string, fm *yaml.Node, body string) error {
@@ -134,7 +136,7 @@ func substringRanking(root string, terms []string, limit int, filters *where.Fin
 	if err != nil {
 		return nil, err
 	}
-	return rank.OrderSubstring(hits, limit), nil
+	return rank.OrderSubstring(hits, limit, !filters.MentionsType()), nil
 }
 
 // eachConcept calls fn for every concept of root's search scope that filters select: its path

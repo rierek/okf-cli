@@ -95,8 +95,17 @@ func ScoreSubstring(title, tags, body string, terms []string) (score int, contri
 
 // OrderSubstring is `hits.sort(key=lambda h: -h["score"]); return hits[:limit]`: it sorts hits in
 // place, best score first, equal scores keeping their input order, and cuts the list to limit.
-func OrderSubstring(hits []*Hit, limit int) []*Hit {
-	slices.SortStableFunc(hits, func(a, b *Hit) int { return cmp.Compare(b.Score, a.Score) })
+//
+// With demoteTopicWork the sort key of a topic-work hit is its score times TopicWorkFactor, as the
+// lexical arm of the index does; the printed score stays the raw one.
+func OrderSubstring(hits []*Hit, limit int, demoteTopicWork bool) []*Hit {
+	key := func(h *Hit) float64 {
+		if demoteTopicWork && IsTopicWork(h.Type) {
+			return float64(h.Score) * TopicWorkFactor
+		}
+		return float64(h.Score)
+	}
+	slices.SortStableFunc(hits, func(a, b *Hit) int { return cmp.Compare(key(b), key(a)) })
 	return Cut(hits, limit)
 }
 
@@ -115,9 +124,15 @@ func NormaliseBM25(scores []float64) []int {
 	return out
 }
 
-// TopicWorkTypes are the concept types of topic work (history knowledge); every other type is
+// topicWorkTypes are the concept types of topic work (history knowledge); every other type is
 // reference knowledge. The lexical arm lowers the score of the former by TopicWorkFactor.
-var TopicWorkTypes = []string{"Topic", "Activity", "Material", "TopicAnchor", "TopicIndex"}
+var topicWorkTypes = []string{"Topic", "Activity", "Material", "TopicAnchor", "TopicIndex"}
+
+// TopicWorkTypes is a copy of the topic-work types, for the SQL of the index.
+func TopicWorkTypes() []string { return slices.Clone(topicWorkTypes) }
+
+// IsTopicWork reports whether a concept type is a topic-work type.
+func IsTopicWork(typ string) bool { return slices.Contains(topicWorkTypes, typ) }
 
 // TopicWorkFactor scales the BM25 score of a topic-work page: it needs about 1/0.6 the relevance of
 // a reference page to be listed before it.

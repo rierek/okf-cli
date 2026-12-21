@@ -6,6 +6,7 @@ package fts
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -167,6 +168,10 @@ func insertSQL() string {
 	return "INSERT INTO docs(" + names + ") VALUES (" + marks + ")"
 }
 
+// aliasBreak separates the aliases of one page in the index. It is a token of its own, so a phrase
+// query cannot match across two aliases; no query word is expected to equal it.
+const aliasBreak = "okfaliasbreak"
+
 // directory is the folder part of an index path (`bundle/dir/concept`): the bundle and the
 // directories above the concept, as words.
 func directory(p string) string {
@@ -219,7 +224,7 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		}
 		fields := map[string]string{
 			"title":       title,
-			"aliases":     strings.Join(frontmatter.Aliases(fm), "\n"),
+			"aliases":     strings.Join(frontmatter.Aliases(fm), " "+aliasBreak+" "),
 			"directory":   directory(c.path),
 			"headings":    headings(doc.Body),
 			"description": frontmatter.Text(fm, "description", ""),
@@ -228,7 +233,11 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		}
 		args := []any{c.path, frontmatter.Text(fm, "type", "")}
 		for _, col := range sqlstore.FTSColumns {
-			args = append(args, fields[col.Name])
+			text, known := fields[col.Name]
+			if !known {
+				return fmt.Errorf("fts: no value for indexed column %q", col.Name)
+			}
+			args = append(args, text)
 		}
 		if _, err := insert.Exec(args...); err != nil {
 			return err

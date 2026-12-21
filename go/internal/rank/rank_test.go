@@ -251,13 +251,25 @@ func TestOrderSubstring(t *testing.T) {
 			{Path: "refs/j-caps-body", Score: 1},
 			{Path: "refs/k-caps-tags", Score: 2},
 		}
-		if got := paths(rank.OrderSubstring(hits, c.limit)); !slices.Equal(got, c.want) {
+		if got := paths(rank.OrderSubstring(hits, c.limit, false)); !slices.Equal(got, c.want) {
 			t.Errorf("OrderSubstring(limit %d) = %q, want %q", c.limit, got, c.want)
 		}
 	}
 }
 
 // Thirty hits are past the size where an unstable sort could still look stable by luck.
+// A topic-work page needs 1/TopicWorkFactor the score of a reference page to lead.
+func TestOrderSubstringDemotesTopicWork(t *testing.T) {
+	topic := &rank.Hit{Path: "t", Type: "Activity", Score: 5}
+	ref := &rank.Hit{Path: "r", Type: "Runbook", Score: 4}
+	if got := paths(rank.OrderSubstring([]*rank.Hit{topic, ref}, 10, true)); !slices.Equal(got, []string{"r", "t"}) {
+		t.Errorf("demoted = %q, want r then t", got)
+	}
+	if got := paths(rank.OrderSubstring([]*rank.Hit{topic, ref}, 10, false)); !slices.Equal(got, []string{"t", "r"}) {
+		t.Errorf("not demoted = %q, want t then r", got)
+	}
+}
+
 func TestOrderSubstringKeepsTies(t *testing.T) {
 	// Python reference: hits = [{"path": "p%02d" % i, "score": 1 + i * 7 % 4} for i in range(30)];
 	// hits.sort(key=lambda h: -h["score"]) -- the paths in sorted order.
@@ -270,7 +282,7 @@ func TestOrderSubstringKeepsTies(t *testing.T) {
 	for i := range 30 {
 		hits = append(hits, &rank.Hit{Path: fmt.Sprintf("p%02d", i), Score: 1 + i*7%4})
 	}
-	if got := paths(rank.OrderSubstring(hits, 30)); !slices.Equal(got, want) {
+	if got := paths(rank.OrderSubstring(hits, 30, false)); !slices.Equal(got, want) {
 		t.Errorf("OrderSubstring = %q, want %q", got, want)
 	}
 }
