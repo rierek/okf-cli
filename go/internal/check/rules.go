@@ -161,6 +161,12 @@ func syncRecords(c *fileCtx) ([]syncRecord, error) {
 func checkSyncIntegrity(c *fileCtx) ([]string, error) {
 	recs, err := syncRecords(c)
 	var out []string
+	// An unclosed fence runs to the end of the page, so every sync block behind it reads as code.
+	if strings.Contains(c.body, catalogue.SyncOpenLit) {
+		if line := catalogue.UnclosedFence(c.body); line > 0 {
+			out = append(out, fmt.Sprintf("code fence opened at body line %d is never closed: sync blocks behind it are not read", line))
+		}
+	}
 	for _, r := range recs {
 		switch r.status {
 		case "malformed", "source-missing", "consumer-modified", "both-changed":

@@ -64,6 +64,23 @@ func renderSyncBlock(blockID, source, payload, hash string) string {
 		catalogue.SyncBody + "\n" + strings.Trim(payload, "\n") + "\n" + catalogue.SyncEnd
 }
 
+// unreadableReason is the reason on the row of a block whose canon payload the consumer scan would
+// not read back.
+const unreadableReason = "the canon payload does not read back as one block (a code fence that never closes, or a marker line in it) — fix it in the owner first"
+
+// renderChecked is renderSyncBlock for the canon payload of an owner, rebased for the consumer. It
+// is the write guard: the block is parsed the way the next scan will parse it and only returned
+// when that reads exactly one well-formed block with the same id, source and payload. A payload
+// that would end the block early, open a second block or leave a fence open fails here.
+func renderChecked(layout *okflink.Layout, blockID, source, payload, ownerAbs, consumerAbs string) (string, bool) {
+	rebased := linkscan.Rebase(layout, payload, ownerAbs, consumerAbs)
+	block := renderSyncBlock(blockID, source, rebased, wikisync.PayloadHash(layout, ownerAbs, payload))
+	got := wikisync.ParseSyncBlocks(block)
+	ok := len(got) == 1 && !got[0].Malformed && got[0].ID == blockID && got[0].Source == source &&
+		got[0].Payload == "\n"+strings.Trim(rebased, "\n")+"\n"
+	return block, ok
+}
+
 // syncOrQuestion is Python `s or "?"`: the part of a block address a malformed marker lacks.
 func syncOrQuestion(s string) string {
 	if s == "" {
@@ -97,6 +114,26 @@ func syncRows(hits []wikisync.SyncHit, withStatus bool) []pyjson.Obj {
 		rows[i] = syncRow(h, withStatus)
 	}
 	return rows
+}
+
+// unresolvableRows is the rows of the blocks sync-update never writes: the status and, where the
+// status does not say why, the reason.
+func unresolvableRows(hits []wikisync.SyncHit, reasons map[syncKey]string) []pyjson.Obj {
+	rows := syncRows(hits, true)
+	for i, h := range hits {
+		if r := reasons[syncKey{h.Path, h.Block.Start}]; r != "" {
+			rows[i].Set("reason", r)
+		}
+	}
+	return rows
+}
+
+// readsBack reports whether the canon payload of a hit renders to a block the scan reads back.
+func readsBack(layout *okflink.Layout, h wikisync.SyncHit, canon wikisync.CanonIndex) bool {
+	rel := strings.TrimLeft(h.Block.Source, "/")
+	_, ok := renderChecked(layout, h.Block.ID, h.Block.Source, canon[wikisync.CanonKey{Rel: rel, ID: h.Block.ID}],
+		catalogue.Join(layout.Root(), rel), h.Path)
+	return ok
 }
 
 // syncFilter is the value of an option as a pointer: nil when the option is absent, so an empty
@@ -155,6 +192,12 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.NonConformant, "not valid UTF-8: %s", consumerRel)
 	}
 	doc := frontmatter.Read(stored)
+	// A fence left open swallows everything after it: the appended block would be code, and the
+	// duplicate guard below could not see it on a second insert.
+	if line := catalogue.UnclosedFence(doc.Body); line > 0 {
+		return nil, okferr.Newf(okferr.InvalidInput, "%s has a code fence opened at body line %d that never closes — close it first",
+			consumerRel, line)
+	}
 	for _, b := range wikisync.ParseSyncBlocks(doc.Body) {
 		if b.ID != blockID {
 			continue
@@ -177,8 +220,10 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	block := renderSyncBlock(blockID, source, linkscan.Rebase(layout, payload, ownerAbs, consumerAbs),
-		wikisync.PayloadHash(layout, ownerAbs, payload))
+	block, ok := renderChecked(layout, blockID, source, payload, ownerAbs, consumerAbs)
+	if !ok {
+		return nil, okferr.Newf(okferr.InvalidInput, "the block `%s` of %s: %s", blockID, ownerRel, unreadableReason)
+	}
 	next := doc.Head + strings.TrimRight(doc.Body, "\n") + "\n\n" + block + "\n"
 	files := diffs.UnifiedDiffs([]diffs.PlanEntry{planEntry(consumerRel, stored, next)}, nil)
 
@@ -243,7 +288,8 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 	var refused, unresolvable []wikisync.SyncHit
 	var readOnly []okflink.ReadOnlyCount // consumers in published or external bundles: left as they are
 	skippedPath := map[string]bool{}
-	reformat := map[syncKey]bool{} // blocks that are current and differ from the rebased owner only in link form
+	reasons := map[syncKey]string{} // why an unresolvable block is not written, when the status does not say
+	reformat := map[syncKey]bool{}  // blocks that are current and differ from the rebased owner only in link form
 	for _, h := range found {
 		if h.Status == "synced" {
 			if !linkFormDiffers(layout, h, canon) {
@@ -266,6 +312,11 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 			unresolvable = append(unresolvable, h)
 		case (h.Status == "consumer-modified" || h.Status == "both-changed") && !force:
 			refused = append(refused, h)
+		case !readsBack(layout, h, canon):
+			// The block would end early, open a second block or turn malformed and hide every block
+			// behind it. sync-insert refuses the same payload.
+			reasons[syncKey{h.Path, h.Block.Start}] = unreadableReason
+			unresolvable = append(unresolvable, h)
 		default:
 			if _, seen := byConsumer[h.Path]; !seen {
 				consumers = append(consumers, h.Path)
@@ -288,7 +339,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		}
 		next, ok := spliceSyncBlocks(layout, ap, stored, hits, canon)
 		if !ok {
-			envelope.Note("skipping " + ap + " — its sync blocks differ between the scan and the stored bytes")
+			envelope.Note("skipping " + ap + " — its sync blocks read differently in the stored bytes than in the scan; convert the line endings (for example to LF) and run it again")
 			continue
 		}
 		for _, h := range hits {
@@ -307,7 +358,7 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 		}
 	}
 	result := pyjson.O("applied", apply, "files", diffData(files), "updated", syncRows(updated, false),
-		"reformatted", syncRows(reformatted, false), "refused", syncRows(refused, false), "unresolvable", syncRows(unresolvable, true),
+		"reformatted", syncRows(reformatted, false), "refused", syncRows(refused, false), "unresolvable", unresolvableRows(unresolvable, reasons),
 		"read_only", okflink.ReadOnlyData(readOnly))
 
 	if !a.JSON {
@@ -325,7 +376,11 @@ func runSyncUpdate(root string, a *cli.Args) (any, error) {
 				textout.Pad(paint("refused"), syncVerbWidth), h.Rel, syncAddr(h.Block))
 		}
 		for _, h := range unresolvable {
-			fmt.Fprintf(w, "%-*s%s   %s\n", syncVerbWidth, h.Status, h.Rel, syncAddr(h.Block))
+			reason := ""
+			if r := reasons[syncKey{h.Path, h.Block.Start}]; r != "" {
+				reason = "  (" + r + ")"
+			}
+			fmt.Fprintf(w, "%-*s%s   %s%s\n", syncVerbWidth, h.Status, h.Rel, syncAddr(h.Block), reason)
 		}
 		for _, c := range readOnly {
 			fmt.Fprintln(w, c.Text())
@@ -396,7 +451,8 @@ func spliceSyncBlocks(layout *okflink.Layout, consumerAbs, stored string, hits [
 	last, done := 0, 0
 	for i, s := range scanned {
 		b := blocks[i]
-		if b.ID != s.ID || b.Source != s.Source || b.Hash != s.Hash || b.MarkerParsed != s.MarkerParsed || b.Malformed != s.Malformed {
+		if b.ID != s.ID || b.Source != s.Source || b.Hash != s.Hash || b.MarkerParsed != s.MarkerParsed || b.Malformed != s.Malformed ||
+			catalogue.DecodeText([]byte(b.Payload)) != s.Payload {
 			return "", false
 		}
 		if !want[s.Start] {
@@ -406,8 +462,11 @@ func spliceSyncBlocks(layout *okflink.Layout, consumerAbs, stored string, hits [
 		ownerAbs := catalogue.Join(layout.Root(), rel)
 		payload := canon[wikisync.CanonKey{Rel: rel, ID: s.ID}]
 		out.WriteString(doc.Body[last:b.Start])
-		out.WriteString(renderSyncBlock(s.ID, s.Source, linkscan.Rebase(layout, payload, ownerAbs, consumerAbs),
-			wikisync.PayloadHash(layout, ownerAbs, payload)))
+		block, ok := renderChecked(layout, s.ID, s.Source, payload, ownerAbs, consumerAbs)
+		if !ok {
+			return "", false
+		}
+		out.WriteString(block)
 		last = b.End
 		done++
 	}
