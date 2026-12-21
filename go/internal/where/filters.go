@@ -96,6 +96,9 @@ func (f *FindFilters) IncludeArchive() bool { return f.includeArchive }
 // IncludeTopics tells the lexical arms to read the topic corpus too.
 func (f *FindFilters) IncludeTopics() bool { return f.includeTopics }
 
+// MentionsType is true when the --where expression references the `type` field.
+func (f *FindFilters) MentionsType() bool { return mentions(f.tree, "type") }
+
 // HasExpression is Python's truthiness of the value: whether an expression restricts the result.
 // Neither the archive default nor the corpus rule count; PathVisible enforces those.
 func (f *FindFilters) HasExpression() bool { return f.tree != nil }

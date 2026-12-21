@@ -123,6 +123,25 @@ func TestRankingAliasPhraseLeads(t *testing.T) {
 	}
 }
 
+// Of two pages with the same words the reference page is listed before the topic-work page; a
+// --where on type leaves the order to the match alone.
+func TestRankingReferenceBeforeTopicWork(t *testing.T) {
+	page := func(typ string) string { return "---\ntype: " + typ + "\ntitle: Deploy\n---\ndeploy steps\n" }
+	root := indexed(t, map[string]string{"b/a-work.md": page("Activity"), "b/z-ref.md": page("Runbook")})
+	if rows := ranked(t, root, "deploy"); len(rows) != 2 || rows[0].Path != "b/z-ref" {
+		t.Fatalf("rows = %+v, want b/z-ref first", rows)
+	}
+	expr := "type = Activity or type = Runbook"
+	filters, err := where.CompileWhere(&expr, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _, err := Ranking(root, "deploy", 10, filters, nil)
+	if err != nil || len(rows) != 2 || rows[0].Path != "b/a-work" {
+		t.Fatalf("rows = %+v, err %v, want b/a-work first (tie by path)", rows, err)
+	}
+}
+
 // An index built before the schema version existed is rebuilt by the query, not reported unusable.
 func TestRankingRebuildsIndexOfOlderSchema(t *testing.T) {
 	root := indexed(t, map[string]string{

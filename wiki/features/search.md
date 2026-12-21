@@ -55,6 +55,7 @@ contrib:       bm25 (fts5 index; field-level breakdown not available)
 ## What you get
 
 - Ranked results from a SQLite FTS5 index with BM25 weights: title 10, aliases 10, directory 7, headings 5, description 3, tags 3, body 1. An older index is rebuilt on the next search.
+- Reference pages (every type except `Topic`, `Activity`, `Material`, `TopicAnchor`, `TopicIndex`) are listed before topic work of similar relevance. A `--where` on `type` turns this off.
 - An optional semantic arm that ranks by embedding similarity.
 - One `--where` expression that narrows by type, tag, path, archived state and any frontmatter key. See the [`--where` reference](/okf-cli/reference/where-filter/).
 - `okf list` returns the complete, unranked set that a `--where` selects.

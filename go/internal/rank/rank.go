@@ -115,6 +115,14 @@ func NormaliseBM25(scores []float64) []int {
 	return out
 }
 
+// TopicWorkTypes are the concept types of topic work (history knowledge); every other type is
+// reference knowledge. The lexical arm lowers the score of the former by TopicWorkFactor.
+var TopicWorkTypes = []string{"Topic", "Activity", "Material", "TopicAnchor", "TopicIndex"}
+
+// TopicWorkFactor scales the BM25 score of a topic-work page: it needs about 1/0.6 the relevance of
+// a reference page to be listed before it.
+const TopicWorkFactor = 0.6
+
 // SemanticMarginRatio is find.SEMANTIC_MARGIN_RATIO: the lexical top hit must lead the runner-up
 // by at least 1+ratio times to own the ranking.
 const SemanticMarginRatio = 0.5

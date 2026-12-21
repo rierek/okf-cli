@@ -45,14 +45,26 @@ func Ranking(root, query string, limit int, filters *where.FindFilters, note fun
 	for i, t := range terms {
 		quoted[i] = `"` + strings.ReplaceAll(t, `"`, "") + `"*`
 	}
-	sql := "SELECT path, bm25(docs, " + sqlstore.FTSBM25Weights() + ") AS r FROM docs WHERE docs MATCH ?"
+	// bm25 is negative, so scaling by a factor below 1 weakens a topic-work page. A --where on type
+	// picks the types itself: no reordering beyond the filter then.
+	score := "bm25(docs, " + sqlstore.FTSBM25Weights() + ")"
+	var params []any
+	if !filters.MentionsType() {
+		marks := strings.TrimSuffix(strings.Repeat("?, ", len(rank.TopicWorkTypes)), ", ")
+		score += " * CASE WHEN ctype IN (" + marks + ") THEN ? ELSE 1 END"
+		for _, t := range rank.TopicWorkTypes {
+			params = append(params, t)
+		}
+		params = append(params, rank.TopicWorkFactor)
+	}
+	sql := "SELECT path, " + score + " AS r FROM docs WHERE docs MATCH ?"
 	match := strings.Join(quoted, " OR ")
 	if len(terms) > 1 {
 		// A query that is a title or an alias as a whole phrase scores far above pages that share
 		// single words with it, so the lexical arm leads the ranking (rank.Confident).
 		match += ` OR {title aliases} : "` + strings.ReplaceAll(strings.Join(terms, " "), `"`, "") + `"`
 	}
-	params := []any{match}
+	params = append(params, match)
 	clause, clauseParams, residual := filters.SQLWhere(where.FTSFilterColumns)
 	sql += clause
 	for _, p := range clauseParams {
