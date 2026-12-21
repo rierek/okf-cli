@@ -225,7 +225,9 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 			title = c.cid
 		}
 		fields := map[string]string{
-			"title":       title,
+			"title": title,
+			// The spaces around aliasBreak are load-bearing: unicode61 counts it as a token character,
+			// so without them "a\ue000b" is one token and a phrase could match across two aliases.
 			"aliases":     strings.Join(frontmatter.Aliases(fm), " "+aliasBreak+" "),
 			"directory":   directory(c.path),
 			"headings":    headings(doc.Body),

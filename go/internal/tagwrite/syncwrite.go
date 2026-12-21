@@ -155,6 +155,16 @@ func runSyncInsert(root string, a *cli.Args) (any, error) {
 		return nil, okferr.Newf(okferr.NonConformant, "not valid UTF-8: %s", consumerRel)
 	}
 	doc := frontmatter.Read(stored)
+	// A fence left open swallows everything after it: the appended block would be code, and the
+	// duplicate guard below could not see it on a second insert.
+	if line := catalogue.UnclosedFence(doc.Body); line > 0 {
+		return nil, okferr.Newf(okferr.InvalidInput, "%s has a code fence opened at body line %d that never closes — close it first",
+			consumerRel, line)
+	}
+	if catalogue.UnclosedFence(payload) > 0 {
+		return nil, okferr.Newf(okferr.InvalidInput, "the block `%s` of %s holds a code fence that never closes — close it in the owner first",
+			blockID, ownerRel)
+	}
 	for _, b := range wikisync.ParseSyncBlocks(doc.Body) {
 		if b.ID != blockID {
 			continue

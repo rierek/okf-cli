@@ -92,7 +92,9 @@ type SyncBlock struct {
 // so a hand-edited marker still produces a record (Malformed) instead of vanishing from every
 // report: a block nobody can see is the one that silently turns a consumer authoritative. Every
 // structural search is bounded by the next opening marker, so a malformed block never swallows
-// the next one; a malformed block spans up to that bound.
+// the next one; a malformed block spans up to that bound. The body and end markers are searched in
+// the code-masked copy too (it keeps the byte length, so offsets stay valid): a marker quoted in a
+// fence or span inside the payload, or behind a block that lost its end marker, is plain text.
 func ParseSyncBlocks(body string) []SyncBlock {
 	var starts []int
 	code := linkscan.CodeMask(body)
@@ -126,13 +128,13 @@ func ParseSyncBlocks(body string) []SyncBlock {
 		rec.ID = body[start+m[2*idID] : start+m[2*idID+1]]
 		rec.Source = body[start+m[2*idSource] : start+m[2*idSource+1]]
 		rec.Hash = body[start+m[2*idHash] : start+m[2*idHash+1]]
-		bi := strings.Index(body[openEnd:limit], catalogue.SyncBody)
+		bi := strings.Index(code[openEnd:limit], catalogue.SyncBody)
 		if bi < 0 {
 			out = append(out, rec)
 			continue
 		}
 		bodyStart := openEnd + bi + len(catalogue.SyncBody)
-		ei := strings.Index(body[bodyStart:limit], catalogue.SyncEnd)
+		ei := strings.Index(code[bodyStart:limit], catalogue.SyncEnd)
 		if ei < 0 {
 			out = append(out, rec)
 			continue

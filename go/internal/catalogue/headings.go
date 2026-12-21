@@ -20,7 +20,20 @@ type Span struct{ First, End int }
 // line of at least as many of the same character carrying nothing else. An unclosed fence runs to
 // the last line, which is how Obsidian renders it too. Lines may carry a trailing newline.
 func FenceLineSpans(lines []string) []Span {
-	var spans []Span
+	spans, _ := fenceScan(lines)
+	return spans
+}
+
+// UnclosedFence is the 1-based line of a fence opener that never closes, or 0 when every fence
+// closes. Only the last fence of a text can be unclosed, because it runs to the end.
+func UnclosedFence(text string) int {
+	_, open := fenceScan(pytext.SplitLines(text, true))
+	return open + 1
+}
+
+// fenceScan is FenceLineSpans plus the line index of the unclosed fence opener, or -1.
+func fenceScan(lines []string) (spans []Span, unclosed int) {
+	unclosed = -1
 	n := len(lines)
 	for i := 0; i < n; {
 		m := fenceLineRE.FindStringSubmatch(strings.TrimRight(lines[i], "\n"))
@@ -35,17 +48,18 @@ func FenceLineSpans(lines []string) []Span {
 		}
 		start, char, width := i, marker[0], len(marker)
 		i++
-		for i < n {
+		closed := false
+		for i < n && !closed {
 			cm := fenceLineRE.FindStringSubmatch(strings.TrimRight(lines[i], "\n"))
-			if cm != nil && cm[1][0] == char && len(cm[1]) >= width && pytext.Strip(cm[2]) == "" {
-				i++
-				break
-			}
+			closed = cm != nil && cm[1][0] == char && len(cm[1]) >= width && pytext.Strip(cm[2]) == ""
 			i++
+		}
+		if !closed {
+			unclosed = start
 		}
 		spans = append(spans, Span{start, i})
 	}
-	return spans
+	return spans, unclosed
 }
 
 // Heading is one ATX heading: its level (1-6), its text and the 0-based index of its line in
