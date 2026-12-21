@@ -226,6 +226,9 @@ func TestOpenAllNotesAnOldPublishedCopyTable(t *testing.T) {
 	if n := countContaining(set.Notes, "[register.copies]"); n != 1 {
 		t.Errorf("want one note naming [register.copies], got %d in %q", n, set.Notes)
 	}
+	if n := countContaining(set.Notes, `move them to [register.copies] (scope = "path") and delete them from [published]`); n != 1 {
+		t.Errorf("the note does not say what to do: %q", set.Notes)
+	}
 	for _, dir := range []string{"guard", "none"} {
 		set, err := OpenAll(filepath.Join(root, dir))
 		if err != nil {

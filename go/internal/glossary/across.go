@@ -71,7 +71,7 @@ func OpenAll(root string) (*Set, error) {
 func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
 	if oldPublishedCopies(config) {
-		set.Notes = append(set.Notes, "glossary copies now live in [register.copies] of .okf.toml: the .jsonl entries of [published] are ignored")
+		set.Notes = append(set.Notes, "glossary copies now live in [register.copies] of .okf.toml: the .jsonl entries of [published] are ignored; move them to [register.copies] (scope = \"path\") and delete them from [published]")
 	}
 	if copies, ok := copiesTable(config); ok {
 		set.Published = true

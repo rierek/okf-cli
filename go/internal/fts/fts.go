@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -141,8 +142,14 @@ func Build(root string, includeTopics bool) (int, string, error) {
 		return 0, "", err
 	}
 	tmp := fmt.Sprintf("%s.%d.%d.tmp", dbPath, os.Getpid(), buildSeq.Add(1))
+	// A crashed process with the same pid and a reused counter left a file of this name: SQLite
+	// would open it and fail on its old tables.
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return 0, "", err
+	}
 	db, err := sqlstore.Open(tmp, sqlstore.Write)
 	if err != nil {
+		_ = os.Remove(tmp)
 		return 0, "", err
 	}
 	n, err := fill(db, root, includeTopics)
@@ -154,6 +161,7 @@ func Build(root string, includeTopics bool) (int, string, error) {
 		return 0, "", err
 	}
 	if err := os.Rename(tmp, dbPath); err != nil {
+		_ = os.Remove(tmp)
 		return 0, "", err
 	}
 	return n, dbPath, nil
