@@ -20,7 +20,7 @@ Release 0.3.2 is a patch release on OKF spec 0.3. Release page: <https://rierek.
 ## Known limits
 
 - A sync marker on its own line inside a comment over several lines (`%%` or `<!-- -->`) is still read as a marker. On a page that already lost the end marker of a block, `sync-update --force` can then overwrite the text after it. A plain `sync-update` refuses.
-- A canon end marker (`<!-- /okf:canon -->`) quoted in inline code or in a code fence of the owner page still ends the canon block. `sync-insert` then copies a cut payload and `sync-status` shows it as synced. No text outside the block is lost. 0.3.1 behaves the same.
+- A canon end marker (`<!-- /okf:canon -->`) quoted in inline code of the owner page still ends the canon block. `sync-insert` and `sync-update` then copy a cut payload (the text up to the marker) and `sync-status` shows it as synced. No text outside the block is lost. 0.3.1 behaves the same. Quoted in a code fence (backticks or tildes), the marker still ends the canon block, but `sync-insert` and `sync-update` now refuse the cut payload and write nothing; 0.3.1 copied it.
 - A page that `sync-update` skips because of mixed line endings is named in a note only: the command ends as if nothing was skipped, and `--json` has no row for the page.
 
 ## What is in this release
