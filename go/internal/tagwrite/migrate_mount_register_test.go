@@ -27,11 +27,27 @@ func TestMigrateMountAcceptsRegisterOnlyConfig(t *testing.T) {
 	}
 }
 
-// A root with child bundles stays a catalogue and stays refused, whatever its config holds.
+// A root with an index.md with frontmatter that holds bundles stays a catalogue and stays refused:
+// whatever else its config carries, a register is no proof of a single bundle.
 func TestMigrateMountRefusesCatalogueSource(t *testing.T) {
 	cat := catalogueWith(t, "", nil)
-	for name, config := range map[string]string{"register only": registerOnlyConfig, "published": "[published]\nown = \"/src/own\"\n", "empty": ""} {
-		src := catalogueWith(t, config, nil)
+	if err := os.MkdirAll(filepath.Join(cat, "own"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		config string
+		files  map[string]string
+	}{
+		"empty config":            {"", nil},
+		"copies only":             {"[register.copies]\nx = \"p/x.jsonl\"\n", nil},
+		"register plus copies":    {registerOnlyConfig + "\n[register.copies]\nx = \"p/x.jsonl\"\n", nil},
+		"register plus published": {registerOnlyConfig + "\n[published]\nown = \"/src/own\"\n", nil},
+		"register plus TYPES.md":  {registerOnlyConfig, map[string]string{"TYPES.md": "x\n"}},
+		"register plus SPEC.md":   {registerOnlyConfig, map[string]string{"SPEC.md": "x\n"}},
+	} {
+		src := hullRoot(t)
+		writeAll(t, src, c.files)
+		writeAll(t, src, map[string]string{".okf.toml": c.config})
 		_, err := runErr(t, src, "migrate", "--mount", filepath.Join(cat, "own"))
 		if e := okferr.As(err); e == nil || e.Kind != okferr.InvalidInput || !strings.Contains(err.Error(), "not a catalogue") {
 			t.Errorf("%s: %v", name, err)

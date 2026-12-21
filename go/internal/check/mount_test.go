@@ -131,21 +131,35 @@ func writeFile(t *testing.T, path, text string) {
 const registerOnly = "[register]\nscope = \"hull\"\nfile = \".glossary/hull.jsonl\"\n"
 
 // A hull bundle that declares a glossary register in its own `.okf.toml` is still one bundle:
-// `--mount` checks it like the bundle without the file. A real catalogue stays refused.
+// `--mount` checks it like the bundle without the file. A root that is a catalogue stays refused,
+// also with a root index.md with frontmatter.
 func TestCheckMountAcceptsRegisterOnlyConfig(t *testing.T) {
-	source, mount := hullAndCatalogue(t, "")
-	if err := os.WriteFile(filepath.Join(source, ".okf.toml"), []byte(registerOnly), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := findings(func() string { out, _ := run(t, source, "--mount", mount); return out }()); !has(got, "WARNING kc/type/registered a.md") {
-		t.Errorf("hull with a register not checked: %v", got)
-	}
-
-	kc := filepath.Dir(mount)
-	if err := os.WriteFile(filepath.Join(kc, ".okf.toml"), []byte(registerOnly), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if out, _ := run(t, kc, "--mount", mount); len(findings(out)) != 0 {
-		t.Errorf("a catalogue as source was checked:\n%s", out)
+	for name, c := range map[string]struct {
+		config string
+		files  map[string]string
+		ok     bool
+	}{
+		"register only":           {registerOnly, nil, true},
+		"empty config":            {"", nil, false},
+		"copies only":             {"[register.copies]\nx = \"p/x.jsonl\"\n", nil, false},
+		"register plus copies":    {registerOnly + "\n[register.copies]\nx = \"p/x.jsonl\"\n", nil, false},
+		"register plus published": {registerOnly + "\n[published]\nown = \"/src/own\"\n", nil, false},
+		"register plus TYPES.md":  {registerOnly, map[string]string{"TYPES.md": "x\n"}, false},
+		"register plus SPEC.md":   {registerOnly, map[string]string{"SPEC.md": "x\n"}, false},
+	} {
+		source, mount := hullAndCatalogue(t, "")
+		files := map[string]string{".okf.toml": c.config}
+		for k, v := range c.files {
+			files[k] = v
+		}
+		for rel, text := range files {
+			if err := os.WriteFile(filepath.Join(source, rel), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, _ := run(t, source, "--mount", mount)
+		if got := has(findings(out), "WARNING kc/type/registered a.md"); got != c.ok {
+			t.Errorf("%s: checked = %v, want %v\n%s", name, got, c.ok, out)
+		}
 	}
 }
