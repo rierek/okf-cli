@@ -50,7 +50,7 @@ The catalogue directory a command works on. okf resolves it from `--root`, from 
 
 ### FTS index
 
-The lexical search index `.fts/fts.sqlite` (SQLite FTS5, ranked with bm25: title weighs 3.0, tags 2.0, body 1.0). [`okf build-index`](/okf-cli/reference/commands/okf-build-index/) writes it.
+The lexical search index `.fts/fts.sqlite` (SQLite FTS5, ranked with bm25: title and aliases weigh 10, directory 7, headings 5, description and tags 3, body 1). [`okf build-index`](/okf-cli/reference/commands/okf-build-index/) writes it.
 
 ### Semantic arm
 

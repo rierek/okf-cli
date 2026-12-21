@@ -28,4 +28,10 @@ const findEpilog = "rank / score lines:\n" +
 	"  --where EXPR selects the concepts the answer may hold, whichever arm owns\n" +
 	"  the ranking: the lexical, substring and semantic arms all apply it before\n" +
 	"  the result is cut to --limit. Without `archived` in the expression,\n" +
-	"  archived concepts are hidden; the semantic arm never covers them.\n"
+	"  archived concepts are hidden; the semantic arm never covers them.\n" +
+	"\n" +
+	"examples:\n" +
+	"  What holds (the rules and decisions):\n" +
+	"    okf find \"git remote\" --where \"type = Convention or type = ADR\"\n" +
+	"  How do I run it (the steps):\n" +
+	"    okf find \"git remote\" --where \"type = Runbook\"\n"
