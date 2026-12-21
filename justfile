@@ -1,7 +1,4 @@
 set shell := ["bash", "-uc"]
-# Container-Lebenszyklus just wt start|merge|finish -- eine Quelle in den dotfiles.
-# mod?: fehlt die Datei (CI, andere Rechner), entfaellt nur das Modul.
-mod? wt '~/.config/just/wt.just'
 
 # Catalogue-Root fuer Smoke-Laeufe gegen einen echten Store
 catalogue := env_var("HOME") + "/Obsidian/Knowledge-Catalogue"
