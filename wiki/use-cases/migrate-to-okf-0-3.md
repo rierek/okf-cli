@@ -105,7 +105,7 @@ $ okf --root <source>/okf migrate --mount <catalogue>/recipes \
     --actor '*=human:erik' --verified '*=human:erik' --apply
 ```
 
-`--root` is the single bundle (here `<source>/okf`). `--mount` names the bundle directory of the catalogue that stands in the place of this bundle. The bundle takes its own name, its sibling bundles and the catalogue config from there, so links to other bundles resolve as they do in the catalogue. Only files under `--root` are written. `--mount` needs a root that is a single bundle outside the catalogue, and `<catalogue>/recipes` must be a bundle directory of a catalogue.
+`--root` is the single bundle (here `<source>/okf`). `--mount` names the bundle directory of the catalogue that stands in the place of this bundle. The bundle takes its own name, its sibling bundles and the catalogue config from there, so links to other bundles resolve as they do in the catalogue. Only files under `--root` are written. `--mount` needs a root that is a single bundle outside the catalogue, and `<catalogue>/recipes` must be a bundle directory of a catalogue. A hull bundle whose `.okf.toml` holds only a glossary `[register]` table counts as a single bundle; a root with `register.copies`, `SPEC.md` or `TYPES.md` is a catalogue and is refused.
 
 The result of the run at the source equals the result of the catalogue run: the files are byte for byte the same. Commit it in the source repository, publish the bundle to the catalogue as usual, then run `okf check --mount <catalogue>/recipes` at the source.
 
