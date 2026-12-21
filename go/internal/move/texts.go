@@ -25,7 +25,11 @@ func syncSourceText(text, oldSource, newSource string) (string, int) {
 	group := 2 * catalogue.SyncOpenRE.SubexpIndex("source")
 	var b strings.Builder
 	last, n := 0, 0
+	code := linkscan.CodeMask(text)
 	for _, m := range catalogue.SyncOpenRE.FindAllStringSubmatchIndex(text, -1) {
+		if code[m[0]] == 0 { // quoted in code: plain text
+			continue
+		}
 		a, e := m[group], m[group+1]
 		if text[a:e] != oldSource {
 			continue
