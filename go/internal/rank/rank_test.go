@@ -257,19 +257,34 @@ func TestOrderSubstring(t *testing.T) {
 	}
 }
 
-// Thirty hits are past the size where an unstable sort could still look stable by luck.
 // A topic-work page needs 1/TopicWorkFactor the score of a reference page to lead.
 func TestOrderSubstringDemotesTopicWork(t *testing.T) {
-	topic := &rank.Hit{Path: "t", Type: "Activity", Score: 5}
-	ref := &rank.Hit{Path: "r", Type: "Runbook", Score: 4}
-	if got := paths(rank.OrderSubstring([]*rank.Hit{topic, ref}, 10, true)); !slices.Equal(got, []string{"r", "t"}) {
+	hits := func() []*rank.Hit {
+		return []*rank.Hit{{Path: "t", Type: "Activity", Score: 6}, {Path: "r", Type: "Runbook", Score: 4}}
+	}
+	if got := paths(rank.OrderSubstring(hits(), 10, true)); !slices.Equal(got, []string{"r", "t"}) {
 		t.Errorf("demoted = %q, want r then t", got)
 	}
-	if got := paths(rank.OrderSubstring([]*rank.Hit{topic, ref}, 10, false)); !slices.Equal(got, []string{"t", "r"}) {
+	if got := paths(rank.OrderSubstring(hits(), 10, false)); !slices.Equal(got, []string{"t", "r"}) {
 		t.Errorf("not demoted = %q, want t then r", got)
 	}
 }
 
+// Confident reads the key that ordered the hits: 10 against 6 is a clear lead raw, not once the 10
+// counts as 6.
+func TestConfidentReadsTheScaledKey(t *testing.T) {
+	hits := func() []*rank.Hit {
+		return []*rank.Hit{{Path: "t", Type: "Activity", Score: 10}, {Path: "r", Type: "Runbook", Score: 6}}
+	}
+	if got := rank.OrderSubstring(hits(), 10, true); rank.Confident(got) {
+		t.Errorf("demoted %q is confident, want not", paths(got))
+	}
+	if got := rank.OrderSubstring(hits(), 10, false); !rank.Confident(got) {
+		t.Errorf("not demoted %q is not confident, want confident", paths(got))
+	}
+}
+
+// Thirty hits are past the size where an unstable sort could still look stable by luck.
 func TestOrderSubstringKeepsTies(t *testing.T) {
 	// Python reference: hits = [{"path": "p%02d" % i, "score": 1 + i * 7 % 4} for i in range(30)];
 	// hits.sort(key=lambda h: -h["score"]) -- the paths in sorted order.

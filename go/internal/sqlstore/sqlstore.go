@@ -48,8 +48,8 @@ var FTSColumns = []FTSColumn{
 }
 
 // FTSSchemaVersion is stored in fts_meta under `schema`. An index without it or with another value
-// was built for other columns: the CLI rebuilds it. Raise it when FTSColumns changes.
-const FTSSchemaVersion = "2"
+// was built for other columns: the CLI rebuilds it. Raise it when FTSColumns or what a column holds changes.
+const FTSSchemaVersion = "3"
 
 // FTSSchema creates the FTS5 table `docs`; path and ctype are stored, not indexed.
 func FTSSchema() string {

@@ -21,8 +21,9 @@ type Row struct {
 // Ranking is Python _fts_ranking: the concepts matching any term of query as a prefix, best first
 // (BM25 with the column weights of sqlstore.FTSColumns, a query of several terms also matching the
 // whole phrase in title or aliases; the score of a topic-work page scaled by rank.TopicWorkFactor
-// unless the filter names `type`; ties by path), at most limit of them after the --where filter. The filter is pushed into SQL as far as it goes; what it cannot cover is applied to each
-// row before the cut to limit.
+// unless the filter names `type`; ties by path), at most limit of them after the --where filter.
+// The filter is pushed into SQL as far as it goes; what it cannot cover is applied to each row
+// before the cut to limit.
 //
 // ok is false when the caller must fall back to the substring scan (Python None): no index file,
 // or one SQLite cannot read. Either way exactly one note says so through note (nil: silent). A query

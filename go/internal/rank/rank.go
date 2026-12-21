@@ -25,6 +25,7 @@ type Contrib struct{ Title, Tags, Body []string }
 // Hit is Python find's hit dict.
 type Hit struct {
 	Score                   int
+	Ranked                  float64 // order and lead key when it differs from Score (0: Score); see OrderSubstring
 	Path                    string
 	Title, Type, Desc, Snip string
 	SupersededBy            string // "" when absent
@@ -96,17 +97,25 @@ func ScoreSubstring(title, tags, body string, terms []string) (score int, contri
 // OrderSubstring is `hits.sort(key=lambda h: -h["score"]); return hits[:limit]`: it sorts hits in
 // place, best score first, equal scores keeping their input order, and cuts the list to limit.
 //
-// With demoteTopicWork the sort key of a topic-work hit is its score times TopicWorkFactor, as the
-// lexical arm of the index does; the printed score stays the raw one.
+// With demoteTopicWork the key of a topic-work hit is its score times TopicWorkFactor, as the
+// lexical arm of the index does. The key (Hit.Ranked) orders the hits and is what Confident reads;
+// the printed score stays the raw one.
 func OrderSubstring(hits []*Hit, limit int, demoteTopicWork bool) []*Hit {
-	key := func(h *Hit) float64 {
+	for _, h := range hits {
 		if demoteTopicWork && IsTopicWork(h.Type) {
-			return float64(h.Score) * TopicWorkFactor
+			h.Ranked = float64(h.Score) * TopicWorkFactor
 		}
-		return float64(h.Score)
 	}
-	slices.SortStableFunc(hits, func(a, b *Hit) int { return cmp.Compare(key(b), key(a)) })
+	slices.SortStableFunc(hits, func(a, b *Hit) int { return cmp.Compare(b.key(), a.key()) })
 	return Cut(hits, limit)
+}
+
+// key is the score that orders a lexical hit: Ranked when set, else Score.
+func (h *Hit) key() float64 {
+	if h.Ranked != 0 {
+		return h.Ranked
+	}
+	return float64(h.Score)
 }
 
 // NormaliseBM25 is `int(round(100 * s / top)) if top else 0` over the positive BM25 scores in rank
@@ -143,7 +152,8 @@ const TopicWorkFactor = 0.6
 const SemanticMarginRatio = 0.5
 
 // Confident is find._keyword_top1_is_confident: the lexical arm may own the ranking when it has
-// one hit, or a first hit scoring at least (1+SemanticMarginRatio) times the second.
+// one hit, or a first hit scoring at least (1+SemanticMarginRatio) times the second, both read
+// from the key that ordered them (Hit.Ranked, else Score).
 func Confident(hits []*Hit) bool {
 	switch len(hits) {
 	case 0:
@@ -151,11 +161,11 @@ func Confident(hits []*Hit) bool {
 	case 1:
 		return true
 	}
-	top1, top2 := hits[0].Score, hits[1].Score
+	top1, top2 := hits[0].key(), hits[1].key()
 	if top1 <= 0 {
 		return false
 	}
-	return float64(top1) >= (1+SemanticMarginRatio)*float64(top2)
+	return top1 >= (1+SemanticMarginRatio)*top2
 }
 
 // FuseConditional is find.fuse_conditional: the arm that owns the ranking (the lexical one when

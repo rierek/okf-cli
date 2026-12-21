@@ -222,6 +222,13 @@ func TestIndexFillsEveryColumnAndSeparatesAliases(t *testing.T) {
 	if matches(t, root, `aliases: "aaa bbb"`) != 1 || matches(t, root, `aliases: "bbb ccc"`) != 0 {
 		t.Errorf("phrase must match inside one alias and not across two")
 	}
+	// The separator is no word a query can produce, not even as a prefix of its own.
+	filters, _ := where.CompileWhere(nil, false, nil)
+	for _, q := range []string{"o", "ok", "okf", "okfaliasbreak"} {
+		if rows, ok, err := Ranking(root, q, 10, filters, nil); err != nil || !ok || len(rows) != 0 {
+			t.Errorf("Ranking(%q) = %+v ok=%v err=%v, want no rows", q, rows, ok, err)
+		}
+	}
 }
 
 // A term matches as a prefix and is stemmed, and a diacritic folds: `soups` finds `soup`,

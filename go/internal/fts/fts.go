@@ -168,9 +168,11 @@ func insertSQL() string {
 	return "INSERT INTO docs(" + names + ") VALUES (" + marks + ")"
 }
 
-// aliasBreak separates the aliases of one page in the index. It is a token of its own, so a phrase
-// query cannot match across two aliases; no query word is expected to equal it.
-const aliasBreak = "okfaliasbreak"
+// aliasBreak separates the aliases of one page in the index. A private-use character is a token of
+// its own for the FTS5 tokenizer (unicode61 counts it as a token character), so a phrase cannot
+// match across two aliases, and rank.Tokenize (letters and numbers only) never produces it, so no
+// query term, not even as a prefix, matches it.
+const aliasBreak = "\ue000"
 
 // directory is the folder part of an index path (`bundle/dir/concept`): the bundle and the
 // directories above the concept, as words.
