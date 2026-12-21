@@ -7,11 +7,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
@@ -117,8 +117,7 @@ func walkCorpus(root string, includeTopics bool, visit func(concept) error) erro
 }
 
 // mtime is Python os.path.getmtime: st_mtime as CPython builds it from the stat result,
-// `sec + 1e-9 * nsec` in double arithmetic. Python compares and stores exactly this value, so an
-// index built by one implementation reads as current in the other.
+// `sec + 1e-9 * nsec` in double arithmetic.
 func mtime(path string) (float64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -128,18 +127,20 @@ func mtime(path string) (float64, error) {
 	return float64(t.Unix()) + float64(1e-9*float64(t.Nanosecond())), nil
 }
 
+// buildSeq numbers the temp files of this process; with the process id it makes the name unique
+// for every Build running at the same time.
+var buildSeq atomic.Uint64
+
 // Build is Python build_fts_index: it indexes the corpus into a `.tmp` sibling of the index file
-// and replaces the index with it, so a reader never sees a half-written index. It returns the
+// named for this process and call, and replaces the index with it, so a reader never sees a
+// half-written index and builds started together (several finds on an old index) never share a file. It returns the
 // number of indexed concepts (active and archived) and the index path.
 func Build(root string, includeTopics bool) (int, string, error) {
 	dbPath := sqlstore.FTSPath(root)
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o777); err != nil {
 		return 0, "", err
 	}
-	tmp := dbPath + ".tmp"
-	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return 0, "", err
-	}
+	tmp := fmt.Sprintf("%s.%d.%d.tmp", dbPath, os.Getpid(), buildSeq.Add(1))
 	db, err := sqlstore.Open(tmp, sqlstore.Write)
 	if err != nil {
 		return 0, "", err

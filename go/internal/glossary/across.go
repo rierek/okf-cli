@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/okferr"
@@ -69,6 +70,9 @@ func OpenAll(root string) (*Set, error) {
 // openOthers is OpenAll for an own register that is already read.
 func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
+	if oldPublishedCopies(config) {
+		set.Notes = append(set.Notes, "glossary copies now live in [register.copies] of .okf.toml: the .jsonl entries of [published] are ignored")
+	}
 	if copies, ok := copiesTable(config); ok {
 		set.Published = true
 		if !own.Declared { // a KC root needs no register of its own
@@ -77,6 +81,18 @@ func openOthers(root string, config map[string]any, own *Register) (*Set, error)
 		return set, set.addPublished(root, copies)
 	}
 	return set, set.addIncluded(config)
+}
+
+// oldPublishedCopies reports a top-level `[published]` table with a value that names a .jsonl file:
+// the 0.3.1 spelling of the published copies. A write-guard entry (a source path) is no copy.
+func oldPublishedCopies(config map[string]any) bool {
+	published, _ := config["published"].(map[string]any)
+	for _, v := range published {
+		if file, _ := v.(string); strings.HasSuffix(file, ".jsonl") {
+			return true
+		}
+	}
+	return false
 }
 
 // copiesTable is the `[register.copies]` table of the loaded `.okf.toml`: the registers a KC root
