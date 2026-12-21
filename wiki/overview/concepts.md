@@ -27,7 +27,7 @@ flowchart TD
 
 okf decides what the root is by three steps, in this order:
 
-1. The root holds a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`): it is a catalogue, and its subdirectories are the bundles.
+1. The root holds a catalogue marker (`.okf.toml`, or `SPEC.md` with `TYPES.md`): it is a catalogue, and its subdirectories are the bundles. One exception, applied only by `check --mount` and `migrate --mount`: a root whose `index.md` has frontmatter and whose `.okf.toml` holds only a glossary `[register]` table (no `copies`, no `SPEC.md` or `TYPES.md`) is one bundle, not a catalogue.
 2. No marker, but the `index.md` at the root has frontmatter: the root is one bundle (a single bundle, for example a clone of one repository).
 3. Neither: okf takes the root as one bundle.
 
@@ -139,7 +139,7 @@ Bundles that declare `okf_version: "0.3"` get exactly these rules. A bundle that
 
 okf writes two optional caches inside the catalogue:
 
-- `.fts/fts.sqlite`: the lexical (BM25) index. `okf build-index` writes it. It holds title, tags and body of each concept.
+- `.fts/fts.sqlite`: the lexical (BM25) index. `okf build-index` writes it. It holds title, aliases, directory, headings, description, tags and body of each concept.
 - `.tagvec/tag_vectors.sqlite`: tag and concept embeddings for the semantic arm. `okf build-semantic-index` writes it. Embeddings come from the endpoint in `[embedding]` of the user config (default: Voyage `voyage-3-large`); see [Configuration](/okf-cli/reference/configuration/).
 
 Neither file is part of your content. In a git repository both show as untracked. See [Search](/okf-cli/features/search/).

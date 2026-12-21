@@ -5,6 +5,7 @@ package okflink
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -288,6 +289,33 @@ func (l *Layout) Root() string { return l.root }
 
 // Kind says how the root was read.
 func (l *Layout) Kind() LayoutKind { return l.kind }
+
+// IsCatalogue reports a root that holds bundles. A root is one bundle all the same when its
+// `index.md` carries bundle frontmatter and its `.okf.toml` declares a glossary `[register]` and
+// nothing of a catalogue: no other table or key, no `[register] copies` (published copies are a
+// catalogue's), and no SPEC.md or TYPES.md at the root. A hull bundle keeps its register in that
+// file; the file alone does not make it a catalogue. `--mount` takes a single bundle as its source
+// and refuses a catalogue.
+func (l *Layout) IsCatalogue() bool {
+	if l.kind != Catalogue {
+		return false
+	}
+	for _, name := range []string{"SPEC.md", "TYPES.md"} {
+		if _, err := os.Stat(filepath.Join(l.root, name)); err == nil {
+			return true
+		}
+	}
+	config, err := catalogue.LoadConfig(l.root)
+	if err != nil || !HasRootFrontmatter(l.root) {
+		return true
+	}
+	register, ok := config["register"].(map[string]any)
+	if !ok || len(config) != 1 {
+		return true
+	}
+	_, copies := register["copies"]
+	return copies
+}
 
 // Bundles is the bundle set sorted by name.
 func (l *Layout) Bundles() []Bundle { return slices.Clone(l.bundles) }

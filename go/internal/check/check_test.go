@@ -15,6 +15,7 @@ import (
 	"github.com/rierek/okf-cli/go/internal/envelope"
 	"github.com/rierek/okf-cli/go/internal/okferr"
 	"github.com/rierek/okf-cli/go/internal/stdio"
+	"github.com/rierek/okf-cli/go/internal/wikisync"
 )
 
 // testApp is the full command tree, built once: the completers register in a process-wide table.
@@ -362,5 +363,25 @@ func TestJSONFindingNamesLocalProfile(t *testing.T) {
 		if strings.HasPrefix(s["rule"].(string), "kc/") && s["profile"] != "local" {
 			t.Errorf("summary %v", s)
 		}
+	}
+}
+
+// An unclosed fence runs to the end of the page: a sync block behind it is code to every scanner and
+// would go stale without a report, so check reports the page.
+func TestUnclosedFenceInPageWithSyncMarkersIsReported(t *testing.T) {
+	block := "<!-- okf:sync id=r source=/a/o.md hash=" + wikisync.SyncHash("P") + " -->\n<!-- okf:sync-body -->\nP\n<!-- /okf:sync -->\n"
+	root := tree(t, map[string]string{
+		".okf.toml":  "",
+		"a/index.md": index3,
+		"a/o.md":     concept("") + "\n<!-- okf:canon id=r -->\nP\n<!-- /okf:canon -->\n",
+		"a/open.md":  concept("") + "\n```bash\nrun it\n\n" + block,
+		"a/ok.md":    concept("") + "\n```bash\nrun it\n```\n\n" + block,
+	})
+	got := findings(func() string { out, _ := run(t, root); return out }())
+	if !has(got, "ERROR kc/sync/block a/open.md") {
+		t.Errorf("unclosed fence not reported: %v", got)
+	}
+	if has(got, "ERROR kc/sync/block a/ok.md") {
+		t.Errorf("closed fence reported: %v", got)
 	}
 }

@@ -43,7 +43,7 @@ func TestProjectRoot(t *testing.T) {
 // the working directory.
 func TestSetAddStoresAbsolutePath(t *testing.T) {
 	base := t.TempDir()
-	if err := os.WriteFile(filepath.Join(base, ".okf.toml"), []byte("[published]\next = \"ext.jsonl\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(base, ".okf.toml"), []byte("[register.copies]\next = \"ext.jsonl\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(base, "ext.jsonl"), nil, 0o644); err != nil {

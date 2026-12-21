@@ -1,17 +1,18 @@
 // Package fts is the lexical arm of find: the FTS5 index at <root>/.fts/fts.sqlite (its build, its
 // staleness check, the topics flag it records), the BM25 query over it and the `build-index`
-// command (Python okf.fts). The index file is shared with the Python CLI in both directions:
-// schema, tokenizer and the four fts_meta keys read the same in either implementation.
+// command (Python okf.fts). The columns, their weights and the schema version are in sqlstore.
 package fts
 
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/cli"
@@ -117,8 +118,7 @@ func walkCorpus(root string, includeTopics bool, visit func(concept) error) erro
 }
 
 // mtime is Python os.path.getmtime: st_mtime as CPython builds it from the stat result,
-// `sec + 1e-9 * nsec` in double arithmetic. Python compares and stores exactly this value, so an
-// index built by one implementation reads as current in the other.
+// `sec + 1e-9 * nsec` in double arithmetic.
 func mtime(path string) (float64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -128,20 +128,28 @@ func mtime(path string) (float64, error) {
 	return float64(t.Unix()) + float64(1e-9*float64(t.Nanosecond())), nil
 }
 
+// buildSeq numbers the temp files of this process; with the process id it makes the name unique
+// for every Build running at the same time.
+var buildSeq atomic.Uint64
+
 // Build is Python build_fts_index: it indexes the corpus into a `.tmp` sibling of the index file
-// and replaces the index with it, so a reader never sees a half-written index. It returns the
+// named for this process and call, and replaces the index with it, so a reader never sees a
+// half-written index and builds started together (several finds on an old index) never share a file. It returns the
 // number of indexed concepts (active and archived) and the index path.
 func Build(root string, includeTopics bool) (int, string, error) {
 	dbPath := sqlstore.FTSPath(root)
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o777); err != nil {
 		return 0, "", err
 	}
-	tmp := dbPath + ".tmp"
+	tmp := fmt.Sprintf("%s.%d.%d.tmp", dbPath, os.Getpid(), buildSeq.Add(1))
+	// A crashed process with the same pid and a reused counter left a file of this name: SQLite
+	// would open it and fail on its old tables.
 	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return 0, "", err
 	}
 	db, err := sqlstore.Open(tmp, sqlstore.Write)
 	if err != nil {
+		_ = os.Remove(tmp)
 		return 0, "", err
 	}
 	n, err := fill(db, root, includeTopics)
@@ -153,14 +161,50 @@ func Build(root string, includeTopics bool) (int, string, error) {
 		return 0, "", err
 	}
 	if err := os.Rename(tmp, dbPath); err != nil {
+		_ = os.Remove(tmp)
 		return 0, "", err
 	}
 	return n, dbPath, nil
 }
 
+// insertSQL is the insert of one concept into `docs`: path, ctype, then FTSColumns in order.
+func insertSQL() string {
+	names, marks := "path, ctype", "?, ?"
+	for _, col := range sqlstore.FTSColumns {
+		names += ", " + col.Name
+		marks += ", ?"
+	}
+	return "INSERT INTO docs(" + names + ") VALUES (" + marks + ")"
+}
+
+// aliasBreak separates the aliases of one page in the index. A private-use character is a token of
+// its own for the FTS5 tokenizer (unicode61 counts it as a token character), so a phrase cannot
+// match across two aliases, and rank.Tokenize (letters and numbers only) never produces it, so no
+// query term, not even as a prefix, matches it.
+const aliasBreak = "\ue000"
+
+// directory is the folder part of an index path (`bundle/dir/concept`): the bundle and the
+// directories above the concept, as words.
+func directory(p string) string {
+	i := strings.LastIndex(p, "/")
+	if i < 0 {
+		return ""
+	}
+	return strings.ReplaceAll(p[:i], "/", " ")
+}
+
+// headings is the text of the ATX headings of a body, one per line.
+func headings(body string) string {
+	var out []string
+	for _, h := range catalogue.IterHeadings(body) {
+		out = append(out, h.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
 // fill creates the tables, inserts the corpus and the four fts_meta rows in one transaction.
 func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
-	if _, err := db.Exec(sqlstore.FTSSchema); err != nil {
+	if _, err := db.Exec(sqlstore.FTSSchema()); err != nil {
 		return 0, err
 	}
 	if _, err := db.Exec(sqlstore.FTSMetaSchema); err != nil {
@@ -171,7 +215,7 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	insert, err := tx.Prepare("INSERT INTO docs(path, ctype, title, tags, body) VALUES (?, ?, ?, ?, ?)")
+	insert, err := tx.Prepare(insertSQL())
 	if err != nil {
 		return 0, err
 	}
@@ -189,8 +233,26 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		if title == "" {
 			title = c.cid
 		}
-		if _, err := insert.Exec(c.path, frontmatter.Text(fm, "type", ""), title,
-			strings.Join(frontmatter.Tags(fm), " "), doc.Body); err != nil {
+		fields := map[string]string{
+			"title": title,
+			// The spaces around aliasBreak are load-bearing: unicode61 counts it as a token character,
+			// so without them "a\ue000b" is one token and a phrase could match across two aliases.
+			"aliases":     strings.Join(frontmatter.Aliases(fm), " "+aliasBreak+" "),
+			"directory":   directory(c.path),
+			"headings":    headings(doc.Body),
+			"description": frontmatter.Text(fm, "description", ""),
+			"tags":        strings.Join(frontmatter.Tags(fm), " "),
+			"body":        doc.Body,
+		}
+		args := []any{c.path, frontmatter.Text(fm, "type", "")}
+		for _, col := range sqlstore.FTSColumns {
+			text, known := fields[col.Name]
+			if !known {
+				return fmt.Errorf("fts: no value for indexed column %q", col.Name)
+			}
+			args = append(args, text)
+		}
+		if _, err := insert.Exec(args...); err != nil {
 			return err
 		}
 		if c.archived {
@@ -219,6 +281,7 @@ func fill(db *sql.DB, root string, includeTopics bool) (int, error) {
 		{"n_archived", strconv.Itoa(nArchived)},
 		{"newest_mtime", pytext.ReprFloat(newest)},
 		{"includes_topics", topics},
+		{"schema", sqlstore.FTSSchemaVersion},
 	}
 	for _, kv := range meta {
 		if _, err := tx.Exec("INSERT OR REPLACE INTO fts_meta(k, v) VALUES (?, ?)", kv[0], kv[1]); err != nil {
@@ -236,6 +299,7 @@ type meta struct {
 	nActive, nArchived int
 	newest             float64
 	storedTopics       bool
+	schema             string // "" when the index has no `schema` row: built before the version existed
 }
 
 // readMeta is the first half of Python _fts_index_stale: ok is false when the rows are
@@ -285,6 +349,7 @@ func readMeta(db *sql.DB) (m meta, ok bool) {
 	}
 	topics := vals["includes_topics"] // meta.get('includes_topics', '0') == '1'
 	m.storedTopics = topics.Valid && topics.String == "1"
+	m.schema = vals["schema"].String
 	return m, true
 }
 
@@ -295,6 +360,9 @@ func readMeta(db *sql.DB) (m meta, ok bool) {
 func indexStale(root string, db *sql.DB, includeTopics, checkCorpus bool) (bool, error) {
 	m, ok := readMeta(db)
 	if !ok {
+		return true, nil
+	}
+	if m.schema != sqlstore.FTSSchemaVersion {
 		return true, nil
 	}
 	if checkCorpus && m.storedTopics != includeTopics {

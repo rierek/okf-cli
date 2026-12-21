@@ -92,11 +92,17 @@ type SyncBlock struct {
 // so a hand-edited marker still produces a record (Malformed) instead of vanishing from every
 // report: a block nobody can see is the one that silently turns a consumer authoritative. Every
 // structural search is bounded by the next opening marker, so a malformed block never swallows
-// the next one; a malformed block spans up to that bound.
+// the next one; a malformed block spans up to that bound. The body and end markers must start a
+// line and are searched in the code-masked copy (it keeps the byte length, so offsets stay valid):
+// a marker quoted in code inside the payload, or behind a block that lost its end marker, is plain
+// text.
 func ParseSyncBlocks(body string) []SyncBlock {
 	var starts []int
+	code := linkscan.CodeMask(body)
 	for i := strings.Index(body, catalogue.SyncOpenLit); i >= 0; {
-		starts = append(starts, i)
+		if code[i] != 0 { // a marker quoted in a code fence or code span is plain text
+			starts = append(starts, i)
+		}
 		next := strings.Index(body[i+1:], catalogue.SyncOpenLit)
 		if next < 0 {
 			break
@@ -123,19 +129,23 @@ func ParseSyncBlocks(body string) []SyncBlock {
 		rec.ID = body[start+m[2*idID] : start+m[2*idID+1]]
 		rec.Source = body[start+m[2*idSource] : start+m[2*idSource+1]]
 		rec.Hash = body[start+m[2*idHash] : start+m[2*idHash+1]]
-		bi := strings.Index(body[openEnd:limit], catalogue.SyncBody)
+		// renderSyncBlock puts both markers at the start of a line; a marker quoted in a callout, a
+		// list item, an indented code block or a `%%` comment on one line never does, so the line
+		// start is the anchor and the mask need not know every container. A comment over several
+		// lines can hold a marker at line start; that case is not covered.
+		bi := strings.Index(code[openEnd:limit], "\n"+catalogue.SyncBody)
 		if bi < 0 {
 			out = append(out, rec)
 			continue
 		}
-		bodyStart := openEnd + bi + len(catalogue.SyncBody)
-		ei := strings.Index(body[bodyStart:limit], catalogue.SyncEnd)
+		bodyStart := openEnd + bi + 1 + len(catalogue.SyncBody)
+		ei := strings.Index(code[bodyStart:limit], "\n"+catalogue.SyncEnd)
 		if ei < 0 {
 			out = append(out, rec)
 			continue
 		}
-		rec.Payload = body[bodyStart : bodyStart+ei]
-		rec.End = bodyStart + ei + len(catalogue.SyncEnd)
+		rec.Payload = body[bodyStart : bodyStart+ei+1]
+		rec.End = bodyStart + ei + 1 + len(catalogue.SyncEnd)
 		rec.Malformed = false
 		out = append(out, rec)
 	}

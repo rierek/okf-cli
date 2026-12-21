@@ -183,7 +183,7 @@ func TestGlossaryTwoReferencesToOneTerm(t *testing.T) {
 // A KC root lists the published terms, the set of Set.Index, and no draft.
 func TestGlossaryPublishedRoot(t *testing.T) {
 	root := fixture(t, "", map[string]string{"ext": extRegister})
-	write(t, root+"/.okf.toml", "[published]\next = \"ext.jsonl\"\n")
+	write(t, root+"/.okf.toml", "[register.copies]\next = \"ext.jsonl\"\n")
 	write(t, root+"/ext.jsonl", extRegister)
 	m := glossaryOn(t, root)
 	if m.gloss.root.label != "(published registers)" {

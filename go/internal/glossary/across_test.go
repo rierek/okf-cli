@@ -148,7 +148,7 @@ func TestSetLookupKeepsDiscouragedNameNoteOnlyForVisibleHits(t *testing.T) {
 
 func TestOpenAllAtKCRootReadsPublishedCopiesAndNotTheMapping(t *testing.T) {
 	root := acrossHost(t, "[registers]\ntem = \"../../elsewhere.jsonl\"\n", map[string]string{
-		"kc/.okf.toml":          "[published]\ntem = \"pub/tem.jsonl\"\nsoftarch = \"pub/softarch.jsonl\"\nlost = \"pub/lost.jsonl\"\n",
+		"kc/.okf.toml":          "[register.copies]\ntem = \"pub/tem.jsonl\"\nsoftarch = \"pub/softarch.jsonl\"\nlost = \"pub/lost.jsonl\"\n",
 		"kc/pub/tem.jsonl":      temRegister,
 		"kc/pub/softarch.jsonl": softarchRegister,
 		"elsewhere.jsonl":       `{"id": "dddd", "kind": "term", "name": "Mapped copy"}` + "\n",
@@ -166,4 +166,86 @@ func TestOpenAllAtKCRootReadsPublishedCopiesAndNotTheMapping(t *testing.T) {
 	if got := handles(set.Lookup("Mapped copy", true)); got != nil {
 		t.Errorf("the host mapping must not count at a KC root: %q", got)
 	}
+}
+
+// The top-level [published] table is the write guard (bundle = source path), not the registers of
+// the glossary: a root with both must open, and only [register.copies] marks a KC root.
+func TestOpenAllIgnoresTheWriteGuardTable(t *testing.T) {
+	guard := "[published]\nokf-tem = \"/src/tem\"\n"
+	root := acrossHost(t, "", map[string]string{
+		"kc/.okf.toml":     guard + "[register.copies]\ntem = \"pub/tem.jsonl\"\n",
+		"kc/pub/tem.jsonl": temRegister,
+		"guard/.okf.toml":  guard,
+	})
+	set, err := OpenAll(filepath.Join(root, "kc"))
+	if err != nil {
+		t.Fatalf("root with guard and copies: %v", err)
+	}
+	if !set.Published || len(set.Notes) != 0 || len(handles(set.Lookup("Aktivität", false))) == 0 {
+		t.Errorf("published %v notes %q: want the copy read without a note", set.Published, set.Notes)
+	}
+	if set, err = OpenAll(filepath.Join(root, "guard")); err != nil || set.Published {
+		t.Errorf("a root with only the guard is no KC root for the glossary: error %v", err)
+	}
+}
+
+// Only a copies table with neither scope, file nor include means "a KC root without a register of
+// its own"; a copies key of another type, or include next to copies, stays an error.
+func TestDeclarationCopiesOnly(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		register map[string]any
+		declared bool
+		wantErr  bool
+	}{
+		{"copies table only", map[string]any{"copies": map[string]any{"tem": "tem.jsonl"}}, false, false},
+		{"copies key that is no table", map[string]any{"copies": "tem.jsonl"}, false, true},
+		{"include next to copies", map[string]any{"copies": map[string]any{}, "include": []any{"tem"}}, false, true},
+		{"own register next to copies", map[string]any{"scope": "ham", "file": "ham.jsonl", "copies": map[string]any{}}, true, false},
+	} {
+		_, _, ok, err := declaration(map[string]any{"register": c.register})
+		if ok != c.declared || (err != nil) != c.wantErr {
+			t.Errorf("%s: declared %v, error %v; want declared %v, error %v", c.name, ok, err, c.declared, c.wantErr)
+		}
+	}
+}
+
+// 0.3.1 read the published copies from the top-level `[published]` table; 0.3.2 reads them from
+// `[register.copies]` and says so once, so a stale config is not silent. Write-guard entries (no
+// .jsonl value) and a root without the table get no note.
+func TestOpenAllNotesAnOldPublishedCopyTable(t *testing.T) {
+	root := acrossHost(t, "", map[string]string{
+		"old/.okf.toml":   "[published]\nham = \"published/ham.jsonl\"\ntem = \"published/tem.jsonl\"\n",
+		"guard/.okf.toml": "[published]\nown = \"/src/own\"\n",
+		"none/.okf.toml":  "",
+	})
+	set, err := OpenAll(filepath.Join(root, "old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countContaining(set.Notes, "[register.copies]"); n != 1 {
+		t.Errorf("want one note naming [register.copies], got %d in %q", n, set.Notes)
+	}
+	if n := countContaining(set.Notes, `move them to [register.copies] (scope = "path") and delete them from [published]`); n != 1 {
+		t.Errorf("the note does not say what to do: %q", set.Notes)
+	}
+	for _, dir := range []string{"guard", "none"} {
+		set, err := OpenAll(filepath.Join(root, dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := countContaining(set.Notes, "[register.copies]"); n != 0 {
+			t.Errorf("%s: unexpected note in %q", dir, set.Notes)
+		}
+	}
+}
+
+func countContaining(notes []string, sub string) int {
+	n := 0
+	for _, s := range notes {
+		if strings.Contains(s, sub) {
+			n++
+		}
+	}
+	return n
 }

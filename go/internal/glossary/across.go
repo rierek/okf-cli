@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/rierek/okf-cli/go/internal/catalogue"
 	"github.com/rierek/okf-cli/go/internal/okferr"
@@ -50,8 +51,9 @@ func (s *Set) skip(scope, reason string) {
 //
 // A local root includes registers by scope name in `[register] include` of its `.okf.toml`; the
 // `[registers]` table of the user config (`scope = "path"`, a relative path counts from the config
-// file) says where each lies on this host. A KC root declares `[published]` (`scope = "path"`,
-// relative to the root): it reads exactly those published copies and ignores the host mapping.
+// file) says where each lies on this host. A KC root declares `[register.copies]` (`scope = "path"`,
+// relative to the root): it reads exactly those published copies and ignores the host mapping. The
+// top-level `[published]` table is the write guard of the root and has nothing to do with it.
 // A register without mapping entry or file is skipped with a note, never an error.
 func OpenAll(root string) (*Set, error) {
 	config, err := catalogue.LoadConfig(root)
@@ -68,14 +70,37 @@ func OpenAll(root string) (*Set, error) {
 // openOthers is OpenAll for an own register that is already read.
 func openOthers(root string, config map[string]any, own *Register) (*Set, error) {
 	set := &Set{Own: own}
-	if published, ok := config["published"].(map[string]any); ok {
+	if oldPublishedCopies(config) {
+		set.Notes = append(set.Notes, "glossary copies now live in [register.copies] of .okf.toml: the .jsonl entries of [published] are ignored; move them to [register.copies] (scope = \"path\") and delete them from [published]")
+	}
+	if copies, ok := copiesTable(config); ok {
 		set.Published = true
 		if !own.Declared { // a KC root needs no register of its own
 			own.Notes = nil
 		}
-		return set, set.addPublished(root, published)
+		return set, set.addPublished(root, copies)
 	}
 	return set, set.addIncluded(config)
+}
+
+// oldPublishedCopies reports a top-level `[published]` table with a value that names a .jsonl file:
+// the 0.3.1 spelling of the published copies. A write-guard entry (a source path) is no copy.
+func oldPublishedCopies(config map[string]any) bool {
+	published, _ := config["published"].(map[string]any)
+	for _, v := range published {
+		if file, _ := v.(string); strings.HasSuffix(file, ".jsonl") {
+			return true
+		}
+	}
+	return false
+}
+
+// copiesTable is the `[register.copies]` table of the loaded `.okf.toml`: the registers a KC root
+// holds as published copies.
+func copiesTable(config map[string]any) (map[string]any, bool) {
+	register, _ := config["register"].(map[string]any)
+	copies, ok := register["copies"].(map[string]any)
+	return copies, ok
 }
 
 func (s *Set) addPublished(root string, published map[string]any) error {
@@ -87,7 +112,7 @@ func (s *Set) addPublished(root string, published map[string]any) error {
 	for _, scope := range scopes {
 		file, _ := published[scope].(string)
 		if !scopePattern.MatchString(scope) || file == "" || !filepath.IsLocal(file) {
-			return okferr.Newf(okferr.InvalidInput, "the entry %s = %q in [published] of .okf.toml is not valid: write a lowercase scope name like `softarch`, and a path that lies inside the root", scope, file)
+			return okferr.Newf(okferr.InvalidInput, "the entry %s = %q in [register.copies] of .okf.toml is not valid: write a lowercase scope name like `softarch`, and a path that lies inside the root", scope, file)
 		}
 		s.add(scope, filepath.Join(root, file))
 	}

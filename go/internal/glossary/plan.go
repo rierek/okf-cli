@@ -83,7 +83,7 @@ type Plan struct {
 func (r *Register) newPlan(verb string) *Plan {
 	p := &Plan{Verb: verb, Scope: r.Scope, File: r.File, reg: r}
 	if r.File == "" {
-		p.refuse("no register declared: the .okf.toml of the root has no [register] table", "")
+		p.refuse(NoRegisterNote, "")
 	}
 	return p
 }

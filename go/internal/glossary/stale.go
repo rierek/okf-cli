@@ -130,8 +130,8 @@ func (s *Set) unreached(scopes []string) []Skip {
 	for _, scope := range scopes {
 		switch _, mapped := mapping[scope]; {
 		case slices.ContainsFunc(s.Notes, func(n string) bool { return strings.HasPrefix(n, "skip register '"+scope+"':") }):
-		case s.Published: // a KC root reads only its [published] copies, the host mapping does not count
-			out = append(out, Skip{scope, "not in [published]"})
+		case s.Published: // a KC root reads only its [register.copies], the host mapping does not count
+			out = append(out, Skip{scope, "not in [register.copies]"})
 		case mapped:
 			out = append(out, Skip{scope, "not in [register] include of .okf.toml"})
 		default:

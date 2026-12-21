@@ -2,4 +2,4 @@ $ okf glossary list
 exit: 3
 --- stdout
 --- stderr
-no register declared: the .okf.toml of the root has no [register] table
+no register declared: the .okf.toml of the root declares no scope and file in [register]

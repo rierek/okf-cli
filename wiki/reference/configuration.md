@@ -49,7 +49,7 @@ ERROR: no catalogue or declared OKF bundle found in cwd or its ancestors and no 
 
 **`<root>/.okf.toml`**
 - Scope: one catalogue
-- Keys: `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `external`, `[published]`
+- Keys: `bundle`, `types_source`, `ignore_rules`, `registry_format`, `wikilink_checked_bundles`, `external`, `[published]`, `[register]` (`scope`, `file`, `include`, `copies`)
 
 **`~/.config/okf/config.toml`**
 - Scope: the user
@@ -76,7 +76,10 @@ ERROR: no catalogue or declared OKF bundle found in cwd or its ancestors and no 
 - Effect: bundles of the catalogue that belong to another repository. A name is the directory name, or `_archive/<name>` for an archived bundle. `okf` reads these bundles and never writes into them.
 
 **`[published]`** (table)
-- Effect: bundle name to the source path it is copied from. Such a copy is read-only like an external bundle.
+- Effect: bundle name to the source path it is copied from. Such a copy is read-only like an external bundle. This is the write guard only; the glossary registers a catalogue holds as copies are declared in `[register.copies]` (see [`okf glossary`](/okf-cli/reference/commands/glossary/)).
+
+**`[register]`** (table)
+- Effect: the glossary registers. `scope` and `file` declare the register of the root, `include` lists the scopes of other registers it reads, and `copies` (scope to path, relative to the root) declares the published copies a catalogue holds. The top-level `[published]` table is not read for copies; an entry in it that ends in `.jsonl` gets a note from the glossary commands.
 
 Example:
 

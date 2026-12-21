@@ -123,7 +123,7 @@ func RunMountedChecks(source, mount, target string, typesSource *string) ([]Find
 	if err != nil {
 		return nil, err
 	}
-	if own.Kind() == okflink.Catalogue {
+	if own.IsCatalogue() {
 		return nil, okferr.Newf(okferr.InvalidInput, "--mount needs a root that is a single bundle, not a catalogue: %s", source)
 	}
 	mount, err = filepath.Abs(mount)

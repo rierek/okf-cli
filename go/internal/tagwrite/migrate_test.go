@@ -456,6 +456,24 @@ func TestMigrateTimestampActorPrecedence(t *testing.T) {
 	}
 }
 
+// `@topics` needs a topics.md of type TopicIndex (TopicAnchor is its former name): a topics.md of
+// another type makes no topic root.
+func TestMigrateTopicRootAcceptsBothTypeNames(t *testing.T) {
+	note := "---\ntype: Note\ntimestamp: 2026-03-04T05:06:07Z\n---\nBody\n"
+	idx := "---\nokf_version: \"0.2\"\n---\n"
+	root := migrateCatalogue(t, "", map[string]string{
+		"i/index.md": idx, "i/topics/topics.md": "---\ntype: TopicIndex\n---\n", "i/topics/n.md": note,
+		"a/index.md": idx, "a/topics/topics.md": "---\ntype: TopicAnchor\n---\n", "a/topics/n.md": note,
+		"o/index.md": idx, "o/topics/topics.md": "---\ntype: Note\n---\n", "o/topics/n.md": note,
+	}, "a@b.c")
+	migrate(t, root, "--step", "timestamp", "--apply", "--actor", "*@topics=process:topic", "--actor", "*=human:anyone")
+	for path, actor := range map[string]string{"i/topics/n.md": "process:topic", "a/topics/n.md": "process:topic", "o/topics/n.md": "human:anyone"} {
+		if got := read(t, root, path); !strings.Contains(got, "by: "+actor+"\n") {
+			t.Errorf("%s:\n%s\nwant by %s", path, got, actor)
+		}
+	}
+}
+
 func TestMigrateTimestampWithoutARuleStays(t *testing.T) {
 	typeless := "---\ntimestamp: 2026-03-04\n---\nBody\n"
 	root := migrateCatalogue(t, "", map[string]string{

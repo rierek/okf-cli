@@ -124,8 +124,8 @@ func (r migrateRules) pick(typ, place string) (actor, verified string, found boo
 }
 
 // filePlace is where a file lies in its bundle: "topics" under a topic root (`topics/` directly under
-// the bundle root with a `topics.md` of type TopicAnchor; `topics/_archive/` is inside it), "archive"
-// below the bundle-level `_archive/`, "" elsewhere. Both are relative to the bundle root, so a bundle
+// the bundle root with a `topics.md` of type TopicIndex, or TopicAnchor, its former name;
+// `topics/_archive/` is inside it), "archive" below the bundle-level `_archive/`, "" elsewhere. Both are relative to the bundle root, so a bundle
 // reads the same inside a catalogue and on its own.
 func (m *migrateRun) filePlace(ap string) string {
 	b, ok := m.layout.BundleOf(ap)
@@ -155,7 +155,8 @@ func (m *migrateRun) isTopicRoot(bundleRoot string) bool {
 	}
 	is := false
 	if text, ok, err := catalogue.ReadFileVerbatim(filepath.Join(bundleRoot, "topics", "topics.md")); err == nil && ok {
-		is = frontmatter.Text(frontmatter.Read(text).Root, "type", "") == "TopicAnchor"
+		typ := frontmatter.Text(frontmatter.Read(text).Root, "type", "")
+		is = typ == "TopicIndex" || typ == "TopicAnchor"
 	}
 	m.topicRoots[bundleRoot] = is
 	return is

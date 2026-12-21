@@ -200,11 +200,16 @@ func Text(data *yaml.Node, key, def string) string {
 
 // Tags is the tags of a frontmatter mapping, in order (§11.2). A list gives its items; a scalar is
 // one tag. Every tag is stripped; empty ones are dropped, so absent, null and `""` give none.
-func Tags(data *yaml.Node) []string {
-	tags := Lookup(data, "tags")
-	items := []*yaml.Node{tags}
-	if IsSeq(tags) {
-		items = Elems(tags)
+func Tags(data *yaml.Node) []string { return stringList(data, "tags") }
+
+// Aliases is the aliases of a frontmatter mapping, read like Tags.
+func Aliases(data *yaml.Node) []string { return stringList(data, "aliases") }
+
+func stringList(data *yaml.Node, key string) []string {
+	list := Lookup(data, key)
+	items := []*yaml.Node{list}
+	if IsSeq(list) {
+		items = Elems(list)
 	}
 	out := []string{}
 	for _, item := range items {
