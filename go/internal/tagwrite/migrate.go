@@ -159,7 +159,7 @@ func planMigrate(root, target, mount string, steps []migrateStep, rules migrateR
 	}
 	m := &migrateRun{root: root, rules: rules, topicRoots: map[string]bool{}, layout: layout, steps: steps,
 		mounted: mount != "", versionOnly: versionOnly, changed: map[string]int{}, counts: map[string]int{}, bumped: map[string]bool{}}
-	scopes, err := catalogue.ResolveScopes(root, target, false, false)
+	scopes, err := migrateScopes(root, target, mount != "")
 	if err != nil {
 		return nil, err
 	}
@@ -441,6 +441,17 @@ func runMigrate(root string, a *cli.Args) (any, error) {
 	return nil, nil
 }
 
+// migrateScopes is the directories a run walks. A mounted source is one bundle, so with no target
+// it is the root itself even when a `.okf.toml` there (a glossary register) would make
+// ResolveScopes read its subdirectories as the bundles of a catalogue.
+func migrateScopes(root, target string, mounted bool) ([]catalogue.Scope, error) {
+	if norm := strings.Trim(filepath.ToSlash(filepath.Clean(target)), "/"); mounted && (norm == "." || norm == "") {
+		abs, err := filepath.Abs(root)
+		return []catalogue.Scope{{Bundle: filepath.Base(abs), Path: abs}}, err
+	}
+	return catalogue.ResolveScopes(root, target, false, false)
+}
+
 // openMigrateLayout is the layout of a run: the root's own, or with a mount the root, a single bundle,
 // standing in the place of the bundle at mount of that bundle's catalogue (its parent directory). A
 // mount that is no bundle directory of a catalogue is invalid_input before anything is planned.
@@ -449,7 +460,7 @@ func openMigrateLayout(root, mount string) (*okflink.Layout, error) {
 	if err != nil || mount == "" {
 		return own, err
 	}
-	if own.Kind() == okflink.Catalogue {
+	if own.IsCatalogue() {
 		return nil, okferr.Newf(okferr.InvalidInput, "--mount needs a root that is a single bundle, not a catalogue: %s", root)
 	}
 	if mount, err = filepath.Abs(mount); err != nil {

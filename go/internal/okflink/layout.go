@@ -289,6 +289,26 @@ func (l *Layout) Root() string { return l.root }
 // Kind says how the root was read.
 func (l *Layout) Kind() LayoutKind { return l.kind }
 
+// IsCatalogue reports a root that holds bundles. A root whose `.okf.toml` only declares a glossary
+// `[register]` and whose `index.md` carries bundle frontmatter is one bundle all the same: a hull
+// bundle keeps its register there, and a file that is not catalogue configuration does not make it
+// a catalogue. `--mount` takes a single bundle as its source and refuses a catalogue.
+func (l *Layout) IsCatalogue() bool {
+	if l.kind != Catalogue {
+		return false
+	}
+	config, err := catalogue.LoadConfig(l.root)
+	if err != nil || !HasRootFrontmatter(l.root) {
+		return true
+	}
+	for key := range config {
+		if key != "register" {
+			return true
+		}
+	}
+	return false
+}
+
 // Bundles is the bundle set sorted by name.
 func (l *Layout) Bundles() []Bundle { return slices.Clone(l.bundles) }
 

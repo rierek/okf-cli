@@ -127,3 +127,25 @@ func writeFile(t *testing.T, path, text string) {
 		t.Fatal(err)
 	}
 }
+
+const registerOnly = "[register]\nscope = \"hull\"\nfile = \".glossary/hull.jsonl\"\n"
+
+// A hull bundle that declares a glossary register in its own `.okf.toml` is still one bundle:
+// `--mount` checks it like the bundle without the file. A real catalogue stays refused.
+func TestCheckMountAcceptsRegisterOnlyConfig(t *testing.T) {
+	source, mount := hullAndCatalogue(t, "")
+	if err := os.WriteFile(filepath.Join(source, ".okf.toml"), []byte(registerOnly), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := findings(func() string { out, _ := run(t, source, "--mount", mount); return out }()); !has(got, "WARNING kc/type/registered a.md") {
+		t.Errorf("hull with a register not checked: %v", got)
+	}
+
+	kc := filepath.Dir(mount)
+	if err := os.WriteFile(filepath.Join(kc, ".okf.toml"), []byte(registerOnly), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := run(t, kc, "--mount", mount); len(findings(out)) != 0 {
+		t.Errorf("a catalogue as source was checked:\n%s", out)
+	}
+}
