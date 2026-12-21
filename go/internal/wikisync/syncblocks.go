@@ -95,8 +95,11 @@ type SyncBlock struct {
 // the next one; a malformed block spans up to that bound.
 func ParseSyncBlocks(body string) []SyncBlock {
 	var starts []int
+	code := linkscan.CodeMask(body)
 	for i := strings.Index(body, catalogue.SyncOpenLit); i >= 0; {
-		starts = append(starts, i)
+		if code[i] != 0 { // a marker quoted in a code fence or code span is plain text
+			starts = append(starts, i)
+		}
 		next := strings.Index(body[i+1:], catalogue.SyncOpenLit)
 		if next < 0 {
 			break

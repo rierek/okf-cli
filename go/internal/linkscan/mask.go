@@ -67,6 +67,14 @@ func DeadZoneMask(text string, yaml bool) string {
 	return blank(masked, indentedSpans(masked))
 }
 
+// CodeMask blanks fenced code and inline code only, keeping the byte length of text: a byte that
+// reads NUL in the result lies inside code. Scanners of sync markers use it to treat a quoted
+// marker as plain text.
+func CodeMask(text string) string {
+	masked := blank(text, fencedSpans(text))
+	return blank(masked, InlineCodeSpans(masked))
+}
+
 // blank is text with every byte of every [start, end) span replaced by NUL, newlines kept and the
 // length preserved. Length preservation is the point: offsets in the masked copy address the same
 // bytes in the original, so a scan can report and rewrite against the real text without a
