@@ -43,7 +43,7 @@ func TestGlossaryJumpAndBack(t *testing.T) {
 // Verification 7: a KC root has no jump; a register without a declaring project gives a toast.
 func TestGlossaryJumpRefused(t *testing.T) {
 	kc := glossaryFixture(t, "")
-	write(t, kc+"/.okf.toml", "[published]\next = \"ext.jsonl\"\n")
+	write(t, kc+"/.okf.toml", "[register.copies]\next = \"ext.jsonl\"\n")
 	write(t, kc+"/ext.jsonl", extRegister)
 	m := glossaryOn(t, kc)
 	m = m.landOn("ext", "e001")

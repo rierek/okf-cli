@@ -148,7 +148,7 @@ func TestSetLookupKeepsDiscouragedNameNoteOnlyForVisibleHits(t *testing.T) {
 
 func TestOpenAllAtKCRootReadsPublishedCopiesAndNotTheMapping(t *testing.T) {
 	root := acrossHost(t, "[registers]\ntem = \"../../elsewhere.jsonl\"\n", map[string]string{
-		"kc/.okf.toml":          "[published]\ntem = \"pub/tem.jsonl\"\nsoftarch = \"pub/softarch.jsonl\"\nlost = \"pub/lost.jsonl\"\n",
+		"kc/.okf.toml":          "[register.copies]\ntem = \"pub/tem.jsonl\"\nsoftarch = \"pub/softarch.jsonl\"\nlost = \"pub/lost.jsonl\"\n",
 		"kc/pub/tem.jsonl":      temRegister,
 		"kc/pub/softarch.jsonl": softarchRegister,
 		"elsewhere.jsonl":       `{"id": "dddd", "kind": "term", "name": "Mapped copy"}` + "\n",
@@ -165,5 +165,26 @@ func TestOpenAllAtKCRootReadsPublishedCopiesAndNotTheMapping(t *testing.T) {
 	}
 	if got := handles(set.Lookup("Mapped copy", true)); got != nil {
 		t.Errorf("the host mapping must not count at a KC root: %q", got)
+	}
+}
+
+// The top-level [published] table is the write guard (bundle = source path), not the registers of
+// the glossary: a root with both must open, and only [register.copies] marks a KC root.
+func TestOpenAllIgnoresTheWriteGuardTable(t *testing.T) {
+	guard := "[published]\nokf-tem = \"/src/tem\"\n"
+	root := acrossHost(t, "", map[string]string{
+		"kc/.okf.toml":     guard + "[register.copies]\ntem = \"pub/tem.jsonl\"\n",
+		"kc/pub/tem.jsonl": temRegister,
+		"guard/.okf.toml":  guard,
+	})
+	set, err := OpenAll(filepath.Join(root, "kc"))
+	if err != nil {
+		t.Fatalf("root with guard and copies: %v", err)
+	}
+	if !set.Published || len(set.Notes) != 0 || len(handles(set.Lookup("Aktivität", false))) == 0 {
+		t.Errorf("published %v notes %q: want the copy read without a note", set.Published, set.Notes)
+	}
+	if set, err = OpenAll(filepath.Join(root, "guard")); err != nil || set.Published {
+		t.Errorf("a root with only the guard is no KC root for the glossary: error %v", err)
 	}
 }

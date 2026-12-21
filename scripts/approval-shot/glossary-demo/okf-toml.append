@@ -4,6 +4,6 @@
 scope = "demo"
 file = ".glossary/demo.jsonl"
 
-[published]
+[register.copies]
 softarch = ".glossary/published/softarch.jsonl"
 tem = ".glossary/published/tem.jsonl"

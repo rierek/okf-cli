@@ -311,7 +311,7 @@ func TestDataReferences(t *testing.T) {
 	t.Run("a root that is a catalogue resolves catalogue paths in itself", func(t *testing.T) {
 		os.WriteFile(filepath.Join(config, "okf", "config.toml"), nil, 0o644)
 		defer os.WriteFile(filepath.Join(config, "okf", "config.toml"), []byte("root = \""+catalogue+"\"\n"), 0o644)
-		kc := writeRoot(t, t.TempDir(), registerToml+"[published]\nother = \"p/other.jsonl\"\n", map[string]string{
+		kc := writeRoot(t, t.TempDir(), registerToml+"[register.copies]\nother = \"p/other.jsonl\"\n", map[string]string{
 			"b/demo.jsonl": dterm("0a01", "Root", F{"references": []Reference{{"documentation", "/a/b.md"}}}) + "\n", "a/b.md": ""})
 		report, err := Validate(kc, "data")
 		if err != nil || len(report.Findings) != 0 {

@@ -60,6 +60,9 @@ func declaration(config map[string]any) (scope, file string, ok bool, err error)
 	if table == nil {
 		return "", "", false, nil
 	}
+	if _, kc := table["copies"]; kc && table["scope"] == nil && table["file"] == nil {
+		return "", "", false, nil // a KC root that holds copies and keeps no register of its own
+	}
 	scope, _ = table["scope"].(string)
 	file, _ = table["file"].(string)
 	if !scopePattern.MatchString(scope) {

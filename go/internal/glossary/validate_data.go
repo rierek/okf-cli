@@ -272,7 +272,7 @@ func (d *dataCheck) references(rec *Record) error {
 				return err
 			}
 			if base == "" {
-				d.env.Note("references: no catalogue known (the root has no [published] table and the user config no root): catalogue paths are not checked")
+				d.env.Note("references: no catalogue known (the root has no [register.copies] table and the user config no root): catalogue paths are not checked")
 				continue
 			}
 			what = "catalogue"
@@ -291,11 +291,11 @@ func (d *dataCheck) references(rec *Record) error {
 }
 
 // catalogueRoot is the base of catalogue paths: the root itself when it is a catalogue (it
-// declares `[published]`), else the `root` of the user config; "" when neither exists.
+// declares `[register.copies]`), else the `root` of the user config; "" when neither exists.
 func (d *dataCheck) catalogueRoot() (string, error) {
 	if !d.catalogueSet {
 		d.catalogueSet = true
-		if _, published := d.env.Config["published"]; published {
+		if _, kc := copiesTable(d.env.Config); kc {
 			d.catalogue = d.env.Root
 			return d.catalogue, nil
 		}

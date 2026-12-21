@@ -20,7 +20,7 @@ softarch = "../softarch/register.jsonl"   # a relative path counts from the conf
 - An **ID** or a **handle** is exact and finds an entry in any available register. A bare ID that exists in several registers lists every hit with its scope.
 - **`handle#id`** reads only the register named by the scope part of the handle; the ID decides and the slug is a hint. `softarch.trm.capability#9dc1`, the target of an own term reference, resolves in `softarch`.
 - A register with **no entry** in the user config, or whose **file is missing** or unreadable, is skipped with a note and exit 0 (`skip register 'tem': no entry in okf.config.toml`); the other registers still answer.
-- At a **KC root** the `.okf.toml` lists the published copies, `[published]` with `scope = "path"` relative to the root. The lookup reads exactly those copies, marked `[published]`, and ignores the host mapping, so a scope mapped to another file still reads the published state.
+- At a **KC root** the `.okf.toml` lists the published copies in `[register.copies]` with `scope = "path"` relative to the root (not the top-level `[published]` table, which is the write guard). The lookup reads exactly those copies, marked `[published]`, and ignores the host mapping, so a scope mapped to another file still reads the published state.
 
 `--available` finds the unreferenced terms of two registers that both hold "Aktivität":
 
